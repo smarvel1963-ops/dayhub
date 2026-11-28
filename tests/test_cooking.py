@@ -85,12 +85,14 @@ def main():
               and "Watch the video" not in card and "Video by" not in card and "pasted by" not in card.lower() and "not kitchen-tested yet" in card
               and not a.js("ckVideos().some(r => r.id === 'd-32cf77981c')"), card[:200])
         # 11/27 Desktop: a post that says "serves 4-6" -> serves 4 + serves2 6: "4-6 servings" until the stepper moves, then the real number
-        a.js("CK_BOOK.find(x => x.id === 'd-c60442844d').serves2 = 6; ckClick({ ckrec: 'd-c60442844d' })"); a.page.wait_for_timeout(250)
+        check("Desktop's 'serves 4-6' recipes carry it (Nachos, Garlic Parmesan Shrimp Fettuccine)",
+              a.js("['d-c60442844d', 'd-6194f10c5b'].every(id => { const r = CK_BOOK.find(x => x.id === id); return r && r.serves === 4 && r.serves2 === 6; })"))
+        a.js("ckClick({ ckrec: 'd-c60442844d' })"); a.page.wait_for_timeout(250)
         r1 = a.js("(document.querySelector('#ckSheet .ck-serv') || {}).innerText || ''") or ""
         a.js("ckClick({ ckserv: '1' })"); a.page.wait_for_timeout(200)
         r2 = a.js("(document.querySelector('#ckSheet .ck-serv') || {}).innerText || ''") or ""
         check("a 'serves 4-6' recipe shows '4-6 servings', and '5 servings' after +", "4-6 servings" in r1 and "5 servings" in r2, (r1, r2))
-        a.js("delete CK_BOOK.find(x => x.id === 'd-c60442844d').serves2; hideCk()"); a.page.wait_for_timeout(100)
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("no recipe in the book says who pasted it (Desktop's own note)", not a.js("CK_BOOK.some(r => /pasted by/i.test(JSON.stringify(r)))"))
         check("the half-pasted 'One-Pan Garlic Shrimp' (no steps yet) is not in the book", not a.js("CK_BOOK.some(r => /One-Pan Garlic Shrimp/.test(r.t))"))
         a.js("hideCk()"); a.page.wait_for_timeout(100)
