@@ -27,7 +27,7 @@ def check(name, cond, extra=""):
 
 HUBS = [("Day Hub", "/", "dayhub"), ("Cruise Hub", T.CRUISE, "cruisehub"), ("Trip Hub", T.TRIP, "triphub"), ("Home Hub", T.HOMEP, "homehub"),
         ("Auto Hub", T.AUTOP, "autohub"), ("Money Hub", T.MONEYP, "moneyhub"), ("Hub Universe", T.UNIP, "hubuniverse"), ("Health Hub", T.HEALTHP, "healthhub"),
-        ("Family Hub", T.FAMILYP, "familyhub"), ("Pet Hub", "/../pethub/", "pethub"), ("Cooking Hub", "/../cookinghub/", "cookinghub"), ("Job Hub", "/../jobhub/", "jobhub")]
+        ("Family Hub", T.FAMILYP, "familyhub"), ("Pet Hub", "/../pethub/", "pethub"), ("Cooking Hub", "/../cookinghub/", "cookinghub"), ("Job Hub", "/../jobhub/", "jobhub"), ("Collection Hub", "/../collectionhub/", "collectionhub")]
 PRICE = re.compile(r"\$|\bPro\b|whop|trial|subscri|upgrade|/month|per month|a month", re.I)   # the Play apps' rule (app.js playOk), and a few more
 
 

@@ -481,6 +481,7 @@ function welcomeHtml() {
   if (MODE === "health" && typeof hhSetupHtml === "function") return hhSetupHtml();     // v1.53 Health Hub
   if (MODE === "family" && typeof fhSetupHtml === "function") return fhSetupHtml();     // v1.59 Family Hub
   if (MODE === "pet" && typeof ptSetupHtml === "function") return ptSetupHtml();
+  if (MODE === "collection" && typeof clSetupHtml === "function") return clSetupHtml();     // v1.79 Collection Hub: what do you collect?
   if (MODE === "job" && typeof jhSetupHtml === "function") return jhSetupHtml();     // v1.66 Job Hub: what are you looking for?
   if (MODE === "cooking" && typeof ckSetupHtml === "function") return ckSetupHtml();     // v1.64 Cooking Hub: pick your kitchen     // v1.61 Pet Hub: add your first pet
   if (MODE === "money" && typeof mhSetupHtml === "function") return mhSetupHtml();     // v1.42 Money Hub   // v1.35 Auto Hub: add your first car
@@ -642,6 +643,7 @@ const HUBS = [
   { id: "familyhub", name: "Family Hub", icon: "👨‍👩‍👧", what: "The family calendar, messages, chores, lists, photos and the family tree - on everyone's phone.", url: FAMILYHUB_URL },   // v1.59 app #9 (published with this release)
   { id: "pethub", name: "Pet Hub", icon: "🐾", what: "Every pet's care and life story - birthdays and ages, daily care, the vet, shots, memories and a pet passport.", url: PETHUB_URL },
   { id: "jobhub", name: "Job Hub", icon: "💼", what: "Your next job, found - today's openings matched to you with the reasons, a resume studio, your application pipeline and interview reminders.", url: JOBHUB_URL },   // v1.66 app #12 (Scott 11/17)
+  { id: "collectionhub", name: "Collection Hub", icon: "🪙", what: "Collect it, track it, value it - coins, comics, cards, games, toys, watches, jewelry, vinyl and antiques, with Snap & Value, value tracking and insurance reports.", url: COLLECTIONHUB_URL },   // v1.79 app #13 (Scott 11/27)
   { id: "cookinghub", name: "Cooking Hub", icon: "🍳", what: "What's for dinner, sorted - recipes with a step-by-step Cook Along, your pantry, the week's meals and grocery list, and your family's own cookbook.", url: COOKINGHUB_URL },   // v1.64 app #11 (Scott 11/15)   // v1.61 app #10 (Scott 11/13 "Pet Hub")
 ];
 function hubRows() {
@@ -734,6 +736,7 @@ function hubLockHtml() {
   if (MODE === "family" && typeof fhPaused === "function" && fhPaused() && typeof fhLockHtml === "function") return fhLockHtml();
   if (MODE === "cooking" && typeof ckPaused === "function" && ckPaused() && typeof ckLockHtml === "function") return ckLockHtml();
   if (MODE === "job" && typeof jhPaused === "function" && jhPaused() && typeof jhLockHtml === "function") return jhLockHtml();   // v1.66.2
+  if (MODE === "collection" && typeof clPaused === "function" && clPaused() && typeof clLockHtml === "function") return clLockHtml();   // v1.79
   return "";
 }
 const hubLockFoot = () => `<button class="hl-link" data-open="sheet">I already bought it - enter my email</button>
@@ -775,8 +778,8 @@ function render() {
     document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + whatsNewHtml() : "") + shellHtml(cardHtml);
     tick(); tipMaybe(); return;                                             // v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
-  document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
-    (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
+  document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
+    (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
   tick(); tipMaybe();                                                       // v1.74 Tiny Tipster re-checks Home (tipster.js)
 }
 
@@ -842,7 +845,7 @@ const aiBuyer = () => (proAi() && proBuyer()) || (creditsOn() && readCredits().b
 const aiByKey = () => !aiPass() && switchOn("AI_PUBLIC") && !!aiBuyer();
 const aiOn = () => !!aiPass() || aiByKey();
 async function aiCall(task, input, pass = aiPass(), extra = {}) {   // v1.40 extra: { image } for Auto Hub's scan / mech
-  const t = today(), body = { ...extra, task, input, today: t, weekday: parseDay(t).toLocaleDateString("en-US", { weekday: "long" }) };
+  const t = today(), body = { ...extra, task, input, app: APP_ID, today: t, weekday: parseDay(t).toLocaleDateString("en-US", { weekday: "long" }) };   // v1.79 app: relay v24 checks Collection Hub's own plan for its AI (other apps unchanged)
   if (pass) body.pass = pass; else { body.buyer = aiBuyer(); body.device = deviceId(); }
   const r = await fetch(AI_URL, { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
@@ -1423,6 +1426,7 @@ document.addEventListener("submit", e => {
   if (typeof fhSubmit === "function" && fhSubmit(f, data)) return;         // v1.59 family.js
   if (typeof ptSubmit === "function" && ptSubmit(f, data)) return;
   if (typeof jhSubmit === "function" && jhSubmit(f, data)) return;         // v1.66 job.js
+  if (typeof clSubmit === "function" && clSubmit(f, data)) return;         // v1.79 collection.js
   if (typeof ckSubmit === "function" && ckSubmit(f, data)) return;         // v1.64 cooking.js         // v1.61 pet.js
   if (f.dataset.setup) {
     S.name = (data.name || "").trim(); S.city = (data.city || "").trim(); S.pack = data.pack || "general";
@@ -1624,6 +1628,7 @@ document.addEventListener("click", e => {
   if (typeof fhClick === "function" && fhClick(ds)) return;                  // v1.59 family.js
   if (typeof ptClick === "function" && ptClick(ds)) return;
   if (typeof jhClick === "function" && jhClick(ds)) return;                  // v1.66 job.js
+  if (typeof clClick === "function" && clClick(ds)) return;                  // v1.79 collection.js
   if (typeof ckClick === "function" && ckClick(ds)) return;                  // v1.64 cooking.js                  // v1.61 pet.js
   if (typeof cruiseClick === "function" && cruiseClick(ds)) return;          // v0.56 cruise.js
   if (ds.cd) { showReady(); return; }
@@ -1930,6 +1935,10 @@ function drawProBox() {
   const what = familyPass()
     ? `<p class="fine" style="margin-top:0"><b>One purchase, your whole family.</b> Everyone you invite uses it free. Nothing to renew.</p>
        <p class="fine" style="margin-top:4px">No ads, ever. No location tracking.</p>`
+    : collectionPass()
+    ? `<p class="fine" style="margin-top:0"><b>Every piece you collect, tracked and valued.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Collection Hub: enter that email below.</p>
+       <ul class="pro-list"><li>📷 Snap &amp; Value - the AI helper suggests what a piece is and a rough value</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <p class="fine" style="margin-top:4px">No ads, ever. Every value is labeled - yours, a real sale, or the AI helper's guess.</p>`
     : jobPass()
     ? `<p class="fine" style="margin-top:0"><b>Your whole job search in one place.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Job Hub: enter that email below.</p>
        <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>☁️ Backup to your own Google Drive</li></ul>
@@ -1963,11 +1972,12 @@ function drawProBox() {
   const price = familyPass() ? `<p class="fine"><b>${PLAN.FAMILY_PRICE}</b> for your whole family — renews once a year, cancel any time on Whop.</p>`
     : cookingPass() ? `<p class="fine"><b>${PLAN.COOKING_MONTHLY}</b> or <b>${PLAN.COOKING_YEARLY}</b> after your 2 free weeks — cancel any time on Whop.</p>`
     : jobPass() ? `<p class="fine"><b>${PLAN.JOB_MONTHLY}</b> after your free month — cancel any time on Whop.</p>`
+    : collectionPass() ? (PLAN.COLLECTION_MONTHLY ? `<p class="fine"><b>${PLAN.COLLECTION_MONTHLY}</b> after your free month — cancel any time on Whop.</p>` : `<p class="fine">Collection Hub's own plan opens soon.</p>`)
     : moneyPass() ? `<p class="fine"><b>${PLAN.MONEY_MONTHLY}</b> — 30 days free, cancel any time on Whop.</p>`
     : autoPass() ? `<p class="fine"><b>${PLAN.AUTO_MONTHLY}</b> — 30 days free, cancel any time on Whop.</p>`
     : cruisePass() ? `<p class="fine"><b>${PLAN.CRUISE_YEARLY}</b> — every cruise you take that year.</p>`
     : tripPass() ? `<p class="fine"><b>${PLAN.TRIP_YEARLY}</b> — every trip you take that year.</p>` : `<p class="fine"><b>${PLAN.MONTHLY}</b> or <b>${PLAN.YEARLY}</b>.</p>`;
-  const buyUrl = STORE_MODE ? "" : familyPass() ? PLAN.FAMILY_CHECKOUT_URL : cookingPass() ? PLAN.COOKING_CHECKOUT_URL : jobPass() ? PLAN.JOB_CHECKOUT_URL : moneyPass() ? PLAN.MONEY_CHECKOUT_URL : autoPass() ? PLAN.AUTO_CHECKOUT_URL : cruisePass() ? PLAN.CRUISE_CHECKOUT_URL : tripPass() ? PLAN.TRIP_CHECKOUT_URL : PLAN.WHOP_CHECKOUT_URL;
+  const buyUrl = STORE_MODE ? "" : familyPass() ? PLAN.FAMILY_CHECKOUT_URL : cookingPass() ? PLAN.COOKING_CHECKOUT_URL : jobPass() ? PLAN.JOB_CHECKOUT_URL : collectionPass() ? PLAN.COLLECTION_CHECKOUT_URL : moneyPass() ? PLAN.MONEY_CHECKOUT_URL : autoPass() ? PLAN.AUTO_CHECKOUT_URL : cruisePass() ? PLAN.CRUISE_CHECKOUT_URL : tripPass() ? PLAN.TRIP_CHECKOUT_URL : PLAN.WHOP_CHECKOUT_URL;
   // v1.58b: where Calendar sync / backup stand - paused (this phone isn't Pro now) or ending soon (plan set not to renew)
   const ends = proEndsIn(), uses = S.gcal.connected || S.sync.on, r = lapsedRec();
   const syncLine = syncPaused() ? `<p class="fine" style="margin-top:0">⏸ <b>Calendar sync and backup are paused.</b> Your info is safe — on this phone and in your Google Drive, and restoring a backup still works. ${!STORE_MODE && r.buyer && !r.ok ? `Renew ${esc(lapsedName(r))}, then tap Unlock below` : "Tap Unlock below"} and they pick up where they left off.</p>`

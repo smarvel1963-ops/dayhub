@@ -1,6 +1,6 @@
 /* SAVE AS: tour.js · LOCATION: C:/MarvelApps/dayhub/tour.js
  * HOW IT WORKS (Scott 11/18: "do we want tutorial in all apps" -> "Yes, build it"): a short tour, 4 cards, in every Hub
- * (Day, Cruise, Trip, Home, Auto, Money, Health, Family, Pet, Cooking, Job Hub, Hub Universe).
+ * (Day, Cruise, Trip, Home, Auto, Money, Health, Family, Pet, Cooking, Job Hub, Collection Hub (v1.79), Hub Universe).
  *   Card 1 is the Hub's own icon and welcome, cards 2-3 its two best features, card 4 where the data lives + where to find the tour again.
  * It opens on its own ONCE: the first time a Hub opens on a phone (nothing of that Hub saved there yet - app.js tourMaybe). People who
  *   already use a Hub never get it on their own; anyone can open it from Settings -> How it works.
@@ -49,6 +49,10 @@ const TOUR_APPS = {
   jobhub: ["#e2b04a", "#0c1a3e", "Your next move starts here.", [
     ["🔭", "Matched to you", "Today's openings matched to what you're looking for, with the reasons."],
     ["🎯", "Resume to offer", "Career Fit and Resume Studio, then every application in your pipeline, with interview reminders."]]],
+  collectionhub: ["#e9b949", "#040b1f", "Collect it. Track it. Value it.", [   // v1.79 Collection Hub
+    ["📷", "Snap & Value", "Snap a photo of a piece. With the AI helper on, it suggests what it is and a rough value - you check every detail."],
+    ["🛡️", "Insure and export", "Value history for every piece, an insurance report and a spreadsheet of your whole collection."]],
+    ["🔒", "Yours, on this phone", "Your collection and its photos stay on this phone. Values are estimates, never appraisals."]],
   hubuniverse: ["#6366f1", "#1e1b4b", "Every Hub app on your phone, in one place.", [
     ["🪐", "Your hubs orbit you", "Each hub shows what's going on now. Open any Hub app on this phone and it lights up here."],
     ["🔔", "What needs you", "What needs you across all your hubs, and today across everything in one timeline."]],

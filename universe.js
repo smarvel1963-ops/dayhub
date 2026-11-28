@@ -30,7 +30,7 @@ const UNI_HUBS = [
   ["family", "familyhub.v1", "Family Hub", "👨‍👩‍👧", "#2e86de", () => FAMILYHUB_URL, "Everyday", uniFamily],   // v1.59 app #9
   ["job", "jobhub.v1", "Job Hub", "💼", "#e2b04a", () => JOBHUB_URL, "Everyday", uniJob],   // v1.66.1 app #12 (Scott 11/17 via Desktop: "Yes, add it")
 ];
-const UNI_SOON = ["🐾 Pet Hub", "🍳 Cooking Hub"];    // shown faint under the orbits: more planets coming
+const UNI_SOON = ["🐾 Pet Hub", "🍳 Cooking Hub", "🪙 Collection Hub"];    // shown faint under the orbits: more planets coming
 // v1.65.1 (Scott 11/15: "yes list usemart same as the other apps"): Marvel Corp apps at their own web address - Universe can't read
 // their phone storage, so they're a tap away under the planets instead of a planet. [icon, name, what it is, address]
 const UNI_MORE = [["🛒", "UseMart", "buy and sell near you", "https://usemart.net/#getapp"]];

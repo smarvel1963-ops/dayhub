@@ -161,6 +161,15 @@
  *   Pro. Whop product "Cooking Hub" prod_YbfZgnB1WQdgG (created 11/15, $2.99/month + $19.99/year); a Script Property COOKING_PRODUCT_ID overrides it.
  * v23 (Scott 11/18: "4.99 month"): Job Hub accepts its own Job Hub plan ($4.99/mo, 30 free days in the app) as well as Day Hub Pro. Whop product
  *   "Job Hub" prod_FSHoDPP73YMO7 (created 11/18); a Script Property JOB_PRODUCT_ID overrides it. Job Hub buyers also get the emailed code (hubBuyer).
+ * v24 (Scott 11/27: "we will charge for it cause need storage for pics and ai for values"): Collection Hub (app #13).
+ *   cscan - Snap & Value: ONE photo of a collectible -> what it probably is + a rough value RANGE as JSON. The phone labels it
+ *   "AI estimate - not sold-price evidence", shows every field for the person to check, and links out to real sold prices.
+ *   About $0.003 a photo on Haiku 4.5 ($1 / $5 per million tokens: a 1024px photo is ~1,050 tokens + ~550 of prompt, the answer
+ *   ~200; never more than ~$0.0045 at the 500-token cap). The phone also caps scans per month (CL_SCAN_CAP 60 = ~$0.20 a month).
+ *   Collection Hub accepts its own "Collection Hub" plan as well as Day Hub Pro: set the Script Property
+ *   COLLECTION_PRODUCT_ID once Scott creates the Whop product (his yes). Until then only Day Hub Pro / friends / the passphrase.
+ *   AI requests now say which app asks (req.app); a Collection Hub request checks Collection Hub's own plan too (only that app
+ *   changes - every other Hub still checks Day Hub Pro for AI, exactly as before).
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 200;              // requests per day, all tasks together
@@ -183,6 +192,8 @@ const OK_STATUS = ["active", "trialing", "past_due", "canceling", "completed"]; 
 // v7 credits: a pack that has run its access period (expired) was still paid for - its questions stay.
 const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"];
 
+// v24: apps whose OWN plan includes the AI helper (their buyers ask with req.app). Every other app checks Day Hub Pro, as before.
+const AI_OWN_PLAN = ["collectionhub"];
 const IMG_MAX = 1500000;            // v15: ~1.1 MB JPEG as base64 - the phone sends ~1024px photos (~150-300 KB)
 
 const TASKS = {
@@ -229,6 +240,16 @@ category (receipts and bills only), one of: housing, utilities, groceries, dinin
 autopay = true only if the bill says it will be paid automatically. docType (documents only): tax, insurance, warranty, receipt, bill, paystub, other. title (documents only) = a short name, e.g. "2025 W-2".
 Never include account numbers, card numbers or Social Security numbers.
 Reply with ONLY this JSON (leave out what isn't there): {"kind":"...","merchant":"","amount":0,"date":"","due":"","category":"","autopay":false,"net":0,"gross":0,"docType":"","title":"","note":"under 12 words"}` },
+
+  // v24 (Collection Hub Snap & Value): ONE photo of a collectible -> what it probably is + a rough value range. The phone shows every field to check,
+  // labels the range "AI estimate - not sold-price evidence" and links to real sold prices. Nothing is saved from this alone.
+  cscan: { max: 500, img: true, system:
+`You look at ONE photo for Collection Hub, an app where people keep track of what they collect. Today is {today}. The text below may say what kind of item the owner thinks it is, and lists the categories.
+Say what the item most likely is from what is really visible: name (e.g. "1964 Kennedy Half Dollar", "Amazing Spider-Man #300"), year, maker (mint, publisher, brand, manufacturer or artist), edition (variety, issue number, set, model or pressing) and grade or condition as it looks in the photo (e.g. "VF-20 looking", "near mint", "worn"). Never guess a year, mark, serial or certification number you cannot read - leave it out.
+category = one of the category ids listed below the photo.
+low and high = a rough US dollar range a piece like this, in this apparent condition, has typically sold for (sold, not asking prices). Whole dollars. If you cannot tell, give a wide range and confidence "low". Never present it as an appraisal.
+confidence = "high", "medium" or "low" for how sure you are of what it is. note = what would change the value most (a key date, a variety, grading, damage), under 20 words. search = the words to search sold listings for, under 10 words.
+Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","low":0,"high":0,"confidence":"low","note":"","search":""}` },
 };
 
 function doPost(e) {
@@ -248,7 +269,7 @@ function doPost(e) {
     let credit = null;                                           // v7: set = this request is paid with a Hub AI Credit
     if (req.buyer && !req.pass) {
       if (!/^(1|true|yes|on)$/i.test(String(prop(P, "AI_PUBLIC") || "").trim())) return out({ error: "the AI helper for Pro isn't switched on yet" });
-      const v = verifyBuyer(P, req.buyer, req.device);
+      const v = verifyBuyer(P, req.buyer, req.device, AI_OWN_PLAN.indexOf(String(req.app || "")) >= 0 ? String(req.app) : undefined);   // v24
       if (v.error && !creditProducts(P)) return out({ error: v.error });
       const proKey = v.valid ? dayKey() + "_K_" + v.who : null;
       if (proKey && Number(P.getProperty(proKey) || 0) < BUYER_CAP) keyCounter = proKey;
@@ -360,6 +381,7 @@ function proLookup(P, b, isMem, app) {
                    familyhub: ["FAMILY_PRODUCT_ID", "Family Hub", "prod_uPpRIheUlmL76", true],
                    cookinghub: ["COOKING_PRODUCT_ID", "Cooking Hub", "prod_YbfZgnB1WQdgG"],
                    jobhub: ["JOB_PRODUCT_ID", "Job Hub", "prod_FSHoDPP73YMO7"],   // v23 Job Hub $4.99/mo (created 11/18)
+                   collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"],   // v24 Collection Hub - no product yet: set the Script Property when Scott creates it
                    marvelmagic: ["MAGIC_PRODUCT_ID", "Marvel Magic", "prod_jXXGU9TnSIgHR", false, true] };   // v22: 5th = its own product only (Day Hub Pro doesn't unlock it)   // v21: Cooking Hub $2.99/mo or $19.99/yr, Whop prod_YbfZgnB1WQdgG (created 11/15)   // 3rd = default id (public, on the checkout page); a Script Property overrides it. 4th = sold one time (v19).
   const pass = PASSES[app] || null;
   const cpid = pass ? (prop(P, pass[0]) || pass[2] || null) : null;
@@ -558,7 +580,7 @@ function markConfirmed(P, b, dev) { P.setProperty(confirmKey(b, dev), Utilities.
 
 // Did this address buy any Hub product (Pro, a Pass or AI Credits)? Same cached lookups as verify / credits.
 function hubBuyer(P, b) {
-  for (const app of ["dayhub", "cruisehub", "triphub", "autohub", "moneyhub", "familyhub", "cookinghub", "jobhub", "marvelmagic"]) {
+  for (const app of ["dayhub", "cruisehub", "triphub", "autohub", "moneyhub", "familyhub", "cookinghub", "jobhub", "collectionhub", "marvelmagic"]) {
     const r = proLookup(P, b, false, app);
     if (r.error) return r;
     if (r.valid) return { yes: true };
