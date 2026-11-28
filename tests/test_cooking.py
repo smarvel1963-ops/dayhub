@@ -76,8 +76,11 @@ def main():
         # (later 11/27: +5 Easy Dishes Recipes crockpot seafood; its Old Bay shrimp boil skipped - it repeats the Cajun Shrimp Boil)
         # (later 11/27: +4 Scott pasted himself, no link - Lamb Chops with Garlic Shrimp Fettuccine Alfredo, Cheesy Cajun Shrimp and Beef
         #  Nachos, Garlic Parmesan Shrimp with Creamy Fettuccine Alfredo, Creamy Cajun Shrimp and Sausage Ramen Bowl; the half-pasted shrimp spaghetti stays out)
-        check("62 built-in recipes, 36 of them Desktop's with their post link", n == 62 and vids == 36, (n, vids))
-        check("the 4 Scott pasted: no video link, not kitchen-tested", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 4 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        # (later 11/27: +1 Fridge Raid Vegetable Fritters, serves 2-3; Desktop's CHECK recipes - no amounts / cut short - and IDEA reels stay out: GOOD only)
+        check("63 built-in recipes, 36 of them Desktop's with their post link", n == 63 and vids == 36, (n, vids))
+        check("the 5 Scott pasted: no video link, not kitchen-tested", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 5 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        check("Desktop's CHECK recipes stay out (Mock Meatballs, Freekeh Salad - the paste had no amounts)", not a.js("CK_BOOK.some(r => ['d-2900695225', 'd-8366c70cc1'].includes(r.id))"))
+        check("Fridge Raid Vegetable Fritters: serves 2-3, 30 min", a.js("(() => { const r = CK_BOOK.find(x => x.id === 'd-7e1e51e58a'); return !!r && r.serves === 2 && r.serves2 === 3 && r.min === 30; })()"))
         a.js("ckClick({ ckrec: 'd-32cf77981c' })"); a.page.wait_for_timeout(250)
         card = sheet_text(a) or ""
         check("a recipe Scott pasted with no link: no video line, no 'Video by', no Watch link - 'not kitchen-tested yet' instead; never in the video window",
