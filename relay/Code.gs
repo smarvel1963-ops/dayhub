@@ -190,12 +190,22 @@
  *   dinner days from the person's own recipe list), xjob_prep (interview prep from their resume), xjob_letter (a cover-letter opening
  *   from their resume only), xtrip_day (plan one trip day / cruise port day around what's booked), xfam_chores (a fair chore rotation),
  *   xfam_meals (a week of dinners). Same caps as Ask (BUYER_CAP a day for a buyer, DAILY_CAP for all). Each answer is JSON, ~$0.002-0.004.
+ * v26 MARVEL MAGIC HOUSEHOLDS (Scott 11/28, to the Marvel Magic session: "yes build it and all my accounts lifetime free i will also be giving
+ *   all test emails my friends need to all be free as well"): one $4.99 Marvel Magic membership covers up to 6 people in the same home. The
+ *   owner (a valid Marvel Magic buyer or a friend, on a phone that already proved the owner's email) sends task "mmhouse" with up to 5
+ *   emails; that list replaces the old one. A member's email is then valid for Marvel Magic ONLY, with status "household" and the OWNER's
+ *   who - so the household shares one list of MAGIC_PHONES (now 12: a phone + a TV for each of 6). A member still proves their own email
+ *   with the 6-digit code on each new phone. The owner's membership ends -> every member locks at their next check. An email that is
+ *   already in another household is not taken over (the reply lists it under "taken"). Stored: MMHM_<hash(member)> = the owner's email
+ *   (so a member's check can ask Whop about the owner), MMH_<owner who> = { o, h: [member hashes] } - members' emails are never stored.
+ *   Scott's own accounts are free for life the same way as before: the Script Property FRIENDS (never in this file - it is public).
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 200;              // requests per day, all tasks together
 const BUYER_CAP = 30;               // per Pro buyer per day (inside DAILY_CAP)
 const MAX_PHONES = 3;
-const MAGIC_PHONES = 6;             // v22: Marvel Magic is one membership for the household - TVs + phones, its own list
+const MAGIC_PHONES = 12;            // v22: Marvel Magic is one membership for the household - TVs + phones, its own list; v26 12 = 6 people x (a phone + a TV)
+const MM_HOUSE_MAX = 5;             // v26: the owner + up to 5 more in the same home
 const LOOKUP_CAP = 500;             // v10: uncached Whop lookups a day (verify + credits) - flood guard
 const NOT_FOUND = "not found";      // v10: one answer for every "no purchase" reason
 const NEEDS_CODE = "needs code";    // v11: this phone hasn't confirmed the emailed code yet
@@ -351,6 +361,7 @@ function doPost(e) {
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
+    if (req.task === "mmhouse") return out(mmHouse(P, req.buyer, req.device, req.emails));   // v26 Marvel Magic household
     let keyCounter = null;                                       // set = this request is on a Pro buyer
     let credit = null;                                           // v7: set = this request is paid with a Hub AI Credit
     let clMeter = null;                                          // v25: set = a Collection Hub credit request { key, total }
@@ -474,7 +485,18 @@ function verifyBuyer(P, buyer, device, app) {
 }
 
 // v11: is this buyer's Pro / Pass paid up? Cached Whop answer (6 h yes, 5 min no). -> res | {error}
-function proLookup(P, b, isMem, app) {
+// v26: for Marvel Magic, an email that isn't a friend or a buyer may be in a paid-up owner's household (noHouse = ask about b alone).
+function proLookup(P, b, isMem, app, noHouse) {
+  const res = proLookupOwn(P, b, isMem, app);
+  if (app !== "marvelmagic" || isMem || noHouse || res.error || res.valid) return res;
+  const me = String(b || "").trim().toLowerCase(), owner = P.getProperty("MMHM_" + keyHash(me));
+  if (!owner || owner === me) return res;
+  const o = proLookupOwn(P, owner, false, "marvelmagic");
+  if (o.error) return o;
+  if (!o.valid) return res;                                      // the owner's membership ended: the members lock too
+  return { valid: true, status: "household", until: o.until, who: o.who, product: "marvelmagic" };
+}
+function proLookupOwn(P, b, isMem, app) {
   if (!isMem && isFriend(P, b))                                    // v17: before Whop, so it works even if Whop is down
     return { valid: true, status: "friend", until: null, who: keyHash("friend|" + String(b).trim().toLowerCase()), product: "dayhub" };
   const whop = prop(P, "WHOP_API_KEY"), pid = prop(P, "WHOP_PRODUCT_ID");
@@ -517,6 +539,40 @@ function proLookup(P, b, isMem, app) {
     cache.put(ck, JSON.stringify(res), res.valid ? 6 * 3600 : 300);
   }
   return res;
+}
+
+// v26 Marvel Magic household: the owner's list of up to MM_HOUSE_MAX more emails (it replaces the old list).
+// -> { ok: true, emails, taken } | { ok: false, status } | { error }
+function mmHouse(P, buyer, device, emails) {
+  const b = String(buyer || "").trim().toLowerCase(), dev = String(device || "").trim();
+  const MAIL = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$/;
+  if (!MAIL.test(b)) return { error: "enter the email you bought with" };
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(dev)) return { error: "no phone id" };
+  if (needsCode(P, b, dev)) return { ok: false, status: NEEDS_CODE };      // this phone must have proved the owner's email
+  const res = proLookup(P, b, false, "marvelmagic", true);                  // the owner's OWN membership (a member can't make a household)
+  if (res.error) return res;
+  if (!res.valid) return { ok: false, status: res.status || NOT_FOUND };
+  if (!JSON.parse(P.getProperty(phoneKey(res, "marvelmagic")) || "{}")[keyHash(dev)]) return { ok: false, status: "open Marvel Magic on this phone first" };
+  const list = [], seen = {};
+  (Array.isArray(emails) ? emails : []).forEach(function (x) {
+    const e = String(x || "").trim().toLowerCase();
+    if (MAIL.test(e) && e !== b && !seen[e] && list.length < MM_HOUSE_MAX) { seen[e] = 1; list.push(e); }
+  });
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  try {
+    const hk = "MMH_" + res.who, old = JSON.parse(P.getProperty(hk) || "{}"), keep = [], taken = [];
+    const want = list.map(function (e) { return keyHash(e); });
+    (old.h || []).forEach(function (h) {                         // dropped from the list: no longer in this household
+      if (want.indexOf(h) < 0 && P.getProperty("MMHM_" + h) === b) P.deleteProperty("MMHM_" + h);
+    });
+    list.forEach(function (e, i) {
+      const k = "MMHM_" + want[i], cur = P.getProperty(k);
+      if (cur && cur !== b) { taken.push(e); return; }           // already in another home's household - never taken over
+      P.setProperty(k, b); keep.push(want[i]);
+    });
+    if (keep.length) P.setProperty(hk, JSON.stringify({ o: keyHash(b), h: keep })); else P.deleteProperty(hk);
+    return { ok: true, emails: list.filter(function (e) { return taken.indexOf(e) < 0; }), taken: taken };
+  } finally { lock.releaseLock(); }
 }
 
 // v17: Scott's free-for-life list (Script Property FRIENDS).

@@ -175,5 +175,66 @@ let answered = 1; r = {};                                            // Job Hub'
 for (let i = 0; i < 40 && !r.error; i++) { r = ai("job@example.com", "jobhub"); if (!r.error) answered++; }
 check("the same daily limit as a Day Hub Pro buyer: 30 a day, then 'your daily AI limit is used up'", answered === 30 && /daily AI limit is used up/.test(r.error || ""), { answered, r });
 
+console.log("\n[8. v26 Marvel Magic households (Scott 11/28: \"yes build it and all my accounts lifetime free ... my friends need to all be free as well\")]");
+{
+  const SP = ctx.PropertiesService.getScriptProperties(), mails = [];
+  ctx.MailApp = { getRemainingDailyQuota: () => 100, sendEmail: o => mails.push(o) };
+  ctx.Utilities.getUuid = () => crypto.randomUUID(); if (!ctx.CacheService.getScriptCache().remove) { const c0 = ctx.CacheService.getScriptCache; ctx.CacheService.getScriptCache = () => Object.assign(c0(), { remove: k => { delete cache[k]; } }); }
+  WHOP["magic@example.com"] = { user: "user_mm", mems: [{ product_id: "prod_jXXGU9TnSIgHR", status: "active" }] };
+  WHOP["magic2@example.com"] = { user: "user_mm2", mems: [{ product_id: "prod_jXXGU9TnSIgHR", status: "active" }] };
+  props.EMAIL_CODES = "on"; props.FRIENDS = "pal@example.com, someone@else.com";
+  const TV = "tv_owner_12345", PH = "phone_mom_1234", KID = "phone_kid_1234", OTHER = "phone_other_123";
+  const ver = (buyer, device, app = "marvelmagic") => post({ task: "verify", buyer, device, app });
+  const house = (buyer, device, emails) => post({ task: "mmhouse", buyer, device, app: "marvelmagic", emails });
+  const clearB = () => Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
+  let r = house("magic@example.com", TV, ["mom@example.com"]);
+  check("a household can't be set from a phone that hasn't proved the owner's email (needs code)", r.ok === false && r.status === "needs code", r);
+  ctx.markConfirmed(SP, "magic@example.com", TV);
+  r = house("magic@example.com", TV, ["mom@example.com"]);
+  check("...nor from one that never opened Marvel Magic as the owner", r.ok === false && /open Marvel Magic/.test(r.status || ""), r);
+  const own = ver("magic@example.com", TV);
+  check("the owner unlocks Marvel Magic on the TV", own.valid === true && own.product === "marvelmagic", own);
+  r = house("magic@example.com", TV, ["Mom@Example.com", "kid@example.com", "mom@example.com", "magic@example.com", "not an email", "a@b.co", "c@d.co", "e@f.co", "g@h.co"]);
+  check("the owner sets the household: lowercased, no repeats, not the owner, bad ones out, at most 5", r.ok === true && JSON.stringify(r.emails) === JSON.stringify(["mom@example.com", "kid@example.com", "a@b.co", "c@d.co", "e@f.co"]), r);
+  check("members' emails are never stored - only their hashes (and the owner's email, to ask Whop)",
+    !Object.values(props).some(v => /mom@example\.com|kid@example\.com/.test(v)) && Object.keys(props).filter(k => k.startsWith("MMHM_")).every(k => props[k] === "magic@example.com"));
+  r = ver("mom@example.com", PH);
+  check("a member still proves their own email with the code on a new phone", r.valid === false && r.status === "needs code", r);
+  r = post({ task: "code", buyer: "mom@example.com", device: PH });
+  check("...and the code email goes to a household member (a member counts as a buyer)", r.sent === true && mails.some(m => m.to === "mom@example.com"), { r, mails: mails.length });
+  ctx.markConfirmed(SP, "mom@example.com", PH);
+  r = ver("mom@example.com", PH);
+  check("a confirmed member: valid for Marvel Magic as \"household\" with the OWNER's who", r.valid === true && r.status === "household" && r.who === own.who, r);
+  check("...and the member's phone joins the household's one list of TVs + phones", Object.keys(JSON.parse(props["D_" + own.who + "_mm"] || "{}")).length === 2);
+  ctx.markConfirmed(SP, "mom@example.com", PH + "x");
+  check("a household member gets Marvel Magic ONLY (not Day Hub Pro)", ver("mom@example.com", PH, "dayhub").valid === false);
+  ctx.markConfirmed(SP, "stranger@example.com", OTHER);
+  check("an email in nobody's household and not a buyer: not found", ver("stranger@example.com", OTHER).valid === false);
+  r = house("mom@example.com", PH, ["x@y.co"]);
+  check("a member can't make a household of their own", r.ok === false, r);
+  ctx.markConfirmed(SP, "magic2@example.com", OTHER); ver("magic2@example.com", OTHER);
+  r = house("magic2@example.com", OTHER, ["kid@example.com", "new@example.com"]);
+  check("an email already in another home's household is not taken over (listed as taken)", r.ok === true && JSON.stringify(r.taken) === JSON.stringify(["kid@example.com"]) && JSON.stringify(r.emails) === JSON.stringify(["new@example.com"]), r);
+  r = house("magic@example.com", TV, ["kid@example.com"]);
+  check("the owner drops a member: the list is replaced", r.ok === true && JSON.stringify(r.emails) === JSON.stringify(["kid@example.com"]), r);
+  check("...and the dropped member locks at their next check", ver("mom@example.com", PH).valid === false);
+  ctx.markConfirmed(SP, "kid@example.com", KID);
+  check("a member still on the list keeps it", ver("kid@example.com", KID).status === "household");
+  WHOP["magic@example.com"].mems[0].status = "canceled"; clearB();
+  check("the owner's membership ends -> the members lock at their next check", ver("kid@example.com", KID).valid === false);
+  WHOP["magic@example.com"].mems[0].status = "active"; clearB();
+  check("...and come back when it is paid again", ver("kid@example.com", KID).valid === true);
+  let n = 0;
+  for (let i = 0; i < 14; i++) { ctx.markConfirmed(SP, "magic@example.com", "dev_many_" + i + "xx"); if (ver("magic@example.com", "dev_many_" + i + "xx").valid) n++; }
+  check("12 TVs and phones a household (6 people x a phone + a TV), the 13th waits", n === 9 && /already on 12 TVs and phones/.test(ver("magic@example.com", "dev_many_13xx").status || ""), { n, ctx: Object.keys(JSON.parse(props["D_" + own.who + "_mm"])).length });
+  ctx.markConfirmed(SP, "pal@example.com", "friend_tv_123"); ver("pal@example.com", "friend_tv_123");
+  r = house("pal@example.com", "friend_tv_123", ["palkid@example.com"]);
+  check("a friend (free for life) can make a household too", r.ok === true && r.emails[0] === "palkid@example.com", r);
+  ctx.markConfirmed(SP, "palkid@example.com", "palkid_phone1");
+  check("...and the friend's member gets Marvel Magic", ver("palkid@example.com", "palkid_phone1").status === "household");
+  check("friends (Scott's own accounts) unlock every Hub, Marvel Magic included", ["dayhub", "marvelmagic", "cookinghub"].every(app => { ctx.markConfirmed(SP, "someone@else.com", "frd_" + app + "_x"); return ver("someone@else.com", "frd_" + app + "_x", app).valid === true; }));
+  delete props.EMAIL_CODES;
+}
+
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);
