@@ -1,0 +1,143 @@
+/* SAVE AS: relay_check.js · LOCATION: C:/MarvelApps/dayhub/tests/relay_check.js
+ * Runs the AI relay's real code (relay/Code.gs) in Node with fake Google services (Properties, Cache, Lock, Utilities, UrlFetchApp)
+ * and a fake Whop + Claude, so the money parts can be checked BEFORE Scott pastes it into Apps Script. v25 (11/27): Collection Hub's
+ * AI credits - 100 a month per member, counted on the relay; +100 for each paid-up add-on; a scan or a 10-piece value refresh = 1 credit;
+ * out of credits = refused before Claude is called; a failed answer gives the credit back; a new month starts fresh; the other Hubs,
+ * Ask and the owner's passphrase are unchanged.
+ * RUN:  node tests/relay_check.js      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
+ */
+"use strict";
+const fs = require("fs"), path = require("path"), vm = require("vm"), crypto = require("crypto");
+let OK = 0, FAIL = 0;
+const check = (name, cond, extra) => { if (cond) { OK++; console.log("  PASS  " + name); } else { FAIL++; console.log("  FAIL  " + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); } };
+
+let OFFSET = 0;                                   // shifts the relay's clock (a new month)
+const props = {}, cache = {}, calls = { claude: 0, whop: 0 };
+let claudeStatus = 200, claudeText = '{"name":"x"}';
+const WHOP = {                                     // email -> { user, memberships: [{ product_id, status }] }
+  "member@example.com": { user: "user_1", mems: [{ product_id: "prod_CL", status: "active" }] },
+  "pro@example.com": { user: "user_2", mems: [{ product_id: "prod_DAY", status: "active" }] },
+  "packs@example.com": { user: "user_3", mems: [{ product_id: "prod_CL", status: "active" }, { product_id: "prod_CLX", status: "active" },
+    { product_id: "prod_CLX", status: "canceling" }, { product_id: "prod_CLX", status: "expired" }] },
+};
+const chicago = (d, fmt) => {
+  const t = new Date(d.getTime() + OFFSET), parts = {};
+  for (const p of new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(t)) parts[p.type] = p.value;
+  return fmt.replace("yyyy", parts.year).replace("MM", parts.month).replace("dd", parts.day).replace("HH", parts.hour === "24" ? "00" : parts.hour).replace("mm", parts.minute);
+};
+const resp = (code, body) => ({ getResponseCode: () => code, getContentText: () => typeof body === "string" ? body : JSON.stringify(body) });
+const ctx = {
+  console, JSON, Math, Date, Number, String, Object, Array, RegExp, Error, isFinite, encodeURIComponent,
+  PropertiesService: { getScriptProperties: () => ({
+    getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; },
+    getProperties: () => Object.assign({}, props) }) },
+  CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); } }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  Logger: { log() {} },
+  ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: "json" } },
+  Utilities: {
+    formatDate: (d, tz, fmt) => chicago(d, fmt),
+    DigestAlgorithm: { SHA_256: "sha256" },
+    computeDigest: (alg, s) => [...crypto.createHash("sha256").update(String(s)).digest()],
+    base64EncodeWebSafe: bytes => Buffer.from(bytes.map(b => b & 255)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
+  },
+  UrlFetchApp: { fetch: (url, opts) => {
+    if (url.startsWith("https://api.anthropic.com/")) {
+      calls.claude++; ctx.__lastClaude = JSON.parse(opts.payload);
+      return claudeStatus === 200 ? resp(200, { content: [{ type: "text", text: claudeText }], usage: { input_tokens: 900, output_tokens: 200 } }) : resp(claudeStatus, { error: { message: "busy" } });
+    }
+    calls.whop++;
+    const u = new URL(url), q = u.searchParams;
+    if (u.pathname.endsWith("/members")) {
+      const who = WHOP[String(q.get("query") || "").toLowerCase()];
+      return resp(200, { data: who ? [{ user: { id: who.user, email: q.get("query").toLowerCase() } }] : [] });
+    }
+    if (u.pathname.endsWith("/memberships")) {
+      const uid = q.get("user_ids"), pids = q.getAll("product_ids"), st = q.getAll("statuses");
+      const who = Object.values(WHOP).find(w => w.user === uid);
+      const data = (who ? who.mems : []).filter(m => pids.includes(m.product_id) && (!st.length || st.includes(m.status))).map((m, i) => ({ id: "mem_" + uid + i, user_id: uid, product_id: m.product_id, status: m.status }));
+      return resp(200, { data });
+    }
+    return resp(404, {});
+  } },
+};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "relay", "Code.gs"), "utf8"), ctx, { filename: "Code.gs" });
+const post = req => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(req) } }).s);
+Object.assign(props, { AI_PUBLIC: "on", WHOP_API_KEY: "whop_test", WHOP_PRODUCT_ID: "prod_DAY", ANTHROPIC_KEY: "sk-test", PASS: "owner words",
+  COLLECTION_PRODUCT_ID: "prod_CL", COLLECTION_CREDITS_PRODUCT_ID: "prod_CLX" });
+const DEV = "phone_abc12345", IMG = Buffer.from("fakejpeg").toString("base64");
+const scan = (buyer, extra = {}) => post(Object.assign({ task: "cscan", app: "collectionhub", buyer, device: DEV, input: "Category hint: unknown.", image: IMG }, extra));
+const day = () => "N_" + ctx.Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd");
+const month = who => Object.keys(props).filter(k => k.startsWith("M_")).filter(k => !who || k.endsWith(who));
+
+console.log("\n[1. a Collection Hub member: 100 credits a month]");
+props["M_2000-01_old"] = "55";                                       // last year's counter: cleared by the first request
+let r = post({ task: "clcredits", buyer: "member@example.com", device: DEV, app: "collectionhub" });
+check("the balance: 100 of 100 left this month, no Claude call", r.left === 100 && r.total === 100 && r.used === 0 && calls.claude === 0, r);
+r = scan("member@example.com");
+check("a photo scan answers, with 99 of 100 left", r.text && r.cl_left === 99 && r.cl_total === 100 && calls.claude === 1, r);
+check("the photo went to Claude", ctx.__lastClaude.messages[0].content[0].source.data === IMG);
+check("old months' counters are cleared", !("M_2000-01_old" in props));
+check("it isn't counted against the shared daily cap or the Pro daily cap", !(day() in props) && !Object.keys(props).some(k => k.includes("_K_")), Object.keys(props));
+for (let i = 0; i < 99; i++) r = scan("member@example.com");
+check("100 scans in a month all answer; the last says 0 left", r.text && r.cl_left === 0 && calls.claude === 100, r);
+r = scan("member@example.com");
+check("the 101st is refused BEFORE Claude: 'no AI credits left this month', cl_left 0", r.error === "no AI credits left this month" && r.cl_left === 0 && calls.claude === 100, r);
+r = post({ task: "crefresh", app: "collectionhub", buyer: "member@example.com", device: DEV, input: JSON.stringify({ items: [{ id: "a", name: "Coin" }] }) });
+check("a value refresh is refused too", r.error === "no AI credits left this month" && calls.claude === 100, r);
+r = post({ task: "ask", app: "collectionhub", buyer: "member@example.com", device: DEV, input: "What's my most valuable piece?" });
+check("Ask isn't a credit: it still answers on the normal daily cap", r.text && calls.claude === 101 && Object.keys(props).some(k => k.includes("_K_")), r);
+check("everyone's metered requests today: 100", props[day() + "_CL"] === "100", props[day() + "_CL"]);
+
+console.log("\n[2. a failed answer gives the credit back]");
+r = post({ task: "clcredits", buyer: "pro@example.com", device: DEV, app: "collectionhub" });
+check("Day Hub Pro also unlocks Collection Hub: 100 credits", r.left === 100 && r.total === 100, r);
+claudeStatus = 500; r = scan("pro@example.com"); claudeStatus = 200;
+check("Claude fails: plain words, and the credit is given back (still 100 left)", r.error && post({ task: "clcredits", buyer: "pro@example.com", device: DEV, app: "collectionhub" }).left === 100, r);
+
+console.log("\n[3. add-ons: +100 for each paid-up one]");
+r = post({ task: "clcredits", buyer: "packs@example.com", device: DEV, app: "collectionhub" });
+check("2 paid-up add-ons (active + canceling, not the expired one): 300 a month", r.total === 300 && r.left === 300, r);
+r = scan("packs@example.com");
+check("its scans count down from 300", r.cl_left === 299 && r.cl_total === 300, r);
+delete props.COLLECTION_CREDITS_PRODUCT_ID; Object.keys(cache).filter(k => k.startsWith("CP_")).forEach(k => delete cache[k]);
+check("no add-on product set up yet: just the plan's 100", post({ task: "clcredits", buyer: "packs@example.com", device: DEV, app: "collectionhub" }).total === 100);
+props.COLLECTION_CREDITS_PRODUCT_ID = "prod_CLX";
+
+console.log("\n[4. a value refresh: up to 10 pieces = 1 credit]");
+const items = n => JSON.stringify({ items: Array.from({ length: n }, (_, i) => ({ id: "p" + i, category: "Coins & Currency", name: "Coin " + i })) });
+const before = calls.claude;
+r = post({ task: "crefresh", app: "collectionhub", buyer: "pro@example.com", device: DEV, input: items(11) });
+check("11 pieces in one refresh are refused, nothing counted", /10 at most/.test(r.error || "") && calls.claude === before && post({ task: "clcredits", buyer: "pro@example.com", device: DEV, app: "collectionhub" }).left === 100, r);
+claudeText = '{"items":[{"id":"p0","low":10,"high":14,"confidence":"medium","note":"silver"}]}';
+r = post({ task: "crefresh", app: "collectionhub", buyer: "pro@example.com", device: DEV, input: items(10), image: IMG });
+check("10 pieces = 1 credit (99 left), the answer comes back", r.text.includes('"p0"') && r.cl_left === 99, r);
+check("a refresh is text only - a photo sent with it is dropped", typeof ctx.__lastClaude.messages[0].content === "string");
+check("the refresh prompt asks for sold prices, never an appraisal", /SOLD for recently/.test(ctx.__lastClaude.system) && /Never present it as an appraisal/.test(ctx.__lastClaude.system));
+r = post({ task: "crefresh", app: "collectionhub", buyer: "pro@example.com", device: DEV, input: "not json" });
+check("a broken refresh request is refused, nothing counted", r.error === "nothing to refresh");
+
+console.log("\n[5. everyone else is unchanged]");
+const m0 = month().length;
+r = post({ task: "cscan", app: "collectionhub", buyer: "nobody@example.com", device: DEV, input: "x", image: IMG });
+check("someone without the plan: refused in Collection Hub's own words", r.error === "Collection Hub's plan isn't active for this phone", r);
+r = post({ task: "ask", app: "jobhub", buyer: "pro@example.com", device: DEV, input: "hello" });
+check("another Hub (Job Hub Ask) uses the Pro daily cap, no monthly credits", r.text && r.cl_left === undefined && month().length === m0);
+const n0 = Number(props[day()] || 0);
+r = post({ task: "cscan", app: "collectionhub", pass: "Owner Words ", input: "x", image: IMG });
+check("the owner's passphrase: no credits counted, the shared daily cap counts it", r.text && r.cl_left === undefined && Number(props[day()]) === n0 + 1 && month().length === m0, r);
+props[day() + "_CL"] = "600";
+r = scan("pro@example.com");
+check("the runaway guard: 600 metered requests in a day for everyone together", /very busy today/.test(r.error || ""), r);
+delete props[day() + "_CL"];
+
+console.log("\n[6. a new month starts fresh]");
+OFFSET = 32 * 86400000;
+r = post({ task: "clcredits", buyer: "member@example.com", device: DEV, app: "collectionhub" });
+check("next month the member has 100 again", r.left === 100 && r.used === 0, r);
+r = scan("member@example.com");
+check("and last month's count is cleared by the first request", r.cl_left === 99 && month("").every(k => k.startsWith("M_" + ctx.Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM"))), month(""));
+
+console.log(`\n${OK} passed, ${FAIL} failed`);
+process.exit(FAIL ? 1 : 0);

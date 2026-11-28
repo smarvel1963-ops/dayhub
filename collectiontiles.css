@@ -189,3 +189,10 @@ body.clapp .cl-lock .hl-link { color: #ffe58a; }
   body.clapp #clSheet .sheet-body.cl-sheet { position: static !important; overflow: visible !important; background: #fff !important; padding: 0 !important; height: auto !important; }
   body.clapp #clSheet .cl-head, body.clapp #clSheet .cl-tabs, body.clapp #clSheet .no-print, body.clapp #clSheet .cl-msg { display: none !important; }
 }
+
+/* ---- the plan's AI credits (11/27 "yes those numbers"): out of credits, the refresh result, the plan box */
+.cl-outbox { border-color: rgba(246, 194, 74, .75); }
+.cl-outbox > b { color: var(--cl-gold2); font: 800 15px "Inter", sans-serif; }
+.cl-outbox .cl-cta { margin-top: 8px; text-decoration: none; }
+.cl-rdone > b { color: var(--cl-green); font: 800 15px "Inter", sans-serif; }
+.cl-planbox .cl-ghost, .cl-refreshbox .cl-ghost { width: 100%; text-decoration: none; margin-top: 6px; }

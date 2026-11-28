@@ -7,10 +7,13 @@ clock and no network. Checks: Welcome (what do you collect); Home (total value, 
 additions, the bottom bar); Add by hand with a photo; Item Details (estimate + where it came from, gain vs cost, details, value history,
 add a value, research sold-price links); My Collections (search, categories, sort); Values; Should I Get It Graded? (the math);
 Sell It Through UseMart (listing text, copy, link - never where it's kept); Insurance Report; Export Inventory (CSV, formula guard);
-Snap & Value without the AI helper, with it (a fake relay: the photo, the app name, the AI's reading on the review form, "AI estimate"
-on the saved value, the month's scan count), when the relay fails, and at the monthly cap; Delete (tap twice, photos too); what Ask
-reads (never where it's kept, never the cert number); damaged data; the price (inert until Scott's checkout link exists, then 30 free
-days and the lock screen); Erase (photos too); the engine hooks, the relay's v24 task and no sideways scroll on any page.
+Snap & Value without the AI helper, for a member (a fake relay: the photo, the app name, the AI's reading on the review form, "AI
+estimate" on the saved value, the month's AI credits as the relay counts them, out of credits), with the owner's passphrase (no
+credits), and when the relay fails; the AI Value Refresh (10 pieces = 1 credit, recent values left alone, never where it's kept, out of
+credits part way); Delete (tap twice, photos too); what Ask reads (never where it's kept, never the cert number); damaged data; the
+price ($2.99/month with 100 AI credits and 10 GB "coming soon" - inert until Scott's checkout link exists, then 30 free days, the
+lock screen and the +100 credits add-on; never in the Play app); Erase (photos too); the engine hooks; the relay (its tasks, and
+tests/relay_check.js run against the real relay code); and no sideways scroll on any page.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -58,14 +61,31 @@ def phone(b, base, width=390, setup=True, cats=("coins", "comics")):
         a.js("cats => cats.forEach(c => { document.querySelector(`form[data-clsetup] input[value=\"${c}\"]`).checked = true; })", list(cats))
         a.page.click("form[data-clsetup] .cl-cta"); wait(a, 300)
     return a
-def relay(a, answer=None, fail=False):
-    """A fake AI relay. Records each request; answers cscan with `answer` (a dict, sent as the model's text)."""
+def relay(a, answer=None, fail=False, credits=None):
+    """A fake AI relay. Records each request; answers cscan with `answer` (a dict, sent as the model's text). credits=(left, total) makes it
+    count a member's monthly AI credits like relay v25: cl_left / cl_total on each answer, "no AI credits left this month" at 0."""
     a.ctx._ai = []
+    st = a.ctx._st = {"left": credits[0] if credits else None, "total": credits[1] if credits else None}
     def h(r):
-        body = json.loads(r.request.post_data or "{}"); a.ctx._ai.append(body)
+        body = json.loads(r.request.post_data or "{}"); a.ctx._ai.append(body); t = body.get("task")
+        if t == "verify": return r.fulfill(json={"valid": True, "status": "active", "product": "collectionhub"})
+        if t == "clcredits": return r.fulfill(json={"left": st["left"], "total": st["total"], "used": st["total"] - st["left"]} if st["total"] else {"left": 0, "total": 0, "status": "not found"})
         if fail: return r.fulfill(json={"error": "busy, try again"})
-        return r.fulfill(json={"text": "Here you go: " + json.dumps(answer or {}), "usage": {"input_tokens": 1600, "output_tokens": 180}})
+        if st["total"] is not None:
+            if st["left"] <= 0: return r.fulfill(json={"error": "no AI credits left this month", "cl_left": 0, "cl_total": st["total"]})
+            st["left"] -= 1
+        if t == "crefresh":
+            items = json.loads(body["input"])["items"]
+            text = json.dumps({"items": [{"id": x["id"], "low": 10 + i, "high": 20 + i, "confidence": "medium", "note": "market"} for i, x in enumerate(items) if not x["name"].startswith("Mystery")]})
+        else: text = "Here you go: " + json.dumps(answer or {})
+        out = {"text": text, "usage": {"input_tokens": 1600, "output_tokens": 180}}
+        if st["total"] is not None: out.update(cl_left=st["left"], cl_total=st["total"])
+        return r.fulfill(json=out)
     a.ctx.route("**/macros/s/**", h)
+def member(a, email="sam@example.com"):
+    """This phone bought Collection Hub: AI requests carry the email + phone id (no passphrase) and the relay counts credits."""
+    a.js("e => { localStorage.setItem('collectionhub.pro', JSON.stringify({ buyer: e, ok: true, checked: Date.now() })); render(); }", email); wait(a)
+def asks(a, task): return [x for x in a.ctx._ai if x.get("task") == task]
 MORGAN = {"t": "1881-S Morgan Dollar", "cat": "coins", "year": "1881", "maker": "San Francisco", "ed": "S mint mark", "grade": "MS 64", "cert": "12345678",
           "cost": "85", "bought": "2026-09-12", "where": "County coin show", "lo": "120", "hi": "150", "ins": "200", "keep": "Safe, top shelf", "notes": "Nice luster, from Grandpa's set"}
 
@@ -220,7 +240,8 @@ def main():
         a = phone(b, base); relay(a)
         click(a, {"cltab": "scan", "clroot": "1"})
         t = pane(a)
-        check("Scan Your Item: the camera frame, 'Add the details', and why there's no AI guess", "Tap to take a photo" in t and "Add the details" in t and "isn't on for this phone yet" in t, t)
+        check("Scan Your Item: the camera frame, 'Add the details', and that the AI comes with the plan", "Tap to take a photo" in t and "Add the details" in t
+              and "Snap & Value's AI comes with the Collection Hub plan (100 AI credits a month)" in t, t)
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
         a.page.select_option("#clSheet form[data-clsnap] select[name=cat]", "coins")
         submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
@@ -230,19 +251,21 @@ def main():
         check("no sideways scroll on Scan", (click(a, {"cltab": "scan", "clroot": "1"}) or True) and no_sideways(a))
         a.close()
 
-        print("\n[13. Snap & Value with the AI helper]")
+        print("\n[13. Snap & Value for a member: AI credits counted on the relay]")
         a = phone(b, base)
         relay(a, {"category": "coins", "name": "1964 Kennedy Half Dollar", "year": "1964", "maker": "Philadelphia", "edition": "No mint mark", "grade": "VF looking",
-                  "low": 9, "high": 14, "confidence": "medium", "note": "Silver content sets the floor; proofs are worth more", "search": "1964 Kennedy half dollar"})
-        a.js("localStorage.setItem('dayhub.aipass', 'test-pass'); render()")
+                  "low": 9, "high": 14, "confidence": "medium", "note": "Silver content sets the floor; proofs are worth more", "search": "1964 Kennedy half dollar"}, credits=(100, 100))
+        member(a)
         click(a, {"cltab": "scan", "clroot": "1"})
+        a.page.wait_for_function("(document.querySelector('#clSheet .cl-pane') || {}).innerText.includes('100 of 100')")
         t = pane(a)
-        check("with the AI helper: Identify & Value and this month's 60 scans", "Identify & Value" in t and "60 scans left this month" in t, t)
+        check("a member: Identify & Value, and this month's credits from the relay (100 of 100, a scan uses 1)", "Identify & Value" in t and "100 of 100 AI credits left this month · a scan uses 1." in t, t)
+        check("the balance is asked once (clcredits: the email + phone id, no Claude call)", len(asks(a, "clcredits")) == 1 and asks(a, "clcredits")[0].get("buyer") == "sam@example.com" and asks(a, "clcredits")[0].get("app") == "collectionhub")
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
         submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
-        req = a.ctx._ai[-1] if a.ctx._ai else {}
-        check("one request to the relay: task cscan, the app's name, the passphrase, the photo as plain base64 (no 'data:' start)",
-              len(a.ctx._ai) == 1 and req.get("task") == "cscan" and req.get("app") == "collectionhub" and req.get("pass") == "test-pass"
+        req = asks(a, "cscan")[-1] if asks(a, "cscan") else {}
+        check("one scan request: task cscan, the app's name, the member's email + phone id (no passphrase), the photo as plain base64",
+              len(asks(a, "cscan")) == 1 and req.get("app") == "collectionhub" and req.get("buyer") == "sam@example.com" and req.get("device") and not req.get("pass")
               and re.fullmatch(r"[A-Za-z0-9+/=]+", req.get("image", "")) is not None and "Categories: coins = Coins & Currency" in req.get("input", ""), {k: str(v)[:60] for k, v in req.items()})
         check("the photo sent is about 1024 px and well under the relay's size limit", len(req.get("image", "")) < 1500000)
         t = pane(a)
@@ -250,7 +273,7 @@ def main():
               and "AI estimate $9 – $14 - not sold-price evidence" in t and "Silver content" in t, t[:400])
         vals = a.js("['cat', 't', 'year', 'maker', 'ed', 'grade', 'lo', 'hi'].map(n => document.querySelector(`#clSheet form[data-clsave] [name=${n}]`).value)")
         check("every field filled from the AI's reading, for the person to check", vals == ["coins", "1964 Kennedy Half Dollar", "1964", "Philadelphia", "No mint mark", "VF looking", "9", "14"], vals)
-        check("the scan is counted (59 left)", a.js("clScansLeft()") == 59)
+        check("the relay's count comes back with the answer: 99 of 100 left", a.js("[clCred().left, clCred().total]") == [99, 100])
         save_item(a, {"keep": "Coin binder 2"})
         it = a.js("Object.values(S.cl.items)[0]")
         check("kept as-is, the value is saved as the AI's estimate 'from Snap & Value', with the photo", it["vals"][0]["src"] == "ai" and it["vals"][0]["note"] == "from Snap & Value" and len(it["ph"]) == 1, it["vals"])
@@ -258,17 +281,35 @@ def main():
         check("Item Details labels it 'AI estimate - not sold-price evidence' with a warning to check sold prices", "AI estimate - not sold-price evidence" in t and "check real sold prices" in t, t[:400])
         check("Home's row says AI est., and Life pulse asks to check it", "AI est." in (click(a, {"clclose": "1"}) or cards(a)) and a.js("(() => { const out = []; clPulse((w, i, t) => out.push(t)); return out; })()") == ["1 AI estimate to check against sold prices"])
         click(a, {"cltab": "scan", "clroot": "1"})
+        check("the Scan page now says 99 of 100", "99 of 100 AI credits left" in pane(a), pane(a))
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
         submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
         save_item(a, {"lo": "20", "hi": "25"})
         check("changing the AI's numbers saves them as YOUR estimate", a.js("Object.values(S.cl.items).find(x => x.vals[0].lo === 20).vals[0].src") == "me")
-        a.js("S.cl.scans[clYm()] = 60; save()")
+        a.ctx._st["left"] = 0                                          # used up on another phone: this phone still thinks 98
         click(a, {"cltab": "scan", "clroot": "1"})
-        n = len(a.ctx._ai)
-        check("at the month's cap the button turns to 'Add the details'", "Add the details" in pane(a) and "0 scans left" in pane(a), pane(a))
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
         submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
-        check("and nothing more is sent to the relay", len(a.ctx._ai) == n)
+        check("out of credits: the relay says so, the form is still there with the photo to fill in by hand", "You've used this month's AI credits" in a.js("document.getElementById('clMsg').innerText")
+              and a.js("!!document.querySelector('#clSheet img.cl-scanimg')") and a.js("clCred().left") == 0, a.js("document.getElementById('clMsg').innerText"))
+        save_item(a, {"t": "Buffalo Nickel", "lo": "3", "hi": "5"})
+        check("typing a value by hand never needs a credit", a.js("Object.values(S.cl.items).find(x => x.t === 'Buffalo Nickel').vals[0].src") == "me")
+        click(a, {"cltab": "scan", "clroot": "1"})
+        t = pane(a); n = len(asks(a, "cscan"))
+        check("the Scan page then says so: 'You've used this month's AI credits', refills on the 1st, 'Add the details'", "You've used this month's AI credits." in t and "They refill on the 1st." in t
+              and "Add the details" in t and "Identify" not in t, t)
+        check("no add-on link while Scott has no credits product (web, no link yet)", not a.js("!!document.querySelector('#clSheet .cl-outbox a')"))
+        a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
+        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
+        check("and no more photos are sent to the relay", len(asks(a, "cscan")) == n)
+        a.close()
+
+        a = phone(b, base); relay(a, {"name": "Coin"}); a.js("localStorage.setItem('dayhub.aipass', 'test-pass'); render()")
+        click(a, {"cltab": "scan", "clroot": "1"})
+        check("the owner's passphrase: Identify & Value, no credits line, no balance asked", "Identify & Value" in pane(a) and "AI credits" not in pane(a) and not asks(a, "clcredits"), pane(a))
+        a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
+        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
+        check("its scan goes with the passphrase", asks(a, "cscan") and asks(a, "cscan")[-1].get("pass") == "test-pass")
         a.close()
 
         a = phone(b, base); relay(a, fail=True); a.js("localStorage.setItem('dayhub.aipass', 'test-pass')")
@@ -277,6 +318,54 @@ def main():
         submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
         check("the relay says no: plain words, and the form is still there to fill in with the photo", "couldn't read that photo (busy, try again)" in a.js("document.getElementById('clMsg').innerText")
               and a.js("!!document.querySelector('#clSheet img.cl-scanimg')"), a.js("document.getElementById('clMsg').innerText"))
+        a.close()
+
+        print("\n[13b. AI Value Refresh: 10 pieces = 1 credit]")
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a)
+        a.js("""(() => { const I = S.cl.items, add = (id, t, vals, extra) => I[id] = Object.assign({ id, t, cat: 'coins', at: Date.now(), ph: [], vals: vals || [],
+                   keep: 'Safe deposit box 12', notes: 'Grandpa gave me this', cert: 'CERT987', cost: 50, where: 'Estate sale' }, extra || {});
+              ['r1', 'r2', 'r3'].forEach((id, i) => add(id, 'Recent ' + i, [{ d: '2026-09-20', lo: 100, hi: 120, src: 'me' }]));
+              add('s1', 'Sold one', [{ d: '2026-09-25', lo: 300, hi: 300, src: 'sold' }]);
+              ['o1', 'o2'].forEach((id, i) => add(id, 'Old value ' + i, [{ d: '2026-07-01', lo: 40, hi: 60, src: 'me' }]));
+              add('m1', 'Mystery box', []);
+              for (let i = 0; i < 18; i++) add('u' + i, 'Unvalued coin ' + i, []);
+              cl(); save(); render(); })()""")
+        click(a, {"cltab": "values", "clroot": "1"})
+        check("Values offers the AI Value Refresh (1 credit for every 10 pieces)", "AI Value Refresh" in pane(a) and "1 AI credit for every 10 pieces" in pane(a))
+        click(a, {"cltab": "refresh"})
+        a.page.wait_for_function("(document.querySelector('#clSheet .cl-pane') || {}).innerText.includes('100 of 100')")
+        t = pane(a)
+        check("21 pieces to refresh, 4 left alone (valued by the person in the last 30 days), 3 credits, 100 of 100 left", "Pieces to refresh\n21" in t and "4 pieces left alone" in t
+              and "AI credits it uses\n3" in t and "100 of 100 AI credits left this month" in t and "Refresh 21 pieces · 3 credits" in t, t)
+        check("no sideways scroll on Refresh Values", no_sideways(a))
+        click(a, {"clrefreshgo": "1"}); a.page.wait_for_function("CL_RUN && !CL_RUN.busy"); wait(a)
+        R = asks(a, "crefresh")
+        sizes = [len(json.loads(x["input"])["items"]) for x in R]
+        check("3 requests of at most 10 pieces each (10, 10, 1), Collection Hub's own, no photo", sizes == [10, 10, 1] and all(x.get("app") == "collectionhub" and not x.get("image") for x in R), sizes)
+        sent = " ".join(x["input"] for x in R)
+        keys = set(k for x in R for i in json.loads(x["input"])["items"] for k in i)
+        check("each piece goes as id, kind, name, year, maker, edition, grade, graded yes/no and its latest value - never where it's kept, notes, cert #, cost or where bought",
+              keys <= {"id", "category", "name", "year", "maker", "edition", "grade", "graded", "value", "valueSource"} and "Safe deposit" not in sent and "Grandpa" not in sent
+              and "CERT987" not in sent and "Estate sale" not in sent and '"graded":true' in sent, sorted(keys))
+        I = a.js("S.cl.items")
+        check("20 pieces get a fresh AI estimate labeled 'AI value refresh'", sum(1 for x in I.values() if x["vals"] and x["vals"][-1]["src"] == "ai" and x["vals"][-1]["note"] == "AI value refresh" and x["vals"][-1]["d"] == "2026-10-01") == 20)
+        check("the person's recent values and the sale they found are left alone", all(I[k]["vals"] == [{"d": "2026-09-20", "lo": 100, "hi": 120, "src": "me", "note": ""}] for k in ("r1", "r2", "r3"))
+              and I["s1"]["vals"][-1]["src"] == "sold")
+        check("an old value of theirs stays in the history under the new estimate", len(I["o1"]["vals"]) == 2 and I["o1"]["vals"][0]["src"] == "me")
+        check("a piece the AI couldn't price keeps no value (unknown stays unknown)", I["m1"]["vals"] == [])
+        t = pane(a)
+        check("the result: 20 updated, 3 credits used, 1 had too little to go on, labeled AI estimates; 97 of 100 left", "Updated 20 pieces" in t and "Used 3 AI credits." in t
+              and "1 piece had too little to go on." in t and "not sold-price evidence" in t and "97 of 100 AI credits left" in t, t[:500])
+        click(a, {"clrefreshgo": "1"}); a.page.wait_for_function("CL_RUN && !CL_RUN.busy"); wait(a)
+        check("a second refresh the same day replaces today's AI estimate - no duplicates", len(a.js("S.cl.items.u0.vals")) == 1 and len(a.js("S.cl.items.o1.vals")) == 2)
+        a.ctx._st["left"] = 1
+        a.js("Object.values(S.cl.items).forEach(it => { if (it.vals.length && it.vals[it.vals.length - 1].note === 'AI value refresh') it.vals.pop(); }); save()")
+        click(a, {"clrefreshgo": "1"}); a.page.wait_for_function("CL_RUN && !CL_RUN.busy"); wait(a)
+        t = pane(a)
+        check("out of credits part way: the first group of 10 is saved (9 priced, the Mystery box can't be), the rest keep their values, and it says so",
+              "Updated 9 pieces" in t and "Used 1 AI credit." in t and "You've used this month's AI credits - the rest keep their values" in t
+              and sum(1 for x in a.js("Object.values(S.cl.items)") if x["vals"] and x["vals"][-1]["note"] == "AI value refresh") == 9, t[:500])
+        check("then no refresh button - the out-of-credits box instead", not a.js("!!document.querySelector('#clSheet [data-clrefreshgo]')") and "You've used this month's AI credits." in t)
         a.close()
 
         print("\n[14. Delete, damaged data, the photo limit]")
@@ -306,17 +395,25 @@ def main():
 
         print("\n[15. the price: nothing sells until Scott's checkout link exists]")
         a = phone(b, base)
-        check("today: Collection Hub's plan is named, no price, no checkout link", a.js("[PLAN.COLLECTION_NAME, PLAN.COLLECTION_MONTHLY, PLAN.COLLECTION_TRIAL_DAYS, PLAN.COLLECTION_CHECKOUT_URL]") == ["Collection Hub", "", 30, ""])
+        check("Scott's plan (11/27): $2.99/month, 30 free days, 100 AI credits, 10 GB; add-ons +100 credits $0.99 and +50 GB $1.99; no checkout links yet",
+              a.js("[PLAN.COLLECTION_NAME, PLAN.COLLECTION_MONTHLY, PLAN.COLLECTION_TRIAL_DAYS, PLAN.COLLECTION_AI_CREDITS, PLAN.COLLECTION_CLOUD_GB, PLAN.COLLECTION_CREDITS_MONTHLY, PLAN.COLLECTION_STORAGE_MONTHLY, PLAN.COLLECTION_STORAGE_GB, PLAN.COLLECTION_CHECKOUT_URL, PLAN.COLLECTION_CREDITS_URL, PLAN.COLLECTION_STORAGE_URL]")
+              == ["Collection Hub", "$2.99/month", 30, 100, 10, "$0.99/month", "$1.99/month", 50, "", "", ""])
         a.js("S.cl.setupDay = addDays(today(), -45); save(); render()")
         check("so even after 45 days nothing locks and no free-days line shows", not a.js("clPaused()") and not a.js("!!document.querySelector('.cl-trialbar')") and "TOTAL ESTIMATED VALUE" in cards(a))
         a.js("openSettings()"); wait(a, 150)
         box = a.js("document.getElementById('proBox').innerText")
-        check("⚙ shows what the plan gives and 'opens soon' - never a made-up price", "Every piece you collect" in box and "opens soon" in box and "$" not in box, box[:400])
+        check("⚙ shows the plan: $2.99/month after the free month, 100 AI credits, 10 GB cloud backup 'coming soon' - and no buy link yet", "Every piece you collect" in box and "$2.99/month after your free month" in box
+              and "100 AI credits a month - Snap & Value and value refreshes" in box and "10 GB cloud photo backup - coming soon" in box and not a.js("!!document.querySelector('#proBox a[href*=\"whop\"]')"), box[:500])
+        a.js("closeSettings()"); click(a, {"cltab": "more", "clroot": "1"})
+        t = pane(a)
+        check("More: Your Plan & AI Credits - 100 a month, what a scan and a refresh use, hand-typed values free, 10 GB coming soon", "Your Plan & AI Credits" in t and "100 AI credits every month" in t
+              and "Typing a value yourself never uses credits." in t and "Cloud photo backup: 10 GB with the plan - coming soon. Today every photo is kept on this phone." in t, t)
+        click(a, {"clclose": "1"})
         a.js("closeSettings()"); a.close()
         # PLAN is frozen at load, so the day Scott sets a price is tested with a copy of features.js that has one.
         feats = open(os.path.join(T.ROOT, "features.js"), encoding="utf-8").read()
-        priced = feats.replace('COLLECTION_MONTHLY: "",', 'COLLECTION_MONTHLY: "$4.99/month",', 1).replace('COLLECTION_CHECKOUT_URL: "",', 'COLLECTION_CHECKOUT_URL: "https://whop.com/example/collection-hub",', 1)
-        check("(test) the priced copy really changed both lines", 'COLLECTION_MONTHLY: "$4.99/month"' in priced and "example/collection-hub" in priced)
+        priced = feats.replace('COLLECTION_CHECKOUT_URL: "",', 'COLLECTION_CHECKOUT_URL: "https://whop.com/example/collection-hub",', 1).replace('COLLECTION_CREDITS_URL: "",', 'COLLECTION_CREDITS_URL: "https://whop.com/example/collection-credits",', 1)
+        check("(test) the copy has both checkout links", "example/collection-hub" in priced and "example/collection-credits" in priced)
         def priced_phone(play=False):
             x = T.App(b, base, path=CLP + ("?src=play" if play else ""), at=AT, look=None)
             x.ctx.route(re.compile(r"/dayhub/features\.js"), lambda r: r.fulfill(body=priced, content_type="application/javascript"))
@@ -324,19 +421,24 @@ def main():
             x.page.click("form[data-clsetup] .cl-cta"); wait(x, 300)
             return x
         a = priced_phone()
-        check("(test) this phone has the price", a.js("PLAN.COLLECTION_MONTHLY") == "$4.99/month")
+        check("(test) this phone has the links", a.js("PLAN.COLLECTION_CHECKOUT_URL") == "https://whop.com/example/collection-hub")
         bar = a.js("(document.querySelector('.cl-trialbar') || {}).innerText || ''")
-        check("once Scott sets a price + link: Home says 30 free days left and where to enter a subscription", "Free for 30 more days" in bar and "$4.99/month" in bar and "Already subscribed?" in bar, bar)
+        check("once Scott's checkout link exists: Home says 30 free days left, then $2.99/month, and where to enter a subscription", "Free for 30 more days" in bar and "$2.99/month" in bar and "Already subscribed?" in bar, bar)
         a.js("openSettings()"); wait(a, 150)
         box = a.js("document.getElementById('proBox').innerText")
-        check("⚙ then shows $4.99/month after the free month and the Buy link", "$4.99/month after your free month" in box and a.js("!!document.querySelector('#proBox a[href=\"https://whop.com/example/collection-hub\"]')"), box[:400])
-        a.js("closeSettings()")
+        check("⚙ then shows $2.99/month after the free month and the Buy link", "$2.99/month after your free month" in box and a.js("!!document.querySelector('#proBox a[href=\"https://whop.com/example/collection-hub\"]')"), box[:400])
+        a.js("closeSettings()"); click(a, {"cltab": "more", "clroot": "1"})
+        check("More offers the add-on: + 100 AI credits a month for $0.99/month (its own Whop link)", a.js("[...document.querySelectorAll('#clSheet .cl-planbox a')].map(x => x.innerText.trim() + ' ' + x.getAttribute('href')).join('|')")
+              == "Add 100 AI credits a month - $0.99/month https://whop.com/example/collection-credits")
+        check("no storage add-on is offered before the cloud exists", "50 GB" not in pane(a) and "$1.99" not in pane(a))
+        click(a, {"clclose": "1"})
         a.js("S.cl.setupDay = addDays(today(), -29); save(); render()")
         check("day 30: one free day left, still open", "Free for 1 more day" in a.js("(document.querySelector('.cl-trialbar') || {}).innerText || ''") and not a.js("clPaused()"))
         a.js("S.cl.setupDay = addDays(today(), -30); S.cl.items.k = { t: 'Gold ring', cat: 'jewelry', vals: [{ d: '2026-09-01', lo: 400, hi: 500 }] }; save(); render()"); wait(a)
         t = cards(a)
         check("after 30 days: only the lock screen - the price, one buy button, restore, export, nothing deleted", a.js("clPaused()") and "Keep your collection" in t and "Your free month has ended." in t
               and "Keep Collection Hub working for me" in t and "Already subscribed? Restore access" in t and "Save or export my information" in t and "1\nitem tracked" in t and "$450" in t
+              and "100 AI credits a month" in t and "$2.99" in t
               and a.js("document.querySelector('.cl-lock .hl-buy').getAttribute('href')") == "https://whop.com/example/collection-hub" and a.js("document.body.classList.contains('hub-locked')"), t[:500])
         check("the bottom bar is hidden, and no page opens while locked", a.js("getComputedStyle(document.getElementById('clNav')).display") == "none" and (a.js("clClick({ cltab: 'list', clroot: '1' }), CL_OPEN") is False))
         a.js("localStorage.setItem('collectionhub.pro', JSON.stringify({ buyer: 'sam@example.com', ok: true, checked: Date.now() })); render()"); wait(a)
@@ -345,7 +447,12 @@ def main():
         a = priced_phone(play=True)
         a.js("S.cl.setupDay = addDays(today(), -45); save(); render()"); wait(a)
         t = cards(a)
-        check("the Play app never locks, never shows a price or a Whop link", a.js("STORE_MODE") and not a.js("clPaused()") and "$4.99" not in t and "whop" not in a.js("document.body.innerHTML").lower(), t[:200])
+        check("the Play app never locks, never shows a price or a Whop link", a.js("STORE_MODE") and not a.js("clPaused()") and "$2.99" not in t and "whop" not in a.js("document.body.innerHTML").lower(), t[:200])
+        click(a, {"cltab": "more", "clroot": "1"})
+        a.js("S.cl.cred = { m: clYm(), left: 0, total: 100 }; localStorage.setItem('collectionhub.pro', JSON.stringify({ buyer: 'sam@example.com', ok: true, checked: Date.now() })); save()")
+        click(a, {"cltab": "scan", "clroot": "1"})
+        t = pane(a) + a.js("document.getElementById('clSheet').innerHTML")
+        check("in the Play app, out of credits says so with no price and no link", "You've used this month's AI credits." in t and "$" not in pane(a) and "whop" not in t.lower(), pane(a))
         a.close()
 
         print("\n[16. Erase]")
@@ -373,6 +480,11 @@ def main():
               and "Never present it as an appraisal" in task.group(2) and "leave it out" in task.group(2) and '"low":0,"high":0' in task.group(2))
         check("relay v24: Collection Hub's own plan for its AI, its buyers get the emailed code", 'collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"]' in gs and 'const AI_OWN_PLAN = ["collectionhub"];' in gs
               and '"jobhub", "collectionhub", "marvelmagic"' in gs and "AI_OWN_PLAN.indexOf(String(req.app" in gs)
+        check("relay v25: 100 credits a month, +100 an add-on, 10 pieces a refresh, the crefresh task (text only)", "const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10" in gs
+              and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_METERED = ["cscan", "crefresh"];' in gs)
+        import subprocess
+        rc = subprocess.run(["node", os.path.join(T.ROOT, "tests", "relay_check.js")], capture_output=True, text=True, encoding="utf-8")
+        check("the relay's own code passes its credit checks (tests/relay_check.js)", rc.returncode == 0 and " 0 failed" in rc.stdout, rc.stdout[-600:] + rc.stderr[-300:])
         cldir = os.path.join(os.path.dirname(T.ROOT), "collectionhub")
         sw = open(os.path.join(cldir, "sw.js"), encoding="utf-8").read()
         shell = re.search(r"const SHELL = \[(.*?)\];", sw, re.S).group(1)
@@ -389,7 +501,7 @@ def main():
         mid = a.js("CL_CUR")
         bad = [] if (click(a, {"clclose": "1"}) or no_sideways(a)) else ["home"]
         for how in ({"cltab": "scan", "clroot": "1"}, {"cltab": "list", "clroot": "1"}, {"clitem": mid}, {"cledit": mid}, {"clgrade": mid}, {"clsell": mid},
-                    {"cltab": "values", "clroot": "1"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"}):
+                    {"cltab": "values", "clroot": "1"}, {"cltab": "refresh"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"}):
             click(a, how)
             if not no_sideways(a): bad.append(how)
         check("no sideways scroll at 360 px on any Collection Hub page", not bad, bad)

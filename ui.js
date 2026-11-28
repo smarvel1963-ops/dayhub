@@ -1937,7 +1937,7 @@ function drawProBox() {
        <p class="fine" style="margin-top:4px">No ads, ever. No location tracking.</p>`
     : collectionPass()
     ? `<p class="fine" style="margin-top:0"><b>Every piece you collect, tracked and valued.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Collection Hub: enter that email below.</p>
-       <ul class="pro-list"><li>📷 Snap &amp; Value - the AI helper suggests what a piece is and a rough value</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>📷 ${PLAN.COLLECTION_AI_CREDITS} AI credits a month - Snap &amp; Value and value refreshes</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ ${PLAN.COLLECTION_CLOUD_GB} GB cloud photo backup - coming soon</li><li>💾 Backup of your list to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Every value is labeled - yours, a real sale, or the AI helper's guess.</p>`
     : jobPass()
     ? `<p class="fine" style="margin-top:0"><b>Your whole job search in one place.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Job Hub: enter that email below.</p>

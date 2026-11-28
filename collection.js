@@ -18,7 +18,13 @@
  *    is never sent to the AI helper.
  * THE PRICE (Scott 11/27 "we will charge for it"): 30 days free from setup, then PLAN.COLLECTION_MONTHLY on Whop, like Job Hub. Nothing
  * locks and nothing is sold until PLAN.COLLECTION_CHECKOUT_URL exists (the price + Whop product wait for Scott's yes); never in the Play
- * app (STORE_MODE). Snap & Value scans are capped per month on this phone (CL_SCAN_CAP) - each is one AI call (relay task "cscan").
+ * app (STORE_MODE).
+ * THE PLAN (Scott 11/27 8:10 PM: "2.99 month and you get x amount storage then if you need more storage its a fee", "plus takes some ai
+ * credits to update prices", "yes those numbers"): $2.99/month after the 30 free days, with 100 AI CREDITS a month and 10 GB of cloud photo
+ * storage. AI credits are counted on the RELAY per member per month (relay v25): a photo scan (task "cscan") = 1 credit, a VALUE REFRESH
+ * (task "crefresh", text only, up to 10 pieces) = 1 credit. Add-ons on the web only: +100 AI credits $0.99/month, +50 GB $1.99/month.
+ * Out of credits: the app says so and offers more (web only) - typing a value by hand never needs a credit. The cloud photo storage is
+ * NOT built yet: photos stay on this phone and the plan shows the 10 GB as "coming soon" (no storage add-on is offered until it exists).
  * Loaded after ships.js, before basics.js / ui.js (collection mode). Every top-level name is cl / CL.
  */
 "use strict";
@@ -33,13 +39,15 @@ const CL_CATS = [
   ["vinyl", "Vinyl & Music", "💿", "Artist", "Pressing / label", "e.g. VG+, NM"],
   ["antiques", "Antiques & More", "🏺", "Maker", "Model / period", "e.g. excellent, small chip"]];
 const CL_NAV = [["home", "home", "Home"], ["scan", "camera", "Scan"], ["list", "layers", "Collection"], ["values", "chart", "Values"], ["more", "menu", "More"]];
-const CL_TABS = { scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Values", grade: "Should I Get It Graded?",
+const CL_TABS = { scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Values", refresh: "Refresh Values", grade: "Should I Get It Graded?",
   sell: "Sell It Through UseMart", report: "Insurance Report", prefs: "What You Collect", more: "More" };
 const CL_ASKS = ["What's my most valuable piece?", "Which items haven't I valued yet?", "How much have I spent on comics?", "What should I get graded first?"];
-const CL_SCAN_CAP = 60;             // Snap & Value scans a month on this phone (each one = one AI call; the relay has its own daily caps)
+const CL_REFRESH_BATCH = 10;        // a value refresh sends up to 10 pieces a request = 1 AI credit (the relay refuses more)
+const CL_FRESH_DAYS = 30;           // a refresh leaves alone a piece the person valued themselves (or found a sale for) in the last 30 days
+const CL_CREDIT_NOTE = "A photo scan uses 1 AI credit; a value refresh uses 1 for every 10 pieces. Typing a value yourself never uses credits.";
 const CL_USEMART = "https://usemart.net/";
 let CL_OPEN = false, CL_TAB = "list", CL_STACK = [], CL_MSG = "", CL_CUR = "", CL_Q = "", CL_CAT = "all", CL_SORT = "new", CL_ARM = "", CL_DRAFT = null,
-  CL_BUSY = false, CL_HSKIP = 0, CL_HPUSH = 0, CL_GRADE = null;
+  CL_BUSY = false, CL_HSKIP = 0, CL_HPUSH = 0, CL_GRADE = null, CL_CRED_AT = 0, CL_RUN = null;
 const CL_IMG = {};                  // photo id -> data URL, once read from IndexedDB
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "collection") document.body.classList.add("clapp");
 
@@ -58,6 +66,7 @@ function cl() {
   if (!o(C.items)) C.items = {};
   if (!Array.isArray(C.cats)) C.cats = []; C.cats = C.cats.filter(k => CL_CATS.some(c => c[0] === k)).slice(0, 9);
   if (!o(C.scans)) C.scans = {};
+  if (!o(C.cred) || !/^\d{4}-\d{2}$/.test(C.cred.m) || !Number.isFinite(C.cred.left) || !Number.isFinite(C.cred.total)) delete C.cred;   // the relay's last word on credits
   if (!clIsD(C.setupDay)) C.setupDay = "";
   for (const [k, it] of Object.entries(C.items)) {
     if (!o(it) || !clTxt(it.t)) { delete C.items[k]; continue; }
@@ -81,7 +90,24 @@ const clVal = it => clMid(clLast(it));
 const clSrcWord = s => s === "ai" ? "AI estimate - not sold-price evidence" : s === "sold" ? "Sold for (you typed it)" : "Your estimate";
 const clRange = v => !v ? "Not valued yet" : v.lo === v.hi ? clMoney(v.lo) : `${clMoney(v.lo)} – ${clMoney(v.hi)}`;
 const clYm = () => today().slice(0, 7);
-const clScansLeft = () => Math.max(0, CL_SCAN_CAP - (Number(cl().scans[clYm()]) || 0));
+// ------------------------------------------------------------ AI CREDITS (the relay counts them; this is its last answer, this month)
+const clMetered = () => typeof aiByKey === "function" && aiByKey();          // a member's phone (their email) - the owner's passphrase isn't metered
+const clCred = () => { const c = cl().cred; return c && c.m === clYm() ? c : null; };
+const clOut = () => { const c = clCred(); return clMetered() && !!c && c.left <= 0; };
+function clCredSet(left, total) { if (typeof left !== "number") return; cl().cred = { m: clYm(), left: Math.max(0, Math.round(left)), total: Math.max(0, Math.round(Number(total) || (clCred() || {}).total || 0)) }; save(); }
+function clCredFetch() {                      // the balance, at most every 10 minutes, only on a member's phone; no Claude call, no credit used
+  if (!clMetered() || Date.now() - CL_CRED_AT < 600000 || typeof AI_URL === "undefined") return; CL_CRED_AT = Date.now();
+  fetch(AI_URL, { method: "POST", body: JSON.stringify({ task: "clcredits", buyer: aiBuyer(), device: deviceId(), app: APP_ID }) }).then(r => r.json())
+    .then(j => { if (typeof j.left === "number" && j.total) { clCredSet(j.left, j.total); if (CL_OPEN && !CL_BUSY && ["scan", "values", "more", "refresh"].includes(CL_TAB)) showCl(); } }).catch(() => {});
+}
+const clCredLine = cost => { const c = clCred(); return !clMetered() ? "" : (c ? `${c.left.toLocaleString()} of ${c.total.toLocaleString()} AI credits left this month` : "") + (cost ? `${c ? " · " : ""}${cost}` : ""); };
+const clMoreCredUrl = () => !(typeof STORE_MODE !== "undefined" && STORE_MODE) && typeof PLAN !== "undefined" && PLAN.COLLECTION_CREDITS_URL ? PLAN.COLLECTION_CREDITS_URL : "";
+function clOutHtml() {                        // out of credits: says so, offers more on the web, never blocks typing
+  const url = clMoreCredUrl();
+  return `<div class="cl-box cl-outbox"><b>You've used this month's AI credits.</b><p class="cl-hint">They refill on the 1st. You can still add and value every piece yourself.</p>
+    ${url ? `<a class="cl-cta" href="${esc(url)}" target="_blank" rel="noopener">${clIco("plus")} Add 100 AI credits - ${esc(PLAN.COLLECTION_CREDITS_MONTHLY)}</a>` : ""}</div>`;
+}
+const clIsOutErr = e => /no AI credits left/i.test(String(e && e.message || e || ""));
 function clTotals(list) {
   let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0;
   for (const it of list) { const v = clVal(it); value += v; invested += it.cost; if (v && it.cost) { vBoth += v; cBoth += it.cost; } if (!v) unvalued++; }
@@ -100,7 +126,7 @@ function clLockHtml() {
     <div class="cl-lbrand">${clLogo()}<b>COLLECTION HUB</b><small>by Marvel Corp</small></div>
     <h2>Keep your collection <span class="g">working.</span></h2><p class="cl-lsub">Your free month has ended.</p>
     ${T.n ? `<div class="cl-lmonth"><span><b>${T.n.toLocaleString()}</b><small>${T.n === 1 ? "item" : "items"} tracked</small></span><span><b>${clMoney(T.value)}</b><small>estimated value</small></span></div>` : ""}
-    <p class="cl-lpitch">Snap & Value, value tracking, insurance reports and your photos for just <b>${price}</b> a month.</p>
+    <p class="cl-lpitch">Snap & Value with ${(PLAN.COLLECTION_AI_CREDITS || 100)} AI credits a month, value refreshes, insurance reports and your photos for just <b>${price}</b> a month.</p>
     <div class="cl-lprice"><b>${price}</b><span>/month</span><small>Cancel anytime</small></div>
     <a class="hl-buy" href="${esc(PLAN.COLLECTION_CHECKOUT_URL)}" target="_blank" rel="noopener">Keep Collection Hub working for me</a>
     <button class="hl-link" data-open="sheet">Already subscribed? Restore access</button>
@@ -199,7 +225,7 @@ function clHeadHtml() {
   return `<div class="cl-head">${left}<h2 class="cl-title">${esc(CL_TABS[CL_TAB] || "Collection Hub")}</h2><span class="cl-ib ghost" aria-hidden="true"></span></div>`;
 }
 const clNavFor = tab => ["scan", "list", "values", "more"].includes(tab) ? tab : ["item", "edit", "grade", "sell"].includes(tab) ? (CL_STACK.includes("values") ? "values" : CL_STACK.includes("scan") ? "scan" : "list")
-  : tab === "report" ? "values" : tab === "prefs" ? "more" : "home";
+  : tab === "report" || tab === "refresh" ? "values" : tab === "prefs" ? "more" : "home";
 function clNavHtml(on) {
   return CL_NAV.map(([k, i, l]) => `<button class="${clNavFor(on) === k ? "on" : ""}" ${k === "home" ? 'data-clclose="1"' : `data-cltab="${k}" data-clroot="1"`}
     aria-current="${clNavFor(on) === k ? "page" : "false"}">${clIco(i)}<span>${l}</span></button>`).join("");
@@ -213,7 +239,7 @@ function clNavEnsure() {
   n.innerHTML = clNavHtml(CL_OPEN ? CL_TAB : "home");
 }
 function clPane() {
-  const P = { scan: clScanHtml, list: clListHtml, item: clItemHtml, edit: clEditHtml, values: clValuesHtml, grade: clGradeHtml, sell: clSellHtml,
+  const P = { scan: clScanHtml, list: clListHtml, item: clItemHtml, edit: clEditHtml, values: clValuesHtml, refresh: clRefreshHtml, grade: clGradeHtml, sell: clSellHtml,
     report: clReportHtml, prefs: clPrefsHtml, more: clMoreHtml };
   return (P[CL_TAB] || clListHtml)();
 }
@@ -273,27 +299,31 @@ function clRowHtml(it) {
 
 // ------------------------------------------------------------ SNAP & VALUE
 function clScanHtml() {
-  const left = clScansLeft(), ai = typeof aiOn === "function" && aiOn();
+  const ai = typeof aiOn === "function" && aiOn(), out = ai && clOut(); clCredFetch();
   return `<div class="cl-panel cl-scanp"><h3>Scan Your Item</h3><p class="cl-hint">Take a photo of a coin, comic, card or any collectible. ${ai ? "The AI helper suggests what it is and a rough value; you check every detail before anything is saved." : "Then fill in the details yourself."}</p>
     <form data-clsnap="1"><label class="cl-snap"><input type="file" name="photo" accept="image/*" capture="environment" hidden><span class="cl-frame"><i>${clIco("camera")}</i><b>Tap to take a photo</b><small>or choose one</small></span></label>
       <label class="field">What kind of item? <select name="cat"><option value="">Let the AI decide</option>${CL_CATS.map(([k, n, e]) => `<option value="${k}">${e} ${esc(n)}</option>`).join("")}</select></label>
-      <button class="cl-cta" ${CL_BUSY ? "disabled" : ""}>${CL_BUSY ? "Looking at your photo…" : ai && left ? `${clIco("spark")} Identify &amp; Value` : `${clIco("plus")} Add the details`}</button></form>
-    <p class="fine">${ai ? `${clPl(left, "scan")} left this month on this phone.` : esc(clAiMissing())} AI values are a starting guess, never sold-price evidence.</p></div>`;
+      <button class="cl-cta" ${CL_BUSY ? "disabled" : ""}>${CL_BUSY ? "Looking at your photo…" : ai && !out ? `${clIco("spark")} Identify &amp; Value` : `${clIco("plus")} Add the details`}</button></form>
+    ${out ? clOutHtml() : ""}<p class="fine">${ai ? (out ? "" : esc(clCredLine("a scan uses 1")) + (clMetered() ? "." : "")) : esc(clAiMissing())} AI values are a starting guess, never sold-price evidence.</p></div>`;
 }
 const clAiMissing = () => typeof STORE_MODE !== "undefined" && STORE_MODE ? "Snap & Value's AI helper isn't on for this phone - you can still add every detail yourself."
+  : typeof PLAN !== "undefined" && PLAN.COLLECTION_MONTHLY ? `Snap & Value's AI comes with the Collection Hub plan (${PLAN.COLLECTION_AI_CREDITS || 100} AI credits a month) - you can still add every detail yourself.`
   : "Snap & Value's AI helper isn't on for this phone yet - you can still add every detail yourself.";
 async function clSnap(file, catHint) {
   CL_BUSY = true; showCl("scan", false);
   let img = "";
   try { img = await clShrink(file, 1024); } catch (e) { CL_BUSY = false; CL_MSG = e.message || "That photo couldn't be read"; showCl("scan", false); return; }
   const draft = { img, f: { cat: catHint || "" }, ai: null };
-  if (typeof aiOn === "function" && aiOn() && clScansLeft() > 0 && typeof aiCall === "function") {
+  if (typeof aiOn === "function" && aiOn() && !clOut() && typeof aiCall === "function") {
     try {
       const j = await aiCall("cscan", `Category hint: ${catHint ? clCat(catHint)[1] : "unknown"}. Categories: ${CL_CATS.map(c => c[0] + " = " + c[1]).join("; ")}.`, undefined, { image: img.split(",")[1] });
-      const C = cl(); C.scans[clYm()] = (Number(C.scans[clYm()]) || 0) + 1; save();
+      const C = cl(); C.scans[clYm()] = (Number(C.scans[clYm()]) || 0) + 1; clCredSet(j.cl_left, j.cl_total); save();
       const a = typeof aiJSON === "function" ? aiJSON(j.text) : null;
       if (a) draft.ai = clAiFields(a, catHint), draft.f = { ...draft.ai.f };
-    } catch (e) { CL_MSG = "The AI helper couldn't read that photo (" + (e.message || "try again") + ") - fill in the details yourself."; }
+    } catch (e) {
+      if (clIsOutErr(e)) { clCredSet(0); CL_MSG = "You've used this month's AI credits (they refill on the 1st) - fill in the details yourself."; }
+      else CL_MSG = "The AI helper couldn't read that photo (" + (e.message || "try again") + ") - fill in the details yourself.";
+    }
   }
   CL_BUSY = false; CL_DRAFT = draft; CL_CUR = ""; showCl("edit");
 }
@@ -384,9 +414,69 @@ function clValuesHtml() {
   return `<div class="cl-total"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}</div>
     <div class="cl-stats"><span><b>${clMoney(T.invested)}</b><small>Invested</small></span><span><b class="${T.gain >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.gain >= 0 ? "+" : "−") + clMoney(Math.abs(T.gain))}</b><small>Gain / loss</small></span><span><b>${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>On pieces with a cost and a value</small></span></div>
     ${ai ? `<p class="fine cl-warn">${clPl(ai, "piece")} ${ai === 1 ? "is" : "are"} valued by the AI helper's guess only - research sold prices before relying on the total.</p>` : ""}
+    ${L.length ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
+      <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button></div>` : ""}
     <div class="cl-box"><h3>By Collection</h3>${rows || `<p class="cl-hint">Nothing valued yet.</p>`}</div>
     <div class="cl-box"><h3>Most Valuable</h3>${top.length ? top.map(clRowHtml).join("") : `<p class="cl-hint">Add values to your pieces to see them here.</p>`}</div>
     <div class="cl-btns three"><button class="cl-ghost" data-cltab="report">${clIco("shield")} Insurance Report</button><button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory</button><button class="cl-ghost" data-clgrade="">${clIco("scale")} Grading calculator</button></div>`;
+}
+
+// ------------------------------------------------------------ AI VALUE REFRESH (relay task "crefresh": text only, 10 pieces = 1 credit)
+// Leaves alone a piece whose latest value the person typed (their estimate or a sale they found) in the last CL_FRESH_DAYS days -
+// real evidence never gets buried under a newer AI guess. Every refreshed value is saved as "AI estimate - not sold-price evidence".
+const clRefreshable = () => { const cut = addDays(today(), -CL_FRESH_DAYS); return clItems().filter(it => { const v = clLast(it); return !v || v.src === "ai" || v.d < cut; }); };
+const clRefreshItem = it => { const v = clLast(it);           // never where it's kept, notes, the cert number, the cost or where it was bought
+  return { id: it.id, category: clCat(it.cat)[1], name: it.t, year: it.year || undefined, maker: it.maker || undefined, edition: it.ed || undefined,
+    grade: it.grade || undefined, graded: it.cert ? true : undefined, value: v ? clRange(v) : "not valued", valueSource: v ? clSrcWord(v.src) : undefined }; };
+function clRefreshHtml() {
+  const L = clItems(), todo = clRefreshable(), cost = Math.ceil(todo.length / CL_REFRESH_BATCH), ai = typeof aiOn === "function" && aiOn(), c = clCred(); clCredFetch();
+  const R = CL_RUN;
+  const res = !R ? "" : R.busy ? `<div class="cl-box"><b>${esc(R.msg)}</b><p class="cl-hint">Keep this page open - each group of 10 takes a few seconds.</p></div>`
+    : `<div class="cl-box cl-rdone"><b>${R.updated ? `Updated ${clPl(R.updated, "piece")}` : "No values changed"}</b><p class="cl-hint">${R.used ? `Used ${clPl(R.used, "AI credit")}.` : ""}${R.thin ? ` ${clPl(R.thin, "piece")} had too little to go on.` : ""} New values are labeled AI estimate - not sold-price evidence.</p>${R.err ? `<p class="fine cl-warn">${esc(R.err)}</p>` : ""}</div>`;
+  if (!L.length) return `<p class="cl-hint">Add pieces to your collection first.</p>`;
+  const can = ai && !clOut(), afford = c && clMetered() ? Math.min(cost, c.left) : cost;
+  return `${res}<div class="cl-box"><h3>Refresh Your Values</h3><p class="cl-hint">The AI helper takes a fresh look at what pieces like yours have been selling for, 10 pieces for each AI credit. New values are saved as AI estimates - not sold-price evidence - and your own values stay in each piece's history.</p>
+      <div class="cl-vrow"><span>Pieces to refresh</span><b>${todo.length.toLocaleString()}</b></div>
+      ${L.length - todo.length ? `<p class="fine">${clPl(L.length - todo.length, "piece")} left alone - you valued ${L.length - todo.length === 1 ? "it" : "them"} yourself in the last ${CL_FRESH_DAYS} days.</p>` : ""}
+      ${todo.length ? `<div class="cl-vrow"><span>AI credits it uses</span><b>${cost}</b></div>` : ""}
+      ${clMetered() && c ? `<p class="fine">${esc(clCredLine())}.</p>` : ""}</div>
+    ${!todo.length ? `<p class="cl-hint">Nothing to refresh right now.</p>` : !ai ? `<p class="fine">${esc(clAiMissing().replace("Snap & Value's AI", "The AI value refresh"))}</p>`
+      : !can ? clOutHtml()
+      : `${afford < cost ? `<p class="fine cl-warn">You have ${clPl(afford, "credit")} left - this refresh covers the first ${Math.min(todo.length, afford * CL_REFRESH_BATCH)} pieces.</p>` : ""}
+        <button class="cl-cta" data-clrefreshgo="1" ${R && R.busy ? "disabled" : ""}>${clIco("spark")} Refresh ${clPl(Math.min(todo.length, afford * CL_REFRESH_BATCH), "piece")} · ${clPl(afford, "credit")}</button>`}
+    <p class="fine">${CL_CREDIT_NOTE}</p>`;
+}
+async function clRefreshRun() {
+  if (CL_RUN && CL_RUN.busy) return;
+  const todo = clRefreshable(), groups = [];
+  for (let i = 0; i < todo.length; i += CL_REFRESH_BATCH) groups.push(todo.slice(i, i + CL_REFRESH_BATCH));
+  const R = CL_RUN = { busy: true, msg: "", updated: 0, used: 0, thin: 0, err: "" };
+  let done = 0;
+  for (const g of groups) {
+    if (clOut()) { R.err = "You've used this month's AI credits - the rest keep their values. Credits refill on the 1st."; break; }
+    R.msg = `Refreshing ${done + 1}-${done + g.length} of ${todo.length}…`; if (CL_OPEN && CL_TAB === "refresh") showCl("refresh", false);
+    try {
+      const j = await aiCall("crefresh", JSON.stringify({ items: g.map(clRefreshItem) }));
+      R.used++; clCredSet(j.cl_left, j.cl_total);
+      const a = typeof aiJSON === "function" ? aiJSON(j.text) : null, got = a && Array.isArray(a.items) ? a.items : [];
+      for (const it of g) {
+        const x = got.find(y => y && String(y.id) === it.id), live = cl().items[it.id];
+        const lo = x ? clNum(x.low) : 0, hi = x ? Math.max(clNum(x.high), lo) : 0;
+        if (!live || (!lo && !hi)) { R.thin++; continue; }
+        const v = { d: today(), lo: lo || hi, hi: hi || lo, src: "ai", note: "AI value refresh" }, last = clLast(live);
+        if (last && last.d === v.d && last.src === "ai") live.vals[live.vals.length - 1] = v; else live.vals.push(v);   // twice in a day: one entry
+        live.vals = live.vals.slice(-40); live.up = Date.now(); R.updated++;
+      }
+      save();
+    } catch (e) {
+      if (clIsOutErr(e)) { clCredSet(0); R.err = "You've used this month's AI credits - the rest keep their values. Credits refill on the 1st."; }
+      else R.err = "The AI helper stopped (" + (e.message || "try again") + ") - the pieces done so far are saved.";
+      break;
+    }
+    done += g.length;
+  }
+  R.busy = false; if (CL_OPEN && CL_TAB === "refresh") showCl("refresh", false); render();
+  toast(R.updated ? `🔄 ${clPl(R.updated, "value")} refreshed` : "No values changed");
 }
 
 // ------------------------------------------------------------ SHOULD I GET IT GRADED?
@@ -457,6 +547,14 @@ function clDownload(name, text, type) {
 function clPrefsHtml() {
   return `<form class="cl-panel" data-clprefs="1"><h3>What do you collect?</h3><p class="cl-hint">These show first on Home and in My Collections. You can add any kind of piece either way.</p>${clCatChecks(cl().cats)}<button class="cl-cta">Save</button></form>`;
 }
+function clPlanHtml() {
+  const c = clCred(), url = clMoreCredUrl(), n = (typeof PLAN !== "undefined" && PLAN.COLLECTION_AI_CREDITS) || 100, gb = (typeof PLAN !== "undefined" && PLAN.COLLECTION_CLOUD_GB) || 10; clCredFetch();
+  return `<div class="cl-box cl-planbox"><h3>Your Plan &amp; AI Credits</h3>
+    <p class="cl-hint">${n} AI credits every month with the Collection Hub plan. ${CL_CREDIT_NOTE}</p>
+    ${clMetered() && c ? `<div class="cl-vrow"><span>Left this month</span><b>${c.left.toLocaleString()} of ${c.total.toLocaleString()}</b></div><p class="fine">They refill on the 1st.</p>` : ""}
+    ${url ? `<a class="cl-ghost" href="${esc(url)}" target="_blank" rel="noopener">${clIco("plus")} Add 100 AI credits a month - ${esc(PLAN.COLLECTION_CREDITS_MONTHLY)}</a>` : ""}
+    <p class="cl-hint">☁️ Cloud photo backup: ${gb} GB with the plan - coming soon. Today every photo is kept on this phone.</p></div>`;
+}
 function clMoreHtml() {
   return `<div class="cl-more">
     <button class="cl-row" data-cltab="prefs">${clIco("layers")}<span class="grow"><b>What You Collect</b><small>The kinds that show first</small></span></button>
@@ -465,6 +563,7 @@ function clMoreHtml() {
     <button class="cl-row" data-clgrade="">${clIco("scale")}<span class="grow"><b>Should I Get It Graded?</b><small>Raw vs graded, after fees</small></span></button>
     <button class="cl-row" data-clclose="1" data-ask="1">${clIco("spark")}<span class="grow"><b>Ask Collection Hub</b><small>Questions about your own collection</small></span></button>
     <button class="cl-row" data-clclose="1" data-open="sheet">${clIco("menu")}<span class="grow"><b>Settings &amp; backup</b><small>Backup, your name, unlock</small></span></button>
+    ${clPlanHtml()}
     <div class="cl-box"><h3>About values</h3><p class="cl-hint">Collection Hub labels every value: <b>your estimate</b>, a <b>real sale you found</b>, or the <b>AI helper's guess</b> from your photo (never sold-price evidence). Asking prices are never values. Research sold prices from any piece's page.</p></div></div>`;
 }
 
@@ -487,6 +586,7 @@ function clClick(ds) {
     const it = clItem(ds.cldel); if (it) { it.ph.forEach(clPhotoDel); delete cl().items[ds.cldel]; save(); toast("Deleted " + it.t); }
     CL_ARM = ""; CL_STACK = []; showCl("list", false); render(); return true;
   }
+  if (ds.clrefreshgo) { clRefreshRun(); return true; }
   if (ds.clcsv) { clDownload(`collection-hub-inventory-${today()}.csv`, clCsv(), "text/csv"); toast("📄 Inventory saved as a spreadsheet file"); return true; }
   if (ds.clprint) { try { window.print(); } catch (e) { toast("Printing isn't available here - export the CSV instead"); } return true; }
   if (ds.clcopy) {

@@ -170,6 +170,14 @@
  *   COLLECTION_PRODUCT_ID once Scott creates the Whop product (his yes). Until then only Day Hub Pro / friends / the passphrase.
  *   AI requests now say which app asks (req.app); a Collection Hub request checks Collection Hub's own plan too (only that app
  *   changes - every other Hub still checks Day Hub Pro for AI, exactly as before).
+ * v25 (Scott 11/27: "2.99 month and you get x amount storage then if you need more storage its a fee", "plus takes some ai credits to
+ *   update prices", "yes those numbers"): Collection Hub's AI CREDITS, counted HERE per member per month (M_<yyyy-MM>_<member>),
+ *   never only on the phone. The plan includes CL_CREDITS (100) a month; each active "+100 AI credits" add-on ($0.99/month, Script
+ *   Property COLLECTION_CREDITS_PRODUCT_ID once Scott creates it) adds CL_PACK. A photo scan (cscan) = 1 credit; a VALUE REFRESH
+ *   (crefresh, new: text only, up to CL_REFRESH_ITEMS = 10 pieces) = 1 credit. These metered requests skip BUYER_CAP and DAILY_CAP
+ *   (the member paid for them); CL_DAY_CAP is the runaway guard for all of them together. Out of credits -> "no AI credits left this
+ *   month" (+ cl_left 0); the phone offers more and never blocks typing a value by hand. clcredits = the balance (no Claude call).
+ *   Costs: a scan ~$0.003, a 10-piece refresh ~$0.003 (~$0.0003 a piece) on Haiku 4.5. Ask and every other Hub are unchanged.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 200;              // requests per day, all tasks together
@@ -194,6 +202,11 @@ const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"
 
 // v24: apps whose OWN plan includes the AI helper (their buyers ask with req.app). Every other app checks Day Hub Pro, as before.
 const AI_OWN_PLAN = ["collectionhub"];
+// v25 Collection Hub AI credits (per member per month, counted here). Add-on statuses: a paid-up subscription only (not a one-time "completed").
+const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
+const CL_METERED = ["cscan", "crefresh"];
+const CL_PACK_STATUS = ["active", "trialing", "past_due", "canceling"];
+const CL_EMPTY = "no AI credits left this month";
 const IMG_MAX = 1500000;            // v15: ~1.1 MB JPEG as base64 - the phone sends ~1024px photos (~150-300 KB)
 
 const TASKS = {
@@ -250,6 +263,14 @@ category = one of the category ids listed below the photo.
 low and high = a rough US dollar range a piece like this, in this apparent condition, has typically sold for (sold, not asking prices). Whole dollars. If you cannot tell, give a wide range and confidence "low". Never present it as an appraisal.
 confidence = "high", "medium" or "low" for how sure you are of what it is. note = what would change the value most (a key date, a variety, grading, damage), under 20 words. search = the words to search sold listings for, under 10 words.
 Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","low":0,"high":0,"confidence":"low","note":"","search":""}` },
+
+  // v25 (Collection Hub VALUE REFRESH): up to 10 of the owner's pieces as text (no photos) -> a fresh rough range for each. 1 credit.
+  // The phone saves each one as "AI estimate - not sold-price evidence"; where pieces are kept, notes, cert numbers and costs are never sent.
+  crefresh: { max: 900, system:
+`You give rough value updates for Collection Hub, an app where people keep track of what they collect. Today is {today}. Below is a JSON list of up to 10 of the owner's pieces: id, category, name, year, maker, edition, grade or condition, whether it is professionally graded, and the latest value they recorded with where it came from.
+For each piece give a rough US dollar range that a piece like this, in this condition, has typically SOLD for recently (sold, not asking prices). Whole dollars. Estimate from what you know of the market - do not just repeat the recorded value, though it may come out the same. If the description is too thin to tell, give a wide range with confidence "low", or leave that piece out. Never present it as an appraisal.
+note = what moves this piece's value most, under 15 words.
+Reply with ONLY this JSON: {"items":[{"id":"...","low":0,"high":0,"confidence":"high|medium|low","note":""}]}` },
 };
 
 function doPost(e) {
@@ -262,24 +283,30 @@ function doPost(e) {
     if (req.task === "verify") return out(verifyBuyer(P, req.buyer, req.device, req.app));
     if (req.task === "release") return out(releasePhone(P, req.buyer, req.device, req.app));
     if (req.task === "credits") return out(creditsFor(P, req.buyer, req.device));
+    if (req.task === "clcredits") return out(clCreditsFor(P, req.buyer, req.device));   // v25 Collection Hub's credits this month
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
     let keyCounter = null;                                       // set = this request is on a Pro buyer
     let credit = null;                                           // v7: set = this request is paid with a Hub AI Credit
+    let clMeter = null;                                          // v25: set = a Collection Hub credit request { key, total }
     if (req.buyer && !req.pass) {
       if (!/^(1|true|yes|on)$/i.test(String(prop(P, "AI_PUBLIC") || "").trim())) return out({ error: "the AI helper for Pro isn't switched on yet" });
       const v = verifyBuyer(P, req.buyer, req.device, AI_OWN_PLAN.indexOf(String(req.app || "")) >= 0 ? String(req.app) : undefined);   // v24
-      if (v.error && !creditProducts(P)) return out({ error: v.error });
-      const proKey = v.valid ? dayKey() + "_K_" + v.who : null;
-      if (proKey && Number(P.getProperty(proKey) || 0) < BUYER_CAP) keyCounter = proKey;
+      if (v.valid && String(req.app || "") === "collectionhub" && CL_METERED.indexOf(req.task) >= 0)
+        clMeter = { key: clMonthKey(v.who), total: clAllowance(P, req.buyer) };   // v25: the member's monthly credits, not the daily cap
       else {
-        if (v.status === NEEDS_CODE) return out({ error: "confirm your email on this phone first (⚙ → AI helper)" });
-        const c = creditProducts(P) ? creditsFor(P, req.buyer, req.device) : null;
-        if (c && c.error) return out({ error: c.error });
-        if (c && c.left > 0) credit = c;
-        else if (proKey) return out({ error: "your daily AI limit is used up — try again tomorrow" + (c ? " (or add Hub AI Credits)" : "") });
-        else return out({ error: c ? "no AI questions left — add Hub AI Credits" : "Day Hub Pro isn't active for this phone" });
+        if (v.error && !creditProducts(P)) return out({ error: v.error });
+        const proKey = v.valid ? dayKey() + "_K_" + v.who : null;
+        if (proKey && Number(P.getProperty(proKey) || 0) < BUYER_CAP) keyCounter = proKey;
+        else {
+          if (v.status === NEEDS_CODE) return out({ error: "confirm your email on this phone first (⚙ → AI helper)" });
+          const c = creditProducts(P) ? creditsFor(P, req.buyer, req.device) : null;
+          if (c && c.error) return out({ error: c.error });
+          if (c && c.left > 0) credit = c;
+          else if (proKey) return out({ error: "your daily AI limit is used up — try again tomorrow" + (c ? " (or add Hub AI Credits)" : "") });
+          else return out({ error: c ? "no AI questions left — add Hub AI Credits" : String(req.app || "") === "collectionhub" ? "Collection Hub's plan isn't active for this phone" : "Day Hub Pro isn't active for this phone" });
+        }
       }
     } else {
       const pass = prop(P, "PASS");
@@ -301,10 +328,22 @@ function doPost(e) {
     const image = t.img && typeof req.image === "string" && req.image ? req.image : "";   // v15: Auto Hub photo jobs only
     if (image && (image.length > IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(image))) return out({ error: "that photo is too big - try again" });
     if (!input.trim() && !image) return out({ error: "nothing to send" });   // v13: before it counts against the cap
+    if (req.task === "crefresh") {                               // v25: one credit = at most CL_REFRESH_ITEMS pieces
+      let list = null; try { list = JSON.parse(input).items; } catch (pe) { list = null; }
+      if (!Array.isArray(list) || !list.length) return out({ error: "nothing to refresh" });
+      if (list.length > CL_REFRESH_ITEMS) return out({ error: "too many pieces in one refresh - " + CL_REFRESH_ITEMS + " at most" });
+    }
 
     const lock = LockService.getScriptLock(); lock.waitLock(5000);
     const n = Number(P.getProperty(dayKey()) || 0);
-    if (n >= DAILY_CAP) { lock.releaseLock(); return out({ error: "daily limit reached — try again tomorrow" }); }
+    if (!clMeter && n >= DAILY_CAP) { lock.releaseLock(); return out({ error: "daily limit reached — try again tomorrow" }); }
+    let clUsed = 0, cn = 0;                                      // v25: the member's month + every member's day
+    if (clMeter) {
+      cn = Number(P.getProperty(dayKey() + "_CL") || 0);
+      if (cn >= CL_DAY_CAP) { lock.releaseLock(); return out({ error: "Snap & Value is very busy today - try again tomorrow" }); }
+      clUsed = Number(P.getProperty(clMeter.key) || 0);
+      if (clUsed >= clMeter.total) { lock.releaseLock(); return out({ error: CL_EMPTY, cl_left: 0, cl_total: clMeter.total }); }
+    }
     const kn = keyCounter ? Number(P.getProperty(keyCounter) || 0) : 0;
     if (keyCounter && kn >= BUYER_CAP) { lock.releaseLock(); return out({ error: "your daily AI limit is used up — try again tomorrow" }); }
     let creditUsed = null;                                       // v13: reserve the credit now, under the lock
@@ -313,13 +352,15 @@ function doPost(e) {
       if (creditUsed >= credit.total) { lock.releaseLock(); return out({ error: "no AI questions left — add Hub AI Credits" }); }
       P.setProperty("U_" + credit.who, String(creditUsed + 1));
     }
-    if (n === 0) clearOldCounters(P);                           // first request of the day
-    P.setProperty(dayKey(), String(n + 1));
+    if (clMeter ? cn === 0 : n === 0) clearOldCounters(P);       // first request of the day
+    if (clMeter) { P.setProperty(dayKey() + "_CL", String(cn + 1)); P.setProperty(clMeter.key, String(clUsed + 1)); }   // v25: reserved now, given back below if no answer
+    else P.setProperty(dayKey(), String(n + 1));
     if (keyCounter) P.setProperty(keyCounter, String(kn + 1));
     lock.releaseLock();
-    const refund = () => { if (!credit) return;                  // no answer came back: give the credit back
+    const refund = () => { if (!credit && !clMeter) return;      // no answer came back: give the credit back
       const l3 = LockService.getScriptLock(); l3.waitLock(5000);
-      try { const uk = "U_" + credit.who; P.setProperty(uk, String(Math.max(0, Number(P.getProperty(uk) || 0) - 1))); } finally { l3.releaseLock(); } };
+      const down = k => P.setProperty(k, String(Math.max(0, Number(P.getProperty(k) || 0) - 1)));
+      try { if (credit) down("U_" + credit.who); if (clMeter) { down(clMeter.key); down(dayKey() + "_CL"); } } finally { l3.releaseLock(); } };
 
     const today = /^\d{4}-\d{2}-\d{2}$/.test(req.today || "") ? req.today : Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd");
     const system = t.system.split("{today}").join(today).split("{weekday}").join(String(req.weekday || "").slice(0, 10));
@@ -338,7 +379,9 @@ function doPost(e) {
     if (j.stop_reason === "refusal") { refund(); return out({ error: "Claude declined that one" }); }
     const text = (j.content || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).join("");
     const creditsLeft = credit ? Math.max(0, credit.total - (creditUsed + 1)) : null;   // reserved above
-    return out({ text: text, usage: j.usage || null, credits_left: creditsLeft });
+    const res = { text: text, usage: j.usage || null, credits_left: creditsLeft };
+    if (clMeter) { res.cl_left = Math.max(0, clMeter.total - (clUsed + 1)); res.cl_total = clMeter.total; }   // v25
+    return out(res);
   } catch (err) {
     Logger.log("relay error: " + (err && err.stack || err));   // v13: the real error stays in the log
     return out({ error: "something went wrong — try again in a minute" });
@@ -548,6 +591,37 @@ function creditLookup(P, b, isMem, packs) {
   return got;
 }
 
+// ---- v25 Collection Hub AI credits ----
+function clMonthKey(who) { return "M_" + Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM") + "_" + who; }
+// The member's credits this month: the plan's CL_CREDITS + CL_PACK for each paid-up "+100 AI credits" add-on. An add-on check that
+// fails (Whop down, no product yet) counts as none - it never stops a member using the credits the plan already gives them.
+function clAllowance(P, buyer) {
+  const n = clPacks(P, String(buyer || "").trim());
+  return CL_CREDITS + CL_PACK * n;
+}
+// How many "+100 AI credits" add-ons this buyer is paying for now (cached 10 min, 5 min for none).
+function clPacks(P, b) {
+  const pid = prop(P, "COLLECTION_CREDITS_PRODUCT_ID"), whop = prop(P, "WHOP_API_KEY");
+  if (!pid || !whop || !b) return 0;
+  const isMem = /^mem_[A-Za-z0-9]{4,40}$/.test(b), co = prop(P, "WHOP_COMPANY_ID") || WHOP_COMPANY;
+  const cache = CacheService.getScriptCache(), ck = "CP_" + keyHash(b.toLowerCase() + "|" + pid), hit = cache.get(ck);
+  if (hit !== null && hit !== undefined) return Number(hit) || 0;
+  if (!lookupOk(P)) return 0;
+  const got = buyerMems(whop, co, b, isMem, [pid], null);
+  if (got.error || !got.mems) return 0;
+  const n = got.mems.filter(function (m) { return memProd(m) === pid && CL_PACK_STATUS.indexOf(m.status) >= 0; }).length;
+  cache.put(ck, String(n), n ? 600 : 300);
+  return n;
+}
+// The balance for the phone (no Claude call). -> {left, total, used, month} | {left:0, total:0, status} | {error}
+function clCreditsFor(P, buyer, device) {
+  const v = verifyBuyer(P, buyer, device, "collectionhub");
+  if (v.error) return { error: v.error };
+  if (!v.valid) return { left: 0, total: 0, status: v.status };
+  const total = clAllowance(P, buyer), used = Number(P.getProperty(clMonthKey(v.who)) || 0);
+  return { left: Math.max(0, total - used), total: total, used: used, month: Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM") };
+}
+
 // v10: counts uncached Whop lookups today; false once LOOKUP_CAP is reached (cleared with the day's N_ counters).
 function lookupOk(P) {
   const lock = LockService.getScriptLock(); lock.waitLock(5000);
@@ -671,6 +745,8 @@ function keyHash(key) {
 function clearOldCounters(P) {
   const today = dayKey(), all = P.getProperties();
   for (const k in all) if (/^N_\d{4}-\d{2}-\d{2}/.test(k) && k.indexOf(today) !== 0) P.deleteProperty(k);
+  const month = clMonthKey("");                                  // v25: last month's Collection Hub credit counts
+  for (const k in all) if (/^M_\d{4}-\d{2}_/.test(k) && k.indexOf(month) !== 0) P.deleteProperty(k);
 }
 
 // Property names in any capitals ("Pass", "anthropic_key" - Scott's first save, 10/2).

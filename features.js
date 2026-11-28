@@ -101,9 +101,19 @@ const PLAN = Object.freeze({
   JOB_CHECKOUT_URL: "https://whop.com/commander-marvel-por-picks/job-hub-marvel",   // prod_FSHoDPP73YMO7, created 11/18 ($4.99/month, no Whop trial, no fake discount, no affiliate rate), relay v23
   // COLLECTION HUB (Scott 11/27: "we will charge for it"). Collection Hub only; Day Hub Pro also unlocks it (the relay's pattern). 30 days free (the app gives them, not Whop).
   COLLECTION_NAME: "Collection Hub",
-  COLLECTION_MONTHLY: "",           // the price Scott sets (proposal 11/27: $4.99/month) - empty = no price shown anywhere
+  // THE PLAN (Scott 11/27 ~8:10 PM: "2.99 month and you get x amount storage then if you need more storage its a fee", "plus takes some
+  // ai credits to update prices", "yes those numbers"): $2.99/month after 30 free days, 100 AI credits a month (counted on the relay, v25:
+  // a scan = 1, a value refresh = 1 per 10 pieces), 10 GB of cloud photo storage (coming - photos stay on the phone until it's built).
+  COLLECTION_MONTHLY: "$2.99/month",
   COLLECTION_TRIAL_DAYS: 30,
-  COLLECTION_CHECKOUT_URL: "",      // the Whop link once Scott creates the "Collection Hub" product (his yes) - empty = nothing sells, nothing locks
+  COLLECTION_CHECKOUT_URL: "",      // the Whop link once Scott creates the "Collection Hub" product ($2.99/month) - empty = nothing sells, nothing locks
+  COLLECTION_AI_CREDITS: 100,       // a month with the plan (the relay's CL_CREDITS)
+  COLLECTION_CLOUD_GB: 10,          // with the plan, once cloud photo storage exists
+  COLLECTION_CREDITS_MONTHLY: "$0.99/month",   // add-on: +100 AI credits a month, can be bought more than once (the relay's CL_PACK)
+  COLLECTION_CREDITS_URL: "",       // its Whop link once Scott creates it - empty = no add-on offered
+  COLLECTION_STORAGE_MONTHLY: "$1.99/month",   // add-on: +50 GB of cloud photo storage - offered only once the cloud exists
+  COLLECTION_STORAGE_GB: 50,
+  COLLECTION_STORAGE_URL: "",       // stays empty until cloud photo storage is built
   UNIVERSE_NAME: "Hub Universe Pro",
   UNIVERSE_CHECKOUT_URL: "",         // the Whop link once Scott creates "Hub Universe Pro" (price not set yet)
   AI_PACKS: [{ n: 100, price: "$2.99", url: "https://whop.com/commander-marvel-por-picks/hub-ai-credits-100-questions" },   // prod_PZs1nowbQqbau
