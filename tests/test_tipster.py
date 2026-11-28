@@ -243,7 +243,10 @@ def main():
         a.age().open()
         check("day 1, just updated: the What's new card is on Home", a.wait_tip() and a.js("!!document.querySelector('#cards .whatsnew')"))
         a.open_card(); txt = a.card()
-        check("day 1: 'New in 1.74' with this version's first note", "NEW IN 1.74" in txt.upper() and "Tiny Tipster" in txt and "See what's new" in txt, txt[:200])
+        # 11/28: the version moves on (1.74 when this was written) - check "New in <this version>" with its own first note
+        ver = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "version.json"), encoding="utf-8"))
+        first = ver["notes"][ver["version"]][0][:30]
+        check("day 1: 'New in <this version>' with this version's first note", f"NEW IN {ver['version']}" in txt.upper() and first[:20] in txt and "See what's new" in txt, txt[:200])
         a.js("window.scrollTo(0, document.documentElement.scrollHeight)"); a.page.wait_for_timeout(300)
         a.tap("#tipRoot .tip-go", 900)
         check("See what's new brings the What's new card into view", a.js("(() => { const c = document.querySelector('#cards .whatsnew').getBoundingClientRect(); return c.bottom > 0 && c.top < innerHeight; })()"))

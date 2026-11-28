@@ -9,8 +9,9 @@
  *           Plan and More are lists of every page, grouped.
  *   PAGES = every Money Hub page (money.js / moneyviz.js, their own panes, forms and buttons) as a full screen: a back arrow, a big title, a
  *           picture across the top, no tab bar (his boards). The page sheet is dressed after it is drawn; nothing inside it changes.
- * Everything opens what Money Hub already has. Nothing new is stored; nothing is worked out a new way. His boards' new-feature screens (debt
- * payoff comparison, what-if, bill details, account details) are not built: they wait for his call.
+ * Everything opens what Money Hub already has. Nothing new is stored; nothing is worked out a new way. His boards' new-feature screens: the debt
+ * payoff comparison (Debt page) and the what-if (Cash Forecast) are BUILT 11/28 (Scott: "just work your way through them"), with bill price-up
+ * alerts (Insights) and Retirement (its own page, in Plan + More); bill details and account details still wait for his call.
  * SWITCH: MT_ON is ON for everyone since 2026-11-10 (Scott "Yes, all of them"); it was false - customers keep the classic look and fetch none of the art. A phone gets it with ?look=tiles (kept in moneyhub.look),
  * by holding Scott Hub or the owner's OK (once), or with five quick taps on the app's name at the bottom of Settings (only a phone that already
  * picked a look or holds one of those keys). More -> Classic Look turns it back. Money Hub only, and only once it is set up.
@@ -154,7 +155,8 @@ function mtHomeHtml() {
 // ------------------------------------------------------------ PLAN and MORE: every page, grouped
 const MT_PLAN = [["advisor", "tag", "Can I Afford It?", "t-aff"], ["forecast", "trend", "Cash Forecast", "t-fc"], ["flow", "wave", "Cash Flow", "t-tx"],
   ["payday", "cash", "Payday", "t-pay"], ["budget", "pie", "Budget", "t-bud"], ["goals", "target", "Goals", "t-goals"],
-  ["debt", "card", "Debt", "t-debt"], ["subs", "repeat", "Subscriptions", "t-subs"], ["insights", "spark", "Insights", "t-rep"]];
+  ["debt", "card", "Debt", "t-debt"], ["subs", "repeat", "Subscriptions", "t-subs"], ["insights", "spark", "Insights", "t-rep"],
+  ["retire", "trend", "Retirement", "t-goals"]];   // 11/28 Retirement projection
 const mtTitleBar = title => `<div class="mt-bar">${mtTop().replace('<b class="mt-brand">Money Hub</b>', `<b class="mt-brand">${esc(title)}</b>`)}</div>`;
 function mtPlanHtml() {
   return mtTitleBar("Plan") + `<p class="mt-lead">Look ahead: what's coming, what fits, and what's left.</p>
@@ -167,8 +169,8 @@ function mtMoreHtml() {
     grp("Money", [["bank", "Accounts", 'data-mhtab="accounts"', "what you have and owe"], ["swap", "Transactions", 'data-mhtab="spend"', "search, filters, bring in a file"],
       ["bills", "Bills", 'data-mhtab="bills"', "list, calendar, mark paid"], ["repeat", "Subscriptions", 'data-mhtab="subs"', ""], ["bars", "Reports", 'data-mhtab="reports"', ""]]) +
     grp("Plan", [["tag", "Can I Afford It?", 'data-mhtab="advisor"', ""], ["trend", "Cash Forecast", 'data-mhtab="forecast"', "60 days ahead"], ["wave", "Cash Flow", 'data-mhtab="flow"', ""],
-      ["cash", "Payday & your pay", 'data-mhtab="payday"', ""], ["pie", "Budget", 'data-mhtab="budget"', ""], ["target", "Goals", 'data-mhtab="goals"', ""], ["card", "Debt", 'data-mhtab="debt"', ""],
-      ["spark", "Smart Insights", 'data-mhtab="insights"', "made from your own numbers"]]) +
+      ["cash", "Payday & your pay", 'data-mhtab="payday"', ""], ["pie", "Budget", 'data-mhtab="budget"', ""], ["target", "Goals", 'data-mhtab="goals"', ""], ["card", "Debt", 'data-mhtab="debt"', "snowball or avalanche, side by side"],
+      ["spark", "Smart Insights", 'data-mhtab="insights"', "made from your own numbers"], ["trend", "Retirement", 'data-mhtab="retire"', "an estimate from your own numbers"]]) +
     grp("Up to date", [["refresh", "Update my accounts", 'data-mhtab="update"', "days since each was brought up to date"], ["link", "Bring in a bank file", 'data-mhtab="connect"', "never a password"]]) +
     grp("Records & help", [["lock", "Document Vault", 'data-mhtab="vault"', "on this phone only"], ["chat", `Ask ${APP_NAME}`, 'data-ask="open"', "answers from your own numbers"],
       ["plan", "Brain dump", 'data-dump="1"', "get it out of your head"]]) +
@@ -191,7 +193,7 @@ function mtNavHtml() {
 const MT_PAGES = { spend: ["Transactions", "spend"], accounts: ["Accounts", "accounts"], bills: ["Bills", "bills"], budget: ["Budget", "budget"], debt: ["Debt Planner", "debt"],
   subs: ["Subscriptions", "subs"], payday: ["Payday", "payday"], goals: ["Savings Goals", "goals"], reports: ["Reports", "reports"], add: ["Add", "spend"],
   more: ["Everything", ""], forecast: ["Cash Forecast", "forecast"], insights: ["Smart Insights", "reports"], vault: ["Financial Vault", "vault"],
-  connect: ["Bring In a File", "accounts"], flow: ["Cash Flow", "forecast"], advisor: ["Can I Afford It?", "afford"], update: ["Up to Date", "accounts"] };
+  connect: ["Bring In a File", "accounts"], flow: ["Cash Flow", "forecast"], advisor: ["Can I Afford It?", "afford"], update: ["Up to Date", "accounts"], retire: ["Retirement", "goals"] };   // 11/28
 function mtDress() {
   const el = document.getElementById("mhSheet"); if (!el) return;
   const on = mtLive(); el.classList.toggle("mt-full", on);

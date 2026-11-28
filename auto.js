@@ -19,6 +19,11 @@
  * Pro (Scott 10/14: $2.99/month) is the AUTO_PASS switch (features.js, OFF): while off everything is free. When on,
  * free = 1 car (Scott 11/18 "only allow 1 for free"; 2 from 11/09, 1 from 10/14). Everything lives in S.garage on this phone. Intervals are typical ones, labelled as such - never a
  * promise about a particular car.
+ * 11/28 (Scott: "just work your way through them"), all ON: a Seller Packet (the build sheet's page plus the full service history with
+ * shop and cost, the papers' kinds and dates, upgrades, fixed recalls and a few photos; VIN only when ticked), Tire sets per car (tread
+ * in 32nds, miles on each set, rotations = the Tire rotation service, a replace-by warning at 4/32 or 6 years), and a 12-month
+ * maintenance cost forecast from the car's own intervals, driving and past costs. Both looks: the new look's three screens are hooked
+ * into autotiles.js from the bottom of this file (it loads after this one).
  */
 "use strict";
 const VPIC = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/";
@@ -30,7 +35,8 @@ const AUTO_SERVICES = [
   ["wipers", "🧽", "Wiper blades", 0, 12], ["inspect", "📋", "Inspection", 0, 12], ["coolant", "❄️", "Coolant", 50000, 60],
   ["trans", "⚙️", "Transmission fluid", 60000, 60], ["plugs", "⚡", "Spark plugs", 100000, 0], ["tires", "🛞", "New tires", 50000, 72],
   ["other", "🔧", "Other repair", 0, 0]];
-const AUTO_TABS = [["overview", "🚗", "Overview"], ["service", "🧰", "Service"], ["fuel", "⛽", "Fuel"], ["papers", "📄", "Papers"], ["extras", "🔧", "Extras"], ["photos", "📷", "Photos"], ["mech", "🩺", "Mechanic"], ["recalls", "⚠️", "Recalls"], ["journal", "📖", "Journal"]];
+// 11/28 (Scott: "just work your way through them") - Tires added after Service (its rotations are a service)
+const AUTO_TABS = [["overview", "🚗", "Overview"], ["service", "🧰", "Service"], ["tiresets", "🛞", "Tires"], ["fuel", "⛽", "Fuel"], ["papers", "📄", "Papers"], ["extras", "🔧", "Extras"], ["photos", "📷", "Photos"], ["mech", "🩺", "Mechanic"], ["recalls", "⚠️", "Recalls"], ["journal", "📖", "Journal"]];
 // key, icon, name, months a renewal usually runs (the Renewed button adds this)
 const AUTO_PAPERS = [["insurance", "🛡️", "Insurance", 6], ["registration", "🪪", "Registration", 12], ["inspection", "📋", "Inspection sticker", 12],
   ["warranty", "🧾", "Warranty", 12], ["loan", "🏦", "Loan / lease", 1], ["roadside", "🚨", "Roadside plan", 12], ["other", "📁", "Other", 12]];
@@ -39,14 +45,17 @@ const paper = k => AUTO_PAPERS.find(x => x[0] === k) || AUTO_PAPERS[AUTO_PAPERS.
 const xcat = k => AUTO_EXTRA_CATS.find(x => x[0] === k) || AUTO_EXTRA_CATS[AUTO_EXTRA_CATS.length - 1];
 // A date with its year when it is not this year ("Jan 1, 2025").
 const aDate = d => d ? prettyDate(d) + (String(d).slice(0, 4) !== today().slice(0, 4) ? ", " + esc(String(d).slice(0, 4)) : "") : "";
+const aIsDay = d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);   // 11/28 a real day, before anything draws it
+const aMoney = n => money(n || 0).replace(/\.00$/, "");                       // 11/28 "$76", "$12.50"
 let AUTO_OPEN = null, AUTO_TAB = "overview", AUTO_BUSY = false, AUTO_MSG = "", AUTO_TRIP = null;
 let AUTO_TRIPOPEN = false, AUTO_VIEW = null, AUTO_SCAN = null, AUTO_ASKING = false, AUTO_MECHPIC = "";   // v1.40
+let AUTO_TIREFORM = null, AUTO_COSTFOR = null, AUTO_FCOPEN = false;   // 11/28 the classic look's open tire form, "add a cost" row, forecast box
 
 const svc = k => AUTO_SERVICES.find(s => s[0] === k) || AUTO_SERVICES[AUTO_SERVICES.length - 1];
 function garage() {
   if (!S.garage || typeof S.garage !== "object") S.garage = { cars: [] };
   if (!Array.isArray(S.garage.cars)) S.garage.cars = [];
-  S.garage.cars.forEach(c => { ["services", "fuel", "odo", "papers", "extras", "notes", "photos", "mech"].forEach(k => { c[k] = Array.isArray(c[k]) ? c[k] : []; });
+  S.garage.cars.forEach(c => { ["services", "fuel", "odo", "papers", "extras", "notes", "photos", "mech", "tires"].forEach(k => { c[k] = Array.isArray(c[k]) ? c[k] : []; });   // 11/28 + tires
     c.recallDone = c.recallDone && typeof c.recallDone === "object" ? c.recallDone : {};
     c.tripCheck = c.tripCheck && typeof c.tripCheck === "object" ? c.tripCheck : {}; });
   return S.garage;
@@ -66,12 +75,16 @@ const toMiles = v => { const t = String(v == null ? "" : v).replace(/[^\d.]/g, "
 
 // ------------------------------------------------------------ the math (pure, the tests call these)
 // Miles a day this car is driven, from its own odometer readings; 33/day (about 12,000 a year) until 2+ weeks of data.
-function milesPerDay(c) {
+// 11/28 (Scott: "just work your way through them") - until then, the owner's own "miles a month" when they gave one (the forecast asks once).
+function milesLogRate(c) {
   const o = c.odo.slice().sort((a, b) => a.date.localeCompare(b.date));
-  if (o.length < 2) return 33;
+  if (o.length < 2) return null;
   const days = (parseDay(o[o.length - 1].date) - parseDay(o[0].date)) / 86400000, d = o[o.length - 1].miles - o[0].miles;
-  return days >= 14 && d > 0 ? d / days : 33;
+  return days >= 14 && d > 0 ? d / days : null;
 }
+const monthMiles = c => { const n = Number(c.milesMonth); return n > 0 && n <= 20000 ? n : 0; };   // 11/28 what the owner typed, if anything
+function milesPerDay(c) { const r = milesLogRate(c); return r != null ? r : monthMiles(c) ? monthMiles(c) / 30.44 : 33; }
+const milesFrom = c => milesLogRate(c) != null ? "log" : monthMiles(c) ? "you" : "typical";   // 11/28 where milesPerDay's number came from
 // Next due for one service on one car: from the last logged one, at +miles or +months, whichever comes first.
 const intervalOf = (c, key) => (c.every && Array.isArray(c.every[key]) ? c.every[key] : svc(key).slice(3, 5));   // v1.38 the owner's own, else typical
 function serviceDue(c, key, onDay) {
@@ -144,22 +157,34 @@ function carJournal(c) {
   return J.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date || "")).sort((a, b) => b.date.localeCompare(a.date));
 }
 // The build sheet as a printable page - the phone's Print / Share -> Save as PDF makes the file (v1.38).
-function buildSheetHtml(c, withVin) {
-  const e = esc, f = fuelStats(c), inst = c.extras.filter(x => x.status === "installed");
-  const svcRows = c.services.slice().sort((a, b) => b.date.localeCompare(a.date)).map(s => `<tr><td>${e(aDate(s.date))}</td><td>${e(svc(s.kind)[2])}</td><td>${s.miles != null ? miles(s.miles) : ""}</td><td>${e(s.note || "")}</td></tr>`).join("");
+// 11/28 (Scott: "just work your way through them") - Seller Packet: with `pk` this same page becomes "<Year Make Model> - service history",
+// adding the cover photo, the FULL service history (date, miles, what was done, shop or note, cost, a total), the papers' kinds and dates
+// (never a policy number, a plate or the company), the recalls fixed and a few photos. pk = { cover, pics: [{ src, tag, cap, date }] }.
+// Without pk the build sheet comes out exactly as before.
+const PACKET_CSS = ".n{text-align:right;padding-right:14px}.tot td{font-weight:700;border-bottom:0}.cover{display:block;width:100%;max-height:320px;object-fit:cover;border-radius:8px;margin:0 0 8px}"
+  + ".ph{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.ph figure{margin:0;break-inside:avoid}.ph img{width:100%;border:1px solid #ddd;border-radius:6px}.ph figcaption{font-size:12px;color:#555}@media print{h2{break-after:avoid}}";
+function buildSheetHtml(c, withVin, pk) {
+  const e = esc, f = fuelStats(c), inst = c.extras.filter(x => x.status === "installed"), done = c.services.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const pic = v => /^data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+$/.test(v || "") ? v : "", name = pk ? [c.year, c.make, c.model].filter(Boolean).join(" ") || carName(c) : carName(c);
+  const svcRows = pk ? done.map(s => `<tr><td>${e(aDate(s.date))}</td><td class="n">${s.miles != null ? miles(s.miles) : ""}</td><td>${e(svc(s.kind)[2])}</td><td>${e(s.note || "")}</td><td class="n">${Number(s.cost) > 0 ? e(money(s.cost)) : ""}</td></tr>`).join("")
+    : done.map(s => `<tr><td>${e(aDate(s.date))}</td><td>${e(svc(s.kind)[2])}</td><td>${s.miles != null ? miles(s.miles) : ""}</td><td>${e(s.note || "")}</td></tr>`).join("");
   const exRows = inst.map(x => `<tr><td>${e(xcat(x.cat)[2])}</td><td>${e(x.name)}</td><td>${x.date ? e(aDate(x.date)) : ""}</td><td>${e(x.note || "")}</td></tr>`).join("");
   const spec = [["Year / make / model", [c.year, c.make, c.model].filter(Boolean).join(" ")], ["Trim", c.trim], ["Engine", c.engine], ["Body", c.body],
     ["Miles", c.miles != null ? miles(c.miles) : ""], ["VIN", withVin ? c.vin : ""], ["Average MPG (owner's log)", f.mpg ? f.mpg.toFixed(1) : ""]].filter(r => r[1]);
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(carName(c))} - build sheet</title>
+  const spent = done.reduce((n, s) => n + (Number(s.cost) > 0 ? Number(s.cost) : 0), 0), fixed = pk && c.recalls ? c.recalls.list.filter(r => c.recallDone[r.id]) : [];
+  const papRows = pk ? c.papers.slice().sort((a, b) => String(a.expires || "9999").localeCompare(String(b.expires || "9999"))).map(x => `<tr><td>${e(paper(x.kind)[2])}</td><td>${aIsDay(x.paid) ? e(aDate(x.paid)) : ""}</td><td>${aIsDay(x.expires) ? e(aDate(x.expires)) : ""}</td></tr>`).join("") : "";
+  const pics = pk ? (Array.isArray(pk.pics) ? pk.pics : []).filter(p => p && pic(p.src)) : [];
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(name)} - ${pk ? "service history" : "build sheet"}</title>
 <style>body{font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#111;margin:28px;max-width:760px}h1{font-size:24px;margin:0}h2{font-size:15px;margin:22px 0 6px;border-bottom:2px solid #0b1f4d;padding-bottom:3px;color:#0b1f4d}
 .sub{color:#555;margin:2px 0 14px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid #ddd;vertical-align:top}th{font-size:12px;color:#555}
-.spec td:first-child{color:#555;width:38%}.foot{margin-top:26px;color:#777;font-size:12px}@media print{body{margin:12mm}}</style></head><body>
-<h1>🚗 ${e(carName(c))}</h1><p class="sub">${e([c.trim, c.engine].filter(Boolean).join(" · "))}</p>
+.spec td:first-child{color:#555;width:38%}.foot{margin-top:26px;color:#777;font-size:12px}@media print{body{margin:12mm}}${pk ? PACKET_CSS : ""}</style></head><body>
+<h1>🚗 ${e(name)}</h1><p class="sub">${e([c.trim, c.engine].filter(Boolean).join(" · "))}</p>${pk && pic(pk.cover) ? `<img class="cover" src="${pic(pk.cover)}" alt="">` : ""}
 <h2>Vehicle</h2><table class="spec">${spec.map(r => `<tr><td>${e(r[0])}</td><td>${e(r[1])}</td></tr>`).join("")}</table>
-${svcRows ? `<h2>Service history</h2><table><tr><th>Date</th><th>Service</th><th>Miles</th><th>Note</th></tr>${svcRows}</table>` : ""}
+${svcRows ? pk ? `<h2>Service history</h2><table><tr><th>Date</th><th class="n">Miles</th><th>What was done</th><th>Shop or note</th><th class="n">Cost</th></tr>${svcRows}<tr class="tot"><td colspan="4">Total logged</td><td class="n">${e(money(spent))}</td></tr></table>`
+    : `<h2>Service history</h2><table><tr><th>Date</th><th>Service</th><th>Miles</th><th>Note</th></tr>${svcRows}</table>` : ""}${papRows ? `<h2>Papers</h2><table><tr><th>Paper</th><th>Last paid</th><th>Good to</th></tr>${papRows}</table>` : ""}
 ${exRows ? `<h2>Extras &amp; upgrades</h2><table><tr><th>Kind</th><th>Part</th><th>Installed</th><th>Note</th></tr>${exRows}</table>` : ""}
-${c.recalls && c.recalls.list.length ? `<h2>Safety recalls</h2><p>${c.recalls.list.length} recall${c.recalls.list.length === 1 ? "" : "s"} for this year, make and model (NHTSA, checked ${e(aDate(c.recalls.at))}); ${c.recalls.list.filter(r => c.recallDone[r.id]).length} marked fixed by the owner.</p>` : ""}
-<p class="foot">Kept with Auto Hub by Marvel Corp · ${e(aDate(today()))} · owner-entered records</p></body></html>`;
+${c.recalls && c.recalls.list.length ? `<h2>Safety recalls</h2><p>${c.recalls.list.length} recall${c.recalls.list.length === 1 ? "" : "s"} for this year, make and model (NHTSA, checked ${e(aDate(c.recalls.at))}); ${c.recalls.list.filter(r => c.recallDone[r.id]).length} marked fixed by the owner.</p>` : ""}${fixed.length ? `<table><tr><th>Recall fixed</th><th>NHTSA number</th></tr>${fixed.map(r => `<tr><td>${e(r.part)}</td><td>${e(r.id)}</td></tr>`).join("")}</table>` : ""}
+${pics.length ? `<h2>Photos</h2><div class="ph">${pics.map(p => `<figure><img src="${pic(p.src)}" alt=""><figcaption>${e([ptag(p.tag)[2], p.cap, aIsDay(p.date) ? aDate(p.date) : ""].filter(Boolean).join(" · "))}</figcaption></figure>`).join("")}</div>` : ""}<p class="foot">Kept with Auto Hub by Marvel Corp · ${e(aDate(today()))} · owner-entered records</p></body></html>`;
 }
 // v1.39 Ask Auto Hub: the garage as FACTS for the AI (app.js aiContext puts this first). No VIN, no policy numbers.
 function autoContext() {
@@ -197,6 +222,72 @@ function setMiles(c, m, day) {
   if (m == null) return;
   c.miles = m; c.odo = c.odo.filter(o => o.date !== day); c.odo.push({ date: day, miles: m }); c.odo.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - 12-month maintenance forecast
+// What comes due in the next 12 months by the car's own intervals and its own driving (milesPerDay: the odometer log, else the owner's
+// "miles a month", else typical), priced at the owner's OWN past cost for each service: the average of the ones logged with a cost.
+// Nothing logged with a cost = no price ("add a cost"), never a made-up one. Labelled an estimate from your own records wherever it shows.
+function avgCost(c, key) {
+  const L = c.services.filter(s => s && s.kind === key && Number(s.cost) > 0);
+  return L.length ? Math.round(L.reduce((n, s) => n + Number(s.cost), 0) / L.length * 100) / 100 : null;
+}
+function maintForecast(c, onDay) {
+  const perDay = Math.max(1, milesPerDay(c)), end = addMonthsDay(onDay, 12), items = [], never = [];
+  AUTO_SERVICES.forEach(([key]) => {
+    const [mi, mo] = intervalOf(c, key); if (!mi && !mo) return;
+    const d = serviceDue(c, key, onDay); if (!d.logged) { never.push(key); return; }
+    if (!isFinite(d.days)) return;                                   // logged with no miles and only a miles interval: no day to give
+    const cost = avgCost(c, key);
+    for (let day = addDays(onDay, Math.max(0, d.days)), n = 0; day < end && n < 24; n++) {   // then again every interval, whichever comes first
+      items.push({ key, day, cost, late: n === 0 && !!d.late });
+      day = [mi ? addDays(day, Math.max(14, Math.round(mi / perDay))) : "", mo ? addMonthsDay(day, mo) : ""].filter(Boolean).sort()[0];
+    }
+  });
+  items.sort((a, b) => a.day.localeCompare(b.day) || svc(a.key)[2].localeCompare(svc(b.key)[2]));
+  const priced = items.filter(x => x.cost != null);
+  return { items, never, from: milesFrom(c), perMonth: Math.round(perDay * 30.44), total: Math.round(priced.reduce((n, x) => n + x.cost, 0) * 100) / 100, unpriced: items.length - priced.length };
+}
+const autoMonthName = m => parseDay(m + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+const fcDriving = F => F.from === "log" ? `about ${miles(F.perMonth)} miles a month (from your log)` : F.from === "you" ? `${miles(F.perMonth)} miles a month (what you told us)` : "a typical 1,000 miles a month";
+
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - tire sets, per car
+// c.tires: [{ id, name, brand, size, date, miles (when it first went on), stints: [{ d0, m0, d1, m1 }] (on the car from d0 to d1; d1 "" = on
+// now), reads: [{ id, date, depth (32nds of an inch) }] }]; c.tireOn = the set on the car now. A rotation is a Tire rotation service in
+// c.services - one record, counted in both places: one logged here goes in the service log with tire: <set>, and one logged under Service
+// belongs to the set that was on the car that day.
+const TIRE_LOW = 4, TIRE_YEARS = 6;
+const treadTxt = n => String(Math.round(Number(n) * 10) / 10);
+function tireSets(c) {                 // the car's sets, cleaned for drawing (a hand-edited backup can hold anything)
+  if (!Array.isArray(c.tires)) c.tires = [];
+  c.tires = c.tires.filter(t => t && typeof t === "object" && t.id);
+  c.tires.forEach(t => { t.stints = Array.isArray(t.stints) ? t.stints.filter(s => s && typeof s === "object") : []; t.reads = Array.isArray(t.reads) ? t.reads.filter(r => r && typeof r === "object") : []; });
+  return c.tires;
+}
+// The set that was on the car on a day: the stint that covers it (a swap day belongs to the set put on).
+function tireOnDay(c, day) {
+  let best = null;
+  tireSets(c).forEach(t => t.stints.forEach(s => { if (aIsDay(s.d0) && s.d0 <= day && (!aIsDay(s.d1) || day < s.d1) && (!best || s.d0 >= best.d0)) best = { id: t.id, d0: s.d0 }; }));
+  return best ? best.id : "";
+}
+function tireStats(c, t, onDay) {
+  const on = c.tireOn === t.id, num = v => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+  const driven = t.stints.reduce((n, s) => { const a = num(s.m0), b = aIsDay(s.d1) ? num(s.m1) : on ? num(c.miles) : null; return a != null && b != null ? n + Math.max(0, b - a) : n; }, 0);
+  const reads = t.reads.filter(r => aIsDay(r.date) && num(r.depth) != null).sort((a, b) => a.date.localeCompare(b.date)), last = reads[reads.length - 1] || null, depth = last ? Number(last.depth) : null;
+  const by = aIsDay(t.date) ? addMonthsDay(t.date, TIRE_YEARS * 12) : "";            // the 6-year mark, from the day they went on
+  const ids = new Set(tireSets(c).map(x => x.id)), worn = depth != null && depth <= TIRE_LOW, old = !!by && by <= onDay;
+  const rots = c.services.filter(s => s && s.kind === "rotate" && aIsDay(s.date) && (s.tire && ids.has(s.tire) ? s.tire === t.id : tireOnDay(c, s.date) === t.id)).sort((a, b) => b.date.localeCompare(a.date));
+  return { on, driven, reads, last, depth, by, worn, old, warn: worn || old, rots };
+}
+const tireWarn = s => s.worn && s.old ? `Down to ${treadTxt(s.depth)}/32 and 6 years on: time for new tires` : s.worn ? `Down to ${treadTxt(s.depth)}/32: time for new tires`
+  : "6 years since they went on: time to replace them, even with tread left";
+// Put set x on the car on `day` at `mi` miles; the set that was on comes off then.
+function tireSwap(c, x, day, mi) {
+  const m = mi != null && Number.isFinite(Number(mi)) ? Number(mi) : null;
+  tireSets(c).forEach(t => t.stints.forEach(s => { if (!aIsDay(s.d1)) { s.d1 = day; s.m1 = m; } }));
+  x.stints.push({ d0: day, m0: m, d1: "", m1: null }); c.tireOn = x.id;
+}
+const tireSub = c => { const x = tireSets(c).find(t => t.id === c.tireOn); if (!x) return tireSets(c).length ? "None marked on the car" : "Add your tires";
+  const s = tireStats(c, x, today()); return [x.name, s.depth != null ? `${treadTxt(s.depth)}/32` : "", s.warn ? "replace" : ""].filter(Boolean).join(" · "); };
 
 // ------------------------------------------------------------ outside data (NHTSA, free, no key)
 async function decodeVin(vin) {
@@ -326,6 +417,7 @@ function carPane(c) {
   const t = today();
   if (AUTO_TAB === "photos") return photosPane(c);
   if (AUTO_TAB === "mech") return mechPane(c);
+  if (AUTO_TAB === "tiresets") return tiresPane(c);   // 11/28
   if (AUTO_TAB === "service") {
     const due = AUTO_SERVICES.filter(s => intervalOf(c, s[0])[0] || intervalOf(c, s[0])[1]).map(s => serviceDue(c, s[0], t));
     const logged = due.filter(d => d.logged).sort((a, b) => (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9)), never = due.filter(d => !d.logged);
@@ -426,6 +518,7 @@ function carPane(c) {
     ${(o => o.total ? `<p class="sub" style="margin:12px 0 4px"><b>💰 Cost to own, last 12 months</b></p>
       <div class="row"><div class="grow"><b>${money(o.total).replace(/\.00$/, "")}</b><span class="sub">about ${money(o.month).replace(/\.00$/, "")} a month${o.perMile ? ` · ${money(o.perMile)} a mile` : ""}</span>
       <span class="sub">Service ${money(o.service).replace(/\.00$/, "")} · Fuel ${money(o.fuel).replace(/\.00$/, "")} · Papers ${money(o.papers).replace(/\.00$/, "")}</span></div></div>` : "")(ownCost(c, today()))}
+    ${forecastHtml(c)}
     <p class="sub" style="margin:12px 0 4px"><b>💲 What it's worth</b></p>
     ${(v => v ? `<div class="row"><div class="grow"><b>${money(v.est).replace(/\.00$/, "")}</b><span class="sub">likely ${money(v.low).replace(/\.00$/, "")} – ${money(v.high).replace(/\.00$/, "")}</span></div></div>
       <p class="fine">A rough estimate from what you paid, usual yearly drop and your miles - not a dealer quote. Condition, options and your area move the real price.</p>` : "")(carValue(c, today()))}
@@ -436,10 +529,98 @@ function carPane(c) {
     <form class="qa-form" data-aprice="${c.id}"><div class="two"><input name="price" inputmode="decimal" placeholder="Asking price $ (only if selling)" value="${esc(c.price || "")}" aria-label="Asking price"><button class="btn sm ghost">${c.price ? "Update" : "Save price"}</button></div></form>
     <label class="fine" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0 8px"><input type="checkbox" id="aVinShare" style="width:auto;flex:none;margin:0"><span>Include the VIN</span></label>
     <div class="foot-actions"><button class="btn sm" data-acard="${c.id}">Picture card</button><button class="btn sm ghost" data-asheet="${c.id}">Share build sheet</button><button class="btn sm ghost" data-apdf="${c.id}">Save as PDF</button>${c.price ? `<button class="btn sm ghost" data-alist="${c.id}">For-sale listing</button>` : ""}</div>
+    <p class="sub" style="margin:12px 0 4px"><b>📑 Seller packet</b></p>
+    <p class="fine" style="margin-top:0">One page to hand a buyer: the build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed and a few photos. Your phone's Print or Share saves it as a PDF.</p>
+    <label class="fine" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0 8px"><input type="checkbox" id="aVinPacket" style="width:auto;flex:none;margin:0"><span>Show the VIN</span></label>
+    <div class="foot-actions"><button class="btn sm" data-apacket="${c.id}">Seller packet</button></div>
     <p class="sub" style="margin:12px 0 4px"><b>Details</b></p>
     <form class="qa-form" data-aedit="${c.id}">${carFormFields(c)}<button class="btn sm ghost">Save details</button></form>
     ${c.body || c.engine ? `<p class="fine">${esc([c.body, c.engine].filter(Boolean).join(" · "))}</p>` : ""}
     <button class="btn sm ghost" data-armcar="${c.id}" style="margin-top:10px">Remove this car</button>`;
+}
+
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - tire sets, forecast, packet, drawn
+// The forms are shared by both looks (nl = the new look's classes); their handlers (autoClick / autoSubmit below) are the same for both.
+const fcls = nl => nl ? { form: "at-card at-form", two: "at-two", field: "at-field", btn: "at-big", note: "at-note" } : { form: "qa-form", two: "two", field: "field", btn: "btn sm", note: "fine" };
+const fHead = (nl, title) => nl ? `<div class="at-cardhead"><b>${esc(title)}</b><button type="button" class="at-linky" data-atform="">Cancel</button></div>` : "";
+const fTick = (nl, attrs, label) => nl ? `<label class="at-tick"><input type="checkbox" ${attrs}><span>${esc(label)}</span></label>`
+  : `<label class="fine" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0 8px"><input type="checkbox" ${attrs} style="width:auto;flex:none;margin:0"><span>${esc(label)}</span></label>`;
+function tireAddForm(c, nl) {
+  const k = fcls(nl), size = c.facts && typeof c.facts === "object" && typeof c.facts.tire === "string" ? c.facts.tire : "", none = !tireSets(c).some(x => x.id === c.tireOn);
+  return `<form class="${k.form}" data-atire="${esc(c.id)}">${fHead(nl, "Add a Tire Set")}<input name="name" list="aTireNames" maxlength="40" placeholder="Name, e.g. All-season or Winter" aria-label="Name of the set">
+    <datalist id="aTireNames">${["All-season", "Winter", "Summer", "All-terrain"].map(x => `<option value="${x}">`).join("")}</datalist>
+    <div class="${k.two}"><input name="brand" maxlength="40" placeholder="Brand (optional)" aria-label="Brand"><input name="size" maxlength="30" placeholder="Size, e.g. 225/65R17" aria-label="Tire size" value="${esc(size)}"></div>
+    <div class="${k.two}"><label class="${k.field}">Went on <input type="date" name="date" value="${today()}"></label><label class="${k.field}">Miles then <input name="miles" inputmode="numeric" value="${c.miles != null ? esc(c.miles) : ""}"></label></div>
+    ${fTick(nl, `name="on"${none ? " checked" : ""}`, "On the car now")}<button class="${k.btn}">Add set</button></form>`;
+}
+// A tread reading or a rotation for one set; a tread form also lists that set's readings, so a wrong one can go.
+function tireForm(c, x, kind, nl) {
+  const k = fcls(nl), t = today();
+  if (kind === "rot") return `<form class="${k.form}" data-arot="${esc(c.id)}:${esc(x.id)}">${fHead(nl, "Log a Rotation")}<div class="${k.two}"><label class="${k.field}">Date <input type="date" name="date" value="${t}"></label><label class="${k.field}">Miles <input name="miles" inputmode="numeric" value="${c.miles != null ? esc(c.miles) : ""}"></label></div>
+    <div class="${k.two}"><input name="cost" inputmode="decimal" placeholder="Cost $ (optional)" aria-label="Cost"><input name="note" maxlength="120" placeholder="Shop (optional)" aria-label="Shop"></div>
+    <p class="${k.note}" style="margin:2px 0">It goes in your service log as a Tire rotation, so the next one is worked out from it.</p><button class="${k.btn}">Log rotation</button></form>`;
+  const s = tireStats(c, x, t);
+  return `<form class="${k.form}" data-atread="${esc(c.id)}:${esc(x.id)}">${fHead(nl, "Tread Reading")}<div class="${k.two}"><label class="${k.field}">Tread, in 32nds <input name="depth" inputmode="decimal" placeholder="e.g. 6" autocomplete="off"></label><label class="${k.field}">Date <input type="date" name="date" value="${t}"></label></div>
+    <p class="${k.note}" style="margin:2px 0">New tires are about 10/32. At ${TIRE_LOW}/32 it's time to shop; 2/32 is the legal limit in most states.</p><button class="${k.btn}">Save reading</button></form>
+    ${s.reads.slice().reverse().map(r => nl ? `<div class="at-hist"><span class="grow"><b>${treadTxt(r.depth)}/32</b><small>${aDate(r.date)}</small></span><button class="at-xb" data-adel="tread:${esc(x.id)}/${esc(r.id)}" aria-label="Remove this reading">${AI.x}</button></div>`
+      : `<div class="row"><span class="ci">📏</span><div class="grow">${treadTxt(r.depth)}/32<span class="sub">${aDate(r.date)}</span></div><button class="icon-btn" data-adel="tread:${esc(x.id)}/${esc(r.id)}" aria-label="Remove this reading">✕</button></div>`).join("")}`;
+}
+// Classic look: the car's Tires tab.
+function tiresPane(c) {
+  const t = today(), rot = serviceDue(c, "rotate", t), sets = tireSets(c).slice().sort((a, b) => (b.id === c.tireOn) - (a.id === c.tireOn));
+  const row = x => { const s = tireStats(c, x, t), open = AUTO_TIREFORM && AUTO_TIREFORM.endsWith(":" + x.id) ? AUTO_TIREFORM.split(":")[0] : "";
+    return `<div class="row"><span class="ci">🛞</span><div class="grow"><b>${esc(x.name)}</b><span class="sub">${esc([s.on ? "On the car" : "Off the car", x.brand, x.size].filter(Boolean).join(" · "))}</span>
+        <span class="sub">${aIsDay(x.date) ? `Went on ${aDate(x.date)}${x.miles != null ? ` at ${miles(x.miles)} mi` : ""} · ` : ""}${miles(s.driven)} mi so far</span>
+        <span class="sub">${s.depth != null ? `Tread ${treadTxt(s.depth)}/32 (${aDate(s.last.date)})` : "No tread reading yet"} · replace at ${TIRE_LOW}/32${s.by ? ` or by ${aDate(s.by)}` : ""}</span>
+        <span class="sub">${s.rots.length ? `Rotated ${s.rots.length} time${s.rots.length === 1 ? "" : "s"}, last ${aDate(s.rots[0].date)}` : "No rotation logged"}${s.on && rot.logged && isFinite(rot.days) ? ` · next ${dueWords(rot)}` : ""}</span>
+        ${s.warn ? `<span class="sub">⚠️ ${esc(tireWarn(s))}</span>` : ""}</div>${s.warn ? `<span class="pill late">Replace</span>` : ""}<button class="icon-btn" data-adel="tire:${esc(x.id)}" aria-label="Remove ${esc(x.name)}">✕</button></div>
+      <div class="foot-actions" style="margin:2px 0 10px"><button class="btn sm ghost" data-atireform="read:${esc(x.id)}">Tread reading</button>${s.on ? `<button class="btn sm ghost" data-atireform="rot:${esc(x.id)}">Rotated</button>` : `<button class="btn sm ghost" data-atireon="${esc(x.id)}">Put on the car</button>`}</div>
+      ${open ? tireForm(c, x, open, false) : ""}`; };
+  return `${sets.length ? sets.map(row).join("") : `<p class="fine" style="margin-top:0">Keep each set of tires: when they went on, the miles on them, tread readings and rotations. A warning shows at ${TIRE_LOW}/32 or 6 years.</p>`}
+    <p class="sub" style="margin:12px 0 4px"><b>＋ Add a set</b></p>${tireAddForm(c, false)}
+    <p class="fine">Rotations are your Tire rotation service: log one here or under Service, it counts in both places.</p>`;
+}
+// The forecast's "miles a month": asked once when the log is too thin, then shown with a way to change it.
+function monthAsk(c, F, nl) {
+  const k = fcls(nl);
+  if (F.from === "you") return `<p class="${k.note}" style="margin:4px 0">Using the ${miles(F.perMonth)} miles a month you told us, until your log has a few weeks of miles. <button class="${nl ? "at-chipb" : "btn sm ghost"}" data-amonthclear="${esc(c.id)}">Change</button></p>`;
+  if (F.from !== "typical") return "";
+  return `<form class="${k.form}" data-amonth="${esc(c.id)}"><p class="${k.note}" style="margin:0 0 6px">Not enough miles logged yet to tell how much you drive. About how many miles a month?</p>
+    <div class="${k.two}"><input name="mm" inputmode="numeric" placeholder="e.g. 1,000" aria-label="Miles you drive a month"><button class="${nl ? "at-ghost" : "btn sm ghost"}">Save</button></div></form>`;
+}
+// "add a cost": what the owner paid last time goes on that last service, so the forecast's price is always their own.
+function costForm(c, key, nl) {
+  const k = fcls(nl), last = serviceDue(c, key, today()).last;
+  return `<form class="${nl ? "at-form at-costform" : "qa-form"}" data-asvccost="${esc(c.id)}:${esc(key)}"><p class="${k.note}" style="margin:0 0 6px">What did you pay for your last ${esc(svc(key)[2].toLowerCase())}${last && aIsDay(last.date) ? ` (${aDate(last.date)})` : ""}? It goes on that service in your history.</p>
+    <div class="${k.two}"><input name="cost" inputmode="decimal" placeholder="Cost $" aria-label="What you paid"><button class="${nl ? "at-ghost" : "btn sm"}">Save</button></div></form>`;
+}
+// Classic look: on the car's Overview, right under Cost to own.
+function forecastHtml(c) {
+  const F = maintForecast(c, today()); let mon = "";
+  const rows = F.items.map(x => { const m = x.day.slice(0, 7), head = m !== mon ? `<p class="sub" style="margin:10px 0 4px"><b>${esc(autoMonthName(m))}</b></p>` : "", k = `${x.key}@${x.day}`, s = svc(x.key); mon = m;
+    return head + `<div class="row"><span class="ci">${s[1]}</span><div class="grow">${esc(s[2])}<span class="sub">${x.late ? "Due now" : `About ${aDate(x.day)}`}</span></div>
+      ${x.cost != null ? `<span class="pill">≈ ${aMoney(x.cost)}</span>` : `<button class="btn sm ghost" data-acostfor="${esc(k)}">add a cost</button>`}</div>${AUTO_COSTFOR === k ? costForm(c, x.key, false) : ""}`; }).join("");
+  return `<details class="auto-every" data-afc="1" ${AUTO_FCOPEN ? "open" : ""}><summary class="fine"><b>🗓️ Maintenance, next 12 months</b>${F.items.length ? ` · ≈ ${aMoney(F.total)}${F.unpriced ? ` + ${F.unpriced} to price` : ""}` : ""}</summary>
+    <p class="fine" style="margin:6px 0">An estimate from your own records: your intervals, ${esc(fcDriving(F))}, and what you paid before.</p>
+    ${monthAsk(c, F, false)}${rows || `<p class="fine">Log a service and the next 12 months fill in by themselves.</p>`}
+    ${F.items.length ? `<div class="row"><div class="grow"><b>≈ ${aMoney(F.total)} in the next 12 months</b>${F.unpriced ? `<span class="sub">${F.unpriced} without a cost yet - add what you paid last time</span>` : ""}</div></div>` : ""}
+    ${F.never.length ? `<p class="fine">Not on here until you log it once: ${esc(F.never.map(k => svc(k)[2]).join(", "))}.</p>` : ""}</details>`;
+}
+// Seller Packet photos: the cover, then up to 6 receipt / before / after photos, newest first, from this phone's photo store.
+async function packetPics(c) {
+  const get = id => photoGet(id).catch(() => "");
+  const cover = c.cover ? await get(c.cover) : "";
+  const pick = c.photos.filter(p => p && ["receipt", "before", "after"].includes(p.tag) && p.id !== c.cover).slice(-6).reverse();
+  const pics = await Promise.all(pick.map(async p => ({ src: await get(p.id), tag: p.tag, cap: String(p.cap || "").slice(0, 80), date: p.date })));
+  return { cover, pics: pics.filter(p => p.src) };
+}
+// The window opens on the tap (so the phone allows it), then fills once the photos are read. Print / Share -> Save as PDF, like the build sheet.
+async function openPacket(c, withVin) {
+  const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups for this page to save the PDF"); return; }
+  try { w.document.write("<p style='font:16px sans-serif;padding:24px'>Getting your seller packet ready…</p>"); } catch (e) { /* it still fills below */ }
+  let pk = { cover: "", pics: [] };
+  try { pk = await packetPics(c); } catch (e) { /* the packet still works without pictures */ }
+  w.document.open(); w.document.write(buildSheetHtml(c, withVin, pk)); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) { /* the page can still be saved */ } }, 500);
 }
 
 // ------------------------------------------------------------ v1.40 photos (IndexedDB on this phone; S keeps only the list)
@@ -695,7 +876,7 @@ function autoClick(ds) {
   if (ds.acar) { AUTO_MSG = ""; showCar(ds.acar, ds.atabgo || "overview"); return true; }
   if (ds.aclose) { hideAutoSheet(); render(); return true; }
   if (ds.aherocar) { AUTO_HERO = ds.aherocar; render(); return true; }   // v1.44 which car is the hero
-  if (ds.atab) { AUTO_TAB = ds.atab; AUTO_MSG = ""; AUTO_VIEW = null; if (AUTO_OPEN) showCar(AUTO_OPEN); return true; }
+  if (ds.atab) { AUTO_TAB = ds.atab; AUTO_MSG = ""; AUTO_VIEW = null; AUTO_TIREFORM = null; AUTO_COSTFOR = null; if (AUTO_OPEN) showCar(AUTO_OPEN); return true; }
   if (ds.aview !== undefined && AUTO_OPEN) { AUTO_VIEW = ds.aview || null; showCar(AUTO_OPEN, "photos"); return true; }   // v1.40
   if (ds.acover && AUTO_OPEN) { const c = carById(AUTO_OPEN); if (!c) return true;
     setCover(c, ds.acover).then(() => { save(); render(); showCar(c.id, "photos"); toast("⭐ New cover photo"); }); return true; }
@@ -718,6 +899,8 @@ function autoClick(ds) {
   if (ds.adel && AUTO_OPEN) { const c = carById(AUTO_OPEN); if (!c) return true; const [kind, id] = ds.adel.split(":");
     if (kind === "service") c.services = c.services.filter(x => x.id !== id); else if (kind === "fuel") c.fuel = c.fuel.filter(x => x.id !== id);
     else if (kind === "paper") c.papers = c.papers.filter(x => x.id !== id); else if (kind === "extra") c.extras = c.extras.filter(x => x.id !== id); else if (kind === "note") c.notes = c.notes.filter(x => x.id !== id);
+    else if (kind === "tire") { c.tires = tireSets(c).filter(x => x.id !== id); if (c.tireOn === id) c.tireOn = ""; }   // 11/28 its rotations stay in the service log
+    else if (kind === "tread") { const [sid, rid] = id.split("/"), x = tireSets(c).find(y => y.id === sid); if (x) x.reads = x.reads.filter(r => r.id !== rid); }   // 11/28
     else if (kind === "photo") { c.photos = c.photos.filter(x => x.id !== id); photoDel(id).catch(() => {}); AUTO_VIEW = null; if (c.cover === id) { c.cover = ""; c.thumb = ""; } }
     save(); showCar(c.id); render(); return true; }
   if (ds.arenew && AUTO_OPEN) { const c = carById(AUTO_OPEN), x = c && c.papers.find(y => y.id === ds.arenew); if (!x) return true;
@@ -732,6 +915,13 @@ function autoClick(ds) {
     if (!w) { toast("Allow pop-ups for this page to save the PDF"); return true; }
     w.document.write(buildSheetHtml(c, !!(box && box.checked))); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) { /* the page can still be saved */ } }, 400);
     return true; }
+  // 11/28 (Scott: "just work your way through them") - Seller Packet, tire sets, the forecast (both looks)
+  if (ds.apacket) { const c = carById(ds.apacket); if (!c) return true; const box = document.getElementById("aVinPacket"); openPacket(c, !!(box && box.checked)); return true; }
+  if (ds.atireform && AUTO_OPEN) { AUTO_TIREFORM = AUTO_TIREFORM === ds.atireform ? null : ds.atireform; AUTO_MSG = ""; showCar(AUTO_OPEN, "tiresets"); return true; }
+  if (ds.atireon && AUTO_OPEN) { const c = carById(AUTO_OPEN), x = c && tireSets(c).find(y => y.id === ds.atireon); if (!x) return true;
+    tireSwap(c, x, today(), c.miles); AUTO_TIREFORM = null; save(); showCar(c.id, "tiresets"); render(); toast(`🛞 ${x.name} on the car`); return true; }
+  if (ds.acostfor && AUTO_OPEN) { AUTO_COSTFOR = AUTO_COSTFOR === ds.acostfor ? null : ds.acostfor; AUTO_FCOPEN = true; AUTO_MSG = ""; showCar(AUTO_OPEN, AUTO_TAB); return true; }
+  if (ds.amonthclear) { const c = carById(ds.amonthclear); if (!c) return true; delete c.milesMonth; AUTO_FCOPEN = true; save(); showCar(c.id, AUTO_TAB); render(); return true; }
   if (ds.aeveryreset && AUTO_OPEN) { const c = carById(AUTO_OPEN); if (!c || !c.every) return true; delete c.every[ds.aeveryreset];
     save(); showCar(c.id, "service"); render(); toast("Back to the typical interval"); return true; }
   if (ds.armcar) { const c = carById(ds.armcar); if (!c) return true;
@@ -792,6 +982,29 @@ function autoSubmit(f, data) {
     c.notes.push({ id: uid(), date: day(data.date), text: text.slice(0, 200) }); save(); showCar(c.id, "journal"); render(); toast("📖 Added to the journal"); return true; }
   if (f.dataset.aprice) { const c = carById(f.dataset.aprice); if (!c) return true; c.price = num(data.price) || 0;   // v1.40
     save(); showCar(c.id); toast(c.price ? `💲 Asking ${money(c.price).replace(/\.00$/, "")}` : "Price cleared"); return true; }
+  // 11/28 (Scott: "just work your way through them") - tire sets, and the forecast's "miles a month" and "add a cost" (both looks)
+  if (f.dataset.atire) { const c = carById(f.dataset.atire), name = String(data.name || "").trim().slice(0, 40); if (!c) return true;
+    if (!name) { AUTO_MSG = "Give the set a name, e.g. All-season or Winter."; autoMsgShow(); return true; }
+    const d = day(data.date), m = toMiles(data.miles), x = { id: uid(), name, brand: String(data.brand || "").trim().slice(0, 40), size: String(data.size || "").trim().slice(0, 30), date: d, miles: m, stints: [], reads: [] };
+    tireSets(c); if (data.on) tireSwap(c, x, d, m != null ? m : c.miles); c.tires.push(x);
+    if (m != null && m > (c.miles || 0)) setMiles(c, m, d);
+    AUTO_MSG = ""; save(); showCar(c.id, "tiresets"); render(); toast(`🛞 ${name} added${data.on ? ", on the car" : ""}`); return true; }
+  if (f.dataset.atread) { const [cid, sid] = f.dataset.atread.split(":"), c = carById(cid), x = c && tireSets(c).find(y => y.id === sid); if (!x) return true;
+    const raw = String(data.depth || "").trim().replace(/\s*\/\s*32\s*$/, ""), n = Number(raw);
+    if (!/^\d+(\.\d+)?$/.test(raw) || n > 20) { AUTO_MSG = "Type the tread in 32nds of an inch, e.g. 6."; autoMsgShow(); return true; }
+    x.reads.push({ id: uid(), date: day(data.date), depth: Math.round(n * 10) / 10 }); AUTO_TIREFORM = null; AUTO_MSG = "";
+    save(); showCar(c.id, "tiresets"); render(); toast(n <= TIRE_LOW ? `⚠️ ${treadTxt(n)}/32 - time for new tires` : `🛞 ${treadTxt(n)}/32 saved`); return true; }
+  if (f.dataset.arot) { const [cid, sid] = f.dataset.arot.split(":"), c = carById(cid), x = c && tireSets(c).find(y => y.id === sid); if (!x) return true;
+    const m = toMiles(data.miles), d = day(data.date);
+    c.services.push({ id: uid(), kind: "rotate", date: d, miles: m, cost: num(data.cost), note: String(data.note || "").trim().slice(0, 120), tire: x.id });   // one record: the service AND the set's rotation
+    if (m != null && m > (c.miles || 0)) setMiles(c, m, d);
+    AUTO_TIREFORM = null; AUTO_MSG = ""; save(); showCar(c.id, "tiresets"); render(); toast("🔄 Rotation logged - it counts as your Tire rotation service too"); return true; }
+  if (f.dataset.amonth) { const c = carById(f.dataset.amonth), n = toMiles(data.mm); if (!c) return true;
+    if (!(n > 0 && n <= 20000)) { AUTO_MSG = "Type about how many miles you drive a month, e.g. 1000."; autoMsgShow(); return true; }
+    c.milesMonth = n; AUTO_FCOPEN = true; AUTO_MSG = ""; save(); showCar(c.id, AUTO_TAB); render(); toast(`🗓️ ${miles(n)} miles a month, saved`); return true; }
+  if (f.dataset.asvccost) { const [cid, key] = f.dataset.asvccost.split(":"), c = carById(cid), last = c && serviceDue(c, key, today()).last, cost = num(data.cost); if (!last) return true;
+    if (!cost) { AUTO_MSG = "Type what you paid, e.g. 80."; autoMsgShow(); return true; }
+    last.cost = cost; AUTO_COSTFOR = null; AUTO_FCOPEN = true; AUTO_MSG = ""; save(); showCar(c.id, AUTO_TAB); render(); toast(`${svc(key)[1]} ${svc(key)[2]}: ${money(cost)} added`); return true; }
   if (f.dataset.amech) { const c = carById(f.dataset.amech); if (c && !AUTO_ASKING) askMech(c, data); return true; }
   if (f.dataset.ascansave) { saveScan(data); return true; }
   if (f.dataset.aphotoform) return true;
@@ -852,3 +1065,59 @@ function autoPulse(add) {
     openRecalls(c).filter(r => r.park).forEach(r => add(15, "🚨", `Safety recall on the ${carName(c)}: ${r.part} - park it until the dealer fixes it`, null));
   });
 }
+
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - the three screens in the new look
+// autotiles.js / autotiles2.js load after this file and draw their own car screens (the look every customer has had since 11/10). These are
+// Tire Sets, Maintenance Forecast and Seller Packet in that look - AUTO_TAB tiresets / forecast / packet - drawn with its own pieces (atHead,
+// atRow, atPill...), and autoNewLook() below adds a way in from the car's screens. The classic look draws them in carPane instead.
+const fcSub = c => { const F = maintForecast(c, today()); return F.items.length ? `≈ ${aMoney(F.total)} in the next 12 months${F.unpriced ? `, ${F.unpriced} to price` : ""}` : "Log a service to see the year ahead"; };
+function autoAtTires(c) {
+  const t = today(), on = AT.form || "", rot = serviceDue(c, "rotate", t), sets = tireSets(c).slice().sort((a, b) => (b.id === c.tireOn) - (a.id === c.tireOn));
+  const kv = (l, v) => `<div class="at-kv"><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
+  const card = x => { const s = tireStats(c, x, t), open = on.endsWith(":" + x.id) ? on.split(":")[0] : "", pct = s.depth != null ? Math.max(0, Math.min(100, Math.round(s.depth * 10))) : null;
+    return `<article class="at-card at-tireset"><div class="at-cardhead">${AI.tire}<b>${esc(x.name)}</b>${s.warn ? atPill("Replace", "late") : s.on ? atPill("On the Car", "ok") : atPill("Off the Car")}</div>
+      ${x.brand || x.size ? `<small class="at-warline">${esc([x.brand, x.size].filter(Boolean).join(" · "))}</small>` : ""}
+      ${kv("Went On", aIsDay(x.date) ? `${aDate(x.date)}${x.miles != null ? ` · ${miles(x.miles)} mi` : ""}` : "Not set")}${kv("Miles So Far", miles(s.driven))}
+      ${kv("Tread", s.depth != null ? `${treadTxt(s.depth)}/32 · ${aDate(s.last.date)}` : "No reading yet")}${pct != null ? `<span class="at-bar" role="img" aria-label="Tread ${esc(treadTxt(s.depth))} of about 10 32nds"><i style="width:${pct}%"></i></span>` : ""}
+      ${kv("Replace By", s.by ? `${aDate(s.by)} or ${TIRE_LOW}/32` : `${TIRE_LOW}/32`)}${kv("Rotations", s.rots.length ? `${s.rots.length} · last ${aDate(s.rots[0].date)}` : "None logged")}
+      ${s.on && rot.logged && isFinite(rot.days) ? kv("Next Rotation", dueWords(rot)) : ""}${s.warn ? `<p class="at-note warn">⚠️ ${esc(tireWarn(s))}</p>` : ""}
+      <div class="at-actions"><button class="at-chipb" data-atform="read:${esc(x.id)}">Tread Reading</button>${s.on ? `<button class="at-chipb" data-atform="rot:${esc(x.id)}">Rotated</button>` : `<button class="at-chipb" data-atireon="${esc(x.id)}">Put On the Car</button>`}<button class="at-xb" data-adel="tire:${esc(x.id)}" aria-label="Remove ${esc(x.name)}">${AI.x}</button></div>
+      ${open ? tireForm(c, x, open, true) : ""}</article>`; };
+  return atHead("Tire Sets", "tire") + atCarPick(c) + (sets.length ? sets.map(card).join("") : `<p class="at-note">Keep each set of tires: when they went on, the miles on them, tread readings and rotations. A warning shows at ${TIRE_LOW}/32 or 6 years.</p>`)
+    + (on === "tires" ? tireAddForm(c, true) : atBig("Add a Tire Set", 'data-atform="tires"', "plus")) + atMsg()
+    + `<p class="at-note">Rotations are your Tire rotation service: log one here or under Service, it counts in both places.</p>`;
+}
+function autoAtForecast(c) {
+  const F = maintForecast(c, today()), on = AT.form || "", groups = [];
+  F.items.forEach(x => { const m = x.day.slice(0, 7); if (!groups.length || groups[groups.length - 1].m !== m) groups.push({ m, L: [] }); groups[groups.length - 1].L.push(x); });
+  const row = x => { const k = `${x.key}@${x.day}`;
+    return `<div class="at-hist"><span class="at-ric">${AI[AT_SVC_IC[x.key]] || AI.wrench}</span><span class="grow"><b>${esc(svc(x.key)[2])}</b><small>${x.late ? "Due now" : `About ${aDate(x.day)}`}</small></span>${x.cost != null ? `<b class="at-amt">≈ ${aMoney(x.cost)}</b>` : `<button class="at-chipb" data-atform="cost:${esc(k)}">Add a Cost</button>`}</div>${on === `cost:${k}` ? costForm(c, x.key, true) : ""}`; };
+  return atHead("Maintenance Forecast", "cal") + atCarPick(c) + `<section class="at-card glow"><small class="at-k">Next 12 Months</small><b class="at-total">${F.items.length ? `≈ ${aMoney(F.total)}` : "–"}</b>
+      <p class="at-note">An estimate from your own records: your intervals, ${esc(fcDriving(F))}, and what you paid before.${F.unpriced ? ` ${F.unpriced} without a cost yet.` : ""}</p></section>
+    ${monthAsk(c, F, true)}${groups.map(g => `<p class="at-seclabel">${esc(autoMonthName(g.m))}</p><section class="at-card">${g.L.map(row).join("")}</section>`).join("") || `<p class="at-note">Log a service and the next 12 months fill in by themselves.</p>`}
+    ${F.never.length ? `<p class="at-note">Not on here until you log it once: ${esc(F.never.map(k => svc(k)[2]).join(", "))}.</p>` : ""}${atMsg()}`;
+}
+function autoAtPacket(c) {
+  const photos = (c.cover ? 1 : 0) + Math.min(6, c.photos.filter(p => p && ["receipt", "before", "after"].includes(p.tag) && p.id !== c.cover).length);
+  return atHead("Seller Packet", "doc") + atCarPick(c) + `<section class="at-card glow"><small class="at-k">One Page for a Buyer</small><b class="at-range">${esc([c.year, c.make, c.model].filter(Boolean).join(" ") || carName(c))}</b>
+      <p class="at-note">The build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed and a few photos.</p></section>
+    <div class="at-stats plain"><div><b>${c.services.length}</b><small>Services</small></div><div><b>${c.papers.length}</b><small>Papers</small></div><div><b>${photos}</b><small>Photos</small></div></div>
+    <label class="at-tick"><input type="checkbox" id="aVinPacket"><span>Show the VIN</span></label>${atBig("Make the Seller Packet", `data-apacket="${esc(c.id)}"`, "download")}
+    <p class="at-note">Your phone's Print or Share saves it as a PDF. Policy and plate numbers never go on it, and the VIN only when you tick it.</p>${atMsg()}`;
+}
+// Hooks the three screens in, once everything has loaded. It only adds: each screen it wraps draws exactly as before, then a few rows after.
+function autoNewLook() {
+  if (autoNewLook.done || typeof atCarScreen !== "function" || typeof atOverview !== "function") return;   // the classic look only, or Hub Universe
+  autoNewLook.done = true;
+  const screen = atCarScreen, over = atOverview, tires = typeof atTires === "function" ? atTires : null, mine = { tiresets: autoAtTires, forecast: autoAtForecast, packet: autoAtPacket };
+  const list = rows => `<div class="auto-more">${rows}</div>`;   // plain rows, spaced like the screen's own rows above them
+  atCarScreen = function (c) { return mine[AUTO_TAB] ? mine[AUTO_TAB](c) : screen(c); };
+  // 11/28 review: the new look ALREADY has a Records Package (the buyer PDF) and a Maintenance Calendar (12 months, priced at the last cost) in
+  // autotiles2.js - so only Tire Sets (new) gets a way in here. The Seller Packet and the forecast stay the classic look's (it has neither).
+  atOverview = function (c) {
+    const seg = (AT.seg && AT.seg.overview) || "overview";
+    return over(c) + (seg === "overview" ? `<p class="at-seclabel">More for This Car</p>${list(atRow("tire", "Tire Sets", tireSub(c), atCarGo(c, "tiresets")))}` : "");
+  };
+  if (tires) atTires = function (c) { return tires(c) + list(atRow("tire", "Tire Sets", tireSub(c), atCarGo(c, "tiresets"))); };   // More -> Tires & Battery
+}
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", autoNewLook);

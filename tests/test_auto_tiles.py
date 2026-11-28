@@ -5,6 +5,7 @@ AUTO HUB NEW LOOK (autotiles.js, autotiles2.js, autotiles.css; Scott 11/04-11/05
 Drives the real Auto Hub with the main suite's helpers (run_tests.py: fake network, frozen clock, App). Checks the switch is OFF for customers, every way a phone
 gets the look, the five tabs, every form saving through the same handlers as the old screens, the odometer check, Roadside Help, the car alerts, the calendar math,
 the spreadsheet out and in, Sold Cars, store mode, crafted data on every screen, narrow phones, and that the other Hubs never load any of it.
+11/28 (Scott: "just work your way through them"): the Seller Packet, tire sets and the 12-month maintenance forecast (auto.js), in both looks.
 
 RUN:   python tests/test_auto_tiles.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -31,7 +32,7 @@ SAMPLE = """(() => { const days = n => addDays(today(), n);
 SECOND = """garage().cars.push(newCar({ vin: '', year: '2018', make: 'Sample', model: 'SUV', nick: 'Family Hauler', miles: 87615, body: 'Sport Utility Vehicle (SUV)' })); saveLocal(); render(); 0"""
 PAGES = ["log", "miles", "details", "upcoming", "settings", "pro", "cars", "addcar", "forsale", "roadside", "rs:plan", "rs:insurance", "rs:tow", "rs:accident", "rs:what", "card:weather", "card:bills", "card:todos", "card:lists", "card:family",
          "cal", "reminders", "costing", "expenses", "impex", "records", "sell", "marksold", "facts", "tires", "fuelstats", "compare", "allcars", "warranty", "health", "glovebox", "data", "archive"]
-TABS = ["overview", "service", "fuel", "papers", "extras", "photos", "mech", "recalls", "journal"]
+TABS = ["overview", "service", "fuel", "papers", "extras", "photos", "mech", "recalls", "journal", "tiresets", "forecast", "packet"]   # 11/28: the last three are new
 
 
 def app(b, base, look="tiles", sample=True, width=390, query="", at="2026-10-01T08:00:00"):
@@ -640,7 +641,8 @@ def test_every_screen(b, base):
     before = len(T.ERRORS)
     a = app(b, base, width=360)     # a hand-edited backup: wrong types everywhere. A screen may say it can't read something, but the app stays up.
     a.js("""(() => { const c = garage().cars[0]; c.fuel = [{ id: 'q', gal: 'abc', miles: 'x', cost: {}, date: today() }, { id: 'r', date: 7 }]; c.services = [{ id: 's', kind: 9, date: today(), miles: 'x', cost: 'y' }]; c.papers = [{ id: 'p', kind: {}, expires: '', paid: 9, cost: 'x' }];
-      c.extras = [{ id: 'e', status: 'installed', date: 5, cost: 'x' }]; c.notes = [{ id: 'n', date: 5, text: 7 }]; c.mech = [{ id: 'm', date: today(), q: 7, a: { urgency: 'x', causes: [{ cause: 1, why: 2, likely: 'zzz', diy: 'q' }], check: '' } }]; c.recalls = { at: 5, list: [{ id: 1, part: 2, summary: 'x', remedy: 'y', park: 'q' }] }; c.photos = [{ id: 'z', tag: 5, date: today() }]; c.facts = 'x'; c.help = 7; c.sellCheck = 9; garage().alerts = 4; garage().sold = 'nope'; render(); })(); 0""")
+      c.extras = [{ id: 'e', status: 'installed', date: 5, cost: 'x' }]; c.notes = [{ id: 'n', date: 5, text: 7 }]; c.mech = [{ id: 'm', date: today(), q: 7, a: { urgency: 'x', causes: [{ cause: 1, why: 2, likely: 'zzz', diy: 'q' }], check: '' } }]; c.recalls = { at: 5, list: [{ id: 1, part: 2, summary: 'x', remedy: 'y', park: 'q' }] }; c.photos = [{ id: 'z', tag: 5, date: today() }]; c.facts = 'x'; c.help = 7; c.sellCheck = 9; garage().alerts = 4; garage().sold = 'nope';
+      c.tires = [{ id: 't', name: 9, date: 7, miles: 'x', stints: 'x', reads: [{ id: 'r', date: 5, depth: 'q' }, null] }, 'junk', null]; c.tireOn = 't'; c.milesMonth = 'q'; render(); })(); 0""")   # 11/28 tire sets + miles a month
     dead = []
     for p in PAGES:
         try:
@@ -682,11 +684,179 @@ def test_every_screen(b, base):
     a.close()
 
 
+# ---------------------------------------------------------------- 11/28 (Scott: "just work your way through them")
+PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+MOCK_OPEN = """window.__opened = null; window.__printed = false; window.open = () => { const doc = { html: '', write(h) { this.html += h; }, open() { this.html = ''; }, close() {} };
+  window.__opened = { document: doc, focus() {}, print() { window.__printed = true; } }; return window.__opened; }; 0"""
+def opened(a): return a.js("window.__opened && window.__opened.document.html") or ""
+
+
+def test_seller_packet(b, base):
+    print("\n-- Seller Packet (11/28): the build sheet + full service history, papers' dates, upgrades, fixed recalls, a few photos")
+    a = app(b, base)
+    old_sheet = a.js("buildSheetHtml(garage().cars[0], false)")
+    check("the build sheet itself is unchanged: its own title, no papers, no costs", "Daily Driver - build sheet</title>" in old_sheet and "Papers" not in old_sheet and "$76.00" not in old_sheet and "service history</title>" not in old_sheet)
+    a.js(f"""(async () => {{ for (const id of ['ph1', 'ph2', 'ph3', 'ph4']) await photoPut(id, '{PNG}');
+      const c = garage().cars[0]; c.photos = [{{ id: 'ph1', tag: 'car', date: today(), cap: '' }}, {{ id: 'ph2', tag: 'receipt', date: today(), cap: 'Oil receipt' }}, {{ id: 'ph3', tag: 'before', date: today(), cap: '' }}, {{ id: 'ph4', tag: 'damage', date: today(), cap: 'Dent' }}];
+      c.cover = 'ph1'; c.facts = {{ plate: 'PLATE-77' }}; saveLocal(); render(); }})()""")
+    a.js(MOCK_OPEN)
+    car(a, "overview")
+    # 11/28 review: the new look already has a Records Package (autotiles2.js) - no second "Seller Packet" row there; the screen stays (classic look)
+    check("the new look shows no second packet row (its Records Package is the buyer PDF)", not a.js("!!document.querySelector('[data-atabgo=\"packet\"]')") and "Seller Packet" not in text(a))
+    car(a, "packet")
+    t = text(a)
+    check("its own screen: what goes in, and a Show the VIN tick (off)", "Seller Packet" in t and "Show the VIN" in t and a.js("document.getElementById('aVinPacket').checked") is False, t[:300])
+    tap(a, '[data-apacket="c1"]'); a.page.wait_for_timeout(900)
+    h = opened(a)
+    check("titled <Year Make Model> - service history", "<title>2020 Sample Sedan - service history</title>" in h, h[:200])
+    check("built from the build sheet: the same Vehicle table", "<h2>Vehicle</h2>" in h and "LX" in h and "42,320" in h)
+    check("the FULL history: date, miles, what was done, shop, cost, and a total", all(x in h for x in ("Corner shop", "39,760", "$76.00", "Brake check", "$432.00", "Tire rotation", "$24.00", "$532.00")), h[:400])
+    check("papers: the kind and the dates", "Insurance" in h and "Registration" in h and "Roadside plan" in h and "Oct 8" in h)
+    check("...never a policy number, a plate or the company", not any(x in h for x in ("SAMPLE-123", "M-44", "PLATE-77", "Sample Insurance", "Sample Club")))
+    check("upgrades installed, not the wishlist", "Window tint" in h and "Roof rack" not in h)
+    check("recalls fixed are listed", "Fuel pump" in h and "23V777" in h)
+    check("cover + receipt + before photos from the phone; not the damage one", h.count('src="data:image/png') == 3 and "Oil receipt" in h and "Dent" not in h, h.count('src="data:image/png'))
+    check("no VIN unless ticked, and the print dialog is asked for", "1FA6P8CF0L5100001" not in h and a.js("!!window.__printed"))
+    a.js(MOCK_OPEN); a.page.check("#aVinPacket"); tap(a, '[data-apacket="c1"]'); a.page.wait_for_timeout(900)
+    check("Show the VIN ticked: the VIN is on it", "1FA6P8CF0L5100001" in opened(a))
+    a.js("photoGet = async () => { throw new Error('store closed'); }; 0"); a.js(MOCK_OPEN); tap(a, '[data-apacket="c1"]'); a.page.wait_for_timeout(900)
+    h = opened(a); check("a photo store that won't open still makes the packet, just without pictures", "service history</title>" in h and "data:image" not in h)
+    a.js("window.open = () => null; 0"); tap(a, '[data-apacket="c1"]')
+    check("pop-ups blocked: says how to fix it", "pop-ups" in a.js("document.getElementById('toast').textContent"))
+    car(a, "overview"); a.js("AT.seg.overview = 'value'; render(); 0"); a.page.wait_for_timeout(40)
+    check("Value & Selling keeps its own Records Package (no second packet row)", not a.js("!!document.querySelector('[data-atabgo=\"packet\"]')"))
+    a.close()
+    a = app(b, base, look="classic")
+    a.js(MOCK_OPEN); a.js("showCar('c1', 'overview'); 0"); a.page.wait_for_timeout(60)
+    st = a.page.inner_text("#autoSheet")
+    check("classic look: a Seller packet button on the car's page, with its own Show the VIN tick", a.js("!!document.querySelector('#autoSheet [data-apacket=\"c1\"]')") and "Show the VIN" in st and "Seller packet" in st)
+    a.page.click('#autoSheet [data-apacket="c1"]'); a.page.wait_for_timeout(900)
+    h = opened(a)
+    check("...and it makes the same packet", "2020 Sample Sedan - service history" in h and "$532.00" in h and "1FA6P8CF0L5100001" not in h)
+    a.close()
+    errs = []; a = T.App(b, base, path=T.UNIP); a.page.on("pageerror", lambda e: errs.append(str(e))); a.page.reload(); a.page.wait_for_function("typeof render === 'function'"); a.page.wait_for_timeout(200)
+    check("Hub Universe (auto.js next to money.js and the others) still opens: no name clashes, no new-look hooks", not errs and a.js("typeof maintForecast === 'function' && typeof atCarScreen === 'undefined'"), errs[:2])
+    a.close()
+
+
+def test_tire_sets(b, base):
+    print("\n-- Tire sets (11/28): sets per car, tread in 32nds, rotations = the Tire rotation service, replace-by warnings")
+    a = app(b, base)
+    car(a, "overview")
+    check("the car's page has a Tire Sets way in", a.js("!!document.querySelector('.auto-more [data-atabgo=\"tiresets\"]')"))
+    car(a, "tiresets"); t = text(a)
+    check("its own screen, empty to start", "Tire Sets" in t and "Add a Tire Set" in t)
+    tap(a, '[data-atform="tires"]')
+    check("Add a Tire Set opens the form, the car's own miles filled in, On the car ticked", a.js("!!document.querySelector('form[data-atire]')") and a.page.input_value('form[data-atire] [name="miles"]') == "42320" and a.js("document.querySelector('form[data-atire] [name=on]').checked"))
+    fill_submit(a, 'form[data-atire]', {"name": "", "brand": "Sample"})
+    check("a set needs a name", c1(a, "c.tires.length") == 0 and "name" in a.js("document.getElementById('autoMsg').textContent"))
+    fill_submit(a, 'form[data-atire]', {"name": "All-season", "brand": "Sample", "size": "225/65R17", "date": "2020-01-15", "miles": "20000"})
+    sid = c1(a, "c.tires[0] && c.tires[0].id")
+    check("added and marked on the car", c1(a, "c.tires.length") == 1 and c1(a, "c.tireOn") == sid and c1(a, "JSON.stringify(c.tires[0].stints)") == '[{"d0":"2020-01-15","m0":20000,"d1":"","m1":null}]', c1(a, "JSON.stringify(c.tires)"))
+    t = text(a)
+    check("miles so far from the car's own miles: 22,320", "22,320" in t, t[:400])
+    check("over 6 years since they went on: a replace-by warning", c1(a, f"tireStats(c, c.tires[0], today()).old") is True and "6 years" in t and "Replace" in t and "Jan 15" in t)
+    check("rotations already in the service log count for the set on the car then", c1(a, "tireStats(c, c.tires[0], today()).rots.length") == 1)
+    tap(a, f'[data-atform="read:{sid}"]'); fill_submit(a, f'form[data-atread="c1:{sid}"]', {"depth": "abc"})
+    check("a tread reading that isn't a number is refused", c1(a, "c.tires[0].reads.length") == 0 and "32nds" in a.js("document.getElementById('autoMsg').textContent"))
+    fill_submit(a, f'form[data-atread="c1:{sid}"]', {"depth": "5"})
+    check("5/32 saved, no tread warning", c1(a, "c.tires[0].reads[0].depth") == 5 and c1(a, "tireStats(c, c.tires[0], today()).worn") is False and "5/32" in text(a))
+    tap(a, f'[data-atform="read:{sid}"]'); fill_submit(a, f'form[data-atread="c1:{sid}"]', {"depth": "4/32"})
+    check("4/32 or below: time for new tires (\"4/32\" typed as is)", c1(a, "tireStats(c, c.tires[0], today()).worn") is True and "Down to 4/32" in text(a))
+    tap(a, f'[data-atform="read:{sid}"]')
+    rid = c1(a, "c.tires[0].reads[1].id"); tap(a, f'[data-adel="tread:{sid}/{rid}"]')
+    check("a wrong reading can be removed", c1(a, "c.tires[0].reads.length") == 1)
+    tap(a, f'[data-atform="rot:{sid}"]'); fill_submit(a, f'form[data-arot="c1:{sid}"]', {"date": "2026-09-30", "miles": "42320", "cost": "25", "note": "Corner shop"})
+    check("a rotation logged here is the Tire rotation service too (one record)", c1(a, "c.services.filter(s => s.kind === 'rotate').length") == 2 and c1(a, "serviceDue(c, 'rotate', today()).last.date") == "2026-09-30"
+          and c1(a, "tireStats(c, c.tires[0], today()).rots.length") == 2)
+    check("and the next rotation shows on the set", "Next Rotation" in text(a))
+    car(a, "service"); a.js("AT.seg.service = 'history'; render(); 0"); a.page.wait_for_timeout(40)
+    check("...and in Service history", text(a).count("Tire rotation") >= 2)
+    car(a, "tiresets"); tap(a, '[data-atform="tires"]')
+    check("with a set on, a new one isn't ticked On the car", not a.js("document.querySelector('form[data-atire] [name=on]').checked"))
+    fill_submit(a, 'form[data-atire]', {"name": "Winter", "date": "2026-09-01", "miles": "42000"})
+    wid = c1(a, "c.tires[1].id")
+    check("a second set, off the car", c1(a, "c.tires.length") == 2 and c1(a, "c.tireOn") == sid and c1(a, "c.tires[1].stints.length") == 0)
+    tap(a, f'[data-atireon="{wid}"]')
+    check("Put On the Car swaps them: the first set's miles stop", c1(a, "c.tireOn") == wid and c1(a, "tireStats(c, c.tires[0], today()).driven") == 22320 and c1(a, "tireStats(c, c.tires[1], today()).driven") == 0)
+    c1(a, "(setMiles(c, 42820, today()), 0)")
+    check("...and the set on the car counts from the swap", c1(a, "tireStats(c, c.tires[1], today()).driven") == 500 and c1(a, "tireStats(c, c.tires[0], today()).driven") == 22320)
+    c1(a, "(c.services.push({ id: 'rx', kind: 'rotate', date: today(), miles: 42820, cost: 0, note: '' }), 0)")
+    check("a rotation logged in Service on the swap day belongs to the set put on", c1(a, "tireStats(c, c.tires[1], today()).rots.length") == 1 and c1(a, "tireStats(c, c.tires[0], today()).rots.length") == 2)
+    tap(a, f'[data-adel="tire:{wid}"]')
+    check("a set can be removed; its rotations stay in the service log", c1(a, "c.tires.length") == 1 and c1(a, "c.tireOn") == "" and c1(a, "c.services.some(s => s.id === 'rx')"))
+    a.page.set_viewport_size({"width": 320, "height": 700}); car(a, "tiresets")
+    check("fits a narrow phone", a.js("document.documentElement.scrollWidth <= 322"), a.js("document.documentElement.scrollWidth"))
+    a.close()
+    a = app(b, base, look="classic")
+    a.js("showCar('c1', 'tiresets'); 0"); a.page.wait_for_timeout(60)
+    check("classic look: its own Tires tab", a.js("!!document.querySelector('#autoSheet .auto-tabs [data-atab=\"tiresets\"].on')") and a.js("!!document.querySelector('#autoSheet form[data-atire]')"))
+    for k, v in {"name": "All-season", "date": "2019-05-01", "miles": "30000"}.items(): a.page.fill(f'#autoSheet form[data-atire] [name="{k}"]', v)
+    a.page.click('#autoSheet form[data-atire] button'); a.page.wait_for_timeout(120)
+    sid = c1(a, "c.tires[0] && c.tires[0].id"); st = a.page.inner_text("#autoSheet")
+    check("...adds a set on the car, with its miles and the 6-year warning", sid and c1(a, "c.tireOn") == sid and "12,320 mi so far" in st and "6 years" in st, st[:300])
+    a.page.click(f'#autoSheet [data-atireform="read:{sid}"]'); a.page.fill(f'#autoSheet form[data-atread="c1:{sid}"] [name="depth"]', "3")
+    a.page.click(f'#autoSheet form[data-atread="c1:{sid}"] button'); a.page.wait_for_timeout(120)
+    check("...and a tread reading of 3/32 warns", "Down to 3/32" in a.page.inner_text("#autoSheet"))
+    a.page.click(f'#autoSheet [data-atireform="rot:{sid}"]'); a.page.fill(f'#autoSheet form[data-arot="c1:{sid}"] [name="miles"]', "42320")
+    a.page.click(f'#autoSheet form[data-arot="c1:{sid}"] button'); a.page.wait_for_timeout(120)
+    check("...a rotation goes in the service log", c1(a, "c.services.filter(s => s.kind === 'rotate').length") == 2 and c1(a, "c.services.some(s => s.kind === 'rotate' && s.tire === c.tires[0].id)"))
+    a.close()
+
+
+def test_forecast(b, base):
+    print("\n-- Maintenance forecast (11/28): the next 12 months, from the car's own intervals, driving and past costs")
+    a = app(b, base)
+    f = c1(a, "maintForecast(c, today())")
+    rows = [(x["key"], x["day"], x["cost"], x["late"]) for x in f["items"]]
+    check("oil twice, brakes due now, rotation twice, priced at what you paid", rows == [("brakes", "2026-10-01", 432, True), ("oil", "2026-10-14", 76, False), ("rotate", "2027-02-02", 24, False), ("oil", "2027-04-14", 76, False), ("rotate", "2027-08-02", 24, False)], rows)
+    check("the total is the sum: $632", f["total"] == 632 and f["unpriced"] == 0, f)
+    check("driving comes from the car's own log", f["from"] == "log" and 700 < f["perMonth"] < 900, f["perMonth"])
+    check("nothing past 12 months; never-logged services aren't invented", all(x["day"] < "2027-10-01" for x in f["items"]) and "plugs" in f["never"] and not any(x["key"] == "plugs" for x in f["items"]))
+    c1(a, "(c.services.push({ id: 'svx', kind: 'oil', date: addDays(today(), -400), miles: 33000, cost: 100, note: '' }), 0)")
+    check("the price is the AVERAGE of your own logged costs", all(x["cost"] == 88 for x in c1(a, "maintForecast(c, today()).items") if x["key"] == "oil"))
+    car(a, "overview")
+    # 11/28 review: the new look already has a Maintenance Calendar (autotiles2.js) - no second forecast row there; the screen stays (classic look)
+    check("the new look shows no second forecast row (its Maintenance Calendar is the 12 months)", not a.js("!!document.querySelector('[data-atabgo=\"forecast\"]')"))
+    a.js("AT.seg.overview = 'cost'; render(); 0"); a.page.wait_for_timeout(40)
+    check("...not on Cost to Own either", not a.js("!!document.querySelector('[data-atabgo=\"forecast\"]')"))
+    car(a, "forecast"); t = text(a)
+    check("by month, with a total, labelled an estimate from your own records", "Maintenance Forecast" in t and "≈ $656" in t and "estimate from your own records" in t and "October 2026" in t and "April 2027" in t and "Due now" in t, t[:500])
+    check("no miles-a-month question when the log knows", not a.js("!!document.querySelector('form[data-amonth]')"))
+    c1(a, "(c.services.find(s => s.id === 'sv2').cost = 0, 0)"); car(a, "forecast"); t = text(a)
+    check("no logged cost: 'Add a Cost', never a made-up price", "Add a Cost" in t and c1(a, "maintForecast(c, today()).unpriced") == 1 and "≈ $224" in t, t[:400])
+    tap(a, '[data-atform="cost:brakes@2026-10-01"]'); fill_submit(a, 'form[data-asvccost="c1:brakes"]', {"cost": "400"})
+    check("adding a cost puts it on that last service, and the forecast uses it", c1(a, "c.services.find(s => s.id === 'sv2').cost") == 400 and "≈ $624" in text(a))
+    a.js(SECOND); cid = a.js("garage().cars[1].id")
+    a.js(f"atReset(); TAB = 'home'; showCar('{cid}', 'forecast'); 0"); a.page.wait_for_timeout(40)
+    check("too few miles logged: asks once for miles a month", a.js("!!document.querySelector('form[data-amonth]')") and "miles a month" in text(a))
+    fill_submit(a, f'form[data-amonth="{cid}"]', {"mm": "0"})
+    check("...a bad number is refused", a.js(f"garage().cars[1].milesMonth") is None)
+    fill_submit(a, f'form[data-amonth="{cid}"]', {"mm": "1,500"})
+    check("...saved, used, and not asked again", a.js("garage().cars[1].milesMonth") == 1500 and a.js("maintForecast(garage().cars[1], today()).from") == "you"
+          and abs(a.js("milesPerDay(garage().cars[1])") - 1500 / 30.44) < 0.01 and not a.js("!!document.querySelector('form[data-amonth]')") and "1,500 miles a month" in text(a))
+    tap(a, f'[data-amonthclear="{cid}"]')
+    check("Change lets you type it again", a.js("garage().cars[1].milesMonth") is None and a.js("!!document.querySelector('form[data-amonth]')"))
+    a.close()
+    a = app(b, base, look="classic")
+    a.js("showCar('c1', 'overview'); 0"); a.page.wait_for_timeout(60)
+    sm = a.js("(d => d ? d.querySelector('summary').textContent : '')(document.querySelector('#autoSheet details[data-afc]'))")
+    check("classic look: on the car's page next to Cost to own, with the total", "Maintenance, next 12 months" in sm and "≈ $632" in sm, sm)
+    a.js("document.querySelector('#autoSheet details[data-afc]').open = true; 0")
+    check("...by month, labelled an estimate from your own records", "estimate from your own records" in a.page.inner_text("#autoSheet") and "February 2027" in a.page.inner_text("#autoSheet"))
+    c1(a, "(c.services.find(s => s.id === 'sv2').cost = 0, 0)"); a.js("showCar('c1', 'overview'); document.querySelector('#autoSheet details[data-afc]').open = true; 0")
+    a.page.click('#autoSheet [data-acostfor="brakes@2026-10-01"]'); a.page.fill('#autoSheet form[data-asvccost="c1:brakes"] [name="cost"]', "410")
+    a.page.click('#autoSheet form[data-asvccost="c1:brakes"] button'); a.page.wait_for_timeout(120)
+    check("...add a cost works there too, and the box stays open", c1(a, "c.services.find(s => s.id === 'sv2').cost") == 410 and a.js("document.querySelector('#autoSheet details[data-afc]').open"))
+    a.close()
+
+
 def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for t in (test_switch, test_first_open, test_home_and_back, test_forms, test_miles, test_photos, test_redraw, test_recalls, test_roadside, test_alerts, test_calendar_cost, test_spreadsheet, test_sold, test_facts_warranty, test_store_mode, test_every_screen):
+        for t in (test_switch, test_first_open, test_home_and_back, test_forms, test_miles, test_photos, test_redraw, test_recalls, test_roadside, test_alerts, test_calendar_cost, test_spreadsheet, test_sold, test_facts_warranty, test_store_mode, test_every_screen,
+                  test_seller_packet, test_tire_sets, test_forecast):   # 11/28
             if len(sys.argv) < 2 or any(x in t.__name__ for x in sys.argv[1:]): t(b, base)
         b.close()
     srv.shutdown()

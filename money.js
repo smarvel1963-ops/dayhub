@@ -11,6 +11,8 @@
  * Balances are what the owner types; spending does not move them (a CSV and a typed balance would count it twice).
  * Pro is the MONEY_PASS switch (features.js, OFF until the Whop product exists). When on: free = 3 accounts, Pro =
  * unlimited accounts, CSV import and Reports. Everything lives in S.mh on this phone.
+ * 11/28 (Scott: "just work your way through them"): payoffCompare (snowball and avalanche side by side, the same payoffPlan both ways),
+ * retirePlan + the Retirement page (tab "retire", drawn in moneyviz.js; its inputs in S.mh.retire), a Retirement card on Goals.
  */
 "use strict";
 const MH_CATS = [["housing", "🏠", "Housing"], ["utilities", "💡", "Utilities"], ["groceries", "🛒", "Groceries"], ["dining", "🍔", "Eating out"],
@@ -27,7 +29,8 @@ const MH_TABS = [["spend", "🧾", "Transactions"], ["accounts", "🏦", "Accoun
   // v1.45 control-room pages (moneyviz.js) - reached from the bottom bar, the home tiles and More
   ["add", "＋", "Add"], ["more", "☰", "Everything"], ["forecast", "📈", "Cash Forecast"], ["insights", "💡", "Smart Insights"], ["vault", "🔐", "Document Vault"],
   ["connect", "🔗", "Connect your money"], ["flow", "🌊", "Cash Flow"],   // v1.46
-  ["advisor", "🧭", "Money Advisor"], ["update", "🔄", "Data Update"]];   // v1.48
+  ["advisor", "🧭", "Money Advisor"], ["update", "🔄", "Data Update"],   // v1.48
+  ["retire", "🌅", "Retirement"]];   // 11/28 (Scott: "just work your way through them") - Retirement projection (moneyviz.js)
 // Words in a bank's description -> category (CSV import, and the hint when a spend is typed with no category).
 // own-money moves come first: "Cash out", "Standard transfer", "Bank deposit to PP account", a card's "Payment - thank you"
 const MH_MOVE = /transfer (to|from)|^transfer\b|cash ?out|cash ?in\b|instant (transfer|deposit)|standard transfer|bank deposit to pp|general (card )?(deposit|withdrawal)|add(ed)? (money|cash|to balance)|payment[ ,-]*thank ?you|internal transfer|online transfer|\bxfer\b|to savings|from savings|to checking|from checking/i;
@@ -102,6 +105,26 @@ function payoffPlan(debts, extra, method) {
   }
   return { months: month, interest: Math.round(interest * 100) / 100, order, stuck: month >= 600, track };
 }
+// 11/28 (Scott: "just work your way through them") - snowball and avalanche side by side: the same payoffPlan run both ways with the
+// same extra. -> {avalanche, snowball, best: "avalanche" | "snowball" | "" (same), saves: interest saved by the best, sooner: months}
+function payoffCompare(debts, extra) {
+  const av = payoffPlan(debts, extra, "avalanche"), sb = payoffPlan(debts, extra, "snowball");
+  if (av.stuck || sb.stuck) return { avalanche: av, snowball: sb, best: av.stuck && sb.stuck ? "" : av.stuck ? "snowball" : "avalanche", saves: 0, sooner: 0 };
+  const d = Math.round((sb.interest - av.interest) * 100) / 100, m = sb.months - av.months;
+  const best = d >= 0.01 ? "avalanche" : d <= -0.01 ? "snowball" : m > 0 ? "avalanche" : m < 0 ? "snowball" : "";
+  return { avalanche: av, snowball: sb, best, saves: Math.abs(d), sooner: best ? Math.max(0, best === "avalanche" ? m : -m) : 0 };
+}
+// 11/28 (Scott: "just work your way through them") - RETIREMENT: today's savings + a monthly addition, growing at a yearly return (worked out
+// monthly, so a full year grows by exactly that %). -> {years, bal, put (what you put in, today's savings included), growth, rows: [{age, bal, put}]}
+function retirePlan(age, at, saved, monthly, rate) {
+  age = Math.round(+age || 0); at = Math.round(+at || 0);
+  const years = Math.max(0, Math.min(90, at - age)), r = Math.pow(1 + Math.max(0, Math.min(30, +rate || 0)) / 100, 1 / 12) - 1, add = Math.max(0, +monthly || 0);
+  let bal = Math.max(0, +saved || 0), put = bal; const c2 = n => Math.round(n * 100) / 100, rows = [{ age, bal: c2(bal), put: c2(put) }];
+  for (let y = 1; y <= years; y++) { for (let k = 0; k < 12; k++) { bal = bal * (1 + r) + add; put += add; } rows.push({ age: age + y, bal: c2(bal), put: c2(put) }); }
+  return { years, bal: c2(bal), put: c2(put), growth: c2(bal - put), rows };
+}
+// What the "Investment / retirement" accounts hold (the Retirement page starts from it).
+const mhInvest = () => mh().accounts.filter(a => a.kind === "invest").reduce((n, a) => n + Math.max(0, +a.bal || 0), 0);
 // The payday planner: start + paycheck - bills - other - savings.
 const paydayLeft = (start, check, bills, other, save) => (+start || 0) + (+check || 0) - (+bills || 0) - (+other || 0) - (+save || 0);
 // A subscription's cost per month.
@@ -308,6 +331,7 @@ function mhPane() {
         <select name="method" aria-label="Method"><option value="avalanche" ${meth === "avalanche" ? "selected" : ""}>Highest rate first</option><option value="snowball" ${meth === "snowball" ? "selected" : ""}>Smallest first (quick wins)</option></select></div>
         <button class="btn sm">Work it out</button></form>
       ${ex && !P.stuck && !base.stuck ? `<p class="fine">${usd(ex)} extra a month: debt-free ${yrs(base.months - P.months)} sooner and ${usd(base.interest - P.interest)} less interest.</p>` : ""}
+      ${typeof mvDebtCompare === "function" ? mvDebtCompare(D, ex, meth) : ""}
       ${typeof mvDebtChart === "function" ? mvDebtChart(P, ex ? base : null, ex) : ""}
       ${typeof mvDebtViz === "function" ? mvDebtViz(D, P) : ""}
       ${P.order.length && typeof mvDebtViz !== "function" ? `<p class="sub" style="margin:10px 0 4px"><b>Order</b></p>${P.order.map((o, i) => `<div class="row"><span class="ci">${i + 1}</span><div class="grow">${esc(o.name)}<span class="sub">paid off in ${yrs(o.month)}</span></div></div>`).join("")}` : ""}
@@ -498,6 +522,7 @@ function mhGoals() {
             <button>Add</button><button type="button" data-mhgoaldel="${g.id}" aria-label="Remove ${esc(g.name)}">✕</button></form></div>
         ${hosRing(pc, `${pc}%`, "saved", pc >= 100 ? "#70e9b6" : "#27d7ff")}</article>`; }).join("")
       || `<p class="fine">A cruise, a truck, a rainy-day fund - give each goal a picture and watch it fill up.</p>`}</div>
+    ${typeof mvRetireLink === "function" ? mvRetireLink() : ""}
     <form class="qa-form mhp-panel" data-mhgoal="1" style="margin-top:14px"><h3 style="margin:0">＋ New goal</h3>
       <div class="mhp-icons" role="radiogroup" aria-label="Picture">${GOAL_ICONS.map((ic, i) => `<label><input type="radio" name="icon" value="${ic}" ${i ? "" : "checked"}><span>${ic}</span></label>`).join("")}</div>
       <input name="name" placeholder="e.g. Caribbean cruise" required aria-label="Goal name">

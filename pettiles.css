@@ -282,6 +282,94 @@ label.pt-dash { flex: 1; min-width: 150px; border: 2px dashed #e6d6c3; border-ra
 /* More tiles keep the engine's tile grid, in Pet Hub colours */
 .pt-tiles .tile { background: #fff !important; border-radius: 18px !important; box-shadow: 0 4px 12px rgba(31, 43, 94, .08); color: var(--pt-navy) !important; }
 
+/* 11/28 (Scott: "just work your way through them") - the ways in: the pet's page row + the passport's two rows */
+.pt-quick2 { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 12px; }
+.pt-quick2 button { border: 2px solid var(--pt-line); background: #fff; color: var(--pt-navy); border-radius: 999px; padding: 8px 13px; font: 800 13.5px "Nunito", sans-serif; cursor: pointer; box-shadow: 0 2px 8px rgba(31, 43, 94, .06); }
+.pt-passbtns { background: #fff; border-radius: 20px; padding: 2px 14px; margin: 14px 0; box-shadow: 0 5px 16px rgba(31, 43, 94, .08); border: 1px solid #fbefe2; }
+.pt-passbtns .pt-row:first-child { border-top: 0; }
+.pt-partycard { margin-top: 8px; }
+.pt-studioic { width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 24px; box-shadow: 0 2px 8px rgba(31, 43, 94, .12); flex: none; }
+
+/* 11/28 (Scott: "just work your way through them") - LOST-PET TAG */
+.pt-tagname { border-top: 0 !important; background: #fff7ef; border-radius: 14px; padding: 8px 10px !important; }
+.pt-tagshow { text-align: center; }
+.pt-qr { width: min(78vw, 300px); aspect-ratio: 1; margin: 6px auto 4px; padding: 14px; box-sizing: border-box; border-radius: 22px; background: #fff; border: 3px solid var(--pt-tone);
+  display: grid; place-items: center; box-shadow: 0 6px 18px rgba(31, 43, 94, .12); }
+.pt-qr img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.pt-qr .pt-hint { text-align: center; }
+.pt-tagnote { margin: 8px 0 2px; color: var(--pt-navy); font-weight: 800; font-size: 14.5px; }
+.pt-tagshow .pt-formbtns a.pt-ghost { text-decoration: none; margin: 8px 0 0; }
+.pt-finder { --tone: var(--pt-tone); display: grid; justify-items: center; gap: 4px; text-align: center; border-radius: 20px; padding: 14px 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 30%, #fff), #fff 80%); }
+.pt-finderface { width: 64px; height: 64px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 36px; box-shadow: 0 3px 10px rgba(31, 43, 94, .12); }
+.pt-finder > b { font-family: "Fredoka", "Nunito", sans-serif; font-weight: 700; color: var(--pt-navy); font-size: 22px; }
+.pt-finder > span { color: var(--pt-ink); font-weight: 800; }
+.pt-finder small { color: var(--pt-ink); font-weight: 700; font-size: 13.5px; } .pt-finder small b { color: var(--pt-navy); }
+.pt-finder em { color: var(--pt-ink); font-weight: 700; font-size: 13.5px; }
+.pt-finderbtns { display: flex; gap: 8px; } .pt-finderbtns i { font-style: normal; background: var(--pt-coral); color: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 900; font-size: 13px; }
+.pt-finderbtns i + i { background: #2f9e6e; }
+
+/* 11/28 (Scott: "just work your way through them") - SITTER SHEET (on screen it looks like the paper it prints as) */
+.pt-sitpicks { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
+.pt-sitpick { --tone: #ffb27d; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 2px solid var(--pt-line); border-radius: 999px; padding: 4px 10px 4px 6px; cursor: pointer; }
+.pt-sitpick b { color: var(--pt-navy); font-size: 13px; }
+.pt-sitopt input, .pt-sitpick input { width: 20px; height: 20px; flex: none; padding: 0; margin: 1px 0 0; accent-color: var(--pt-coral); }   /* not the engine's full-width boxes */
+.pt-sitpick:has(input:checked) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, #fff); }
+.pt-sitprev { margin: 14px 0; }
+.pt-sit { background: #fff; color: #1f2b5e; border-radius: 18px; padding: 16px 16px 10px; box-shadow: 0 6px 18px rgba(31, 43, 94, .1); border: 1px solid #efe3d5; font-family: "Nunito", "Inter", system-ui, sans-serif; }
+.pt-sithead { text-align: center; border-bottom: 2px dashed #efe3d5; padding-bottom: 8px; margin-bottom: 6px; }
+.pt-sithead > small { display: block; color: #8a8aa3; font-weight: 800; font-size: 12px; letter-spacing: .5px; }
+.pt-sithead h2 { margin: 2px 0; font-family: "Fredoka", "Nunito", sans-serif; font-weight: 700; font-size: 24px; color: #1f2b5e; }
+.pt-sitsec { padding: 8px 0; border-bottom: 1px dashed #efe3d5; break-inside: avoid; }
+.pt-sitsec h3 { margin: 4px 0 6px; font-family: "Fredoka", "Nunito", sans-serif; font-weight: 700; font-size: 18px; color: #1f2b5e; }
+.pt-sitsec h4 { margin: 10px 0 2px; font-size: 14px; color: #1f2b5e; }
+.pt-sitsec ul { margin: 2px 0; padding-left: 18px; } .pt-sitsec li { margin: 2px 0; font-size: 14px; color: #3a3a52; } .pt-sitsec li small { color: #8a8aa3; font-weight: 700; }
+.pt-sitsec p { margin: 2px 0; font-size: 14px; color: #3a3a52; }
+.pt-sitline { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.pt-sitline b { display: block; font-size: 14.5px; } .pt-sitline small { display: block; color: #8a8aa3; font-weight: 700; font-size: 12.5px; }
+.pt-sitline a { color: #e2483c; font-weight: 900; text-decoration: none; white-space: nowrap; }
+.pt-sitpethead { display: flex; align-items: center; gap: 10px; } .pt-sitpethead h3 { margin: 0; } .pt-sitpethead small { color: #8a8aa3; font-weight: 700; font-size: 12.5px; }
+.pt-sitsmall { color: #8a8aa3 !important; font-size: 12px !important; font-weight: 700; }
+.pt-sitfoot { text-align: center; color: #8a8aa3; font-size: 12px; font-weight: 700; margin: 8px 0 0; }
+
+/* 11/28 (Scott: "just work your way through them") - CARD STUDIO */
+.pt-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #fff; border-radius: 999px; padding: 4px; box-shadow: 0 3px 10px rgba(31, 43, 94, .08); margin: 2px 0 12px; }
+.pt-seg button { border: 0; border-radius: 999px; background: none; padding: 9px 6px; font: 800 14px "Nunito", sans-serif; color: var(--pt-soft); cursor: pointer; }
+.pt-seg button.on { background: linear-gradient(180deg, var(--pt-coral2), var(--pt-coral)); color: #fff; }
+.pt-cardwrap { position: relative; width: min(100%, 360px); margin: 0 auto; aspect-ratio: 1080 / 1350; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: 0 10px 26px rgba(31, 43, 94, .18); display: grid; place-items: center; }
+.pt-cardwrap img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pt-cardwrap img:not([src]) { display: none; }
+.pt-sheet .pt-studioh, .pt-studioh { text-align: center; color: var(--pt-navy); font-family: "Fredoka", "Nunito", sans-serif; font-weight: 700; font-size: 18px; margin: 16px 0 8px; }
+.pt-looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pt-looks button { display: grid; justify-items: center; gap: 2px; border: 2.5px solid #f3e7da; background: #fff; border-radius: 16px; padding: 8px 2px; font: 800 12px "Nunito", sans-serif; color: var(--pt-navy); cursor: pointer; }
+.pt-looks button span { font-size: 24px; }
+.pt-looks button.on { border-color: var(--pt-coral); background: #fff4f0; }
+
+/* 11/28 (Scott: "just work your way through them") - PRINTING: only #ptPrint (the tag sheet or the sitter sheet); the app stays as it was on screen */
+#ptPrint { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  body.pt-printing { background: #fff !important; padding: 0 !important; margin: 0 !important; max-width: none !important; min-height: 0 !important; }   /* the engine's body is 560px wide */
+  body.pt-printing > *:not(#ptPrint) { display: none !important; }
+  body.pt-printing #ptPrint { display: block !important; color: #1f2b5e; font-family: "Nunito", "Inter", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.pt-printing .pt-sit { box-shadow: none; border: 0; padding: 0; }
+  body.pt-printing .pt-sitline a { color: #1f2b5e; }
+}
+.ptp-cut { margin: 0 0 4mm; font-size: 10pt; color: #555; }
+.ptp-grid { display: grid; grid-template-columns: repeat(2, 85.6mm); gap: 4mm; margin-bottom: 6mm; }
+.ptp-grid.ptp-small { grid-template-columns: repeat(4, 38mm); }
+.ptp-wallet { box-sizing: border-box; width: 85.6mm; height: 54mm; border: .4mm dashed #999; border-radius: 3mm; padding: 4mm; display: flex; align-items: center; gap: 3.5mm; break-inside: avoid; background: #fff; }
+.ptp-wallet img { width: 42mm; height: 42mm; flex: none; image-rendering: pixelated; }
+.ptp-wallet div { display: grid; gap: 1mm; min-width: 0; }
+.ptp-wallet small { font-size: 6.5pt; font-weight: 900; letter-spacing: .3pt; color: #e2483c; }
+.ptp-wallet b { font-family: "Fredoka", "Nunito", Arial, sans-serif; font-size: 13pt; line-height: 1.1; color: #1f2b5e; overflow-wrap: anywhere; }
+.ptp-wallet span { font-size: 8.5pt; font-weight: 700; color: #3a3a52; }
+.ptp-wallet em { font-style: normal; font-size: 8pt; font-weight: 800; color: #1f2b5e; }
+.ptp-wallet i { font-style: normal; font-size: 6pt; color: #888; }
+.ptp-collar { box-sizing: border-box; width: 38mm; height: 44mm; border: .4mm dashed #999; border-radius: 3mm; padding: 2.5mm; display: grid; justify-items: center; align-content: center; gap: 1mm; break-inside: avoid; background: #fff; }
+.ptp-collar img { width: 32mm; height: 32mm; image-rendering: pixelated; }
+.ptp-collar b { font-size: 7pt; color: #1f2b5e; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 33mm; }
+
 @media (min-width: 560px) {
   .pt-grid { grid-template-columns: repeat(3, 1fr); }
   .pt-pic.big { height: 150px; }

@@ -1,6 +1,11 @@
 {
- "version": "1.79",
+ "version": "1.80",
  "notes": {
+  "1.80": [
+   "💵 Money Hub: a heads-up in Smart Insights when a bill or subscription costs more than last time, a What-if on your Cash Forecast (a raise, a new bill or a spending cut), snowball and avalanche side by side on Debt, and a Retirement estimate from your own numbers.",
+   "🚗 Auto Hub: Tire Sets - keep each set of tires with tread readings, rotations and a replace-by warning. The classic look also gets a Seller Packet (your full service history as one PDF) and a 12-month maintenance forecast.",
+   "🐾 Pet Hub: a QR lost-pet tag (a finder scans it and can call or text you - no app needed, nothing uploaded), a printable Sitter Sheet, and the Card Studio for Birthday and Gotcha Day cards."
+  ],
   "1.79": [
    "🪙 Collection Hub: welcome! Collect it, track it, value it - coins, comics, cards, games, toys, watches, jewelry, vinyl and antiques. Snap & Value suggests what a piece is and a rough value from a photo, and the AI value refresh takes a fresh look at your whole collection (every AI value is labeled as an estimate). You keep what you paid, grades, certification numbers, value history, an insurance report and a spreadsheet export.",
    "🪙 Meet Collection Hub, the newest app in the Hub family - every piece you collect, tracked and valued. Find it in the Hub family list.",
@@ -10,12 +15,12 @@
    "👨‍👩‍👧 Family Hub: now holds up to 40 family members - room for the whole extended family."
   ],
   "1.78.1": [
-   "\ud83c\udfa4 The microphone now shows in every box on every phone, including boxes in screens you open later."
+   "🎤 The microphone now shows in every box on every phone, including boxes in screens you open later."
   ],
   "1.78": [
-   "\ud83c\udfa4 Talk instead of type: every box you type in now has a microphone at its right end. Tap it, say it, and the words go in the box (after anything already typed). Tap it again to stop.",
-   "\ud83c\udfa4 The first time, your phone asks to allow the microphone. If your browser can't listen, the mic opens your keyboard - use the keyboard's own mic.",
-   "\ud83d\udce4 Send an app to someone: at the bottom of the Hub family list (Settings and the Hub family card), pick any of our apps and tap Send - text, email or message them its link."
+   "🎤 Talk instead of type: every box you type in now has a microphone at its right end. Tap it, say it, and the words go in the box (after anything already typed). Tap it again to stop.",
+   "🎤 The first time, your phone asks to allow the microphone. If your browser can't listen, the mic opens your keyboard - use the keyboard's own mic.",
+   "📤 Send an app to someone: at the bottom of the Hub family list (Settings and the Hub family card), pick any of our apps and tap Send - text, email or message them its link."
   ],
   "1.77": [
    "🧹 Owner tools: the app builder's AI Projects list moved to his own private app. Nothing changes for anyone else."

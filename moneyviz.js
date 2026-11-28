@@ -14,6 +14,9 @@
  *   Cash Forecast: day by day for 60 days - paydays in, bills and renewals out, optional everyday spending. Estimates.
  *   Smart Insights: computed from the owner's own log, each with its math; dismiss for 30 days.
  *   Document Vault: photos of receipts, bills, tax and insurance papers - IndexedDB on this phone, not in the backup.
+ * 11/28 (Scott: "just work your way through them"): Smart Insights says when a bill or subscription costs more than last time
+ * (mvPriceUps); a What-if on the Cash Forecast (MV_WI, in memory only - "Add this bill" is the one thing it saves); snowball and avalanche
+ * side by side on Debt (mvDebtCompare); the Retirement page (mvRetireHtml, its inputs in S.mh.retire), linked from Goals and Accounts.
  * Loaded after money.js, before ui.js (money mode only).
  */
 "use strict";
@@ -133,7 +136,8 @@ function mvNavEnsure() {
 
 // ------------------------------------------------------------ MORE: every section as big tiles (Scott 10/5 tile nav)
 const MV_MORE_TILES = [["advisor", "🧭", "Advisor"], ["update", "🔄", "Data Update"], ["spend", "🧾", "Transactions"], ["connect", "🔗", "Connect"], ["flow", "🌊", "Cash Flow"], ["accounts", "🏦", "Accounts"], ["budget", "🎯", "Budget"], ["debt", "⛓️", "Debt"], ["subs", "📅", "Subscriptions"],
-  ["payday", "💵", "Payday"], ["forecast", "📈", "Cash Forecast"], ["insights", "💡", "Insights"], ["vault", "🔐", "Vault"], ["reports", "📊", "Reports"], ["goals", "🏝️", "Goals"], ["bills", "💳", "Payments"]];
+  ["payday", "💵", "Payday"], ["forecast", "📈", "Cash Forecast"], ["insights", "💡", "Insights"], ["vault", "🔐", "Vault"], ["reports", "📊", "Reports"], ["goals", "🏝️", "Goals"], ["bills", "💳", "Payments"],
+  ["retire", "🌅", "Retirement"]];   // 11/28 (Scott: "just work your way through them") - Retirement
 const mvMoreHtml = () => tileNav(MV_MORE_TILES.map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-mhtab="${k}"` }))
     .concat([["cal", "🗓️", "Calendar"], ["notes", "📝", "Notes"], ["calc", "🧮", "Calculator"]].map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-bx="${k}"` }))), 3, "mv-tiles") +   // v1.73 basics.js
   `<p class="fine">Connect pulls in your bank, cards, Cash App, Venmo and PayPal from their downloaded files - on this phone, never a password. Shared accounts (two people, one money picture) are on the way.</p>`;
@@ -325,8 +329,10 @@ function mvEveryday(onDay) {
     .reduce((n, x) => n - x.amt, 0);
   return Math.round(out / 30 * 100) / 100;
 }
+// opt.wi (11/28, the What-if): {inc: extra a month, bill: new bill a month, day, name, cut: spend less a month}
 function mvForecast(onDay, days = 60, opt = {}) {
-  const M = mh(), start = opt.start != null ? opt.start : cashNow(), pay = payAmount().amt || 0, daily = opt.spend === false ? 0 : mvEveryday(onDay);
+  const M = mh(), start = opt.start != null ? opt.start : cashNow(), pay = payAmount().amt || 0, W = opt.wi || null;
+  const daily = opt.spend === false ? 0 : W && W.cut > 0 ? Math.max(0, mvEveryday(onDay) - W.cut * 12 / 365) : mvEveryday(onDay);
   const end = addDays(onDay, days - 1), ev = {}, put = (d, label, a, icon) => { (ev[d] = ev[d] || []).push({ label, amt: a, icon }); };
   if (pay) { let d = payNext(onDay), g = 0; while (d && d <= end && g++ < 80) { put(d, "Payday", pay, "💵"); d = payAfter(d); } }
   S.bills.forEach(b => { for (let k = 0; k < Math.ceil(days / 28) + 1; k++) { const base = parseDay(onDay), y = base.getFullYear(), mo = base.getMonth() + k;
@@ -340,6 +346,14 @@ function mvForecast(onDay, days = 60, opt = {}) {
   M.subs.filter(s => !s.off && s.next && !billNames.has(s.name.toLowerCase())).forEach(s => { let d = s.next, g = 0;
     while (d < onDay && g++ < 200) d = s.every === "year" ? addMonthsDayM(d, 12) : s.every === "week" ? addDays(d, 7) : addMonthsDayM(d, 1);
     while (d <= end && g++ < 400) { put(d, s.name, -s.amt, "🔁"); d = s.every === "year" ? addMonthsDayM(d, 12) : s.every === "week" ? addDays(d, 7) : addMonthsDayM(d, 1); } });
+  // 11/28 (Scott: "just work your way through them") - the What-if: extra income lands on each payday (split by how often you're paid; no
+  // payday set = the 1st of each month), a new monthly bill on its day from today on. Only when asked (opt.wi) - never in the plain forecast.
+  if (W && W.inc > 0) { const per = PER_YEAR[S.payday.freq]; let d = per ? payNext(onDay) : null, g = 0;
+    if (d) while (d && d <= end && g++ < 80) { put(d, "Extra income (what-if)", Math.round(W.inc * 12 / per * 100) / 100, "✨"); d = payAfter(d); }
+    else for (let k = 0; k < Math.ceil(days / 28) + 1; k++) { const b = parseDay(onDay), d1 = ymd(new Date(b.getFullYear(), b.getMonth() + k, 1)); if (d1 >= onDay && d1 <= end) put(d1, "Extra income (what-if)", W.inc, "✨"); } }
+  if (W && W.bill > 0) { const dd = Math.min(31, Math.max(1, Math.round(+W.day) || 1));
+    for (let k = 0; k < Math.ceil(days / 28) + 1; k++) { const b = parseDay(onDay), y = b.getFullYear(), mo = b.getMonth() + k, d = ymd(new Date(y, mo, Math.min(dd, new Date(y, mo + 1, 0).getDate())));
+      if (d >= onDay && d <= end) put(d, `${W.name || "New bill"} (what-if)`, -W.bill, "🧾"); } }
   let bal = start; const pts = [];
   for (let i = 0; i < days; i++) { const d = addDays(onDay, i), E = ev[d] || [];
     bal += E.reduce((n, e) => n + e.amt, 0) - (i ? daily : 0); pts.push({ d, bal: Math.round(bal * 100) / 100, ev: E }); }
@@ -377,6 +391,7 @@ function mvForecastHtml() {
     ${F.firstShort ? `<p class="mv-alert">⚠️ Projected to go below $0 on <b>${mDate(F.firstShort)}</b>. Moving a bill after payday or trimming spending fixes it.</p>` : ""}
     ${mvChart(F)}
     <label class="fine mv-check"><input type="checkbox" data-mvfcspend="1" ${M.fcSpend !== false ? "checked" : ""}><span>Include everyday spending (${usd(F.daily)} a day - your last 30 days, bills left out)</span></label>
+    ${mvWhatIfHtml(F, M.fcSpend !== false)}
     <h3 class="mv-h">Coming up</h3>
     <div class="mv-evs">${up.map(p => p.ev.map(e => `<div class="mv-ev">${mvIc(e.icon, e.amt > 0 ? "#22c55e" : mvTone(e.label, "bills"), "sm")}<span class="grow"><b>${esc(e.label)}</b><small>${mvRel(p.d)}</small></span><strong class="${e.amt > 0 ? "in" : ""}">${mvSign(e.amt)}</strong><em>${usd(p.bal)}</em></div>`).join("")).join("") || `<p class="hos-hint">No paydays or bills in the next 60 days.</p>`}</div>
     <p class="fine">Math: ${usd(F.start)} cash available${F.pay ? ` + ${usd(F.pay)} each payday` : ""} − every unpaid bill on its due day − renewals${F.daily ? ` − ${usd(F.daily)} a day everyday spending` : ""}. An estimate from what you've typed - your bank is the real number.</p>`;
@@ -393,7 +408,80 @@ function mvChartPoint(e) {
 }
 if (typeof document !== "undefined") { document.addEventListener("pointermove", mvChartPoint); document.addEventListener("pointerdown", mvChartPoint); }
 
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - WHAT-IF on the Cash Forecast.
+// A raise or extra income, a new monthly bill, spending less: the same 60-day forecast worked out again with them (mvForecast opt.wi), shown
+// against the plain one. Kept in memory only (MV_WI) - nothing goes into the real data unless the owner taps "Add this bill".
+let MV_WI = null;                                                // {inc, bill, name, day, cut}
+const mvOrd = n => `${n}${["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n % 100) ? 0 : n % 10]}`;
+const mvR$ = n => usd(Math.round(n));                            // whole dollars, so three figures fit side by side on a small phone
+function mvWhatIfHtml(F, spend) {
+  const W = MV_WI, G = W ? mvForecast(today(), 60, { spend, wi: W }) : null, v = k => W && W[k] ? esc(W[k]) : "";
+  const cell = (label, a, sub) => `<div><small>${label}</small><b>${mvR$(a)}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+  const dif = (a, b) => { const d = Math.round(b) - Math.round(a); return `<div class="${d < 0 ? "neg" : d > 0 ? "pos" : ""}"><small>Difference</small><b>${d ? (d < 0 ? "−" : "+") + usd(Math.abs(d)) : "same"}</b></div>`; };
+  const per = PER_YEAR[S.payday.freq], onPay = per && payNext(today());
+  const what = W ? [W.inc > 0 ? `+${usd(W.inc)} a month${onPay ? ` (${usd(Math.round(W.inc * 12 / per * 100) / 100)} each payday)` : " (on the 1st)"}` : "",
+    W.bill > 0 ? `−${usd(W.bill)} a month for ${esc(W.name || "a new bill")}, due the ${mvOrd(W.day)}` : "",
+    W.cut > 0 ? (spend ? `${usd(W.cut)} a month less everyday spending` : `spending less counts once "Include everyday spending" is on`) : ""].filter(Boolean).join(" · ") : "";
+  return `<h3 class="mv-h mv-wi-h" id="mvWi">🧪 What if…</h3>
+    <form class="qa-form mv-plan mv-wi" data-mvwi="1">
+      <label class="field">Raise or extra income a month $ <input name="inc" inputmode="decimal" value="${v("inc")}" placeholder="0"></label>
+      <label class="field">Spend less each month $ <input name="cut" inputmode="decimal" value="${v("cut")}" placeholder="0"></label>
+      <label class="field">A new bill a month $ <input name="bill" inputmode="decimal" value="${v("bill")}" placeholder="0"></label>
+      <label class="field">Bill due day (1-31) <input name="day" inputmode="numeric" value="${W && W.bill > 0 ? esc(W.day) : ""}" placeholder="1"></label>
+      <label class="field mv-span2">What's the bill? (optional) <input name="name" maxlength="60" value="${v("name")}" placeholder="e.g. Car payment"></label>
+      <div class="foot-actions"><button class="btn sm">Try it</button>${W ? `<button class="btn sm ghost" type="button" data-mvwiclear="1">Clear</button>` : ""}</div></form>
+    ${G ? `<div class="mv-wi-out"><p class="fine mv-wi-what">${what}</p>
+      <h4 class="mv-wi-k">Lowest balance</h4><div class="mv-tiles3">${cell("As it is", F.low.bal, mDate(F.low.d))}${cell("What-if", G.low.bal, mDate(G.low.d))}${dif(F.low.bal, G.low.bal)}</div>
+      <h4 class="mv-wi-k">In 60 days</h4><div class="mv-tiles3">${cell("As it is", F.end)}${cell("What-if", G.end)}${dif(F.end, G.end)}</div>
+      ${G.firstShort ? `<p class="mv-alert">⚠️ With this, your cash would go below $0 on <b>${mDate(G.firstShort)}</b>.</p>` : F.firstShort ? `<p class="mv-tipline">✅ With this, your cash stays above $0 for the next 60 days.</p>` : ""}
+      ${mvWhatChart(F, G)}
+      ${W.bill > 0 ? `<button class="btn sm" data-mvwibill="1">💳 Add this bill to Payments</button>` : ""}
+      <p class="fine">An estimate from what you entered. Nothing here is saved${W.bill > 0 ? " unless you tap Add this bill" : ""}.</p></div>` : ""}`;
+}
+// Two lines: the forecast as it is (solid) and with the what-if (dashed); $0 marked when either dips below it.
+function mvWhatChart(F, G) {
+  const W = 340, H = 150, L = 44, Rt = 8, Tp = 10, B = 22, a = F.pts.map(p => p.bal), w = G.pts.map(p => p.bal), n = a.length;
+  const all = a.concat(w), mn = Math.min(...all), hi = Math.max(1, ...all), lo = mn < 0 ? mn : Math.max(0, mn - (hi - mn) * .25 - 1), pad = (hi - lo) * .08 || 1;
+  const y = v => Tp + (hi + pad - v) / (hi + pad - (lo - (lo < 0 ? pad : 0))) * (H - Tp - B), x = i => L + i / Math.max(1, n - 1) * (W - L - Rt);
+  const path = vals => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  return `<div class="mv-chart mv-wichart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your cash for the next 60 days: lowest ${usd(F.low.bal)} as it is, ${usd(G.low.bal)} with the what-if">
+    ${[hi, lo].map(v => `<line x1="${L}" x2="${W - Rt}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="mv-grid"/><text x="${L - 6}" y="${(y(v) + 3).toFixed(1)}" class="mv-ax" text-anchor="end">${mvK(Math.round(v))}</text>`).join("")}
+    ${lo < 0 ? `<line x1="${L}" x2="${W - Rt}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="mv-zero"/>` : ""}
+    <path d="${path(a)}" class="mv-line"/><path d="${path(w)}" class="mv-line2"/>
+    ${[0, n - 1].map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" class="mv-ax" text-anchor="${i ? "end" : "start"}">${parseDay(F.pts[i].d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</text>`).join("")}</svg>
+    <div class="mv-legend"><span><i class="l1"></i>As it is</span><span><i class="l2"></i>What-if</span></div></div>`;
+}
+
 // ------------------------------------------------------------ SMART INSIGHTS (feature strip: "Personalized insights that actually help")
+// 11/28 (Scott: "just work your way through them") - PRICE GOING UP: a bill, a subscription, or a regular payee (rent, utilities, insurance,
+// bills, subscriptions - seen in 2+ months) that cost more than the time before: at least $1 AND at least 5% more. The owner's own log and
+// subscriptions only (never another hub's). A subscription listed at more than its last logged charge counts as its new price. Only a rise in
+// the last 45 days. -> [{key, name, from, to, diff, pct, fromDate, toDate, listed, tab}]
+const MV_PRICE_CATS = ["housing", "utilities", "insurance", "subs", "bills"];
+const mvKey = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
+function mvPriceUps(onDay) {
+  const since = addDays(onDay, -45), out = [], used = new Set(), seen = new Set();
+  const outs = mhFlow().filter(x => x.amt < 0 && x.date <= onDay).sort((a, b) => a.date.localeCompare(b.date) || (a.id > b.id ? 1 : -1));
+  // a short, plain name (Rent, Phone) must match exactly; a longer one (Netflix, Entergy) also matches a bank's "NETFLIX.COM 866..."
+  const named = (x, k) => { const w = mvKey(x.what); return !!k && (w === k || (k.length >= 5 && w.startsWith(k))); };
+  const look = (key, name, L, listed, tab) => {
+    L.forEach(x => used.add(x.id));
+    const pts = L.map(x => ({ amt: Math.round(-x.amt * 100) / 100, date: x.date }));
+    if (listed > 0 && pts.length && listed - pts[pts.length - 1].amt >= 0.005) pts.push({ amt: listed, date: onDay, listed: true });
+    if (pts.length < 2) return;
+    const a = pts[pts.length - 2], b = pts[pts.length - 1], diff = Math.round((b.amt - a.amt) * 100) / 100;
+    if (b.date < since || !(a.amt > 0) || diff < 1 || diff / a.amt < 0.05) return;
+    out.push({ key, name: String(name).slice(0, 40), from: a.amt, to: b.amt, diff, pct: Math.round(diff / a.amt * 100), fromDate: a.date, toDate: b.date, listed: !!b.listed, tab });
+  };
+  S.bills.forEach(b => { const k = mvKey(b.name); if (!k || seen.has(k)) return; seen.add(k);
+    look(k, b.name, outs.filter(x => !used.has(x.id) && (x.bill === b.id || named(x, k))), 0, "bills"); });
+  mh().subs.filter(s => !s.off).forEach(s => { const k = mvKey(s.name); if (!k || seen.has(k)) return; seen.add(k);
+    look(k, s.name, outs.filter(x => !used.has(x.id) && named(x, k)), Number(s.amt) || 0, "subs"); });
+  const by = {};
+  outs.filter(x => !used.has(x.id) && MV_PRICE_CATS.includes(x.cat) && mvKey(x.what).length >= 3).forEach(x => { const k = mvKey(x.what).slice(0, 14); (by[k] = by[k] || []).push(x); });
+  Object.entries(by).forEach(([k, L]) => { if (seen.has(k) || new Set(L.map(x => ym(x.date))).size < 2) return; look(k, L[L.length - 1].what, L, 0, "spend"); });
+  return out;
+}
 // Every insight is from the owner's own log and says its math. -> [{id, icon, tone, title, why, tab, act}]
 function mvInsights(onDay) {
   const M = { ...mh(), tx: mhFlow() }, out = [], add = (id, pri, icon, tone, title, why, tab, act) => { const d = (M.dis || {})[id]; if (!d || addDays(d, 30) <= onDay) out.push({ id, pri, icon, tone, title, why, tab, act }); };
@@ -410,8 +498,13 @@ function mvInsights(onDay) {
   const outs = M.tx.filter(x => x.amt < 0 && x.date >= a30).sort((a, b) => a.date.localeCompare(b.date));
   outs.forEach((x, i) => { const y = outs.slice(i + 1).find(z => norm(z.what) && norm(z.what) === norm(x.what) && z.amt === x.amt && z.date <= addDays(x.date, 3));
     if (y) add("dup-" + x.id, 9, "👯", "#f87171", `Charged twice? ${x.what} ${usd(-x.amt)}`, `Same amount on ${mDate(x.date)} and ${mDate(y.date)}. If you only bought once, call them or your bank.`, "spend"); });
-  // a bill that went up 20%+ (its logged payments)
-  S.bills.forEach(b => { const P = M.tx.filter(x => x.amt < 0 && norm(x.what) === norm(b.name)).sort((a, c) => a.date.localeCompare(c.date)); if (P.length < 3) return;
+  // 11/28 (Scott: "just work your way through them") - a bill or subscription that costs more than last time ($1 and 5% or more), with its math
+  const ups = mvPriceUps(onDay), upBills = new Set(ups.filter(p => p.tab === "bills").map(p => p.key));
+  ups.forEach(p => add(`price-${p.key}-${p.from}-${p.to}`, 8, "🏷️", "#f59e0b", `${p.name} went from ${usd(p.from)} to ${usd(p.to)} (+${usd(p.diff)}, +${p.pct}%)`,
+    p.listed ? `Listed at ${usd(p.to)} now; the last charge you logged was ${usd(p.from)} on ${mDate(p.fromDate)}.`
+      : `${usd(p.from)} on ${mDate(p.fromDate)}, ${usd(p.to)} on ${mDate(p.toDate)}. A new price, a fee, or a deal that ended? Worth a look.`, p.tab));
+  // a bill that went up 20%+ (its logged payments) - skipped when the price check above already said it
+  S.bills.forEach(b => { if (upBills.has(mvKey(b.name))) return; const P = M.tx.filter(x => x.amt < 0 && norm(x.what) === norm(b.name)).sort((a, c) => a.date.localeCompare(c.date)); if (P.length < 3) return;
     const last = -P[P.length - 1].amt, before = P.slice(0, -1).map(x => -x.amt).sort((a, c) => a - c), med = before[Math.floor(before.length / 2)];
     if (med && last >= med * 1.2) add("hike-" + b.id + P[P.length - 1].date, 8, "📈", "#f59e0b", `${b.name} went up ${Math.round((last / med - 1) * 100)}%`, `Last payment ${usd(last)}, usually ${usd(med)} (the middle of your last ${before.length}).`, "bills"); });
   // something that repeats monthly but isn't a bill or subscription yet
@@ -483,6 +576,7 @@ function mvAccountsHtml() {
           <small>${esc(a.src ? mvSrcName(a.src) : macct(a.kind)[2])}${debt ? " · owed" : ""}${a.apr ? ` · ${esc(a.apr)}% APR` : ""}${a.min ? ` · min ${usd(a.min)}` : ""}${a.imp ? ` · 📥 file ${mDate(a.imp)}` : a.at ? ` · updated ${mDate(a.at)}` : ""}</small>
           <form class="mv-balf" data-mhbal="${a.id}"><span>$</span><input name="bal" inputmode="decimal" value="${esc(a.bal)}" aria-label="Balance for ${esc(a.name)}"><button class="btn sm ghost">Save</button>${mhGate() ? "" : mvFileBtn("📥", a.id, "btn sm ghost")}</form></div>
         <strong class="${debt ? "neg" : ""}">${debt ? "−" : ""}${usd(+a.bal || 0)}</strong><button class="mv-x" data-mhdel="acct:${a.id}" aria-label="Remove ${esc(a.name)}">✕</button></article>`; }).join("")}</div>
+    ${mvRetireLink()}${/* 11/28 (Scott: "just work your way through them") - Retirement, beside the investment accounts */ ""}
     ${mhCanAddAcct() ? `<h3 class="mv-h">＋ Add an account</h3><form class="qa-form" data-mhacct="1"><div class="two"><select name="kind" aria-label="Kind">${MH_ACCTS.map(([k, i, l]) => `<option value="${k}">${i} ${l}</option>`).join("")}</select>
           <input name="name" placeholder="Name, e.g. Chase" required aria-label="Account name"></div>
         <div class="hpv-row"><input name="bal" inputmode="decimal" placeholder="Balance $" aria-label="Balance"><input name="apr" inputmode="decimal" placeholder="APR %" aria-label="Interest rate">
@@ -595,6 +689,77 @@ function mvDebtPoint(e) {
   tip.innerHTML = `<b>${i ? mvMonthTxt(i, true) : "Now"}</b><br>${B ? "With extra " : "Owed "}${at(A)}${B ? `<br>Minimums only ${at(B)}` : ""}`;
 }
 if (typeof document !== "undefined") { document.addEventListener("pointermove", mvDebtPoint); document.addEventListener("pointerdown", mvDebtPoint); }
+// 11/28 (Scott: "just work your way through them") - DEBT: snowball and avalanche side by side, the owner's debts and the same extra
+// (payoffCompare in money.js runs the one payoff math both ways). "Use this" switches the plan the page works from.
+const mvYrs = n => n >= 12 ? `${Math.floor(n / 12)} yr${n >= 24 ? "s" : ""}${n % 12 ? ` ${n % 12} mo` : ""}` : `${n} month${n === 1 ? "" : "s"}`;
+const MV_DWAYS = { avalanche: ["Highest rate first", "avalanche"], snowball: ["Smallest first", "snowball"] };
+function mvDebtCompare(D, ex, meth) {
+  if (D.length < 2) return `<p class="fine">With one debt, highest rate first and smallest first are the same plan.</p>`;
+  const C = payoffCompare(D, ex);
+  if (C.avalanche.stuck && C.snowball.stuck) return "";
+  const card = k => { const P = C[k];
+    return `<div class="mv-dcard${C.best === k ? " best" : ""}${meth === k ? " on" : ""}" data-mvway="${k}"><b>${MV_DWAYS[k][0]}</b><small>${MV_DWAYS[k][1]}${C.best === k ? " · saves more" : ""}</small>
+      <span class="mv-dk">Debt-free</span><strong>${P.stuck ? "never" : esc(mvMonthTxt(P.months, true))}</strong><small>${P.stuck ? "at these payments" : `in ${mvYrs(P.months)}`}</small>
+      <span class="mv-dk">Interest paid</span><strong>${P.stuck ? "–" : usd(P.interest)}</strong>
+      ${meth === k ? `<em class="mv-dyou">✓ Your plan</em>` : `<button class="btn sm ghost" data-mvdebtm="${k}">Use this</button>`}</div>`; };
+  const B = C.best && MV_DWAYS[C.best][0];
+  const say = !C.best ? "Both ways cost the same here." : C.avalanche.stuck || C.snowball.stuck ? `Only ${B.toLowerCase()} gets you out at these payments.`
+    : C.saves >= 0.01 ? `${B} saves ${usd(C.saves)} in interest${C.sooner ? ` and gets you there ${mvYrs(C.sooner)} sooner` : ""}.` : `${B} gets you there ${mvYrs(C.sooner)} sooner, same interest.`;
+  return `<h3 class="mv-h">⚖️ Two ways out, side by side</h3>
+    <div class="mv-dcmp">${card("avalanche")}${card("snowball")}</div>
+    <p class="mv-tipline mv-dsay">💡 ${say}</p>
+    <p class="fine">Same debts, same ${ex ? `${usd(ex)} extra a month` : "minimum payments"}. Smallest first clears whole debts sooner (quick wins); highest rate first usually pays less interest.</p>`;
+}
+
+// ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - RETIREMENT. Today's savings
+// (what the Investment / retirement accounts hold, or what's typed) + a monthly addition at a yearly return, to the age picked (retirePlan in
+// money.js). Inputs in S.mh.retire; saved = null means "what my investment accounts hold", so it follows them. Never advice.
+const mvRetire = () => { const R = mh().retire; return R && typeof R === "object" ? R : {}; };
+function mvRetireNums() {
+  const R = mvRetire(), inv = mhInvest(), saved = R.saved != null ? +R.saved || 0 : inv, at = +R.at || 67, rate = R.rate != null ? +R.rate : 5, age = +R.age || 0, add = +R.add || 0;
+  return { R, inv, saved, at, rate, age, add, P: age > 0 && at > age ? retirePlan(age, at, saved, add, rate) : null };
+}
+function mvRetireLink() {
+  const N = mvRetireNums();
+  return `<button class="mv-retlink" data-mhtab="retire">${mvIc("🌅", "#f59e0b")}<span class="grow"><b>Retirement</b><small>${N.P ? `About ${mv$(Math.round(N.P.bal))} at ${esc(N.at)} - an estimate`
+    : N.inv ? `${mv$(N.inv)} in investment accounts - see where it could be` : "See where your savings could be when you retire"}</small></span><span aria-hidden="true">›</span></button>`;
+}
+function mvRetChart(P) {
+  const W = 340, H = 160, L = 46, Rt = 10, Tp = 12, B = 22, A = P.rows.map(r => r.bal), Pt = P.rows.map(r => r.put), n = A.length - 1, hi = Math.max(1, ...A, ...Pt);
+  const x = i => L + i / Math.max(1, n) * (W - L - Rt), y = v => Tp + (hi - v) / hi * (H - Tp - B), path = T => T.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const k$ = v => v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}k` : usd(Math.round(v));
+  return `<div class="mv-chart mv-retchart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your savings: ${usd(Math.round(A[0]))} at ${P.rows[0].age}, about ${usd(Math.round(A[n]))} at ${P.rows[n].age}">
+      <defs><linearGradient id="mvRArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d77e" stop-opacity=".3"/><stop offset="1" stop-color="#f6d77e" stop-opacity="0"/></linearGradient></defs>
+      ${[hi, hi / 2, 0].map(v => `<line x1="${L}" x2="${W - Rt}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="mv-grid"/><text x="${L - 6}" y="${(y(v) + 3).toFixed(1)}" class="mv-ax" text-anchor="end">${k$(v)}</text>`).join("")}
+      <path d="${path(A)} L${x(n).toFixed(1)} ${y(0).toFixed(1)} L${L} ${y(0).toFixed(1)}Z" fill="url(#mvRArea)"/>
+      <path d="${path(Pt)}" class="mv-line2"/><path d="${path(A)}" class="mv-line"/>
+      <circle cx="${x(n).toFixed(1)}" cy="${y(A[n]).toFixed(1)}" r="4.5" class="mv-pin in"/>
+      ${[0, Math.round(n / 2), n].filter((v, i, z) => z.indexOf(v) === i).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" class="mv-ax" text-anchor="${i ? i === n ? "end" : "middle" : "start"}">Age ${P.rows[i].age}</text>`).join("")}</svg>
+    <div class="mv-legend"><span><i class="l1"></i>Your savings</span><span><i class="l2"></i>What you put in</span></div></div>`;
+}
+function mvRetireHtml() {
+  const N = mvRetireNums(), { R, inv, P } = N, nInv = mh().accounts.filter(a => a.kind === "invest").length, y0 = +today().slice(0, 4);
+  return `<div class="mv-banner">${mvIc("🌅", "#f59e0b")}<div><b>Retirement</b><small>Where your savings could be when you stop working.</small></div></div>
+    <form class="qa-form mv-plan mv-ret" data-mvretire="1">
+      <label class="field">Your age now <input name="age" inputmode="numeric" value="${R.age ? esc(R.age) : ""}" placeholder="e.g. 40" required></label>
+      <label class="field">Retire at <input name="at" inputmode="numeric" value="${esc(N.at)}"></label>
+      <label class="field">Saved so far $ <input name="saved" inputmode="decimal" value="${esc(Math.round(N.saved * 100) / 100)}"></label>
+      <label class="field">Add each month $ <input name="add" inputmode="decimal" value="${N.add ? esc(N.add) : ""}" placeholder="0"></label>
+      <label class="field">Yearly return % <input name="rate" inputmode="decimal" value="${esc(N.rate)}"></label>
+      <div class="foot-actions"><button class="btn sm">Work it out</button></div></form>
+    <p class="fine">${R.saved == null ? (nInv ? `Saved so far = your ${nInv === 1 ? "investment / retirement account" : `${nInv} investment / retirement accounts`} (${usd(inv)}). Type over it to try another number.`
+        : `No investment / retirement accounts yet - type what you have, or <button class="mv-linkb" data-mhtab="accounts">add them in Accounts</button>.`)
+      : inv ? `<button class="mv-linkb" data-mvretinv="1">Use my investment accounts (${usd(inv)})</button>` : ""}</p>
+    ${P ? `<div class="hpv-ai"><p class="sub" style="margin:0">At ${esc(N.at)}, in ${P.years} year${P.years === 1 ? "" : "s"}</p><p class="hpv-big">${usd(Math.round(P.bal))}</p>
+        <p class="fine" style="margin:4px 0 0">${usd(Math.round(N.saved))} today${N.add ? ` + ${usd(N.add)} a month` : ""}, growing ${esc(N.rate)}% a year</p></div>
+      <div class="mv-tiles3"><div><small>Saved today</small><b>${mvR$(N.saved)}</b></div><div><small>You add</small><b>${mvR$(P.put - N.saved)}</b></div><div class="pos"><small>Growth</small><b>${mvR$(P.growth)}</b></div></div>
+      ${mvRetChart(P)}
+      <details class="mv-table"><summary>📋 Year by year</summary><div class="mh-table"><table><tr><th>Age</th><th>Year</th><th>You put in</th><th>Savings</th></tr>
+        ${P.rows.map((r, i) => `<tr><td>${r.age}</td><td>${y0 + i}</td><td>${mvR$(r.put)}</td><td>${mvR$(r.bal)}</td></tr>`).join("")}</table></div></details>
+      <p class="fine">Math: grows ${esc(N.rate)}% a year, added up monthly, with the same amount added every month. Real returns go up and down, and prices rise, so the same dollars will buy less then.</p>`
+      : `<p class="hos-hint">Type your age and the age you'd like to retire, then tap Work it out.</p>`}
+    <p class="fine"><b>An estimate from your own numbers - not financial advice.</b></p>`;
+}
 // PAYDAY: start + paycheck − bills − other − savings, as a waterfall.
 function mvWaterfall(v, left) {
   const steps = [["Cash", v.start, "#38b6ff"], ["Paycheck", v.check, "#4ade80"], ["Bills", -v.bills, "#ff7a7a"], ["Other", -v.other, "#ffb648"], ["Savings", -v.save, "#a78bfa"]];
@@ -792,6 +957,7 @@ function mvPane(tab) {
   if (tab === "reports") return mhGate() ? null : mvReportsHtml();
   if (tab === "insights") return mvInsightsHtml();
   if (tab === "vault") { setTimeout(mvThumbs, 0); return mvVaultHtml(); }
+  if (tab === "retire") return mvRetireHtml();                  // 11/28 (Scott: "just work your way through them") - Retirement
   return null;
 }
 function mvClick(ds) {
@@ -822,8 +988,20 @@ function mvClick(ds) {
   if (ds.mvbig !== undefined) { MV_BIG = ds.mvbig || null; showMh("vault"); return true; }
   if (ds.mvvdel) { M.vault = (M.vault || []).filter(v => v.id !== ds.mvvdel); mvTx("readwrite", s => s.delete(ds.mvvdel)).catch(() => {}); if (MV_BIG === ds.mvvdel) MV_BIG = null;
     save(); showMh("vault"); toast("🗑️ Deleted"); return true; }
+  // 11/28 (Scott: "just work your way through them") - What-if, the debt side-by-side, Retirement
+  if (ds.mvwiclear) { MV_WI = null; MH_MSG = ""; showMh("forecast"); mvWiShow(); return true; }
+  if (ds.mvwibill) { const W = MV_WI; if (!W || !(W.bill > 0)) return true;           // the one what-if that becomes real: only on this tap
+    const name = (W.name || "New bill").slice(0, 60), d = Math.min(31, Math.max(1, Math.round(+W.day) || 1));
+    S.bills.push({ id: uid(), name, amount: W.bill, day: d, paid: d < new Date().getDate() ? ym(today()) : prevMonthKey(), auto: false, cat: "bills", url: "" });
+    MV_WI = W.inc > 0 || W.cut > 0 ? { ...W, bill: 0, name: "", day: 1 } : null;   // it's in the real forecast now - not counted twice
+    save(); render(); showMh("forecast"); toast(`💳 ${name} added to Payments, due the ${mvOrd(d)}`); return true; }
+  if (ds.mvdebtm) { M.debt = { extra: M.debt.extra || 0, method: ds.mvdebtm === "snowball" ? "snowball" : "avalanche" }; save(); showMh("debt");
+    toast(ds.mvdebtm === "snowball" ? "Smallest first it is" : "Highest rate first it is"); return true; }
+  if (ds.mvretinv) { M.retire = { ...mvRetire(), saved: null }; save(); showMh("retire"); return true; }
   return false;
 }
+// After the What-if redraws the page: bring its results into view (the page opens at the top).
+function mvWiShow() { const el = document.getElementById("mvWi"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }
 function mvSubmit(f, data) {
   if (f.dataset.mvsave) { mvSaveScan(data); return true; }
   if (f.dataset.mvaff) { const a = mhNum(data.amt);
@@ -833,6 +1011,17 @@ function mvSubmit(f, data) {
   if (f.dataset.mvweb) { const a = mh().accounts.find(x => x.id === f.dataset.mvweb); if (!a) return true;
     const w = mvWebOk(data.web); if (data.web && !w) { MH_MSG = "Type just the website, like chase.com"; mhMsgShow(); return true; }
     a.web = w; MH_MSG = ""; MV_WEB = ""; save(); showMh("update"); toast(w ? `🔑 Sign in link saved for ${a.name}` : "Website removed"); return true; }
+  // 11/28 (Scott: "just work your way through them") - the What-if (memory only, never saved) and Retirement (its inputs in S.mh.retire)
+  if (f.dataset.mvwi) { const inc = Math.abs(amt(data.inc)), bill = Math.abs(amt(data.bill)), cut = Math.abs(amt(data.cut)), day = Math.min(31, Math.max(1, Math.round(Number(data.day)) || 1));
+    if (!inc && !bill && !cut) { MV_WI = null; MH_MSG = ""; showMh("forecast"); mvWiShow(); toast("Type a raise, a new bill or a cut to try it"); return true; }
+    MV_WI = { inc, bill, cut, day, name: String(data.name || "").trim().slice(0, 60) }; MH_MSG = ""; showMh("forecast"); mvWiShow(); return true; }
+  if (f.dataset.mvretire) { const age = Math.round(Number(data.age)), at = Math.round(Number(data.at)), inv = mhInvest(), pc = v => Math.abs(amt(String(v || "").replace(/%/g, "")));
+    if (!(age >= 1 && age <= 110)) { MH_MSG = "Type your age now."; mhMsgShow(); return true; }
+    if (!(at > age && at <= 110)) { MH_MSG = "Retire at needs to be older than your age now."; mhMsgShow(); return true; }
+    const typed = String(data.saved || "").trim(), saved = typed === "" ? null : Math.abs(amt(typed));
+    mh().retire = { age, at, saved: saved == null || Math.abs(saved - inv) < 0.005 ? null : saved, add: Math.abs(amt(data.add)),
+      rate: String(data.rate || "").trim() === "" ? 5 : Math.min(30, pc(data.rate)) };
+    MH_MSG = ""; save(); showMh("retire"); return true; }
   return false;
 }
 if (typeof document !== "undefined") document.addEventListener("change", async e => {

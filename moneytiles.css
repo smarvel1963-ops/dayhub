@@ -1,7 +1,8 @@
 /* SAVE AS: moneytiles.css · LOCATION: C:/MarvelApps/dayhub/moneytiles.css
  * Money Hub NEW LOOK, "Emerald Vault" (Scott 11/06 boards): a private vault at night, emerald green and polished gold, glossy tiles with white line
  * icons, a painted picture across the top of every inner screen (../moneyhub/art/*.webp). Everything is under body.mt, which moneytiles.js sets
- * only while the new look is on (mtOn). Without body.mt this file changes nothing. */
+ * only while the new look is on (mtOn). Without body.mt this file changes nothing - except the 11/28 block (the What-if, the debt side-by-side,
+ * Retirement), whose own new classes are styled for both looks, since this file is Money Hub's alone. */
 
 body.mt { --mt-gold: #e2b54e; --mt-gold2: #b8862b; --mt-gold-hi: #f6dc8a; --mt-green: #0f3b26; --mt-deep: #082417; --mt-ink: #f6efdc; --mt-dim: #cdbf98;
   --mt-glass: rgba(8, 34, 22, .82); --mt-edge: rgba(226, 181, 78, .45);
@@ -170,6 +171,39 @@ body.mt .mv-sheet .mv-goalscene { background: linear-gradient(90deg, rgba(6, 28,
 body.mt .mv-sheet .mv-goalscene > :not(b):not(small) { display: none; }
 body.mt .mv-sheet .mv-goalscene b { color: #fffaf0; text-shadow: 0 0 14px rgba(246, 215, 126, .6); }
 body.mt .mv-sheet .mv-line { stroke: #f6d77e; filter: drop-shadow(0 0 4px rgba(246, 215, 126, .55)); }
+
+/* 11/28 (Scott: "just work your way through them") - the What-if on Cash Forecast, snowball and avalanche side by side on Debt, the Retirement
+   page and its card (Goals, Accounts). These classes are new and only Money Hub draws them, so they are styled for the classic look too
+   (navy, as styles.css); the emerald + gold for the new look follow under body.mt. */
+.mv-span2 { grid-column: 1 / -1; }
+.mv-wi-h { scroll-margin-top: 84px; }
+.mv-wi-what { margin: 10px 0 2px; }
+.mv-wi-k { margin: 10px 0 6px; font-size: .74rem; font-weight: 700; color: #c4d4f5; text-transform: uppercase; letter-spacing: .04em; }
+.mv-tiles3 .pos b { color: #4ade80; }
+.mv-wi-out > .btn { margin: 6px 0 2px; }
+.mv-dcmp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mv-dcard { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px; border-radius: 14px; background: rgba(16, 32, 84, .7); border: 1px solid #22387a; }
+.mv-dcard.best { border-color: #2fa35a; box-shadow: inset 0 0 0 1px rgba(47, 163, 90, .35); }
+.mv-dcard > b { font-size: .92rem; line-height: 1.2; } .mv-dcard > small { font-size: .72rem; color: #9fb3d9; }
+.mv-dcard.best > small:first-of-type { color: #4ade80; }
+.mv-dk { margin-top: 8px; font-size: .7rem; color: #9fb3d9; }
+.mv-dcard strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.mv-dcard .btn, .mv-dyou { margin-top: 10px; align-self: flex-start; }
+.mv-dyou { font-style: normal; font-size: .78rem; font-weight: 700; color: #4ade80; }
+.mv-dsay { margin-top: 8px; }
+.mv-retlink { display: flex; align-items: center; gap: 10px; width: 100%; margin: 12px 0 4px; padding: 10px 12px; border-radius: 16px; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; background: linear-gradient(140deg, rgba(245, 158, 11, .16), rgba(16, 32, 84, .7)); border: 1px solid rgba(245, 158, 11, .45); }
+.mv-retlink .grow { flex: 1; min-width: 0; } .mv-retlink b { display: block; } .mv-retlink small { display: block; font-size: .78rem; color: #c4d4f5; }
+.mv-ret + .fine { margin-top: 6px; }
+body.mt .mv-sheet .mv-dcard { background: rgba(8, 38, 25, .84); border-color: rgba(226, 181, 78, .35); }
+body.mt .mv-sheet .mv-dcard.best { border-color: #6ee7a8; box-shadow: inset 0 0 0 1px rgba(110, 231, 168, .3); }
+body.mt .mv-sheet .mv-dyou, body.mt .mv-sheet .mv-dcard.best > small:first-of-type { color: #6ee7a8; }
+body.mt .mv-sheet .mv-retlink { background: linear-gradient(140deg, rgba(20, 72, 46, .94), rgba(7, 30, 20, .94)); border-color: rgba(226, 181, 78, .45); }
+body.mt .mv-sheet .mv-wi-k { color: #f6d77e; }
+body.mt .mv-sheet :is(.mv-dsay, .mv-wi-out .mv-tipline) { background: rgba(8, 38, 25, .84); border-color: rgba(226, 181, 78, .45); color: #f3ead2; }
+body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-line2 { stroke: #6ee7a8; }
+body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-legend i.l1 { background: #f6d77e; }
+body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-legend i.l2 { background: repeating-linear-gradient(90deg, #6ee7a8 0 5px, transparent 5px 8px); }
 
 @media (min-width: 700px) { body.mt .mt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* a 320-wide phone: a goal's ring drops under it instead of running off the side (the classic page has the same overflow) */

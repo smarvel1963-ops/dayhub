@@ -8,6 +8,9 @@ each pet's page (age, countdowns, milestone, the whole app wearing that pet's co
 shots, vet visits, medicines (Given takes one off the count), weight + chart; memories (First Day Home, a photo memory, Then & Now,
 the slideshow); Birthdays & Ages (alerts, the calendar, upcoming); the passport; reminders and Life pulse; Ask's context;
 Rainbow Bridge; removing a pet; Erase knows the photo store; the phone's back button; narrow phones; no page errors.
+11/28 (Scott: "just work your way through them"): the QR lost-pet tag (what a finder sees, the link round-trips, Print tag, offline),
+pethub/found.html (a made-up hash, plain text only, a broken hash), the sitter sheet (pets ticked, vets / insurance off, Print, Share
+as text, nothing online) and the Card Studio (birthday + Gotcha Day, 4 looks, the photo, your line, share sheet or download).
 
 RUN:   python tests/test_pet.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -261,12 +264,231 @@ def test_review_fixes(b, base):
     a.close()
 
 
+# ---------------------------------------------------------------- 11/28 (Scott: "just work your way through them") - lost-pet tag,
+# found.html, the sitter sheet, the Card Studio. qrcodejs is faked here (it records what each code holds), so no test needs the internet.
+FAKE_QR = ("window.QRCode = function (el, o) { const c = document.createElement('canvas'); c.width = o.width; c.height = o.height;"
+           " const x = c.getContext('2d'); x.fillStyle = o.colorLight; x.fillRect(0, 0, o.width, o.height); x.fillStyle = o.colorDark; x.fillRect(8, 8, 60, 60);"
+           " el.appendChild(c); (window.__qr = window.__qr || []).push(o.text); }; window.QRCode.CorrectLevel = { L: 1, M: 0, Q: 3, H: 2 };")
+PUBLIC_FOUND = "https://smarvel1963-ops.github.io/pethub/found.html#"
+PRINT_STUB = "window.__printed = null; window.print = () => { window.__printed = { html: document.getElementById('ptPrint').innerHTML, on: document.body.classList.contains('pt-printing') }; }; 0"   # "; 0": evaluate() would call a function it gets back
+DECODE = ("(link => { const h = link.split('#')[1].replace(/-/g, '+').replace(/_/g, '/'); const b = atob(h + '==='.slice((h.length + 3) % 4));"
+          " return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))); })")
+
+def fake_qr(a, ok=True):
+    if ok: a.ctx.route("**/qrcodejs/**", lambda r: r.fulfill(content_type="application/javascript", body=FAKE_QR, headers={"Access-Control-Allow-Origin": "*"}))
+    else: a.ctx.route("**/qrcodejs/**", lambda r: r.abort())
+
+def tag_hash(arr):
+    import base64, json
+    return base64.urlsafe_b64encode(json.dumps(arr, separators=(",", ":"), ensure_ascii=False).encode()).decode().rstrip("=")
+
+def found(b, base, h):
+    ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page(); errs, reqs = [], []
+    pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("request", lambda r: reqs.append(r.url))
+    url = base.rsplit("/dayhub", 1)[0] + "/pethub/found.html"
+    pg.goto(url + ("#" + h if h else "")); pg.wait_for_timeout(150)
+    return ctx, pg, errs, reqs, url
+
+def norm(s): return (s or "").replace(chr(0x202f), " ").replace(chr(0xa0), " ")    # newer Chrome puts a narrow space before AM / PM
+
+def local_only(reqs, base):
+    host = base.split("/dayhub")[0]
+    return [u for u in reqs if not u.startswith(host) and not u.startswith("data:") and not u.startswith("blob:")]
+
+
+def test_found_page(b, base):
+    print("\n[found.html: the page a lost-pet tag opens - no app, nothing uploaded, a broken tag never breaks it]")
+    ctx, pg, errs, reqs, url = found(b, base, tag_hash([1, "Pepper", "cat", "Jamie", "+15550100123", "Shy, needs meds"]))
+    t = pg.inner_text("main")
+    check("a made-up tag: 'Hi, I'm Pepper! Please help me get home', her human's first name and the note", "Hi, I'm Pepper!" in t and "Please help me get home" in t
+          and "My human is Jamie" in t and "Shy, needs meds" in t and pg.locator("#blank").is_hidden(), t[:300])
+    check("a big Call button (tel:) and a Text button (sms:) with the number", pg.get_attribute("#call", "href") == "tel:+15550100123"
+          and (pg.get_attribute("#text", "href") or "").startswith("sms:+15550100123?&body=Hi!%20I%20found%20Pepper.") and pg.locator("#call").is_visible())
+    check("the number shown nicely, the cat face, the page title, 'Made with Pet Hub'", "+1 (555) 010-0123" in t and pg.inner_text("#face") == "🐱"
+          and pg.title() == "Please help Pepper get home" and "Made with Pet Hub" in t)
+    check("found.html asks nothing of any other site (no fonts, no server, nothing sent)", not local_only(reqs, base), local_only(reqs, base)[:3])
+    pg.evaluate("h => { location.hash = h; }", tag_hash([1, "Rex", "dog"])); pg.wait_for_timeout(150)
+    check("only the name chosen: no owner line, no buttons, no note (and a new hash updates the page)", "Hi, I'm Rex!" in pg.inner_text("main") and pg.locator("#owner").is_hidden()
+          and pg.locator("#btns").is_hidden() and pg.locator("#noteBox").is_hidden() and pg.inner_text("#face") == "🐶")
+    pg.evaluate("h => { location.hash = h; }", tag_hash([1, "<img src=x onerror=alert(1)>", "zzz", "<b>Al</b>", "javascript:alert(1)", "<script>x</script>"])); pg.wait_for_timeout(150)
+    check("names and notes are plain text (no HTML gets in) and the buttons are built from digits only", pg.inner_text("#name") == "<img src=x onerror=alert(1)>"
+          and pg.evaluate("document.querySelectorAll('#found img, #found b b, #found script').length") == 0 and pg.get_attribute("#call", "href") == "tel:1"
+          and pg.inner_text("#face") == "🐾")
+    ctx.close()
+    bad = ["", "!!!", "eyJ", tag_hash({"a": 1}), tag_hash([1, ""]), tag_hash([1, "   "]), "bm90IGpzb24", "A" * 3000, "%%%", tag_hash("just text")]
+    ok_all, all_errs = True, []
+    for h in bad:
+        ctx, pg, errs, reqs, url = found(b, base, h)
+        ok_all = ok_all and pg.locator("#blank").is_visible() and pg.locator("#found").is_hidden() and "couldn't be read" in pg.inner_text("main")
+        all_errs += errs; ctx.close()
+    check("an empty, broken, cut-short or foreign hash shows the friendly 'couldn't be read' card", ok_all)
+    check("...and never a page error", not all_errs, all_errs[:3])
+
+
+def test_lost_tag(b, base):
+    print("\n[Lost-pet tag: in the passport, the owner picks what a finder sees, the QR link round-trips, Print tag]")
+    a = start(b, base); fake_qr(a); first_pet(a)
+    a.js("showPt('pass')")
+    check("the passport has 'Lost-pet tag' and 'Sitter sheet'", a.page.locator("#ptSheet .pt-passbtns [data-pttab=tag]").count() == 1 and a.page.locator("#ptSheet .pt-passbtns [data-pttab=sit]").count() == 1)
+    tap(a, '#ptSheet .pt-passbtns [data-pttab=tag]')
+    s = sheet(a)
+    check("the tag page: the name always on it, your first name ready, and the plain note", "What a finder sees" in s and "The name is always on the tag" in s
+          and a.page.input_value('#ptSheet form[data-pttag] [name=who]') == "Scott" and "Anyone who scans it sees what you chose above." in s)
+    a.page.wait_for_function("document.querySelector('#ptTagQr img') && document.querySelector('#ptTagQr img').src.startsWith('data:image/png')", timeout=8000)
+    link0 = a.js("ptTagLink(S.pt.pets[0])")
+    check("the QR is drawn big with share.js's own loader (share.js loads when the tag opens) and holds the found.html link",
+          a.js("typeof stmQrLib === 'function'") and a.js("window.__qr.slice(-1)[0]") == link0 and link0.startswith(PUBLIC_FOUND), link0)
+    a.page.fill('#ptSheet form[data-pttag] [name=ph]', "(555) 010-0199"); a.page.fill('#ptSheet form[data-pttag] [name=note]', "Friendly, needs meds")
+    tap(a, '#ptSheet form[data-pttag] button.pt-cta'); a.page.wait_for_timeout(300)
+    check("Save keeps the choices on the phone, with the pet", a.js("JSON.stringify(S.pt.pets[0].lost)") == '{"who":"Scott","ph":"(555) 010-0199","note":"Friendly, needs meds"}')
+    link = a.js("ptTagLink(S.pt.pets[0])")
+    check("the tag's link round-trips the chosen fields: [1, name, species, first name, phone digits, note]",
+          a.js(DECODE + "(ptTagLink(S.pt.pets[0]))") == [1, "Biscuit", "dog", "Scott", "5550100199", "Friendly, needs meds"], a.js(DECODE + "(ptTagLink(S.pt.pets[0]))"))
+    check("the link stays short so the code stays easy to scan (under 160 characters)", len(link) < 160, len(link))
+    a.page.wait_for_function("l => (window.__qr || []).slice(-1)[0] === l", arg=link)
+    check("the QR is redrawn with the new link, and 'See the finder's page' opens it", a.js("document.getElementById('ptTagOpen').href") == link)
+    ctx, pg, errs, reqs, url = found(b, base, link.split("#")[1])
+    t = pg.inner_text("main")
+    check("found.html reads the app's own tag: Biscuit, Scott, Call 555-010-0199, the note", "Hi, I'm Biscuit!" in t and "My human is Scott" in t and "(555) 010-0199" in t
+          and "Friendly, needs meds" in t and pg.get_attribute("#call", "href") == "tel:5550100199" and pg.inner_text("#face") == "🐶" and not errs)
+    ctx.close()
+    a.page.fill('#ptSheet form[data-pttag] [name=note]', "Loves cheese"); a.page.wait_for_timeout(700)
+    check("typing updates the tag as you go: saved, the finder preview and the code follow the boxes", a.js("S.pt.pets[0].lost.note") == "Loves cheese"
+          and "Loves cheese" in a.page.inner_text("#ptTagPrev") and a.js(DECODE + "(window.__qr.slice(-1)[0])")[5] == "Loves cheese")
+    a.page.fill('#ptSheet form[data-pttag] [name=who]', ""); a.page.fill('#ptSheet form[data-pttag] [name=note]', "")
+    tap(a, '#ptSheet form[data-pttag] button.pt-cta'); a.page.wait_for_timeout(300)
+    check("an empty box stays off the tag (no first name, no note)", a.js(DECODE + "(ptTagLink(S.pt.pets[0]))") == [1, "Biscuit", "dog", "", "5550100199"])
+    a.js(PRINT_STUB)
+    tap(a, '#ptSheet [data-pttagprint]'); a.page.wait_for_function("window.__printed", timeout=5000)
+    pr = a.js("window.__printed")
+    n = a.js("[document.querySelectorAll('#ptPrint .ptp-wallet').length, document.querySelectorAll('#ptPrint .ptp-collar').length, [...document.querySelectorAll('#ptPrint img')].every(i => i.src.startsWith('data:image/png'))]")
+    check("Print tag: 4 wallet cards + 8 collar-tag squares, each with the code", n == [4, 8, True] and pr["on"], n)
+    check("the wallet card says 'Hi, I'm Biscuit!' and the number to call or text", "Hi, I'm Biscuit!" in pr["html"] and "Call or text (555) 010-0199" in pr["html"])
+    a.page.emulate_media(media="print")
+    check("while printing, only the tag sheet shows (the app is hidden)", a.js("getComputedStyle(document.getElementById('ptPrint')).display") == "block"
+          and a.js("getComputedStyle(document.getElementById('ptSheet')).display") == "none")
+    a.page.emulate_media(media="screen")
+    check("on the screen the print copy stays hidden", a.js("getComputedStyle(document.getElementById('ptPrint')).display") == "none")
+    a.js("window.dispatchEvent(new Event('afterprint'))")
+    check("after printing the app is back as it was", not a.js("document.body.classList.contains('pt-printing')"))
+    a.js("S.pt.pets[0].lost = 'junk'; S.pt.pets.push({ id: 'bad', name: 'Odd', species: 'cat', lost: { who: { x: 1 }, ph: 5, note: ['<b>'] } }); pt()")
+    check("outside data is checked: a bad tag never reaches the page", a.js("S.pt.pets[0].lost") is None and a.js("JSON.stringify(ptLost(ptPet('bad')))") == '{"who":"","ph":"","note":""}')
+    a.close()
+    n0 = len(T.ERRORS)
+    a = start(b, base); fake_qr(a, ok=False); first_pet(a)
+    a.js("showPt('tag')")
+    a.page.wait_for_function("document.getElementById('ptTagQr') && /check your connection/.test(document.getElementById('ptTagQr').textContent)", timeout=8000)
+    check("offline: the tag page says to check the connection; nothing breaks", "Biscuit" in sheet(a) and a.page.locator("#ptSheet form[data-pttag]").count() == 1)
+    a.close()
+    T.ERRORS[n0:] = [e for e in T.ERRORS[n0:] if "Failed to load resource" not in e]     # the code library was cut off on purpose
+
+
+def test_sitter_sheet(b, base):
+    print("\n[Sitter sheet: built from what's saved; tick the pets; vets and insurance can stay off; Print + Share as text; nothing online]")
+    a = start(b, base); first_pet(a)
+    a.js("""(() => { const P = pt(), p = P.pets[0];
+      Object.assign(p, { vet: 'Elm Street Vet', vetPh: '555-0100', evet: 'Night Paws ER', evetPh: '555-0199', ins: 'Paws Insurance', insNo: 'PI-778',
+        feed: '1 cup kibble morning and night', chip: '985112003456789', chipCo: 'HomeAgain', lost: { who: 'Scott', ph: '555-0101', note: '' } });
+      P.meds.push({ id: 'jm', pet: p.id, name: 'Joint chew', dose: '1 chew', times: ['18:00'], left: '', per: 1, start: '2026-01-01', end: '' });
+      P.meds.push({ id: 'old', pet: p.id, name: 'Old drops', dose: '2 drops', times: ['09:00'], left: '', per: 1, start: '2026-01-01', end: '2026-02-01' });
+      P.pets.push({ id: 'mo', name: 'Mochi', species: 'cat', bday: '2020-05-01', est: false, color: '#c3a8f5', photo: '', vet: 'Elm Street Vet', vetPh: '555-0100' });
+      P.care.push({ id: 'mc', pet: 'mo', kind: 'feed', title: 'Mochi breakfast', every: 'daily', times: ['07:00'], from: '2026-01-01' }); P.cur = p.id; save(); render(); })()""")
+    a.js("showPt('pet')")
+    check("Biscuit's page has Sitter sheet, Lost-pet tag and Make a card", a.js("[...document.querySelectorAll('#ptSheet .pt-quick2 button')].map(b => b.dataset.pttab).join()") == "sit,tag,card")
+    reqs = []; a.page.on("request", lambda r: reqs.append(r.url))
+    tap(a, '#ptSheet .pt-quick2 [data-pttab=sit]')
+    s = norm(a.page.inner_text("#ptSitPrev"))
+    check("both pets on it by default, with who to call first", "SITTER SHEET" in s and "Biscuit & Mochi" in s and "Who to call" in s)
+    check("who to call: you (from the tag), the vets with their phones, ASPCA poison control", all(w in s for w in ["Scott", "555-0101", "Elm Street Vet", "555-0100", "Night Paws ER", "555-0199", "ASPCA Animal Poison Control", "(888) 426-4435"]), s[:500])
+    check("a vet both pets share is listed once, with both names", a.js("[...document.querySelectorAll('#ptSitPrev .pt-sitline')].filter(l => /Elm Street Vet/.test(l.textContent)).length") == 1 and "Vet · Biscuit, Mochi" in s)
+    check("Biscuit's daily care with times, the food notes, his medicine with dose and time", all(w in s for w in ["7:30 AM", "Breakfast", "Morning walk", "1 cup kibble morning and night", "Joint chew", "1 chew", "6:00 PM", "Exactly as written from the vet"]), s[:900])
+    check("a medicine that already ended is left off", "Old drops" not in s)
+    check("if he gets lost: the microchip; and the insurance", "985112003456789 (HomeAgain)" in s and "Paws Insurance · policy PI-778" in s)
+    check("Mochi's own section: her breakfast at 7:00 AM", "Mochi breakfast" in s and "7:00 AM" in s)
+    a.page.uncheck('#ptSheet [data-ptsitpet="mo"]'); a.page.wait_for_timeout(150); s = norm(a.page.inner_text("#ptSitPrev"))
+    check("untick Mochi: she's off the sheet", "Mochi breakfast" not in s and "Biscuit & Mochi" not in s and "Biscuit" in s)
+    a.page.uncheck('#ptSheet [data-ptsitopt="vet"]'); a.page.uncheck('#ptSheet [data-ptsitopt="ins"]'); a.page.wait_for_timeout(150); s = norm(a.page.inner_text("#ptSitPrev"))
+    check("leave the vets and the insurance off: gone; ASPCA poison control stays", "Elm Street Vet" not in s and "Night Paws ER" not in s and "Paws Insurance" not in s and "ASPCA Animal Poison Control" in s)
+    a.js(PRINT_STUB)
+    tap(a, '#ptSheet [data-ptsitprint]'); a.page.wait_for_function("window.__printed", timeout=5000)
+    pr = a.js("window.__printed")
+    check("Print / Save as PDF prints exactly that sheet (with Biscuit's photo)", pr["on"] and "Joint chew" in pr["html"] and "Mochi breakfast" not in pr["html"] and "Elm Street Vet" not in pr["html"]
+          and a.js("[...document.querySelectorAll('#ptPrint img')].some(i => (i.src || '').startsWith('data:image/jpeg'))"))
+    a.js("window.dispatchEvent(new Event('afterprint')); window.__shared = null; navigator.share = d => { window.__shared = d; return Promise.resolve(); }; 0")
+    tap(a, '#ptSheet [data-ptsitshare]'); a.page.wait_for_function("window.__shared", timeout=3000)
+    tx = norm(a.js("window.__shared.text"))
+    check("Share as text: the same sheet in plain words", all(w in tx for w in ["SITTER SHEET - Biscuit", "WHO TO CALL", "7:30 AM Breakfast (every day)", "Joint chew - 1 chew - 6:00 PM",
+          "ASPCA Animal Poison Control (24/7, a fee may apply): (888) 426-4435", "Food & notes: 1 cup kibble"]) and "Elm Street Vet" not in tx and "Paws Insurance" not in tx and "Mochi" not in tx, tx[:600])
+    a.js("navigator.share = undefined; window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; 0")
+    tap(a, '#ptSheet [data-ptsitshare]'); a.page.wait_for_function("window.__copied", timeout=3000)
+    check("no share menu on this phone: the sheet is copied to paste", norm(a.js("window.__copied")) == tx and "copied" in a.page.inner_text("#toast"))
+    a.page.uncheck('#ptSheet [data-ptsitpet="%s"]' % a.js("S.pt.pets[0].id")); a.page.wait_for_timeout(150)
+    check("no pet ticked: the sheet says so", "Tick at least one pet" in a.page.inner_text("#ptSitPrev"))
+    check("nothing went online making, printing or sharing the sheet", not local_only(reqs, base), local_only(reqs, base)[:3])
+    a.close()
+
+
+def test_card_studio(b, base):
+    print("\n[Card Studio: the birthday party card grows Gotcha Day cards, 4 looks, the photo, your own line; saved or shared as a picture]")
+    a = start(b, base); first_pet(a)
+    a.js("showPt('bday')")
+    check("Birthdays: the party card has 'Make the card', and the Card Studio is one tap away", a.page.locator("#ptSheet .pt-party .pt-partycard").count() == 1
+          and a.page.locator("#ptSheet .pt-slidebtn[data-pttab=card]").count() == 1)
+    reqs = []; a.page.on("request", lambda r: reqs.append(r.url))
+    tap(a, '#ptSheet .pt-party .pt-partycard')
+    a.page.wait_for_function("(document.getElementById('ptCardImg') || {}).src && document.getElementById('ptCardImg').src.startsWith('data:image/jpeg')", timeout=8000)
+    s = sheet(a)
+    check("the studio opens on Biscuit's birthday card, Party look, with a ready-made line", a.js("PT_TAB") == "card" and "Card Studio" in s
+          and a.js("document.querySelector('#ptSheet .pt-seg .on').dataset.ptcardkind") == "bday" and a.js("document.querySelector('#ptSheet .pt-looks .on').dataset.ptlook") == "party"
+          and a.page.input_value('#ptSheet [data-ptcardline]') == "Wishing you treats, toys and belly rubs!")
+    check("the words: 'Happy 5th Birthday, Biscuit!' turning 5 on Nov 20", a.js("JSON.stringify(ptCardWords(S.pt.pets[0], 'bday'))") == '{"top":"Happy 5th Birthday,","name":"Biscuit!","chip":"Turning 5 · Nov 20"}')
+    check("a Gotcha Day card: 5 years with our family, Jan 15", a.js("JSON.stringify(ptCardWords(S.pt.pets[0], 'gotcha'))") == '{"top":"Happy Gotcha Day,","name":"Biscuit!","chip":"5 years with our family · Jan 15"}')
+    check("an estimated age gets a plain 'Happy Birthday' (no made-up number)", a.js("ptCardWords({ name: 'Rex', species: 'dog', bday: '2023-01-01', est: true }, 'bday').top") == "Happy Birthday,")
+    check("the pet's photo goes on the card", a.js("(async () => !!(await ptCardPhoto(S.pt.pets[0])))()"))
+    check("4 looks to pick from: Party, Simple, Paw prints, Family day", a.js("[...document.querySelectorAll('#ptSheet .pt-looks button')].map(b => b.textContent.trim()).join('|')") == "🎉Party|🤍Simple|🐾Paw prints|🏡Family day")
+    pics = {a.js("document.getElementById('ptCardImg').src")}
+    for look in ("simple", "paws", "family"):
+        tap(a, f'#ptSheet [data-ptlook="{look}"]')
+        a.page.wait_for_function("p => document.getElementById('ptCardImg').src.startsWith('data:image/jpeg') && !p.includes(document.getElementById('ptCardImg').src)", arg=list(pics), timeout=8000)
+        pics.add(a.js("document.getElementById('ptCardImg').src"))
+    check("each look draws a different card", len(pics) == 4 and a.js("PT_CARD.look") == "family")
+    tap(a, '#ptSheet [data-ptcardkind="gotcha"]'); a.page.wait_for_timeout(400)
+    check("switch to Gotcha Day: the ready-made line follows ('the day you came home')", a.page.input_value('#ptSheet [data-ptcardline]') == "The best day ever was the day you came home."
+          and a.js("document.querySelector('#ptSheet .pt-seg .on').dataset.ptcardkind") == "gotcha")
+    before = a.js("document.getElementById('ptCardImg').src")
+    a.page.fill('#ptSheet [data-ptcardline]', "Five years of zoomies"); a.page.wait_for_function("b => document.getElementById('ptCardImg').src !== b", arg=before, timeout=8000)
+    check("your own line goes on the card (redrawn as you type)", a.js("PT_CARD.line") == "Five years of zoomies")
+    a.js("window.__shared = null; navigator.canShare = () => true; navigator.share = d => { window.__shared = { n: d.files.length, type: d.files[0].type, name: d.files[0].name, size: d.files[0].size }; return Promise.resolve(); }; 0")
+    tap(a, '#ptSheet [data-ptcardsave]'); a.page.wait_for_function("window.__shared", timeout=8000)
+    sh = a.js("window.__shared")
+    check("Save or share: a PNG picture through the phone's share sheet", sh["n"] == 1 and sh["type"] == "image/png" and sh["name"] == "Biscuit-gotcha-day-card.png" and sh["size"] > 20000, sh)
+    a.js("navigator.share = undefined")
+    with a.page.expect_download() as dl: tap(a, '#ptSheet [data-ptcardsave]')
+    check("no share sheet: the card downloads as a picture instead", dl.value.suggested_filename == "Biscuit-gotcha-day-card.png")
+    check("no image from the internet: the card is drawn on the phone", not local_only(reqs, base), local_only(reqs, base)[:3])
+    a.js("""(() => { const P = pt(); P.pets.push({ id: 'mo', name: 'Mochi', species: 'cat', bday: '2020-05-01', est: false, color: '#c3a8f5', photo: '' }); save(); showPt(); })()""")
+    tap(a, '#ptSheet .pt-picker [data-ptpick="mo"]')
+    a.page.wait_for_function("document.getElementById('ptCardImg') && (document.getElementById('ptCardImg').src || '').startsWith('data:image/jpeg')", timeout=8000)
+    check("a pet with no photo: her face on her colour, and a nudge to add a photo", a.js("S.pt.cur") == "mo" and "No profile photo yet" in sheet(a))
+    tap(a, '#ptSheet [data-pttab=more]')
+    check("More has Sitter sheet and Card Studio", "Sitter sheet" in sheet(a) and "Card Studio" in sheet(a))
+    a.close()
+    a = start(b, base, width=360, height=740); fake_qr(a); first_pet(a)
+    wide = []
+    for tab in ("tag", "sit", "card", "pass", "bday"):
+        a.js(f"showPt('{tab}')"); a.page.wait_for_timeout(400)
+        if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append(tab)
+    check("no sideways scrolling at 360px on the tag, sitter sheet, card studio, passport and birthdays", not wide, wide)
+    a.close()
+
+
 def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
         before = len(T.ERRORS)
-        for t in (test_first_run, test_pet_page_and_care, test_health, test_memories_birthdays_passport, test_bridge_remove_erase, test_review_fixes):
+        for t in (test_first_run, test_pet_page_and_care, test_health, test_memories_birthdays_passport, test_bridge_remove_erase, test_review_fixes,
+                  test_found_page, test_lost_tag, test_sitter_sheet, test_card_studio):
             t(b, base)
         errs = [e for e in T.ERRORS[before:] if "favicon" not in e and "Failed to fetch" not in e]
         check("no page errors anywhere", not errs, errs[:3])

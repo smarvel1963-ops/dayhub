@@ -3890,7 +3890,7 @@ def t_v138_auto_finish(b, base):
     a.js(f"(c => {{ c.services.push({{id: 'q1', kind: 'oil', date: '2026-09-01', miles: 29500, cost: 50, note: 'Jiffy Lube'}}); c.fuel.push({{id: 'f1', date: '2026-09-20', miles: 29700, gal: 12, cost: 40}});"
          f" c.extras.push({{id: 'e1', name: 'Window tint', cat: 'exterior', cost: 350, status: 'installed', date: '2026-08-01'}}); save(); }})({C})")
     a.page.click(f'[data-acar="{cid}"]'); a.page.click('#autoSheet [data-atab="service"]')
-    check("tabs sit in one scrolling row (9 tabs since v1.40)", a.js("getComputedStyle(document.querySelector('#autoSheet .auto-tabs')).flexWrap") == "nowrap" and a.js("document.querySelectorAll('#autoSheet .auto-tabs button').length") == 9)
+    check("tabs sit in one scrolling row (9 tabs since v1.40, 10 with Tires from 11/28)", a.js("getComputedStyle(document.querySelector('#autoSheet .auto-tabs')).flexWrap") == "nowrap" and a.js("document.querySelectorAll('#autoSheet .auto-tabs button').length") == 10)
     a.js("document.querySelector('#autoSheet details.auto-every').open = true")
     a.page.select_option('#autoSheet form[data-aevery] [name=kind]', "oil"); a.page.fill('#autoSheet form[data-aevery] [name=mi]', "7,500"); a.page.fill('#autoSheet form[data-aevery] [name=mo]', "12")
     a.page.click('#autoSheet form[data-aevery] button'); a.page.wait_for_timeout(100)
@@ -3947,7 +3947,7 @@ def t_v140_auto_complete(b, base):
     if a.js("briefOpen()"): a.page.click('[data-brief="go"]')
     cid = a.js("S.garage.cars[0].id"); C = f"carById('{cid}')"
     a.page.click(f'[data-acar="{cid}"]')
-    check("9 tabs now: Photos and Mechanic added", a.js("[...document.querySelectorAll('#autoSheet .auto-tabs button')].map(b => b.dataset.atab).join()") == "overview,service,fuel,papers,extras,photos,mech,recalls,journal")
+    check("9 tabs then: Photos and Mechanic added (11/28: Tires after Service)", a.js("[...document.querySelectorAll('#autoSheet .auto-tabs button')].map(b => b.dataset.atab).join()") == "overview,service,tiresets,fuel,papers,extras,photos,mech,recalls,journal")
     # photos
     a.page.click('#autoSheet [data-atab="photos"]')
     a.page.set_input_files('#autoSheet [data-aphotoadd]', pic); a.page.wait_for_function(f"{C}.photos.length === 1 && {C}.thumb")
@@ -4297,7 +4297,7 @@ def t_v145_money_control_room(b, base):
     check("add a paper, delete one", a.js("S.mh.vault.length") == 1)
     # More = every section as tiles
     a.page.click('#mhSheet [data-mhtab="more"]')
-    check("More: 16 big tiles (v1.48 + Advisor, Data Update) + the 3 Tools (v1.73)", a.js("document.querySelectorAll('#mhSheet .mv-tiles .tile[data-mhtab]').length") == 16
+    check("More: 17 big tiles (v1.48 + Advisor, Data Update; 11/28 + Retirement) + the 3 Tools (v1.73)", a.js("document.querySelectorAll('#mhSheet .mv-tiles .tile[data-mhtab]').length") == 17
           and a.js("[...document.querySelectorAll('#mhSheet .mv-tiles .tile[data-bx]')].map(t => t.dataset.bx).join()") == "cal,notes,calc")
     mh_go(a, "accounts")
     check("Accounts: have vs owe bar, a card per account with its balance box", a.js("!!document.querySelector('#mhSheet .mv-split')") and a.js("document.querySelectorAll('#mhSheet .mv-acard form[data-mhbal]').length") == 2)
