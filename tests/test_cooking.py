@@ -74,7 +74,19 @@ def main():
         # 11/27: Desktop's library grew to 26 complete write-ups (15 new: stir-fries + slow cooker, Scott's 11/27 links) - 22 classics + 26
         # (later 11/27: +5 Global Taste crockpot recipes; its loaded potato soup skipped - the book already had 2 loaded potato soups)
         # (later 11/27: +5 Easy Dishes Recipes crockpot seafood; its Old Bay shrimp boil skipped - it repeats the Cajun Shrimp Boil)
-        check("58 built-in recipes, 36 of them Desktop's with their post link", n == 58 and vids == 36, (n, vids))
+        # (later 11/27: +4 Scott pasted himself, no link - Lamb Chops with Garlic Shrimp Fettuccine Alfredo, Cheesy Cajun Shrimp and Beef
+        #  Nachos, Garlic Parmesan Shrimp with Creamy Fettuccine Alfredo, Creamy Cajun Shrimp and Sausage Ramen Bowl; the half-pasted shrimp spaghetti stays out)
+        check("62 built-in recipes, 36 of them Desktop's with their post link", n == 62 and vids == 36, (n, vids))
+        check("the 4 Scott pasted: no video link, not kitchen-tested", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 4 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        a.js("ckClick({ ckrec: 'd-32cf77981c' })"); a.page.wait_for_timeout(250)
+        card = sheet_text(a) or ""
+        check("a recipe Scott pasted with no link: no video line, no 'Video by', no Watch link - 'not kitchen-tested yet' instead; never in the video window",
+              a.js("(() => { const r = CK_BOOK.find(x => x.id === 'd-32cf77981c'); return !!r && !r.src && r.serves === 4; })()")
+              and "Watch the video" not in card and "Video by" not in card and "pasted by" not in card.lower() and "not kitchen-tested yet" in card
+              and not a.js("ckVideos().some(r => r.id === 'd-32cf77981c')"), card[:200])
+        check("no recipe in the book says who pasted it (Desktop's own note)", not a.js("CK_BOOK.some(r => /pasted by/i.test(JSON.stringify(r)))"))
+        check("the half-pasted 'One-Pan Garlic Shrimp' (no steps yet) is not in the book", not a.js("CK_BOOK.some(r => /One-Pan Garlic Shrimp/.test(r.t))"))
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (34 of 36), never a likes count",
               a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 34"))
         # 11/27: a recipe whose post does not say how many it serves is serves 0 - no stepper, amounts exactly as written (never a made-up 4)

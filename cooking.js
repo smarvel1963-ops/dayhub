@@ -543,7 +543,8 @@ function ckRecHtml() {
     ${!tipTxt ? `<p class="ck-hint">No tips on this one yet.</p>` : ""}`;
   const rate = ckRates(r.id), cooked = ckCooked(r.id);
   const srcLine = r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
-      <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>` : "";
+      <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
+    : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
   return `<div class="ck-rhero">${ckPlate(r, "lg")}<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button></div>
     <div class="ck-rcard">
       <h2 class="ck-rtitle">${esc(r.t)}</h2>${r.blurb ? `<p class="ck-blurb">${esc(r.blurb)}</p>` : ""}
