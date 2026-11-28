@@ -72,9 +72,16 @@ def main():
         print("\n[2. the recipe book]")
         n = a.js("CK_BOOK.length"); vids = a.js("CK_BOOK.filter(r => r.src && r.src.url).length")
         # 11/27: Desktop's library grew to 26 complete write-ups (15 new: stir-fries + slow cooker, Scott's 11/27 links) - 22 classics + 26
-        check("48 built-in recipes, 26 of them Desktop's with their post link", n == 48 and vids == 26, (n, vids))
-        check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (24 of 26), never a likes count",
-              a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 24"))
+        # (later 11/27: +5 Global Taste crockpot recipes; its loaded potato soup skipped - the book already had 2 loaded potato soups)
+        check("53 built-in recipes, 31 of them Desktop's with their post link", n == 53 and vids == 31, (n, vids))
+        check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (29 of 31), never a likes count",
+              a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 29"))
+        # 11/27: a recipe whose post does not say how many it serves is serves 0 - no stepper, amounts exactly as written (never a made-up 4)
+        a.js("ckClick({ ckrec: 'd-c1ec9d2f0e' })"); a.page.wait_for_timeout(250)
+        check("a recipe that doesn't say how many it serves (Crockpot Classic Chili): no servings stepper, amounts as written",
+              a.js("(() => { const r = CK_BOOK.find(x => x.id === 'd-c1ec9d2f0e'); const ul = document.querySelector('#ckSheet .ck-ing'); if (!r || !ul) return false; const t = ul.innerText;"
+                   " return r.serves === 0 && !document.querySelector('#ckSheet .ck-serv') && r.ing.filter(x => x[0]).every(x => t.includes(x[0])); })()"))
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("every recipe has a title, ingredients and steps", a.js("CK_BOOK.every(r => r.t && r.ing.length && r.steps.length && r.ing.every(x => x.length === 3))"))
         check("meats carry USDA safe temperatures (165 chicken, 160 ground beef, 145 pork and fish)",
               a.js("['lemon-herb-chicken:165', 'meatloaf:160', 'pineapple-pork-tacos:145', 'salmon-greens:145'].every(s => { const [id, t] = s.split(':'); return CK_BOOK.find(r => r.id === id).steps.join(' ').includes(t + '°F'); })"))

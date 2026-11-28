@@ -397,7 +397,7 @@ function ckVintageHome() {
     <div class="ck-binder">
       <div class="ck-page">${ckSearchForm()}
         <h2 class="ck-vh2">${esc(CK_CATS[tab][1])}</h2>
-        <div class="ck-vlist">${L.length ? L.map(r => `<button class="ck-vrow" data-ckrec="${esc(r.id)}">${ckPlate(r, "sm")}<span class="grow"><b>${esc(r.t)}</b><small>Serves ${r.serves}${ckMin(r) ? " · " + ckTime(ckMin(r)) : ""}${ckFav(r.id) ? " · ♥" : ""}</small></span><span class="chev">›</span></button>`).join("")
+        <div class="ck-vlist">${L.length ? L.map(r => `<button class="ck-vrow" data-ckrec="${esc(r.id)}">${ckPlate(r, "sm")}<span class="grow"><b>${esc(r.t)}</b><small>${[r.serves ? "Serves " + r.serves : "", ckMin(r) ? ckTime(ckMin(r)) : "", ckFav(r.id) ? "♥" : ""].filter(Boolean).join(" · ") || "&nbsp;"}</small></span><span class="chev">›</span></button>`).join("")
           : `<p class="ck-hint">No ${esc(CK_CATS[tab][1].toLowerCase())} yet - add Grandma's below.</p>`}</div>
         <div class="ck-vfam"><h3 class="ck-script">From Grandma's Kitchen</h3>
           ${mine.length ? mine.slice(0, 4).map(r => `<button class="ck-vrow" data-ckrec="${esc(r.id)}">${ckPlate(r, "sm")}<span class="grow"><b>${esc(r.t)}</b><small>${r.by ? "From " + esc(r.by) : "My family's recipe"}${r.private ? " · 🔒" : ""}</small></span><span class="chev">›</span></button>`).join("") + (mine.length > 4 ? `<button class="ck-link" data-cktab="book">All ${mine.length} family recipes ›</button>` : "")
@@ -427,7 +427,7 @@ function ckListHtml() {
 // ------------------------------------------------------------ RECIPE
 function ckRecHtml() {
   const r = ckRec(CK_CUR); if (!r) return `<p class="ck-hint">That recipe isn't here any more.</p>`;
-  const serves = CK_SERV || r.serves, k = serves / (r.serves || 1), v = ckLook() === "vintage", tab = ["ing", "steps", "tips"].includes(CK_RTAB) ? CK_RTAB : "ing";
+  const serves = CK_SERV || r.serves, k = r.serves ? serves / r.serves : 1,   /* 11/27: serves 0 = the recipe does not say - amounts as written */ v = ckLook() === "vintage", tab = ["ing", "steps", "tips"].includes(CK_RTAB) ? CK_RTAB : "ing";
   const ing = `<ul class="ck-ing">${r.ing.map((x, i) => `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
   const steps = `<ol class="ck-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
   const tipTxt = v ? (r.gran || r.tip) : (r.tip || r.gran);
@@ -439,7 +439,7 @@ function ckRecHtml() {
   return `<div class="ck-rhero">${ckPlate(r, "lg")}<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button></div>
     <div class="ck-rcard">
       <h2 class="ck-rtitle">${esc(r.t)}</h2>${r.blurb ? `<p class="ck-blurb">${esc(r.blurb)}</p>` : ""}
-      <div class="ck-meta">${ckMin(r) ? `<span class="ck-pill">⏱ ${ckTime(ckMin(r))}</span>` : ""}<span class="ck-pill ck-serv"><button data-ckserv="-1" aria-label="Fewer servings">−</button>👥 ${serves} ${serves === 1 ? "serving" : "servings"}<button data-ckserv="1" aria-label="More servings">+</button></span>
+      <div class="ck-meta">${ckMin(r) ? `<span class="ck-pill">⏱ ${ckTime(ckMin(r))}</span>` : ""}${r.serves ? `<span class="ck-pill ck-serv"><button data-ckserv="-1" aria-label="Fewer servings">−</button>👥 ${serves} ${serves === 1 ? "serving" : "servings"}<button data-ckserv="1" aria-label="More servings">+</button></span>` : ""}
         ${rate.length ? `<span class="ck-pill">★ ${ckAvg(r.id).toFixed(1)} (${ckPl(rate.length, "rating")})</span>` : ""}${cooked ? `<span class="ck-pill">🍳 Cooked ${ckPl(cooked, "time")}</span>` : ""}${r.private ? `<span class="ck-pill">🔒 Private</span>` : ""}</div>
       ${r.community ? `<p class="ck-by">🌎 Shared by ${esc(r.by || "one of our cooks")}</p>${r.story ? `<div class="ck-tip hand ck-story"><h3>The Cook's Story</h3><p>${esc(r.story)}</p></div>` : ""}<span class="ck-pill" id="ckCommStars" data-rid="${esc(r.id)}" hidden></span>` : ""}
       ${ckWinnerOf(r) ? `<p class="ck-by">🎖️ Blue Ribbon winner - Recipe of the Week</p>` : ""}
@@ -477,7 +477,7 @@ function ckCookHtml() {
     <div class="ck-dots" aria-label="Step ${i + 1} of ${n}">${dots}</div>
     <div class="ck-step"><div class="ck-stepno"><small>Step</small><b>${i + 1}</b></div><p>${esc(s)}</p></div>
     ${mins ? `<button class="ck-ghost ck-timer" data-cktimer="${mins}">${t ? `⏲ <span id="ckTimeLeft">${ckLeft(t)}</span> left · tap to stop` : `⏲ Start a ${mins}-minute timer`}</button>` : t ? `<button class="ck-ghost ck-timer" data-cktimer="0">⏲ <span id="ckTimeLeft">${ckLeft(t)}</span> left · tap to stop</button>` : ""}
-    <details class="ck-peek"><summary>Ingredients${(CK_SERV || r.serves) !== r.serves ? ` (for ${CK_SERV})` : ""}</summary>${r.ing.map(x => `<div>${x[0] ? `<b>${esc(ckScale(x[0], (CK_SERV || r.serves) / (r.serves || 1)))}</b> ` : ""}${esc(x[1])}</div>`).join("")}</details>
+    <details class="ck-peek"><summary>Ingredients${r.serves && (CK_SERV || r.serves) !== r.serves ? ` (for ${CK_SERV})` : ""}</summary>${r.ing.map(x => `<div>${x[0] ? `<b>${esc(r.serves ? ckScale(x[0], (CK_SERV || r.serves) / r.serves) : x[0])}</b> ` : ""}${esc(x[1])}</div>`).join("")}</details>
     <div class="ck-cookbar"><label class="ck-voice"><input type="checkbox" data-ckvoice="1" ${ck().voice ? "checked" : ""}><span>🎤 Voice Mode<small>${ck().voice ? "On" : "Off"}</small></span></label>
       ${i > 0 ? `<button class="ck-ghost" data-ckstep="-1">← Back</button>` : ""}<button class="ck-cta" data-ckstep="1">${i < n - 1 ? "Next Step →" : "Finish 🎉"}</button></div>
     <p class="fine">The screen stays on while you cook.</p>`;
@@ -778,7 +778,7 @@ function ckClick(ds) {
   if (ds.ckvtab) { CK_VTAB = ds.ckvtab; render(); return true; }
   if (ds.ckrec) { ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
   if (ds.ckrtab) { CK_RTAB = ds.ckrtab; showCk(); return true; }
-  if (ds.ckserv) { const r = ckRec(CK_CUR); if (r) { CK_SERV = Math.max(1, Math.min(99, (CK_SERV || r.serves) + Number(ds.ckserv))); showCk(); } return true; }
+  if (ds.ckserv) { const r = ckRec(CK_CUR); if (r && r.serves) { CK_SERV = Math.max(1, Math.min(99, (CK_SERV || r.serves) + Number(ds.ckserv))); showCk(); } return true; }
   if (ds.cktick) { const on = !CK_TICK.has(ds.cktick); if (on) CK_TICK.add(ds.cktick); else CK_TICK.delete(ds.cktick);
     const b = document.querySelector(`[data-cktick="${CSS.escape(ds.cktick)}"]`); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } return true; }
   if (ds.ckfav) { const i = C.favs.indexOf(ds.ckfav); if (i >= 0) C.favs.splice(i, 1); else C.favs.push(ds.ckfav); save(); if (CK_OPEN) showCk(); render(); buzz(); return true; }
@@ -942,7 +942,7 @@ function ckPulse(add) {
 }
 function ckContext() {
   if (!ckSet()) return {};
-  const C = ck(), short = r => ({ name: r.t, minutes: ckMin(r) || undefined, serves: r.serves, kind: r.cat.join(", "), ingredients: r.ing.map(x => `${x[0] ? x[0] + " " : ""}${x[1]}`).slice(0, 20) });
+  const C = ck(), short = r => ({ name: r.t, minutes: ckMin(r) || undefined, serves: r.serves || undefined, kind: r.cat.join(", "), ingredients: r.ing.map(x => `${x[0] ? x[0] + " " : ""}${x[1]}`).slice(0, 20) });
   const pub = id => { const r = ckRec(id); return r && !r.private ? r : null; };   // a Private Family Recipe never reaches Ask - not even its name
   return { about: "This is the cook's own Cooking Hub on their phone. Answer from these recipes, their pantry and their week. Never give nutrition, diet or health advice; for food safety use USDA safe temperatures. Private family recipes are not included.",
     pantry: C.pantry.map(p => ({ item: p.name, amount: p.qty || undefined, useBy: p.exp || undefined })),
