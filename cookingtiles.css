@@ -410,3 +410,10 @@ body .ck-lock .hl-link { color: #a8321a; font: 600 16px "Playfair Display", Geor
 .ck-vidframe { width: clamp(96px, 38%, 150px); }
 .ck-vidbtns button { min-width: 0; }
 .ck-v .ck-hol .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* 11/27 Community recipes (Wikibooks, CC BY-SA 4.0): the credits block on the card */
+.ck-wb { display: grid; gap: 4px; }
+.ck-wb a { text-decoration: underline; font-weight: 700; }
+.ck-wb small { opacity: .85; }
+.ck-wbnote a { text-decoration: underline; }
+.ck-more { margin: 10px auto; display: block; }

@@ -23,7 +23,7 @@ const CK_NAV = [["home", "🏠", "Home"], ["finder", "✨", "Finder"], ["pantry"
 const CK_TABS = { list: "Recipes", rec: "Recipe", cook: "Cook Along", finder: "Magic Meal Finder", pantry: "My Pantry", week: "This Week's Table", groc: "Grocery List",
   book: "My Cookbook", write: "Write My Recipe", ribbon: "The Blue Ribbon Recipes", rate: "Rate a Recipe", more: "More" };
 const CK_CATS = { dinner: ["🍽️", "Dinners"], quick: ["⏱️", "Quick Meals"], healthy: ["🥗", "Healthy"], fav: ["❤️", "Favorites"], soups: ["🥣", "Soups"],
-  breakfast: ["🍳", "Breakfast"], breads: ["🍞", "Breads"], cakes: ["🍰", "Cakes"], pies: ["🥧", "Pies"], cookies: ["🍪", "Cookies"], desserts: ["🧁", "Desserts"], mine: ["📖", "My Family's Recipes"], community: ["🌎", "From Our Cooks"], all: ["📚", "All Recipes"] };
+  breakfast: ["🍳", "Breakfast"], breads: ["🍞", "Breads"], cakes: ["🍰", "Cakes"], pies: ["🥧", "Pies"], cookies: ["🍪", "Cookies"], desserts: ["🧁", "Desserts"], mine: ["📖", "My Family's Recipes"], community: ["🌎", "From Our Cooks"], wiki: ["📗", "Community Recipes (Wikibooks)"], all: ["📚", "All Recipes"] };
 const CK_HOME_TILES = ["dinner", "quick", "healthy", "fav"];
 const CK_SHELF = ["cakes", "dinner", "pies", "cookies", "breads"];                 // Grandma's Recipe Box side tabs
 const CK_WRITE_CATS = ["dinner", "soups", "breakfast", "breads", "cakes", "pies", "cookies"];
@@ -155,7 +155,41 @@ function ckMine() { return ck().mine.map(r => ({ ...r, mine: true, e: r.e || (CK
   cat: [...(r.cat || []), ...(ckMin(r) && ckMin(r) <= 30 ? ["quick"] : [])] })); }
 const ckBook = () => (typeof CK_BOOK !== "undefined" ? CK_BOOK : []);
 const ckAll = () => [...ckBook(), ...ckMine().filter(r => !r.draft), ...ckShared()];
-const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || null;
+const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || CK_WB.recs[id] || null;
+// 11/27 COMMUNITY RECIPES FROM THE WIKIBOOKS COOKBOOK (Scott: "Yes, use them"; Desktop's library; CC BY-SA 4.0). 3,000+ recipes, so they
+// are NOT in cookbook.js: wikibooks/index.json (titles, ~170 KB) loads on the shelf or a search; a recipe's chunk of 100 when it opens
+// (made by docs/recipehub_design_2026-11-15/make_wikibooks.py). Kept apart from our own recipes: their own shelf, never in ckAll(), the
+// Dinner Finder or the week's suggestions. Every card carries the licence's credits + a Copy recipe button (anyone may copy them).
+const CK_WB = { idx: null, busy: null, ch: {}, recs: {}, n: 60 };
+const CK_WB_LIC = "https://creativecommons.org/licenses/by-sa/4.0/", CK_WB_CHANGED = "Wiki formatting removed and split into ingredient and step lists for the app.";
+const ckWbBase = () => { const sc = document.querySelector('script[src*="cooking.js"]'); return new URL("wikibooks/", sc ? sc.src : location.href).href; };
+const ckWbUrl = u => /^https:\/\/en\.wikibooks\.org\//.test(String(u || "")) ? String(u) : "";
+function ckWbIndex() {
+  if (CK_WB.idx) return Promise.resolve(CK_WB.idx);
+  if (!CK_WB.busy) CK_WB.busy = fetch(ckWbBase() + "index.json").then(r => { if (!r.ok) throw new Error("index " + r.status); return r.json(); })
+    .then(j => (CK_WB.idx = (Array.isArray(j.items) ? j.items : []).filter(x => Array.isArray(x) && /^wb-\d+$/.test(x[0]))
+      .map(([id, t, e, min, serves, ch]) => ({ id, t: ckTxt(t, 100), e: ckTxt(e, 8) || "🍽️", min: ckInt(min, 0, 2000, 0), serves: ckInt(serves, 0, 99, 0), ch: ckInt(ch, 0, 999, 0), cat: ["wiki"] }))))
+    .catch(e => { CK_WB.busy = null; throw e; });
+  return CK_WB.busy;
+}
+function ckWbClean(r) {
+  const src = r && r.src || {}, url = ckWbUrl(src.url), hist = ckWbUrl(src.hist);
+  if (!r || !/^wb-\d+$/.test(String(r.id)) || !url || !hist) return null;
+  return { id: r.id, t: ckTxt(r.t, 100), e: ckTxt(r.e, 8) || "🍽️", cat: ["wiki"], serves: ckInt(r.serves, 0, 99, 0), prep: 0, cook: ckInt(r.cook, 0, 2000, 0), min: ckInt(r.min, 0, 2000, 0),
+    blurb: ckTxt(r.blurb, 300), ing: (Array.isArray(r.ing) ? r.ing : []).filter(Array.isArray).map(x => [ckTxt(x[0], 30), ckTxt(x[1], 120), ckTxt(x[2], 24)]),
+    steps: (Array.isArray(r.steps) ? r.steps : []).map(x => ckTxt(x, 1500)).filter(Boolean), tip: "", gran: "", src: { kind: "wb", url, hist } };
+}
+async function ckWbLoad(id) {
+  if (CK_WB.recs[id]) return CK_WB.recs[id];
+  const x = (await ckWbIndex()).find(i => i.id === id); if (!x) return null;
+  if (!CK_WB.ch[x.ch]) CK_WB.ch[x.ch] = fetch(ckWbBase() + `c${String(x.ch).padStart(3, "0")}.json`).then(r => { if (!r.ok) throw new Error("chunk " + r.status); return r.json(); })
+    .then(j => { (Array.isArray(j.items) ? j.items : []).forEach(r => { const c = ckWbClean(r); if (c) CK_WB.recs[c.id] = c; }); })
+    .catch(e => { delete CK_WB.ch[x.ch]; throw e; });
+  await CK_WB.ch[x.ch];
+  return CK_WB.recs[id] || null;
+}
+// the licence's credits, as plain text - on every copy and share of a Wikibooks recipe
+const ckWbCredit = r => `From the Wikibooks Cookbook: ${r.src.url}\nAuthors: Wikibooks contributors (page history: ${r.src.hist})\nLicense: CC BY-SA 4.0 (${CK_WB_LIC})\nChanged: ${CK_WB_CHANGED}`;
 const ckFav = id => ck().favs.includes(id);
 const ckIsDessert = r => r.cat.some(c => ["cakes", "pies", "cookies", "desserts"].includes(c));   // 11/27: + a dessert that is none of those (banana pudding)
 function ckInCat(r, c) { return /^hol:/.test(c) ? ckInHol(c.slice(4), r) : c === "all" ? true : c === "fav" ? ckFav(r.id) : c === "mine" ? !!r.mine : c === "desserts" ? ckIsDessert(r) : r.cat.includes(c); }
@@ -495,6 +529,7 @@ function ckKitchenHome() {
     <div class="ck-sec"><h3>Fresh ideas today</h3><button class="ck-link" data-ckcat="all">See all ${ckAll().length} ›</button></div>
     <div class="ck-grid">${fresh.map(r => ckCard(r)).join("")}</div>
     ${ckShared().length ? `<div class="ck-sec"><h3>From our cooks</h3><button class="ck-link" data-ckcat="community">See all ${ckShared().length} ›</button></div><div class="ck-grid">${ckShared().slice(0, 4).map(ckCard).join("")}</div>` : ""}
+    <button class="ck-box ck-bookrow ck-wbrow" data-ckcat="wiki"><span class="ck-ic big">📗</span><span class="grow"><small>Community Recipes</small><b>3,000+ recipes from the Wikibooks Cookbook</b><em>Free to cook, copy and share</em></span><span class="chev">›</span></button>
     <button class="ck-box ck-bookrow" data-cktab="book"><span class="ck-ic big">📖</span><span class="grow"><small>My Family Cookbook</small><b>${mine.length ? ckPl(mine.length, "family recipe") : "Save Grandma's recipes"}</b><em>Write your own or scan an old card</em></span><span class="chev">›</span></button>
     <p class="fine ck-foot">Everything stays on this phone. Recipes from videos are our own versions - tap Watch the video for the creator's.</p></section>`;
 }
@@ -512,7 +547,7 @@ function ckVintageHome() {
           ${mine.length ? mine.slice(0, 4).map(r => `<button class="ck-vrow" data-ckrec="${esc(r.id)}">${ckPlate(r, "sm")}<span class="grow"><b>${esc(r.t)}</b><small>${r.by ? "From " + esc(r.by) : "My family's recipe"}${r.private ? " · 🔒" : ""}</small></span><span class="chev">›</span></button>`).join("") + (mine.length > 4 ? `<button class="ck-link" data-cktab="book">All ${mine.length} family recipes ›</button>` : "")
             : `<p class="ck-hand">Every family has a recipe worth keeping.</p>`}
           <button class="ck-cta red" data-ckwrite="1">✎ Write My Recipe</button>
-          <button class="ck-ghost" data-ckwrite="scan">📷 Scan an Old Recipe</button>${ckShared().length ? `<button class="ck-ghost" data-ckcat="community">🌎 From Our Cooks (${ckShared().length})</button>` : ""}</div>
+          <button class="ck-ghost" data-ckwrite="scan">📷 Scan an Old Recipe</button>${ckShared().length ? `<button class="ck-ghost" data-ckcat="community">🌎 From Our Cooks (${ckShared().length})</button>` : ""}<button class="ck-ghost" data-ckcat="wiki">📗 Community Recipes</button></div>
         ${ckWeekBox()}${ckHolidayBox()}${ckVideoBox()}
       </div>
       <div class="ck-sidetabs" role="tablist" aria-label="Recipe box tabs">${CK_SHELF.map(c => `<button class="${c === tab ? "on" : ""}" data-ckvtab="${c}" role="tab" aria-selected="${c === tab}"><b>${esc(CK_CATS[c][1])}</b><span aria-hidden="true">${CK_CATS[c][0]}</span></button>`).join("")}</div>
@@ -527,11 +562,30 @@ function ckListTitle() { const hol = /^hol:/.test(CK_CAT) && CK_HOLS.find(h => "
 function ckListHtml() {
   let L = CK_Q ? ckAll().filter(r => { const q = CK_Q.toLowerCase(); return r.t.toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q)) || r.cat.some(c => (CK_CATS[c] || [""])[1].toLowerCase().includes(q)); }) : ckCatList(CK_CAT);
   if (CK_PICK) L = ckAll();
-  const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "fav", "mine"];
+  const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "wiki", "fav", "mine"];
+  if (!CK_PICK && !CK_Q && CK_CAT === "wiki") return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
+    <div class="ck-chips">${chips.map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckWbShelf()}`;
   return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     ${CK_PICK ? `<p class="ck-sub">Tap a recipe to put it on ${esc(prettyDate(CK_PICK))}.</p>` : `<div class="ck-chips">${chips.map(c => `<button class="${!CK_Q && CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>`}
     ${L.length ? `<div class="ck-grid">${L.map(r => CK_PICK ? ckCard(r).replace('data-ckrec="', 'data-ckpick="') : ckCard(r)).join("")}</div>`
-      : `<p class="ck-hint">${CK_CAT === "fav" ? "Tap ♡ on a recipe to keep it here." : CK_CAT === "mine" ? "Your family's recipes show here. " : "Nothing here yet."}${CK_CAT === "mine" ? `<button class="ck-link" data-ckwrite="1">Write one</button>` : ""}</p>`}`;
+      : `<p class="ck-hint">${CK_CAT === "fav" ? "Tap ♡ on a recipe to keep it here." : CK_CAT === "mine" ? "Your family's recipes show here. " : CK_Q ? "None of Cooking Hub's own recipes match." : "Nothing here yet."}${CK_CAT === "mine" ? `<button class="ck-link" data-ckwrite="1">Write one</button>` : ""}</p>`}
+    ${CK_Q && !CK_PICK ? ckWbFound(CK_Q) : ""}`;
+}
+const ckWbCard = x => `<button class="ck-card" data-ckrec="${esc(x.id)}">${ckPlate(x)}<b>${esc(x.t)}</b><small>${ckTime(x.min) || "Wikibooks"}</small></button>`;
+const ckWbNote = () => `<p class="fine ck-wbnote">Recipes by Wikibooks contributors from the <a href="https://en.wikibooks.org/wiki/Cookbook:Recipes" target="_blank" rel="noopener">Wikibooks Cookbook</a>, under <a href="${CK_WB_LIC}" target="_blank" rel="noopener">CC BY-SA 4.0</a> - free to copy and share. Kept apart from Cooking Hub's own recipes.</p>`;
+function ckWbShelf() {
+  if (!CK_WB.idx) { ckWbIndex().then(() => { if (CK_OPEN && CK_CAT === "wiki") showCk(); }).catch(() => { if (CK_OPEN && CK_CAT === "wiki") { CK_WB.fail = true; showCk(); } });
+    return CK_WB.fail ? `<p class="ck-hint">Community recipes need a connection the first time. <button class="ck-link" data-ckwbretry="1">Try again</button></p>` : `<p class="ck-hint">Opening the community cookbook...</p>`; }
+  const L = CK_WB.idx;
+  return `${ckWbNote()}<div class="ck-grid">${L.slice(0, CK_WB.n).map(ckWbCard).join("")}</div>
+    ${L.length > CK_WB.n ? `<button class="ck-ghost ck-more" data-ckwbmore="1">Show more (${(L.length - CK_WB.n).toLocaleString()} left)</button>` : ""}
+    <p class="fine">Looking for one dish? Search above - it looks through all ${L.length.toLocaleString()}.</p>`;
+}
+function ckWbFound(q) {
+  q = String(q || "").trim().toLowerCase(); if (q.length < 3) return "";
+  if (!CK_WB.idx) { ckWbIndex().then(() => { if (CK_OPEN && CK_Q) showCk(); }).catch(() => {}); return `<p class="fine">Looking in the community cookbook too...</p>`; }
+  const L = CK_WB.idx.filter(x => x.t.toLowerCase().includes(q)).slice(0, 30);
+  return L.length ? `<div class="ck-sec"><h3>📗 Community Recipes (Wikibooks)</h3></div><div class="ck-grid">${L.map(ckWbCard).join("")}</div>${ckWbNote()}` : "";
 }
 
 // ------------------------------------------------------------ RECIPE
@@ -544,12 +598,19 @@ function ckRecHtml() {
   const tips = `${tipTxt ? `<div class="ck-tip ${v ? "hand" : ""}"><h3>${v ? "From Grandma's Kitchen" : "👨‍🍳 Chef's tip"}</h3><p>${esc(tipTxt)}</p></div>` : ""}${!v && r.gran && r.tip ? `<div class="ck-tip"><h3>👵 From Grandma's Kitchen</h3><p>${esc(r.gran)}</p></div>` : ""}
     ${!tipTxt ? `<p class="ck-hint">No tips on this one yet.</p>` : ""}`;
   const rate = ckRates(r.id), cooked = ckCooked(r.id);
-  const srcLine = r.src && r.src.kind === "pd" && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">📄 See the original recipe</a>
+  const wb = !!(r.src && r.src.kind === "wb");
+  const srcLine = wb ? `<div class="ck-video ck-wb"><b>📗 Community recipe</b>
+      <a href="${esc(r.src.url)}" target="_blank" rel="noopener">From the Wikibooks Cookbook</a>
+      <a href="${esc(r.src.hist)}" target="_blank" rel="noopener">Authors: Wikibooks contributors</a>
+      <a href="${CK_WB_LIC}" target="_blank" rel="noopener">License: CC BY-SA 4.0</a>
+      <small>Changed: ${esc(CK_WB_CHANGED)}</small>
+      <button class="ck-ghost" data-ckwbcopy="${esc(r.id)}">📋 Copy recipe</button></div>`   // 11/27 CC BY-SA 4.0 duties; nothing says Wikibooks backs the app
+    : r.src && r.src.kind === "pd" && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">📄 See the original recipe</a>
       <small>${esc(r.src.by)}</small></div>`   // 11/27 NHLBI (public domain): its exact credit line, no logo, nothing that says it backs the app
     : r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
       <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
     : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
-  return `<div class="ck-rhero">${ckPlate(r, "lg")}<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button></div>
+  return `<div class="ck-rhero">${ckPlate(r, "lg")}${wb ? "" : `<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button>`}</div>
     <div class="ck-rcard">
       <h2 class="ck-rtitle">${esc(r.t)}</h2>${r.blurb ? `<p class="ck-blurb">${esc(r.blurb)}</p>` : ""}
       <div class="ck-meta">${ckMin(r) ? `<span class="ck-pill">⏱ ${ckTime(ckMin(r))}</span>` : ""}${r.serves ? `<span class="ck-pill ck-serv"><button data-ckserv="-1" aria-label="Fewer servings">−</button>👥 ${!CK_SERV && Number.isInteger(r.serves2) && r.serves2 > r.serves ? `${r.serves}-${r.serves2}` : serves} ${serves === 1 && !(r.serves2 > 1) ? "serving" : "servings"}<button data-ckserv="1" aria-label="More servings">+</button></span>` : ""}
@@ -564,9 +625,9 @@ function ckRecHtml() {
       ${srcLine}${ckHolPick(r)}${typeof hxBlock === "function" && !r.private ? hxBlock("cook.swap", r.id, hxSwapPick(r)) : ""}
       <button class="ck-cta ${v ? "red" : ""}" data-ckcook="${esc(r.id)}">Start Cooking →</button>
       <div class="ck-acts">
-        <button class="ck-ghost" data-ckaddwk="${esc(r.id)}">📅 Add to this week</button>
+        ${wb ? "" : `<button class="ck-ghost" data-ckaddwk="${esc(r.id)}">📅 Add to this week</button>`}
         <button class="ck-ghost" data-ckmissing="${esc(r.id)}">🛒 Missing → grocery list</button>
-        <button class="ck-ghost" data-ckrate="${esc(r.id)}">★ Rate it</button>
+        ${wb ? "" : `<button class="ck-ghost" data-ckrate="${esc(r.id)}">★ Rate it</button>`}
         <button class="ck-ghost" data-ckshare="rec:${esc(r.id)}">↗ Share</button>
         ${r.mine && !r.private && !r.draft && cksOn() ? `<button class="ck-ghost" data-ckshareask="${esc(r.id)}">🌎 ${r.shared ? (r.shared.h === cksHash(r) ? "Sent for review ✓" : "Send the new version") : "Share with Cooking Hub"}</button>` : ""}
         ${r.community ? `<button class="ck-ghost" data-ckreportask="${esc(r.id)}">⚑ Report</button>` : ""}
@@ -871,9 +932,15 @@ let CK_RVTALLY = null;
 function ckShareText(kind) {
   const C = ck();
   if (kind === "list") return "Grocery list\n" + C.groc.filter(g => !g.done).map(g => "☐ " + g.t).join("\n");
-  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
+  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
   if (kind === "book") return ckMine().filter(r => !r.draft && !r.private).map(one).join("\n\n----------\n\n") || "";
-  const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + "\n\n- from Cooking Hub" : "";
+  const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + (r.src && r.src.kind === "wb" ? "" : "\n\n- from Cooking Hub") : "";   // a Wikibooks recipe is credited to Wikibooks, never "from Cooking Hub"
+}
+async function ckCopy(text) {   // 11/27 Copy recipe (Wikibooks' licence: anyone may copy them)
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); toast("Recipe copied - paste it anywhere"); return; } catch (e) { /* older phones */ }
+  try { const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove(); toast(ok ? "Recipe copied - paste it anywhere" : "Couldn't copy on this phone"); } catch (e) { toast("Couldn't copy on this phone"); }
 }
 async function ckShare(kind) {
   const text = ckShareText(kind);
@@ -893,6 +960,14 @@ function ckClick(ds) {
   if (ds.ckvid) { if (ds.ckvid === "play") CK_VIDON = true; else if (ds.ckvid === "stop") CK_VIDON = false; else CK_VID += ds.ckvid === "next" ? 1 : -1;
     ckVidPaint(); ckVidTimer(); return true; }                                                                       // 11/27 video window
   if (ds.ckholtog) { const [hid, rid] = ds.ckholtog.split("|"); ckHolToggle(hid, rid); showCk(); return true; }    // 11/27 holiday window
+  if (ds.ckrec && /^wb-\d+$/.test(ds.ckrec) && !CK_WB.recs[ds.ckrec]) {   // 11/27 a Wikibooks recipe: its chunk loads first
+    toast("Opening the recipe...");
+    ckWbLoad(ds.ckrec).then(r => { if (r) ckClick({ ckrec: r.id }); else toast("That recipe isn't in the community cookbook anymore"); })
+      .catch(() => toast("Community recipes need a connection the first time"));
+    return true; }
+  if (ds.ckwbmore) { CK_WB.n += 60; showCk(); return true; }
+  if (ds.ckwbretry) { CK_WB.fail = false; showCk(); return true; }
+  if (ds.ckwbcopy) { const r = ckRec(ds.ckwbcopy); if (r) ckCopy(ckShareText("rec:" + r.id)); return true; }
   if (ds.ckrec) { ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
   if (ds.ckrtab) { CK_RTAB = ds.ckrtab; showCk(); return true; }
   if (ds.ckserv) { const r = ckRec(CK_CUR); if (r && r.serves) { CK_SERV = Math.max(1, Math.min(99, (CK_SERV || r.serves) + Number(ds.ckserv))); showCk(); } return true; }
