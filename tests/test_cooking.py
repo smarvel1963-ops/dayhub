@@ -78,8 +78,13 @@ def main():
         #  Nachos, Garlic Parmesan Shrimp with Creamy Fettuccine Alfredo, Creamy Cajun Shrimp and Sausage Ramen Bowl; the half-pasted shrimp spaghetti stays out)
         # (later 11/27: +1 Fridge Raid Vegetable Fritters, serves 2-3; Desktop's CHECK recipes - no amounts / cut short - and IDEA reels stay out: GOOD only)
         # (later 11/27: +26 classics Desktop wrote from scratch, Scott: "write more classic recipes for cooking hub" - no link, not kitchen-tested yet)
-        check("89 built-in recipes, 36 of them Desktop's with their post link", n == 89 and vids == 36, (n, vids))
-        check("31 of Desktop's have no video link (5 Scott pasted + 26 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 31 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        # (later 11/27: classics batch 2, +28 - Scott: "write more classic recipes")
+        check("117 built-in recipes, 36 of them Desktop's with their post link", n == 117 and vids == 36, (n, vids))
+        check("59 of Desktop's have no video link (5 Scott pasted + 54 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 59 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        check("batch 2 shelves: bread pudding = a dessert (not Breads), sweet potato pie = Pies, cheesecake + shortcake = Cakes, lemon bars = Cookies, muffins = Breakfast, clam chowder = Soups",
+              a.js("(() => { const f = t => CK_BOOK.find(r => r.t === t) || { cat: [] }; return ckIsDessert(f('Old-Fashioned Bread Pudding')) && !f('Old-Fashioned Bread Pudding').cat.includes('breads')"
+                   " && f('Sweet Potato Pie').cat.includes('pies') && f('Classic New York Cheesecake').cat.includes('cakes') && f('Strawberry Shortcake').cat.includes('cakes')"
+                   " && f('Lemon Bars').cat.includes('cookies') && f('Blueberry Muffins').cat.includes('breakfast') && f('New England Clam Chowder').cat.includes('soups'); })()"))
         check("the classics land on the right shelves: pancakes + French toast + sausage gravy = Breakfast, snickerdoodles = Cookies, brownies = Cakes, banana pudding = a dessert, chicken pot pie = Dinners",
               a.js("(() => { const c = id => (CK_BOOK.find(r => r.id === id) || { cat: [] }).cat; return c('d-d4775200d1').includes('breakfast') && c('d-2bce117979').includes('breakfast') && c('d-999de60f91').includes('breakfast')"
                    " && c('d-ba4f1ffdb3').includes('cookies') && c('d-95ad8bedab').includes('cakes') && ckIsDessert(CK_BOOK.find(r => r.id === 'd-60ff5210d2')) && c('d-a69cdcd4d6').includes('dinner'); })()"))
