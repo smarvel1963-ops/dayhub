@@ -70,7 +70,7 @@ def main():
         check("no sideways scroll on Home (390 px)", no_sideways(a))
 
         print("\n[2. the recipe book]")
-        n = a.js("CK_BOOK.length"); vids = a.js("CK_BOOK.filter(r => r.src && r.src.url).length")
+        n = a.js("CK_BOOK.length"); vids = a.js("CK_BOOK.filter(r => r.src && r.src.url && r.src.kind !== 'pd').length")   # creators' videos (NHLBI's pages are counted apart)
         # 11/27: Desktop's library grew to 26 complete write-ups (15 new: stir-fries + slow cooker, Scott's 11/27 links) - 22 classics + 26
         # (later 11/27: +5 Global Taste crockpot recipes; its loaded potato soup skipped - the book already had 2 loaded potato soups)
         # (later 11/27: +5 Easy Dishes Recipes crockpot seafood; its Old Bay shrimp boil skipped - it repeats the Cajun Shrimp Boil)
@@ -79,8 +79,32 @@ def main():
         # (later 11/27: +1 Fridge Raid Vegetable Fritters, serves 2-3; Desktop's CHECK recipes - no amounts / cut short - and IDEA reels stay out: GOOD only)
         # (later 11/27: +26 classics Desktop wrote from scratch, Scott: "write more classic recipes for cooking hub" - no link, not kitchen-tested yet)
         # (later 11/27: classics batch 2, +28 - Scott: "write more classic recipes")
-        check("117 built-in recipes, 36 of them Desktop's with their post link", n == 117 and vids == 36, (n, vids))
-        check("59 of Desktop's have no video link (5 Scott pasted + 54 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 59 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        # (later 11/27: classics batch 3, +30; + 53 NHLBI heart-healthy recipes - public domain, US government work, with NHLBI's exact credit line)
+        check("200 built-in recipes, 36 of them Desktop's with their post link", n == 200 and vids == 36, (n, vids))
+        check("89 of Desktop's have no link (5 Scott pasted + 84 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 89 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        NH = "Source: National Heart, Lung, and Blood Institute; National Institutes of Health; U.S. Department of Health and Human Services."
+        check("53 NHLBI recipes: each with NHLBI's exact credit line, its nhlbi.nih.gov page, on the Healthy shelf, with prep + cook times",
+              a.js(f"(() => {{ const L = CK_BOOK.filter(r => r.src && r.src.kind === 'pd'); return L.length === 53 && L.every(r => r.src.by === {NH!r} && /^https:\\/\\/www\\.nhlbi\\.nih\\.gov\\//.test(r.src.url) && r.cat.includes('healthy') && r.min > 0); }})()"))
+        check("no card summary carries a '(NHLBI...)' note - the credit line says it", not a.js("CK_BOOK.some(r => /\\(NHLBI/.test(r.blurb || ''))"))
+        a.js("ckClick({ ckrec: 'd-af51645395' })"); a.page.wait_for_timeout(250)
+        card = sheet_text(a) or ""
+        check("an NHLBI card shows the credit line exactly + 'See the original recipe', never 'Watch the video', and its serving size",
+              NH in card and "See the original recipe" in card and "Watch the video" not in card and "Serving size: 1½ C" in card, card[-400:])
+        a.js("ckClick({ ckserv: '1' })"); a.js("ckClick({ ckserv: '1' })"); a.js("ckClick({ ckserv: '1' })"); a.js("ckClick({ ckserv: '1' })"); a.page.wait_for_timeout(200)
+        ing = a.js("(document.querySelector('#ckSheet .ck-ing') || {}).innerText || ''") or ""
+        check("NHLBI amounts like '1½ C' scale with the servings (4 -> 8: 3 C green bell pepper, 1/2 tsp salt)", "3 C green bell pepper" in ing and "1/2 tsp salt" in ing, ing[:300])
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        hid = a.js("CK_BOOK.find(r => r.t === 'Hawaiian Huli Huli Chicken').id")
+        a.js(f"ckClick({{ ckrec: '{hid}' }})"); a.page.wait_for_timeout(250)
+        check("'For sauce:' shows as a heading - no tick box, no colon - and never lands on the grocery list",
+              a.js("(() => { const h = [...document.querySelectorAll('#ckSheet .ck-ing .ck-inghead')].map(x => x.innerText.trim()); return h.includes('For sauce') && !document.querySelector('#ckSheet .ck-ing .ck-inghead .ck-tick'); })()")
+              and a.js(f"CK_BOOK.find(r => r.id === '{hid}').ing.filter(x => ckIsHead(x)).every(x => x[2] === '')"))
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        check("batch 3 shelves: crab cakes = Dinners (not Cakes), cornbread dressing = Dinners (not Breads), quiche + cinnamon rolls = Breakfast, key lime pie = Pies, chocolate pudding = a dessert",
+              a.js("(() => { const f = t => CK_BOOK.find(r => r.t === t) || { cat: [] }; return f('Maryland-Style Crab Cakes').cat.includes('dinner') && !f('Maryland-Style Crab Cakes').cat.includes('cakes')"
+                   " && f('Southern Cornbread Dressing').cat.includes('dinner') && f('Quiche Lorraine').cat.includes('breakfast') && f('Homemade Cinnamon Rolls').cat.includes('breakfast')"
+                   " && f('Key Lime Pie').cat.includes('pies') && ckIsDessert(f('Homemade Chocolate Pudding')); })()"))
+        check("no two recipes share a title", a.js("new Set(CK_BOOK.map(r => r.t.toLowerCase())).size === CK_BOOK.length"))
         check("batch 2 shelves: bread pudding = a dessert (not Breads), sweet potato pie = Pies, cheesecake + shortcake = Cakes, lemon bars = Cookies, muffins = Breakfast, clam chowder = Soups",
               a.js("(() => { const f = t => CK_BOOK.find(r => r.t === t) || { cat: [] }; return ckIsDessert(f('Old-Fashioned Bread Pudding')) && !f('Old-Fashioned Bread Pudding').cat.includes('breads')"
                    " && f('Sweet Potato Pie').cat.includes('pies') && f('Classic New York Cheesecake').cat.includes('cakes') && f('Strawberry Shortcake').cat.includes('cakes')"
@@ -111,7 +135,7 @@ def main():
         check("the half-pasted 'One-Pan Garlic Shrimp' (no steps yet) is not in the book", not a.js("CK_BOOK.some(r => /One-Pan Garlic Shrimp/.test(r.t))"))
         a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (34 of 36), never a likes count",
-              a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 34"))
+              a.js("CK_BOOK.filter(r => r.src && r.src.kind !== 'pd').every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.kind !== 'pd' && r.src.by).length === 34"))
         # 11/27: a recipe whose post does not say how many it serves is serves 0 - no stepper, amounts exactly as written (never a made-up 4)
         a.js("ckClick({ ckrec: 'd-c1ec9d2f0e' })"); a.page.wait_for_timeout(250)
         check("a recipe that doesn't say how many it serves (Crockpot Classic Chili): no servings stepper, amounts as written",

@@ -171,6 +171,8 @@ function ckFmt(n) {
   let best = opts[0]; for (const o of opts) if (Math.abs(o[0] - f) < Math.abs(best[0] - f)) best = o;
   const ww = best[0] === 1 ? w + 1 : w; return [ww || "", best[1]].filter(Boolean).join(" ") || (n > 0 ? "1/8" : "0");   // a tiny amount never shows as 0
 }
+// 11/27 NHLBI recipes: a line like "For sauce:" is a heading - no tick box, never on the grocery list (its pantry word is "")
+const ckIsHead = x => !x[0] && !x[2] && /:\s*$/.test(String(x[1] || ""));
 function ckScale(amt, k) {
   if (!amt || k === 1) return amt || "";
   const parts = String(amt).split(/(\([^)]*\))/);   // a can / bag / jar size stays ("2 cans (28 oz each)" x2 = "4 cans (28 oz each)"); a conversion scales ("400 g (14 oz)" x2 = "800 g (28 oz)")
@@ -536,13 +538,15 @@ function ckListHtml() {
 function ckRecHtml() {
   const r = ckRec(CK_CUR); if (!r) return `<p class="ck-hint">That recipe isn't here any more.</p>`;
   const serves = CK_SERV || r.serves, k = r.serves ? serves / r.serves : 1,   /* 11/27: serves 0 = the recipe does not say - amounts as written */ v = ckLook() === "vintage", tab = ["ing", "steps", "tips"].includes(CK_RTAB) ? CK_RTAB : "ing";
-  const ing = `<ul class="ck-ing">${r.ing.map((x, i) => `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
+  const ing = `${r.ss ? `<p class="ck-hint ck-ss">Serving size: ${esc(r.ss)}</p>` : ""}<ul class="ck-ing">${r.ing.map((x, i) => ckIsHead(x) ? `<li class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</li>` : `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
   const steps = `<ol class="ck-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
   const tipTxt = v ? (r.gran || r.tip) : (r.tip || r.gran);
   const tips = `${tipTxt ? `<div class="ck-tip ${v ? "hand" : ""}"><h3>${v ? "From Grandma's Kitchen" : "👨‍🍳 Chef's tip"}</h3><p>${esc(tipTxt)}</p></div>` : ""}${!v && r.gran && r.tip ? `<div class="ck-tip"><h3>👵 From Grandma's Kitchen</h3><p>${esc(r.gran)}</p></div>` : ""}
     ${!tipTxt ? `<p class="ck-hint">No tips on this one yet.</p>` : ""}`;
   const rate = ckRates(r.id), cooked = ckCooked(r.id);
-  const srcLine = r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
+  const srcLine = r.src && r.src.kind === "pd" && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">📄 See the original recipe</a>
+      <small>${esc(r.src.by)}</small></div>`   // 11/27 NHLBI (public domain): its exact credit line, no logo, nothing that says it backs the app
+    : r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
       <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
     : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
   return `<div class="ck-rhero">${ckPlate(r, "lg")}<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button></div>
@@ -586,7 +590,7 @@ function ckCookHtml() {
     <div class="ck-dots" aria-label="Step ${i + 1} of ${n}">${dots}</div>
     <div class="ck-step"><div class="ck-stepno"><small>Step</small><b>${i + 1}</b></div><p>${esc(s)}</p></div>
     ${mins ? `<button class="ck-ghost ck-timer" data-cktimer="${mins}">${t ? `⏲ <span id="ckTimeLeft">${ckLeft(t)}</span> left · tap to stop` : `⏲ Start a ${mins}-minute timer`}</button>` : t ? `<button class="ck-ghost ck-timer" data-cktimer="0">⏲ <span id="ckTimeLeft">${ckLeft(t)}</span> left · tap to stop</button>` : ""}
-    <details class="ck-peek"><summary>Ingredients${r.serves && (CK_SERV || r.serves) !== r.serves ? ` (for ${CK_SERV})` : ""}</summary>${r.ing.map(x => `<div>${x[0] ? `<b>${esc(r.serves ? ckScale(x[0], (CK_SERV || r.serves) / r.serves) : x[0])}</b> ` : ""}${esc(x[1])}</div>`).join("")}</details>
+    <details class="ck-peek"><summary>Ingredients${r.serves && (CK_SERV || r.serves) !== r.serves ? ` (for ${CK_SERV})` : ""}</summary>${r.ing.map(x => ckIsHead(x) ? `<div class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</div>` : `<div>${x[0] ? `<b>${esc(r.serves ? ckScale(x[0], (CK_SERV || r.serves) / r.serves) : x[0])}</b> ` : ""}${esc(x[1])}</div>`).join("")}</details>
     <div class="ck-cookbar"><label class="ck-voice"><input type="checkbox" data-ckvoice="1" ${ck().voice ? "checked" : ""}><span>🎤 Voice Mode<small>${ck().voice ? "On" : "Off"}</small></span></label>
       ${i > 0 ? `<button class="ck-ghost" data-ckstep="-1">← Back</button>` : ""}<button class="ck-cta" data-ckstep="1">${i < n - 1 ? "Next Step →" : "Finish 🎉"}</button></div>
     <p class="fine">The screen stays on while you cook.</p>`;
@@ -758,7 +762,7 @@ function ckMoreHtml() {
       <button class="ck-row" data-bx="calc"><span class="ck-ic">🧮</span><span class="grow"><b>Calculator</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-ask="open"><span class="ck-ic">💬</span><span class="grow"><b>Ask Cooking Hub</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-open="sheet"><span class="ck-ic">⚙</span><span class="grow"><b>Settings & backup</b></span><span class="chev">›</span></button></div>
-    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, and ${ckBook().filter(r => r.src).length} of our own versions of dishes from creators' videos - each links to the original video with credit. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
+    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, ${ckBook().filter(r => r.src && r.src.kind !== "pd").length} of our own versions of dishes from creators' videos - each links to the original video with credit - and ${ckBook().filter(r => r.src && r.src.kind === "pd").length} heart-healthy recipes from the National Heart, Lung, and Blood Institute (public domain), each with its source and a link to the original. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
 }
 
 // ------------------------------------------------------------ SHARED RECIPES + RECIPE OF THE WEEK (Scott 11/15; cookshare.js does the talking)
@@ -810,7 +814,7 @@ function ckWeeklyHtml() {
   if (!r) return head + `<p class="ck-hint">The first Recipe of the Week is coming. Share one of your family's recipes - it could be the first winner.</p>
     <button class="ck-cta red" data-cktab="book">🌎 Share a recipe</button>${vote}<button class="ck-link" data-cktab="fame">🏛️ Blue Ribbon Hall of Fame</button>`;
   CK_CUR = r.id; setTimeout(() => ckStarsFill(r.id), 0);
-  const ing = `<ul class="ck-ing">${r.ing.map((x, i) => `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(x[0])}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
+  const ing = `<ul class="ck-ing">${r.ing.map((x, i) => ckIsHead(x) ? `<li class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</li>` : `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(x[0])}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
   const steps = `<ol class="ck-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`, story = r.story ? `<p class="ck-storytxt">${esc(r.story)}</p>` : `<p class="ck-hint">No story with this one.</p>`;
   return head + `<div class="ck-rhero">${ckPlate(r, "lg")}</div><h2 class="ck-rtitle">${esc(r.t)}</h2>
     <div class="ck-meta">${r.prep ? `<span class="ck-pill">🔪 Prep ${ckTime(r.prep)}</span>` : ""}${r.cook ? `<span class="ck-pill">🍲 Cook ${ckTime(r.cook)}</span>` : ""}<span class="ck-pill">👥 Serves ${r.serves}</span>
@@ -867,7 +871,7 @@ let CK_RVTALLY = null;
 function ckShareText(kind) {
   const C = ck();
   if (kind === "list") return "Grocery list\n" + C.groc.filter(g => !g.done).map(g => "☐ " + g.t).join("\n");
-  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
+  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
   if (kind === "book") return ckMine().filter(r => !r.draft && !r.private).map(one).join("\n\n----------\n\n") || "";
   const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + "\n\n- from Cooking Hub" : "";
 }

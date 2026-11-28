@@ -164,6 +164,8 @@ body.ck-vintage .ck-blurb { font: italic 600 15px "Playfair Display", serif; }
 body.ckapp .ck-vsec { display: flex; align-items: center; gap: 10px; font: italic 700 24px "Playfair Display", serif; color: var(--ck-title); margin: 16px 0 8px; }
 .ck-vsec::before, .ck-vsec::after { content: ""; flex: 1; height: 2px; background: currentColor; opacity: .4; }
 .ck-ing { list-style: none; padding: 0; margin: 0; }
+.ck-inghead { font-weight: 900; margin: 12px 0 4px; font-size: .92rem; opacity: .85; }   /* 11/27 "For sauce" headings (NHLBI) */
+.ck-ss { margin: 0 0 6px; }
 .ck-tick { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 2px; cursor: pointer; color: var(--ck-ink); font: 700 15.5px/1.35 "Nunito", sans-serif; }
 body.ck-vintage .ck-tick { font: 500 16px/1.35 "Playfair Display", serif; }
 .ck-tick .box { width: 22px; height: 22px; border-radius: 6px; border: 2.5px solid #b89a73; flex: none; margin-top: 1px; display: grid; place-items: center; background: #fff; }

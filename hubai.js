@@ -126,7 +126,8 @@ HX["money.budget"] = { label: "Suggest limits from my spending", task: "xmoney_b
 
 // ------------------------------------------------------------ COOKING HUB: swap an ingredient, fill the empty dinner days
 // (The Dinner Finder stays AI-free - cooking.js's rule. These sit on the recipe page and the week planner.)
-const hxIng = x => (Array.isArray(x) ? [x[0], x[1]].filter(Boolean).join(" ") : String(x || "")).trim().slice(0, 80);
+const hxIng = x => Array.isArray(x) && !x[0] && !x[2] && /:\s*$/.test(String(x[1] || "")) ? ""   // 11/27: a "For sauce:" heading is not an ingredient
+  : (Array.isArray(x) ? [x[0], x[1]].filter(Boolean).join(" ") : String(x || "")).trim().slice(0, 80);
 HX["cook.swap"] = { label: "Swap an ingredient", task: "xcook_swap",
   input: id => {
     const r = ckRec(id), sel = document.querySelector(`[data-hxsel="cook.swap|${CSS.escape(id)}"]`);
