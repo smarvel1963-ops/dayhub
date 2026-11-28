@@ -40,6 +40,9 @@ const FH_ROLES = {
   adult: ["🧑", "Adult", "Adds and changes everything and OKs chores."],
   child: ["🧒", "Child", "Sees the family calendar and lists, checks off their own chores. A parent OKs them."],
   guest: ["🤝", "Guest", "A sitter or grandparent: the family calendar and the lists. The emergency card only if you allow it."] };
+// 11/27 Scott: "family hub is design for extended family as well so need the max number to be 40". One limit everywhere
+// (before: the home strip showed 12 faces and hid its Add button at 16; the Family tab had no limit at all).
+const FH_MAX_MEMBERS = 40;
 const FH_COLORS = ["#ff6b6b", "#ff9f43", "#feca57", "#1dd1a1", "#48dbfb", "#2e86de", "#a29bfe", "#ff6bcb", "#10ac84", "#c8d6e5"];
 const FH_FACES = ["👩", "👨", "🧑", "👧", "👦", "🧒", "👶", "👵", "👴", "🧔", "👩‍🦰", "👨‍🦱", "👱‍♀️", "🧑‍🦳", "🐶", "🐱"];
 const FH_KINDS = [["family", "🏡", "Family"], ["school", "🎒", "School"], ["sports", "⚽", "Sports"], ["lesson", "🎵", "Lesson"], ["appt", "📋", "Appointment"],
@@ -454,8 +457,8 @@ function fhDashHtml() {
   const using = me ? `<button class="fh-using" data-fhtab="who" aria-label="Using this phone: ${esc(me.name)}. Switch">${fhDot(me.id)}<span>${esc(me.name)}</span><em>⇄</em></button>` : "";
   if (F.big) return fhBigDashHtml(t, wd, using, N, D);
   const h = new Date().getHours(), hi = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening", W = fhWeekStats(t);
-  const faces = fhMembers().slice(0, 12).map(m => `<button class="fh-face" data-fhprof="${m.id}" style="--tone:${m.color || "#c8d6e5"}" aria-label="${esc(m.name)}'s profile"><span aria-hidden="true">${m.face || "🙂"}</span><b>${esc(m.name)}</b></button>`).join("")
-    + (adult && fhMembers().length < 16 ? `<button class="fh-face add" data-fhmemnew="1" aria-label="Add a family member"><span aria-hidden="true">＋</span><b>Add</b></button>` : "");
+  const faces = fhMembers().slice(0, FH_MAX_MEMBERS).map(m => `<button class="fh-face" data-fhprof="${m.id}" style="--tone:${m.color || "#c8d6e5"}" aria-label="${esc(m.name)}'s profile"><span aria-hidden="true">${m.face || "🙂"}</span><b>${esc(m.name)}</b></button>`).join("")
+    + (adult && fhMembers().length < FH_MAX_MEMBERS ? `<button class="fh-face add" data-fhmemnew="1" aria-label="Add a family member"><span aria-hidden="true">＋</span><b>Add</b></button>` : "");
   const sec = [];
   if (fhPaused()) sec.push([0, fhPausedHtml()]);
   sec.push([10, `<section class="fh-card" aria-label="Today's events"><div class="fh-cardh"><h3>📅 Today's Events</h3><button data-fhnav="cal">Calendar ›</button></div>
@@ -671,7 +674,7 @@ function fhFamilyHtml() {
       return `<div class="fh-member" style="--tone:${m.color}"><button class="fh-bigface" data-fhprof="${m.id}" aria-label="${esc(m.name)}'s profile">${m.face}</button><span class="grow"><b>${esc(m.name)}${me && me.id === m.id ? " <small>(using this phone)</small>" : ""}</b>
         <small>${R[0]} ${R[1]}${b ? ` · 🎂 ${esc(prettyDate(b.next))}${b.age ? ` (turns ${b.age})` : ""}` : ""}</small></span>
         ${fhCanEditMem(m) ? `<button class="btn sm ghost" data-fhmemedit="${m.id}">Edit</button>` : ""}</div>`; }).join("")}</div>
-    ${fhCan("members") ? `<button class="btn fh-go" data-fhmemnew="1">＋ Add a family member</button>` : ""}
+    ${fhCan("members") ? F.members.length < FH_MAX_MEMBERS ? `<button class="btn fh-go" data-fhmemnew="1">＋ Add a family member</button>` : `<p class="hos-hint">Family Hub holds up to ${FH_MAX_MEMBERS} family members - your family has them all.</p>` : ""}
     <div class="mv-sec"><h3>Roles</h3></div><div class="fh-roles">${Object.values(FH_ROLES).map(([i, l, w]) => `<p><b>${i} ${l}</b> - ${esc(w)}</p>`).join("")}</div>
     <div class="fh-btns"><button class="btn sm ghost" data-fhtab="who">🔄 Who's using this phone</button><button class="btn sm ghost" data-fhtab="share">🔗 Share</button></div>
     ${fhCan("pin") ? `<div class="mv-sec"><h3>Parent PIN</h3></div><form class="qa-form fh-form" data-fhpinset="1"><p class="fine">A kid using this phone needs the PIN to switch back to a parent. It's a kid lock for a shared phone or tablet, not a password.</p>
@@ -816,7 +819,9 @@ function fhClick(ds) {
   if (ds.fhtodomove) { const x = F.todos.find(y => y.id === ds.fhtodomove); if (!x || !fhCan("todoMove", x)) return true;
     x.st = x.st === "todo" ? "doing" : x.st === "doing" ? "done" : "todo"; x.at = Date.now(); save(); render(); showFh("todo"); if (x.st === "done") toast(`🎉 Done: ${x.title}`); return true; }
   if (ds.fhtododel) { if (!fhCan("todo")) return true; F.todos = F.todos.filter(y => y.id !== ds.fhtododel); save(); render(); showFh("todo"); return true; }
-  if (ds.fhmemnew) { if (!fhCan("members")) return true; FH_EDIT = "mem:new"; FH_MSG = ""; showFh("family"); return true; }
+  if (ds.fhmemnew) { if (!fhCan("members")) return true;
+    if (F.members.length >= FH_MAX_MEMBERS) { toast(`Family Hub holds up to ${FH_MAX_MEMBERS} family members`); return true; }
+    FH_EDIT = "mem:new"; FH_MSG = ""; showFh("family"); return true; }
   if (ds.fhmemedit) { if (!fhCanEditMem(fhMem(ds.fhmemedit))) return true; FH_EDIT = `mem:${ds.fhmemedit}`; FH_MSG = ""; showFh("family"); return true; }
   if (ds.fhmemdel) { const m = fhMem(ds.fhmemdel); if (!m || !fhCan("members") || m.role === "owner" || (m.role === "adult" && !fhCan("role")) || (me && me.id === m.id)) return true;
     F.members = F.members.filter(x => x.id !== m.id); F.events.forEach(e => { e.who = e.who.filter(w => w !== m.id); });
@@ -884,6 +889,7 @@ function fhSubmit(f, data) {
     const hideB = !!m && !!me && m.id !== me.id && m.role !== "child" && !fhSees(m, "bday");
     const role = m && m.role === "owner" ? "owner" : allowed.includes(data.role) ? data.role : m ? m.role : "child";
     const vals = { name, face: face(data.face), color: color(data.color), role, bday: hideB ? m.bday : fhIsD(data.bday) && data.bday <= t ? data.bday : "" };
+    if (!m && F.members.length >= FH_MAX_MEMBERS) return bad(`Family Hub holds up to ${FH_MAX_MEMBERS} family members.`);
     if (m) Object.assign(m, vals); else F.members.push({ id: uid(), ...vals });
     if (m && me && m.id === me.id) S.name = name;
     FH_EDIT = null; FH_MSG = ""; save(); render(); showFh("family"); toast(`${vals.face} ${name} ${m ? "saved" : "joined the family"}`); return true; }
