@@ -493,7 +493,7 @@ function photosPane(c) {
 const SCAN_KINDS = [["receipt", "🧾", "Service receipt"], ["fuel", "⛽", "Fill-up"], ["odometer", "📍", "Odometer"], ["paper", "📄", "Insurance / registration"], ["vin", "🔎", "VIN"], ["other", "📷", "Just keep the photo"]];
 const scanBtn = carId => `<label class="btn sm ghost" style="align-self:flex-start;margin-top:8px">📷 Smart Scan<input type="file" accept="image/*" data-ascan="${carId}" hidden></label>
   <span class="fine" style="display:block">Snap an odometer, receipt, gas pump or insurance card - we read it, you check it.</span>`;
-const aiMissing = what => STORE_MODE ? `${what} uses the AI helper. Turn it on in ⚙ → AI helper.` : `${what} uses the AI helper. Add Hub AI Credits in ⚙ (or use Day Hub Pro) to turn it on.`;   // v1.57 Play app: no Pro wording
+const aiMissing = what => STORE_MODE ? `${what} uses the AI helper. Turn it on in ⚙ → AI helper.` : `${what} uses the AI helper. It comes with ${proName()} - or add Hub AI Credits in ⚙.`;   // v1.57 Play app: no Pro wording
 // The AI's reading, cleaned: only known kinds, real dates, sane numbers. -> fields for the review screen
 function scanFields(j, carId) {
   j = j && typeof j === "object" ? j : {};

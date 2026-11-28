@@ -832,7 +832,9 @@ const aiPass = () => { try { return localStorage.getItem(AI_KEY) || ""; } catch 
 // buyer their own cap.
 // v0.53: in Cruise Hub a Day Hub Pro unlock on the same phone counts (proViaDayHub) - send that buyer.
 // v1.23: a Cruise Hub Pass / Trip Hub Pass on its own never gets the AI - the relay only answers Day Hub Pro.
-const passOnly = () => !proGood(readPro(DAY_PRO_KEY)) && ["cruisehub", "triphub", "autohub", "moneyhub", "familyhub"].includes(proState().product);
+// v1.79 (Scott 11/27 "Yes, include AI", "should be a staple of what we do better"): every paid Hub plan includes the AI now (relay v25
+// AI_OWN_PLAN) - no plan is "pass only" any more. Kept as a name so older callers read false.
+const passOnly = () => false;
 // v1.24 HUB AI CREDITS (AI_CREDITS switch): one email + questions-left on this phone, shared by every hub
 // ("hub.aicredits", same storage for Day/Cruise/Trip Hub). The relay keeps the real count; this is the last answer.
 const CREDIT_KEY = "hub.aicredits";
@@ -858,15 +860,17 @@ function aiNotesHtml() {                                         // v1.30 (S10)
   return aiOn() ? `<label class="fine" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ainotes="1" ${S.aiNotes === true ? "checked" : ""}>
     Let the AI read my notes (off = your notes, codes and passwords are never sent)</label>` : "";
 }
+// v1.79: which plan the AI came with on this phone - this Hub's own plan, or Day Hub Pro (which unlocks every Hub)
+const aiPlanName = () => { const p = proState(); return proGood(p) && p.product === APP_ID ? proName() : PLAN.NAME; };
 function drawAiBox(msg) {
   const g = document.getElementById("aiBox"); if (!g) return;
   g.innerHTML = `<h3>🤖 AI helper</h3>` + creditsHtml() + (aiByKey() && !proAi() ? "" : aiByKey()
-    ? `<div class="leg"><span>✅ ${STORE_MODE ? "On for this phone" : `Included with ${PLAN.NAME}`} — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
+    ? `<div class="leg"><span>✅ ${STORE_MODE ? "On for this phone" : `Included with ${aiPlanName()}`} — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
        <div class="foot-actions"><button class="btn sm" data-ai="test">Test it</button></div>`
     : aiOn()
     ? `<div class="leg"><span>✅ On — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
        <div class="foot-actions"><button class="btn sm" data-ai="test">Test it</button><button class="btn sm ghost" data-ai="off">Turn off</button></div>`
-    : (switchOn("PRO_GATE") && switchOn("AI_PUBLIC") ? `<p class="fine" style="margin-top:0">${STORE_MODE ? `Unlocked it already? Enter your email in the box above.` : `<b>Included with ${PLAN.NAME}</b> — unlock it in ${PLAN.NAME} above.`} Have your own relay passphrase? Use it here instead.</p>` : "") +
+    : (switchOn("PRO_GATE") && switchOn("AI_PUBLIC") ? `<p class="fine" style="margin-top:0">${STORE_MODE ? `Unlocked it already? Enter your email in the box above.` : `<b>Included with ${proName()}</b> — unlock it in ${proName()} above.`} Have your own relay passphrase? Use it here instead.</p>` : "") +
       `<p class="fine" style="margin-top:0">Smarter sorting for 🧠 Brain dump (more coming). Uses your own Claude helper — set up once:</p>
        <ol class="steps"><li>Type the passphrase you saved as <b>PASS</b> in your Hub AI relay.</li><li>Tap <b>Turn on</b>.</li></ol>
        <form class="inline-add" data-aipass="1"><input name="pass" type="password" placeholder="Passphrase" autocomplete="off" required><button class="btn sm">Turn on</button></form>
@@ -1934,6 +1938,7 @@ function drawProBox() {
   if (famNote) { g.innerHTML = `<h3>⭐ ${proName()}</h3>` + famNote; return; }
   const what = familyPass()
     ? `<p class="fine" style="margin-top:0"><b>One purchase, your whole family.</b> Everyone you invite uses it free. Nothing to renew.</p>
+       <ul class="pro-list"><li>🤖 The AI helper — on the phones you unlock with your email</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. No location tracking.</p>`
     : collectionPass()
     ? `<p class="fine" style="margin-top:0"><b>Every piece you collect, tracked and valued.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Collection Hub: enter that email below.</p>
@@ -1941,20 +1946,20 @@ function drawProBox() {
        <p class="fine" style="margin-top:4px">No ads, ever. Every value is labeled - yours, a real sale, or the AI helper's guess.</p>`
     : jobPass()
     ? `<p class="fine" style="margin-top:0"><b>Your whole job search in one place.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Job Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>🤖 The AI helper - Ask Job Hub</li><li>☁️ Backup to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Job Hub never applies for you or signs in to job sites.</p>`
     : moneyPass()
     ? `<p class="fine" style="margin-top:0"><b>All your money in one place.</b> Free Money Hub keeps 3 accounts with bills, budget, debt payoff, subscriptions and the payday planner. Already have ${PLAN.NAME}? It includes Money Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🏦 Unlimited accounts</li><li>📥 Import your bank's CSV - duplicates skipped</li><li>📊 Reports - this month vs the last 3</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🏦 Unlimited accounts</li><li>📥 Import your bank's CSV - duplicates skipped</li><li>📊 Reports - this month vs the last 3</li><li>🤖 The AI helper - Ask and Add by Photo</li><li>☁️ Backup to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Money Hub never asks for a bank password.</p>`
     : autoPass()
     ? `<p class="fine" style="margin-top:0"><b>Every car you own, looked after.</b> Free Auto Hub keeps 1 car with everything in it. Already have ${PLAN.NAME}? It includes Auto Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🚗 Unlimited cars - the whole family's, plus the truck and the boat trailer</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🚗 Unlimited cars - the whole family's, plus the truck and the boat trailer</li><li>🤖 The AI helper - AI Mechanic and Smart Scan</li><li>☁️ Backup to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">Service, fuel, recalls, papers, extras, journal and the build sheet are free on your first car. No ads, ever.</p>`
     : tripPass()
     ? `<p class="fine" style="margin-top:0"><b>One price for the whole year — plan as many trips as you like.</b> Already have ${PLAN.NAME}? It includes Trip Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🗓️ Your trip, flights, hotels and plans on your phone's calendar</li><li>☁️ Backup to your own Google Drive</li></ul>
-       <p class="fine" style="margin-top:4px">Everything else — bookings, map, Fix my trip, leave times, split the cost, packing, diary — is free forever. No ads, ever. The AI helper comes with ${PLAN.NAME}${creditsOn() ? ` or ${PLAN.AI_CREDITS_NAME}` : ""}.</p>`
+       <ul class="pro-list"><li>🤖 Trip Hub AI — things to do, plan tonight, ask about your trip</li><li>🗓️ Your trip, flights, hotels and plans on your phone's calendar</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <p class="fine" style="margin-top:4px">Everything else — bookings, map, Fix my trip, leave times, split the cost, packing, diary — is free forever. No ads, ever.</p>`
     : MODE === "trip"
     ? `<p class="fine" style="margin-top:0">Trip Hub's extras come with ${PLAN.NAME} — one purchase unlocks Day Hub, Cruise Hub and Trip Hub.</p>
        <ul class="pro-list"><li>🤖 Trip Hub AI — things to do, plan tonight, ask about your trip</li><li>🗓️ Your trip and plans on your phone's calendar</li>
@@ -1963,7 +1968,7 @@ function drawProBox() {
     : TRAVEL
     ? (cruisePass() ? `<p class="fine" style="margin-top:0"><b>One price for the whole year — plan as many cruises as you like.</b> Already have ${PLAN.NAME}? It includes Cruise Hub: enter that email below.</p>`
       : `<p class="fine" style="margin-top:0">Cruise Hub's extras come with ${PLAN.NAME} — one purchase unlocks Day Hub and Cruise Hub.</p>`) + `
-       <ul class="pro-list"><li>🗓️ Your trip, payments and port days on your phone's calendar</li>
+       <ul class="pro-list"><li>🤖 Cruise Hub AI — ask about your cruise, ports and days at sea</li><li>🗓️ Your trip, payments and port days on your phone's calendar</li>
        ${switchOn("GMAIL") ? "<li>📬 Your cruise booking found in your email</li>" : ""}<li>☁️ Backup to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">Everything else — countdown, payments, ports and all-aboard alarms, onboard spending, perks, lists, tips — is free forever. No ads, ever.</p>`
     : `<ul class="pro-list"><li>🤖 AI helper — Brain dump, Ask Day Hub, Top 3</li><li>🗓️ Two-way Google Calendar sync</li>

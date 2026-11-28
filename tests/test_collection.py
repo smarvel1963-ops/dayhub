@@ -474,11 +474,22 @@ def main():
         check("Hub Universe lists it as coming soon", re.search(r'const UNI_SOON = \[[^\]]*"🪙 Collection Hub"\];', open(os.path.join(T.ROOT, "universe.js"), encoding="utf-8").read()) is not None)
         check("every AI request says which app asks (relay v24 checks Collection Hub's own plan)", "app: APP_ID" in open(os.path.join(T.ROOT, "ui.js"), encoding="utf-8").read())
         a.close()
+        # Scott 11/27 "Yes, include AI", "should be a staple of what we do better": every paid Hub plan turns its AI on (relay v25 AI_OWN_PLAN).
+        for path, app_id, product, on in ((T.AUTOP, "autohub", "autohub", True), (T.MONEYP, "moneyhub", "moneyhub", True), (T.FAMILYP, "familyhub", "familyhub", True),
+                                          (T.CRUISE, "cruisehub", "cruisehub", True), (T.TRIP, "triphub", "triphub", True), ("/../cookinghub/", "cookinghub", "cookinghub", True),
+                                          ("/../jobhub/", "jobhub", "jobhub", True)):
+            a = T.App(b, base, path=path, look=None)
+            a.js("([k, p]) => { localStorage.setItem(k + '.pro', JSON.stringify({ buyer: 'buyer-' + p + '@example.com', ok: true, checked: Date.now(), product: p })); render(); }", [app_id, product])
+            got = a.js("[APP_ID, isPro(), aiByKey(), aiBuyer()]")
+            check(f"{app_id}: its own plan turns the AI on (sends its buyer), and the AI box names that plan",
+                  got[0] == app_id and got[1] and got[2] == on and (got[3] == f"buyer-{product}@example.com") == on and a.js("aiPlanName() === proName()"), got)
+            a.close()
         gs = open(os.path.join(T.ROOT, "relay", "Code.gs"), encoding="utf-8").read()
         task = re.search(r"cscan: \{ max: (\d+), img: true, system:\n`(.*?)` \}", gs, re.S)
         check("relay v24: the cscan photo task (sold prices, never an appraisal, leave out what can't be read, JSON only)", task and int(task.group(1)) <= 600 and "sold, not asking" in task.group(2)
               and "Never present it as an appraisal" in task.group(2) and "leave it out" in task.group(2) and '"low":0,"high":0' in task.group(2))
-        check("relay v24: Collection Hub's own plan for its AI, its buyers get the emailed code", 'collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"]' in gs and 'const AI_OWN_PLAN = ["collectionhub"];' in gs
+        check("relay v24/v25: every paid Hub plan includes its AI, its buyers get the emailed code", 'collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"]' in gs
+              and 'const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];' in gs
               and '"jobhub", "collectionhub", "marvelmagic"' in gs and "AI_OWN_PLAN.indexOf(String(req.app" in gs)
         check("relay v25: 100 credits a month, +100 an add-on, 10 pieces a refresh, the crefresh task (text only)", "const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10" in gs
               and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_METERED = ["cscan", "crefresh"];' in gs)

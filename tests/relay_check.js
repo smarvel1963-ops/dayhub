@@ -19,6 +19,14 @@ const WHOP = {                                     // email -> { user, membershi
   "pro@example.com": { user: "user_2", mems: [{ product_id: "prod_DAY", status: "active" }] },
   "packs@example.com": { user: "user_3", mems: [{ product_id: "prod_CL", status: "active" }, { product_id: "prod_CLX", status: "active" },
     { product_id: "prod_CLX", status: "canceling" }, { product_id: "prod_CLX", status: "expired" }] },
+  // v25 "Yes, include AI": each bought only that Hub's own plan (the relay's built-in product ids, no Script Property needed)
+  "auto@example.com": { user: "user_4", mems: [{ product_id: "prod_JZvlJLr71aVz4", status: "active" }] },
+  "money@example.com": { user: "user_5", mems: [{ product_id: "prod_xg2i3uygnEw5s", status: "trialing" }] },
+  "cook@example.com": { user: "user_6", mems: [{ product_id: "prod_YbfZgnB1WQdgG", status: "active" }] },
+  "job@example.com": { user: "user_7", mems: [{ product_id: "prod_FSHoDPP73YMO7", status: "canceling" }] },
+  "family@example.com": { user: "user_8", mems: [{ product_id: "prod_uPpRIheUlmL76", status: "completed" }] },
+  "cruise@example.com": { user: "user_9", mems: [{ product_id: "prod_D1Rb57NYoYxR5", status: "active" }] },
+  "trip@example.com": { user: "user_10", mems: [{ product_id: "prod_xFJeMtq6FYVgk", status: "active" }] },
 };
 const chicago = (d, fmt) => {
   const t = new Date(d.getTime() + OFFSET), parts = {};
@@ -138,6 +146,34 @@ r = post({ task: "clcredits", buyer: "member@example.com", device: DEV, app: "co
 check("next month the member has 100 again", r.left === 100 && r.used === 0, r);
 r = scan("member@example.com");
 check("and last month's count is cleared by the first request", r.cl_left === 99 && month("").every(k => k.startsWith("M_" + ctx.Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM"))), month(""));
+
+console.log("\n[7. every paid Hub plan includes the AI (Scott 11/27: \"Yes, include AI\", \"should be a staple of what we do better\")]");
+const ai = (buyer, app, task = "ask", extra = {}) => post(Object.assign({ task, app, buyer, device: DEV, input: "hello" }, extra));
+const kKeys = () => Object.keys(props).filter(k => k.includes("_K_")).length;
+const m1 = month().length, k1 = kKeys();
+r = ai("auto@example.com", "autohub", "mech");
+check("Auto Hub Pro alone: the AI Mechanic answers in Auto Hub", r.text && r.error === undefined, r);
+check("...on the Pro daily cap (its own day counter), not monthly credits", kKeys() === k1 + 1 && month().length === m1 && r.cl_left === undefined);
+r = ai("money@example.com", "moneyhub", "mscan", { image: IMG });
+check("Money Hub Pro alone (in its trial): Add by Photo answers in Money Hub", r.text && ctx.__lastClaude.messages[0].content[0].type === "image", r);
+check("Cooking Hub alone: Ask answers in Cooking Hub", ai("cook@example.com", "cookinghub").text !== undefined);
+check("Job Hub alone (set to end, still paid up): Ask answers in Job Hub", ai("job@example.com", "jobhub").text !== undefined);
+r = ai("auto@example.com", "dayhub");
+check("a Hub's own plan gives the AI in THAT Hub only - Auto Hub Pro in Day Hub is refused", r.error === "Day Hub Pro isn't active for this phone", r);
+check("...and in Money Hub", ai("auto@example.com", "moneyhub").error === "Day Hub Pro isn't active for this phone");
+r = post({ task: "ask", buyer: "cook@example.com", device: DEV, input: "hello" });
+check("a request that doesn't say which app (an older phone) still checks Day Hub Pro only", r.error === "Day Hub Pro isn't active for this phone", r);
+check("Day Hub Pro still unlocks every Hub's AI (Auto, Cooking, Job)", ["autohub", "cookinghub", "jobhub"].every(app => ai("pro@example.com", app).text !== undefined));
+check("Family Hub's purchase (bought once): its AI answers in Family Hub", ai("family@example.com", "familyhub").text !== undefined);
+check("a Cruise Hub Pass alone: its AI answers in Cruise Hub (the relay knows the product, no Script Property needed)", ai("cruise@example.com", "cruisehub").text !== undefined);
+check("a Trip Hub Pass alone: its AI answers in Trip Hub", ai("trip@example.com", "triphub").text !== undefined);
+check("...and a Pass stays its own Hub's (a Trip Hub Pass in Cruise Hub is refused)", ai("trip@example.com", "cruisehub").error === "Day Hub Pro isn't active for this phone");
+props.CRUISE_PRODUCT_ID = "prod_SOMETHING_ELSE"; Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
+check("a Script Property still overrides the built-in product id", ai("cruise@example.com", "cruisehub").error === "Day Hub Pro isn't active for this phone");
+delete props.CRUISE_PRODUCT_ID; Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
+let answered = 1; r = {};                                            // Job Hub's buyer already asked once above
+for (let i = 0; i < 40 && !r.error; i++) { r = ai("job@example.com", "jobhub"); if (!r.error) answered++; }
+check("the same daily limit as a Day Hub Pro buyer: 30 a day, then 'your daily AI limit is used up'", answered === 30 && /daily AI limit is used up/.test(r.error || ""), { answered, r });
 
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

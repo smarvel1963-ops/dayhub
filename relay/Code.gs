@@ -178,6 +178,18 @@
  *   (the member paid for them); CL_DAY_CAP is the runaway guard for all of them together. Out of credits -> "no AI credits left this
  *   month" (+ cl_left 0); the phone offers more and never blocks typing a value by hand. clcredits = the balance (no Claude call).
  *   Costs: a scan ~$0.003, a 10-piece refresh ~$0.003 (~$0.0003 a piece) on Haiku 4.5. Ask and every other Hub are unchanged.
+ *   v25 ALSO (Scott 11/27: "Yes, include AI", then "should be a staple of what we do better"): the AI helper is standard in EVERY paid
+ *   Hub plan - Auto Hub Pro, Money Hub Pro, Cooking Hub, Job Hub, Cruise Hub Pass, Trip Hub Pass, Family Hub (and Collection Hub, on
+ *   its credits). AI_OWN_PLAN lists them, so an AI request from that app checks that Hub's own product (PASSES; Cruise + Trip now carry
+ *   their product ids, a Script Property still overrides) as well as Day Hub Pro. Same limits as a Day Hub Pro buyer (BUYER_CAP a day,
+ *   inside DAILY_CAP). A Hub's own plan gives the AI in that Hub only; Day Hub Pro still unlocks every Hub's AI. A request without
+ *   req.app (an older phone) checks Day Hub Pro only. Marvel Magic is not a Hub plan and is unchanged.
+ *   v25 ALSO (Scott 11/27: "yup and just make pages use it in cool helpful way"): the ✨ helpers on each paid Hub's pages (hubai.js),
+ *   one fixed task each - the phone sends only that page's data, the prompt lives here: xauto_plan (a car's next 6 months), xmoney_month
+ *   (this month in 3 lines), xmoney_budget (limits from 3 months' spending), xcook_swap (swap one ingredient), xcook_week (fill empty
+ *   dinner days from the person's own recipe list), xjob_prep (interview prep from their resume), xjob_letter (a cover-letter opening
+ *   from their resume only), xtrip_day (plan one trip day / cruise port day around what's booked), xfam_chores (a fair chore rotation),
+ *   xfam_meals (a week of dinners). Same caps as Ask (BUYER_CAP a day for a buyer, DAILY_CAP for all). Each answer is JSON, ~$0.002-0.004.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 200;              // requests per day, all tasks together
@@ -200,8 +212,8 @@ const OK_STATUS = ["active", "trialing", "past_due", "canceling", "completed"]; 
 // v7 credits: a pack that has run its access period (expired) was still paid for - its questions stay.
 const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"];
 
-// v24: apps whose OWN plan includes the AI helper (their buyers ask with req.app). Every other app checks Day Hub Pro, as before.
-const AI_OWN_PLAN = ["collectionhub"];
+// v24: apps whose OWN plan includes the AI helper (their buyers ask with req.app, product ids in PASSES). Every other app checks Day Hub Pro, as before.
+const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];   // v25: every paid Hub plan (Scott 11/27 "Yes, include AI", "should be a staple of what we do better")
 // v25 Collection Hub AI credits (per member per month, counted here). Add-on statuses: a paid-up subscription only (not a one-time "completed").
 const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
 const CL_METERED = ["cscan", "crefresh"];
@@ -271,6 +283,58 @@ Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name"
 For each piece give a rough US dollar range that a piece like this, in this condition, has typically SOLD for recently (sold, not asking prices). Whole dollars. Estimate from what you know of the market - do not just repeat the recorded value, though it may come out the same. If the description is too thin to tell, give a wide range with confidence "low", or leave that piece out. Never present it as an appraisal.
 note = what moves this piece's value most, under 15 words.
 Reply with ONLY this JSON: {"items":[{"id":"...","low":0,"high":0,"confidence":"high|medium|low","note":""}]}` },
+
+  // v25 ✨ PAGE HELPERS (hubai.js; Scott 11/27 "yup and just make pages use it in cool helpful way"). Fixed prompts; the phone sends only
+  // the page's own data as JSON. Every answer is labeled on the phone as an AI suggestion to check. Never prices as facts, never invented facts.
+  xauto_plan: { max: 600, system:
+`You are the maintenance planner in Auto Hub, a car-care app. Today is {today}. Below is ONE car's own log as JSON: year, make, model, engine, miles now, miles a day, what the app already shows as due, and the service history.
+List the 3-5 things to plan for in the next 6 months (or about 6,000 miles) for THIS car, soonest first. Use the history: do not suggest something just done. Typical intervals for this kind of car; say "check your owner's manual" when it varies. Rough US cost ranges at an independent shop. Plain everyday words.
+Reply with ONLY this JSON: {"items":[{"what":"","when":"e.g. around 64,000 mi or by March","why":"under 15 words","cost":"$X-$Y"}],"note":"one short sentence"}` },
+
+  xmoney_month: { max: 300, system:
+`You explain someone's month in Money Hub, a budgeting app. Today is {today}. Below are their own numbers as JSON: this month so far and the 3 months before, money in, money out, by category, and their budget limits.
+Write exactly 3 short lines in plain words: 1) money in vs out so far, 2) the category that stands out compared with their usual, 3) one practical next step. Use only the numbers given - never invent or guess amounts. No investment, tax or legal advice.
+Reply with ONLY this JSON: {"lines":["","",""]}` },
+
+  xmoney_budget: { max: 500, system:
+`You suggest monthly spending limits in Money Hub, a budgeting app. Today is {today}. Below, as JSON, is what the person spent in each category in each of the last 3 months, and any limits they already set.
+For each category given, suggest a monthly limit: about their average where it is steady, a little under it where it runs high or jumps around. Round to the nearest $5 (under $100) or $10. Only the categories given. No investment advice.
+Reply with ONLY this JSON: {"cats":[{"cat":"category id exactly as given","limit":0,"why":"under 12 words"}],"note":"one short sentence"}` },
+
+  xcook_swap: { max: 400, system:
+`You help a home cook in Cooking Hub swap ONE ingredient in a recipe. Today is {today}. Below, as JSON: the recipe name, its ingredient list and the ingredient to replace.
+Give 3 practical substitutes a home kitchen is likely to have, the amount to use instead, and what changes in the dish (taste, texture, cooking time). If none works well, say so in the note.
+Reply with ONLY this JSON: {"swaps":[{"use":"","amount":"","note":"under 15 words"}],"note":""}` },
+
+  xcook_week: { max: 500, system:
+`You plan dinners in Cooking Hub. Today is {today}. Below, as JSON: the empty days to fill, the person's recipes (id, name, minutes, category) and pantry items that expire soon.
+Pick one recipe for each empty day using ONLY ids from the list. Vary it (no same recipe twice, mix categories), quicker ones on weeknights, and use soon-expiring pantry items early in the week when a recipe fits.
+Reply with ONLY this JSON: {"days":[{"day":"YYYY-MM-DD","id":"recipe id from the list","why":"under 10 words"}]}` },
+
+  xjob_prep: { max: 700, system:
+`You help someone prepare for a job interview in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume (headline, summary, past jobs with what they did, skills).
+Give 5 questions this employer is likely to ask, and for each, which of the person's OWN experiences or skills from the resume to talk about. Only use what the resume says - never invent experience, numbers or skills. If the resume has nothing for a question, say what to prepare. Then 2 good questions they could ask the employer.
+Reply with ONLY this JSON: {"qs":[{"q":"","use":"under 25 words"}],"ask":["",""]}` },
+
+  xjob_letter: { max: 400, system:
+`You write the opening of a cover letter in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume.
+Write 2-3 warm, specific sentences to open the letter, using ONLY facts from the resume - no claims, numbers or skills that are not in it, and no name (they add their own). Plain words, no clichés like "I am writing to express".
+Reply with ONLY this JSON: {"text":""}` },
+
+  xtrip_day: { max: 600, system:
+`You plan ONE day of someone's trip in a travel app (Trip Hub or Cruise Hub). Today is {today}. Below, as JSON: the date, where they are, what is already booked that day with times, and for a cruise port day the arrival time, the all-aboard time and the time to head back.
+Make a simple plan of 4-7 steps with times. Keep every booked item exactly at its booked time. On a cruise port day, everything ends by the head-back time. Suggest well-known kinds of things to do there (a market, a beach, a viewpoint, a local dish) and say "check hours" instead of inventing hours, prices or specific opening times.
+Reply with ONLY this JSON: {"steps":[{"t":"9:00 AM","what":"","note":"under 12 words"}],"tip":"one short sentence"}` },
+
+  xfam_chores: { max: 500, system:
+`You make a fair weekly chore rotation in Family Hub. Today is {today}. Below, as JSON: the family members (first name and whether adult or kid) and the chores (title and how often).
+Give each chore to exactly one person: spread the work fairly, kid-sized chores to kids, heavier or riskier ones to adults. Use the names and chore titles exactly as given.
+Reply with ONLY this JSON: {"chores":[{"chore":"exact chore title","who":"exact first name","why":"under 8 words"}],"note":"one short sentence"}` },
+
+  xfam_meals: { max: 500, system:
+`You plan family dinners in Family Hub. Today is {today}. Below, as JSON: the days to fill, which evenings are busy, and the family's own saved recipes (names).
+Give one dinner per day. Prefer their own recipes; on busy evenings pick something quick or simple; vary the week.
+Reply with ONLY this JSON: {"days":[{"day":"YYYY-MM-DD","dish":"","why":"under 10 words"}]}` },
 };
 
 function doPost(e) {
@@ -419,7 +483,7 @@ function proLookup(P, b, isMem, app) {
   // v5: Cruise Hub accepts its own Cruise Hub Pass as well as Day Hub Pro. v6: Trip Hub the same with its Trip Hub Pass.
   // v14 (Auto Hub v1.38): Auto Hub accepts its own Auto Hub Pro ($2.99/mo) as well as Day Hub Pro.
   // v18 (Money Hub): Money Hub accepts its own Money Hub Pro ($2.99/mo) as well as Day Hub Pro.
-  const PASSES = { cruisehub: ["CRUISE_PRODUCT_ID", "Cruise Hub Pass"], triphub: ["TRIP_PRODUCT_ID", "Trip Hub Pass"], autohub: ["AUTO_PRODUCT_ID", "Auto Hub Pro", "prod_JZvlJLr71aVz4"],
+  const PASSES = { cruisehub: ["CRUISE_PRODUCT_ID", "Cruise Hub Pass", "prod_D1Rb57NYoYxR5"], triphub: ["TRIP_PRODUCT_ID", "Trip Hub Pass", "prod_xFJeMtq6FYVgk"], autohub: ["AUTO_PRODUCT_ID", "Auto Hub Pro", "prod_JZvlJLr71aVz4"],
                    moneyhub: ["MONEY_PRODUCT_ID", "Money Hub Pro", "prod_xg2i3uygnEw5s"],
                    familyhub: ["FAMILY_PRODUCT_ID", "Family Hub", "prod_uPpRIheUlmL76", true],
                    cookinghub: ["COOKING_PRODUCT_ID", "Cooking Hub", "prod_YbfZgnB1WQdgG"],

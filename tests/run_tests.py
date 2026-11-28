@@ -3597,14 +3597,14 @@ def t_v123_trip_pass(b, base):
     check("TRIP_PASS on: Trip Hub Pass, $9.99/year, every trip that year, Day Hub Pro mentioned, no monthly price",
           "Trip Hub Pass" in pro and "$9.99/year" in pro and "every trip you take that year" in pro and "as many trips as you like" in pro
           and "Already have Day Hub Pro" in pro and "$4.99" not in pro and "Cruise Hub Pass" not in pro, pro[:400])
-    check("the Pass list does not promise the AI (it stays Day Hub Pro)", "Trip Hub AI" not in pro and "AI helper comes with Day Hub Pro" in pro)
+    check("v1.79 (Scott 11/27 \"should be a staple of what we do better\"): the Pass includes the AI and says so", "Trip Hub AI" in pro and "AI helper comes with Day Hub Pro" not in pro)
     check("buy button = the Trip Hub Pass checkout (or Coming soon until it's set)",
           a.js("PLAN.TRIP_CHECKOUT_URL ? !!document.querySelector('#proBox a.btn[href=\"' + PLAN.TRIP_CHECKOUT_URL + '\"]') : true"))
     a.page.fill('form[data-proform] [name=key]', "tripper@example.com"); a.page.click('form[data-proform] button'); a.page.wait_for_timeout(300)
     check("Trip Hub Pass buyer: Trip Hub unlocked", a.js("isPro() && can('sync')") and "Trip Hub Pass is on" in a.page.inner_text("#proBox"), a.page.inner_text("#proBox")[:200])
     check("verify tells the relay it's Trip Hub asking", any(x.get("task") == "verify" and x.get("app") == "triphub" for x in a.ctx._relay))
     check("the unlock is Trip Hub's own (triphub.pro), Day Hub's untouched", a.js("JSON.parse(localStorage.getItem('triphub.pro')).product") == "triphub" and not a.js("localStorage.getItem('dayhub.pro')"))
-    check("a Pass alone does not switch the AI on (relay answers Day Hub Pro only)", not a.js("aiByKey()") and not a.js("aiOn()"))
+    check("v1.79: a Trip Hub Pass alone switches its AI on (relay v25 checks Trip Hub's own product), named as the Pass", a.js("aiByKey()") and a.js("aiOn()") and a.js("aiBuyer()") == "tripper@example.com" and a.js("aiPlanName()") == a.js("proName()"))
     a.page.click('[data-close="sheet"]')
     a.page.goto(base + "/"); a.page.wait_for_function("typeof render === 'function' && document.querySelector('#hero .greet')")
     check("a Trip Hub Pass does NOT unlock Day Hub (same phone)", not a.js("isPro()"))
@@ -3642,7 +3642,7 @@ def t_v124_ai_credits(b, base):
     a.page.fill('form[data-aicredform] [name=key]', "Credit@Example.com"); a.page.click('form[data-aicredform] button'); a.page.wait_for_timeout(300)
     ai = a.page.inner_text("#aiBox")
     check("credits buyer: 100 left shown, AI on, email lower-cased", "100 questions left" in ai and a.js("aiOn() && aiByKey()") and a.js("readCredits().buyer") == "credit@example.com", ai[:200])
-    check("Trip Hub Pass box mentions credits as the AI option", "or Hub AI Credits" in a.page.inner_text("#proBox") or not a.js("SWITCHES.TRIP_PASS"))
+    check("v1.79: the Trip Hub Pass box lists the AI as included (Hub AI Credits stay in the AI box)", "Trip Hub AI" in a.page.inner_text("#proBox") or not a.js("SWITCHES.TRIP_PASS"))
     a.page.click('[data-close="sheet"]')
     a.js("showAsk()") if a.js("typeof showAsk === 'function'") else None
     out = a.js("aiCall('ask', 'QUESTION: when do we fly?').then(j => j.text)")
