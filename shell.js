@@ -312,6 +312,7 @@ function showDay(d) {
     ${typeof freeDayHtml === "function" ? freeDayHtml(tr, d) : ""}
     ${typeof funDayHtml === "function" ? funDayHtml(tr, d) : ""}
     ${typeof diaryDayHtml === "function" ? diaryDayHtml(tr, d) : ""}
+    ${typeof hxBlock === "function" ? hxBlock("trip.day", tr.id + "|" + d) : ""}
     <div class="foot-actions" style="flex-wrap:wrap;margin-top:10px">
       ${!trCruise(tr) ? "" : pt ? `<button class="btn sm ghost" data-portedit="${pt.id}">✏️ Edit this port</button>` : d !== tr.start && d !== (tr.end || tr.start) ? `<button class="btn sm ghost" data-portadd="${esc(d)}">⚓ It's a port day</button>` : ""}
       <button class="btn sm ghost" data-dayplan="${esc(d)}">＋ Add a plan this day</button>

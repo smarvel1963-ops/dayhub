@@ -611,6 +611,7 @@ function fhTasksHtml() {
       : `<p class="hos-hint">No chores today.${fhCan("chore") ? " Add one - kids can check them off, you OK them." : ""}</p>`}
     ${adult && fh().chores.length ? `<div class="mv-sec"><h3>All chores</h3></div><div class="fh-all">${fh().chores.map(c => `<button class="fh-row" data-fhchedit="${c.id}" style="--tone:${fhColor(c.who)}">
         ${fhDot(c.who)}<span class="grow"><b>${esc(c.title)}</b><small>${esc(c.every === "daily" ? "every day" : c.every === "weekly" ? "every " + FH_WD[+c.day || 0] : "once, " + prettyDate(c.date || today()))}${fhRewards(c) ? " · " + esc(fhRewards(c)) : ""}</small></span><em>✎</em></button>`).join("")}</div>` : ""}
+    ${adult && fh().chores.length && typeof hxBlock === "function" ? hxBlock("fam.chores", "w") : ""}
     <div class="fh-btns"><button class="btn sm ghost" data-fhtab="todo">📌 Family to-do board</button><button class="btn sm ghost" data-fhtab="money">💵 Allowances</button></div>
     ${!adult && me ? `<p class="fine">Check off your chores, ${esc(me.name)} - a parent OKs them and your stars add up.</p>` : ""}`;
 }

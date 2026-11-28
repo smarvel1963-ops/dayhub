@@ -56,6 +56,7 @@ function fhlMealsHtml() {
         ${r && r.ings.length ? `<button type="button" class="btn sm ghost" data-fhlings="${r.id}" aria-label="Add the ${esc(r.name)} ingredients to the grocery list">🛒</button>` : ""}</div>`; }).join("")}</div>
     <datalist id="fhlRec">${R.map(r => `<option value="${esc(r.name)}"></option>`).join("")}</datalist>
     <button class="btn fh-go">Save the week</button></form>
+    ${typeof hxBlock === "function" ? hxBlock("fam.meals", fhlDays()[0]) : ""}
     <p class="fine">Type a recipe's name and its 🛒 button adds the ingredients to the grocery list.</p>`;
 }
 function fhlRecForm() {

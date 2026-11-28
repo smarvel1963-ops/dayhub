@@ -2950,7 +2950,7 @@ function showPulse() {
 function aiContext() {
   const t = today(), d = n => addDays(t, n), out = { today: t, now: hm(nowT()), name: S.name || null };
   out.schedule = []; for (let i = -1; i <= 14; i++) { const day = d(i);
-    dayItems(day).filter(x => !["sun", "rain"].includes(x.kind)).forEach(x => out.schedule.push({ day, time: x.t ? hm(x.t) : null, what: x.title, note: x.sub || undefined, kind: x.kind })); }
+    dayItems(day).filter(x => !["sun", "rain"].includes(x.kind)).forEach(x => out.schedule.push({ day, time: x.t ? hm(x.t) : null, what: x.title, note: x.kind === "book" ? undefined : x.sub || undefined, kind: x.kind })); }   // v1.79: a booking's line carries its confirmation number - never sent
   out.openTodos = S.todos.filter(x => todoShown(x) && !todoDone(x)).map(x => x.title);
   out.doneToday = S.todos.filter(x => x.doneDay === t).map(x => x.title);
   out.bills = upcomingBills().map(b => ({ name: b.name, amount: money(b.amount), due: b.due }));
@@ -2989,7 +2989,7 @@ function aiContext() {
 function tripContext(tr) {
   const R = readiness(tr), sd = tr.start ? daysUntil(tr.start) : null, hmOr = t => t ? hm(t) : null;
   const o = { name: tr.name, type: tr.type, line: tr.line || null, ship: tr.ship || null, departurePort: tr.port || null,
-    start: tr.start || null, end: tr.end || null, daysToGo: sd, nights: tripNights(tr) || null, cabin: tr.cabin || null,
+    start: tr.start || null, end: tr.end || null, daysToGo: sd, nights: tripNights(tr) || null, hasCabin: !!tr.cabin,   // v1.79: the cabin number stays on the phone
     travelers: tr.travelers || null, readyPercent: R.pct, stage: R.phase, nextStep: R.next ? R.next.action : null,
     stillToDo: R.items.filter(i => i.score < 1).map(i => `${i.label}${i.now ? " (matters now)" : " (later)"}`) };
   if (tr.total) o.money = { total: money(tr.total), paid: money(tripPaid(tr)), left: money(tripLeft(tr) || 0), finalPaymentDue: tr.finalDue || null };

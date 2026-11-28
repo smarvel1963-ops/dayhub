@@ -686,6 +686,7 @@ function jhTrackHtml() {
     <div class="jh-two"><div class="jh-stat">${jhIco("coins")}<span><small>Salary</small><b>${esc(jhPayTxt(x))}</b></span></div><button class="jh-stat" data-jhfitfor="${esc(x.id)}">${jhIco("target")}<span><small>Match Score</small><b class="t">${s}% Fit</b></span></button></div>
     <div class="jh-actions"><button class="jh-btn line" data-jhjob="${esc(x.id)}">${jhIco("search")} View Job</button>
       <label class="jh-btn gold jh-stsel"><span>Update Stage</span>${jhIco("down")}<select data-jhstagesel="${esc(x.id)}" aria-label="Update stage">${JH_STAGES5.map(([k, , l]) => `<option value="${k}" ${x.st === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    ${typeof hxBlock === "function" ? hxBlock("job.prep", x.id) + hxBlock("job.letter", x.id) : ""}
     <button class="jh-link danger" data-jhunsave="${esc(x.id)}">${JH_ARM === "uns:" + x.id ? "Tap again to take it off your pipeline" : "Take it off my pipeline"}</button>`;
 }
 

@@ -744,6 +744,7 @@ const hubLockFoot = () => `<button class="hl-link" data-open="sheet">I already b
   <p class="hl-fine">Everything you added is safe on this phone. It all opens again the moment you unlock.</p>`;
 
 function render() {
+  hxLoad();                                                                    // v1.79 the paid Hubs' ✨ page helpers (once)
   const t = today();
   if (!VIEW || (VIEW < addDays(t, -60))) VIEW = t;
   // Left open past midnight: a schedule that was on "today" moves to the new
@@ -2115,6 +2116,16 @@ const RENEWING = autoRenew();                                   // hops to Googl
 const HC_ON = true;                  // THE SWITCH: ON for every phone (Scott 11/06: "go"); false = only a phone holding Scott Hub or the owner mark
 function hcOn() {
   try { return !!S && S.family !== false && (HC_ON || !!localStorage.getItem("scotthub.k") || localStorage.getItem("dayhub.ownerok") === "1"); } catch (e) { return false; }
+}
+// v1.79 ✨ PAGE HELPERS (Scott 11/27: "should be a staple of what we do better", "yup and just make pages use it in cool helpful way"):
+// hubai.js - the ✨ buttons on the paid Hubs' pages - fetched once, like tour.js, so no Hub's own site files change. Pages draw their
+// buttons once it's here (render runs again when it arrives). Free and trial phones see the buttons too; tapping says where AI comes from.
+const HX_HUBS = ["auto", "money", "cooking", "job", "cruise", "trip", "family"];
+let HX_LOAD = null;
+function hxLoad() {
+  if (HX_LOAD || typeof document === "undefined" || !HX_HUBS.includes(MODE)) return;
+  HX_LOAD = new Promise(ok => { const s = document.createElement("script"); s.src = new URL("hubai.js?v=" + VERSION, BASE_URL).href; s.onload = s.onerror = () => ok(); document.head.appendChild(s); })
+    .then(() => { if (typeof hxBlock !== "function") { HX_LOAD = null; return; } try { render(); } catch (e) { /* the next draw shows them */ } });
 }
 let HC_LOAD = null;
 function hcLoad() {

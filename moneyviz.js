@@ -501,6 +501,7 @@ function mvBudgetHtml() {
           <b>${usd(r.spent)} <small>/ ${usd(r.lim)}</small></b><em>${r.status === "over" ? `${usd(r.spent - r.lim)} over` : `${usd(r.lim - r.spent)} left`}</em>
           <button class="mv-x" data-mhbudgetoff="${esc(r.cat)}" aria-label="Remove the ${esc(mcat(r.cat)[2])} limit">✕</button></div>`).join("")}</div>`
       : `<p class="hos-hint">Set a monthly limit for the categories that get away from you - we warn you at 80% and when you go over.</p>`}
+    ${typeof hxBlock === "function" ? hxBlock("money.budget", ym(today())) : ""}
     <h3 class="mv-h">🎯 Set a limit</h3>
     <form class="qa-form" data-mhbudget="1"><div class="two"><select name="cat" aria-label="Category">${MH_CATS.map(([k, i, l]) => `<option value="${k}">${i} ${l}${set.has(k) ? " (change)" : ""}</option>`).join("")}</select>
       <input name="lim" inputmode="decimal" placeholder="Limit a month $" required aria-label="Monthly limit"></div><button class="btn sm">Set limit</button></form>`;
@@ -532,7 +533,7 @@ function mvReportsHtml() {
   const avg = k => (T[0].byCat[k] || 0) / 3 + (T[1].byCat[k] || 0) / 3 + (T[2].byCat[k] || 0) / 3;
   const rows = cats.map(k => ({ k, v: cur.byCat[k] || 0, a: avg(k) })).sort((a, b) => b.v - a.v || b.a - a.a), ctop = Math.max(1, ...rows.flatMap(r => [r.v, r.a]));
   const H = 120;
-  return `<div class="mv-legend"><span><i style="background:#4ade80"></i>Money in</span><span><i style="background:#38b6ff"></i>Money out</span></div>
+  return `${typeof hxBlock === "function" ? hxBlock("money.month", m) : ""}<div class="mv-legend"><span><i style="background:#4ade80"></i>Money in</span><span><i style="background:#38b6ff"></i>Money out</span></div>
     <div class="mv-bars" role="img" aria-label="Money in and out by month">${T.map((x, i) => `<div class="mv-bcol" title="${short(months[i])}: in ${usd(x.inc)}, out ${usd(x.out)}">
         <div class="mv-bpair"><i class="in" style="height:${Math.max(2, Math.round(x.inc / top * H))}px"><span>${x.inc ? usd(Math.round(x.inc)) : ""}</span></i><i class="out" style="height:${Math.max(2, Math.round(x.out / top * H))}px"><span>${x.out ? usd(Math.round(x.out)) : ""}</span></i></div>
         <b>${short(months[i])}</b><small class="${x.inc - x.out < 0 ? "neg" : "in"}">Net ${mvSign(Math.round(x.inc - x.out))}</small></div>`).join("")}</div>

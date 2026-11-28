@@ -557,7 +557,7 @@ function ckRecHtml() {
       ${v ? `<h3 class="ck-vsec">Ingredients</h3>${ing}<h3 class="ck-vsec">Directions</h3>${steps}${tips}`
         : `<div class="ck-rtabs" role="tablist">${[["ing", "Ingredients"], ["steps", "Steps"], ["tips", "Chef's Tips"]].map(([k2, l]) => `<button class="${tab === k2 ? "on" : ""}" data-ckrtab="${k2}" role="tab" aria-selected="${tab === k2}">${l}</button>`).join("")}</div>
           <div class="ck-rbody">${tab === "ing" ? ing : tab === "steps" ? steps : tips}</div>`}
-      ${srcLine}${ckHolPick(r)}
+      ${srcLine}${ckHolPick(r)}${typeof hxBlock === "function" && !r.private ? hxBlock("cook.swap", r.id, hxSwapPick(r)) : ""}
       <button class="ck-cta ${v ? "red" : ""}" data-ckcook="${esc(r.id)}">Start Cooking →</button>
       <div class="ck-acts">
         <button class="ck-ghost" data-ckaddwk="${esc(r.id)}">📅 Add to this week</button>
@@ -655,6 +655,7 @@ function ckWeekHtml() {
           <button class="ck-wkic ${ckFav(r.id) ? "fav" : ""}" data-ckfav="${esc(r.id)}" aria-label="Favorite">${ckFav(r.id) ? "♥" : "♡"}</button>
           <button class="ck-wkic" data-ckwkdel="${d}" aria-label="Clear ${dn}">✕</button>`
           : `<button class="ck-wkrec empty" data-ckpickday="${d}"><span class="ck-plate xs"><i>＋</i></span><b>Pick a dinner</b></button>`}</div>`; }).join("")}</div>
+    ${typeof hxBlock === "function" ? hxBlock("cook.week", days[0]) : ""}
     <button class="ck-cta ck-grocbtn" data-cktab="groc">🧺 Grocery List${n ? ` (${ckPl(n, "item")})` : ""}</button>`;
 }
 function ckGrocHtml() {

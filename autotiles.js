@@ -342,6 +342,7 @@ function atService(c) {
     ${atRow("gear", "Custom Intervals", nOwn ? `${nOwn} custom interval${nOwn === 1 ? "" : "s"}` : "Typical for now", 'data-atseg="service:intervals"')}
     ${atRow("cal", "Maintenance Calendar", "The next 12 months", 'data-atgo="cal"')}
     ${AT.form === "service" ? atServiceForm(c) : atBig("Log Service", 'data-atform="service"', "plus")}
+    ${typeof hxBlock === "function" ? hxBlock("auto.plan", c.id) : ""}
     ${all.length ? `<div class="at-titlerow small"><h3>Recent Service History</h3><button class="at-linky" data-atseg="service:history">View All</button></div><section class="at-card">${all.slice(0, 3).map(histRow).join("")}</section>` : ""}${AT.form === "service" ? "" : atMsg()}`;
 }
 function atServiceForm(c) {
