@@ -71,9 +71,10 @@ def main():
 
         print("\n[2. the recipe book]")
         n = a.js("CK_BOOK.length"); vids = a.js("CK_BOOK.filter(r => r.src && r.src.url).length")
-        check("33 built-in recipes, 11 of them Desktop's with their video link", n == 33 and vids == 11, (n, vids))
-        check("every video recipe keeps its Facebook link; the creator is named when known (9 of 11), never a likes count",
-              a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/reel\\//.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 9"))
+        # 11/27: Desktop's library grew to 26 complete write-ups (15 new: stir-fries + slow cooker, Scott's 11/27 links) - 22 classics + 26
+        check("48 built-in recipes, 26 of them Desktop's with their post link", n == 48 and vids == 26, (n, vids))
+        check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (24 of 26), never a likes count",
+              a.js("CK_BOOK.filter(r => r.src).every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.by).length === 24"))
         check("every recipe has a title, ingredients and steps", a.js("CK_BOOK.every(r => r.t && r.ing.length && r.steps.length && r.ing.every(x => x.length === 3))"))
         check("meats carry USDA safe temperatures (165 chicken, 160 ground beef, 145 pork and fish)",
               a.js("['lemon-herb-chicken:165', 'meatloaf:160', 'pineapple-pork-tacos:145', 'salmon-greens:145'].every(s => { const [id, t] = s.split(':'); return CK_BOOK.find(r => r.id === id).steps.join(' ').includes(t + '°F'); })"))
