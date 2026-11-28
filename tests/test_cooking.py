@@ -80,11 +80,12 @@ def main():
         # (later 11/27: +26 classics Desktop wrote from scratch, Scott: "write more classic recipes for cooking hub" - no link, not kitchen-tested yet)
         # (later 11/27: classics batch 2, +28 - Scott: "write more classic recipes")
         # (later 11/27: classics batch 3, +30; + 53 NHLBI heart-healthy recipes - public domain, US government work, with NHLBI's exact credit line)
-        check("200 built-in recipes, 36 of them Desktop's with their post link", n == 200 and vids == 36, (n, vids))
+        # (11/28: + 279 VA Healthy Teaching Kitchen recipes - public domain, US government work, with VA's exact credit line; Desktop's batch)
+        check("479 built-in recipes, 36 of them Desktop's with their post link", n == 479 and vids == 36, (n, vids))
         check("89 of Desktop's have no link (5 Scott pasted + 84 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 89 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
         NH = "Source: National Heart, Lung, and Blood Institute; National Institutes of Health; U.S. Department of Health and Human Services."
         check("53 NHLBI recipes: each with NHLBI's exact credit line, its nhlbi.nih.gov page, on the Healthy shelf, with prep + cook times",
-              a.js(f"(() => {{ const L = CK_BOOK.filter(r => r.src && r.src.kind === 'pd'); return L.length === 53 && L.every(r => r.src.by === {NH!r} && /^https:\\/\\/www\\.nhlbi\\.nih\\.gov\\//.test(r.src.url) && r.cat.includes('healthy') && r.min > 0); }})()"))
+              a.js(f"(() => {{ const L = CK_BOOK.filter(r => r.src && r.src.kind === 'pd' && /nhlbi\\.nih\\.gov/.test(r.src.url)); return L.length === 53 && L.every(r => r.src.by === {NH!r} && /^https:\\/\\/www\\.nhlbi\\.nih\\.gov\\//.test(r.src.url) && r.cat.includes('healthy') && r.min > 0); }})()"))
         check("no card summary carries a '(NHLBI...)' note - the credit line says it", not a.js("CK_BOOK.some(r => /\\(NHLBI/.test(r.blurb || ''))"))
         a.js("ckClick({ ckrec: 'd-af51645395' })"); a.page.wait_for_timeout(250)
         card = sheet_text(a) or ""
@@ -100,6 +101,43 @@ def main():
               a.js("(() => { const h = [...document.querySelectorAll('#ckSheet .ck-ing .ck-inghead')].map(x => x.innerText.trim()); return h.includes('For sauce') && !document.querySelector('#ckSheet .ck-ing .ck-inghead .ck-tick'); })()")
               and a.js(f"CK_BOOK.find(r => r.id === '{hid}').ing.filter(x => ckIsHead(x)).every(x => x[2] === '')"))
         a.js("hideCk()"); a.page.wait_for_timeout(100)
+        # 11/28 VA Healthy Teaching Kitchen (Desktop's batch): exact credit line, the card's own "Submitted by" under it, the PDF link,
+        # nothing that says VA backs the app, the Healthy shelf; headings, the step title, the NOTE paragraph handled
+        VA = "Source: U.S. Department of Veterans Affairs, VA Healthy Teaching Kitchen (nutrition.va.gov)."
+        check("279 VA recipes: each with VA's exact credit line, its nutrition.va.gov PDF, on the Healthy shelf, a time, servings + serving size, no summary",
+              a.js(f"(() => {{ const L = CK_BOOK.filter(r => r.src && r.src.kind === 'pd' && /nutrition\\.va\\.gov/.test(r.src.url)); return L.length === 279 && L.every(r => r.src.by === {VA!r} && /^https:\\/\\/www\\.nutrition\\.va\\.gov\\/.+\\.pdf$/i.test(r.src.url) && r.cat.includes('healthy') && r.min > 0 && r.serves > 0 && r.ss && !r.blurb && r.nu); }})()"))
+        check("no two recipes in the book share a title (VA's 11 renamed ones stay apart)", a.js("new Set(CK_BOOK.map(r => r.t.toLowerCase())).size === CK_BOOK.length"))
+        a.js("ckClick({ ckrec: 'd-98ce0de1c8' })"); a.page.wait_for_timeout(250)
+        card = sheet_text(a) or ""
+        check("a VA card shows the credit line exactly, its 'Submitted by' line, 'See the original recipe' (never 'Watch the video'), its serving size",
+              VA in card and "Submitted by Heather Klan RDN, LD, Erie VAMC" in card and "See the original recipe" in card and "Watch the video" not in card and "Serving size: ¼th of the recipe" in card, card[-400:])
+        check("nothing on a VA card says VA endorses, approves or partners with the app, and no image is shown for it",
+              not any(w in card.lower() for w in ("endorse", "approved by", "partner", "official va")) and not a.js("!!document.querySelector('#ckSheet .ck-video img')"))
+        check("the VA link opens the PDF in a new tab", a.js("(() => { const l = document.querySelector('#ckSheet .ck-video a'); return !!l && /nutrition\\.va\\.gov.+\\.pdf$/i.test(l.href) && l.target === '_blank'; })()"))
+        a.js("ckClick({ ckrtab: 'tips' })"); a.page.wait_for_timeout(150)
+        tip = sheet_text(a) or ""
+        check("its Tips tab shows the card's nutrition per serving, as printed, with 'not nutrition or health advice'",
+              "Nutrition per serving" in tip and "Calories" in tip and "Not nutrition or health advice" in tip, tip[-300:])
+        a.js("ckClick({ ckrtab: 'ing' })"); a.js("hideCk()"); a.page.wait_for_timeout(100)
+        a.js("ckClick({ ckrec: 'd-cc823561db' })"); a.page.wait_for_timeout(250)
+        check("a VA card's other time ('Chill: 1 hour') shows beside its serving size", "Chill: 1 hour" in (sheet_text(a) or ""), (sheet_text(a) or "")[:300])
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        a.js("ckClick({ ckrec: 'd-10e8399a7b' })"); a.page.wait_for_timeout(250)
+        check("VA's plain 'Salad Ingredients' and 'Dressing' lines show as headings, never on the grocery list",
+              a.js("(() => { const h = [...document.querySelectorAll('#ckSheet .ck-ing .ck-inghead')].map(x => x.innerText.trim()); return h.includes('Salad Ingredients') && h.includes('Dressing'); })()")
+              and a.js("CK_BOOK.find(r => r.id === 'd-10e8399a7b').ing.filter(x => ckIsHead(x)).every(x => x[2] === '')"))
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        check("Ranch: 'Make Dip or Dressing' joins the step after it, so no step is a bare title",
+              a.js("(() => { const s = CK_BOOK.find(r => r.id === 'd-cd343b8253').steps; return s.some(x => x.startsWith('Make Dip or Dressing: ')) && !s.includes('Make Dip or Dressing'); })()"))
+        check("Pumpkin Chili: its NOTE paragraph moves to the tips; the last step is a cooking step",
+              a.js("(() => { const r = CK_BOOK.find(r => r.id === 'd-fd3ce6b3d9'); return !r.steps.some(x => /^note\\b/i.test(x)) && /slow cooker/i.test(r.tip); })()"))
+        a.js("ckClick({ ckrec: 'd-fd3ce6b3d9' })"); a.js("ckClick({ ckrtab: 'tips' })"); a.page.wait_for_timeout(200)
+        check("a VA note is labelled as the recipe's own words, not our Chef's tip", "From the original recipe" in (sheet_text(a) or "") and "Chef's tip" not in (sheet_text(a) or ""), (sheet_text(a) or "")[-300:])
+        a.js("ckClick({ ckrtab: 'ing' })"); a.js("hideCk()"); a.page.wait_for_timeout(100)
+        check("'Optional toppings: ...' never counts as a must-have for the pantry finder or the grocery list",
+              a.js("CK_BOOK.find(r => r.id === 'd-b2e0268b5f').ing.filter(x => /^optional/i.test(x[1])).every(x => x[2] === '')"))
+        check("the About text counts NHLBI and VA apart and says neither endorses Cooking Hub",
+              a.js("(() => { const t = ckMoreHtml(); return /53 heart-healthy recipes from the National Heart/.test(t) && /279 recipes from the U\\.S\\. Department of Veterans Affairs/.test(t) && /Neither agency is connected to or endorses Cooking Hub/.test(t); })()"))
         check("batch 3 shelves: crab cakes = Dinners (not Cakes), cornbread dressing = Dinners (not Breads), quiche + cinnamon rolls = Breakfast, key lime pie = Pies, chocolate pudding = a dessert",
               a.js("(() => { const f = t => CK_BOOK.find(r => r.t === t) || { cat: [] }; return f('Maryland-Style Crab Cakes').cat.includes('dinner') && !f('Maryland-Style Crab Cakes').cat.includes('cakes')"
                    " && f('Southern Cornbread Dressing').cat.includes('dinner') && f('Quiche Lorraine').cat.includes('breakfast') && f('Homemade Cinnamon Rolls').cat.includes('breakfast')"

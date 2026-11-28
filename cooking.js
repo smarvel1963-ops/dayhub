@@ -597,11 +597,13 @@ function ckWbFound(q) {
 function ckRecHtml() {
   const r = ckRec(CK_CUR); if (!r) return `<p class="ck-hint">That recipe isn't here any more.</p>`;
   const serves = CK_SERV || r.serves, k = r.serves ? serves / r.serves : 1,   /* 11/27: serves 0 = the recipe does not say - amounts as written */ v = ckLook() === "vintage", tab = ["ing", "steps", "tips"].includes(CK_RTAB) ? CK_RTAB : "ing";
-  const ing = `${r.ss ? `<p class="ck-hint ck-ss">Serving size: ${esc(r.ss)}</p>` : ""}<ul class="ck-ing">${r.ing.map((x, i) => ckIsHead(x) ? `<li class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</li>` : `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
+  const ing = `${r.ss || r.ot ? `<p class="ck-hint ck-ss">${[r.ss ? `Serving size: ${esc(r.ss)}` : "", r.ot ? `⏲️ ${esc(r.ot)}` : ""].filter(Boolean).join(" · ")}</p>` : ""}<ul class="ck-ing">${r.ing.map((x, i) => ckIsHead(x) ? `<li class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</li>` : `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
   const steps = `<ol class="ck-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
   const tipTxt = v ? (r.gran || r.tip) : (r.tip || r.gran);
-  const tips = `${tipTxt ? `<div class="ck-tip ${v ? "hand" : ""}"><h3>${v ? "From Grandma's Kitchen" : "👨‍🍳 Chef's tip"}</h3><p>${esc(tipTxt)}</p></div>` : ""}${!v && r.gran && r.tip ? `<div class="ck-tip"><h3>👵 From Grandma's Kitchen</h3><p>${esc(r.gran)}</p></div>` : ""}
-    ${!tipTxt ? `<p class="ck-hint">No tips on this one yet.</p>` : ""}`;
+  const pdRec = !!(r.src && r.src.kind === "pd");   // 11/28 VA cards: their NOTE paragraph is the recipe's own words
+  const tips = `${tipTxt ? `<div class="ck-tip ${v && !pdRec ? "hand" : ""}"><h3>${pdRec ? "📝 From the original recipe" : v ? "From Grandma's Kitchen" : "👨‍🍳 Chef's tip"}</h3><p>${esc(tipTxt)}</p></div>` : ""}${!v && r.gran && r.tip ? `<div class="ck-tip"><h3>👵 From Grandma's Kitchen</h3><p>${esc(r.gran)}</p></div>` : ""}
+    ${r.nu ? `<div class="ck-tip ck-nu"><h3>📊 Nutrition per serving</h3><p>${esc(r.nu)}</p><small>As printed on the original recipe card. Not nutrition or health advice.</small></div>` : ""}
+    ${!tipTxt && !r.nu ? `<p class="ck-hint">No tips on this one yet.</p>` : ""}`;
   const rate = ckRates(r.id), cooked = ckCooked(r.id);
   const wb = !!(r.src && r.src.kind === "wb");
   const srcLine = wb ? `<div class="ck-video ck-wb"><b>📗 Community recipe</b>
@@ -611,7 +613,7 @@ function ckRecHtml() {
       <small>Changed: ${esc(CK_WB_CHANGED)}</small>
       <button class="ck-ghost" data-ckwbcopy="${esc(r.id)}">📋 Copy recipe</button></div>`   // 11/27 CC BY-SA 4.0 duties; nothing says Wikibooks backs the app
     : r.src && r.src.kind === "pd" && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">📄 See the original recipe</a>
-      <small>${esc(r.src.by)}</small></div>`   // 11/27 NHLBI (public domain): its exact credit line, no logo, nothing that says it backs the app
+      <small>${esc(r.src.by)}</small>${r.src.cc ? `<small>${esc(r.src.cc)}</small>` : ""}</div>`   // 11/27 NHLBI, 11/28 VA (public domain): its exact credit line, no logo, nothing that says it backs the app
     : r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
       <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
     : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
@@ -828,7 +830,7 @@ function ckMoreHtml() {
       <button class="ck-row" data-bx="calc"><span class="ck-ic">🧮</span><span class="grow"><b>Calculator</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-ask="open"><span class="ck-ic">💬</span><span class="grow"><b>Ask Cooking Hub</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-open="sheet"><span class="ck-ic">⚙</span><span class="grow"><b>Settings & backup</b></span><span class="chev">›</span></button></div>
-    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, ${ckBook().filter(r => r.src && r.src.kind !== "pd").length} of our own versions of dishes from creators' videos - each links to the original video with credit - and ${ckBook().filter(r => r.src && r.src.kind === "pd").length} heart-healthy recipes from the National Heart, Lung, and Blood Institute (public domain), each with its source and a link to the original. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
+    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, ${ckBook().filter(r => r.src && r.src.kind !== "pd").length} of our own versions of dishes from creators' videos - each links to the original video with credit - ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nhlbi\.nih\.gov/.test(r.src.url)).length} heart-healthy recipes from the National Heart, Lung, and Blood Institute, and ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nutrition\.va\.gov/.test(r.src.url)).length} recipes from the U.S. Department of Veterans Affairs Healthy Teaching Kitchen (both public domain), each with its source and a link to the original. Neither agency is connected to or endorses Cooking Hub. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
 }
 
 // ------------------------------------------------------------ SHARED RECIPES + RECIPE OF THE WEEK (Scott 11/15; cookshare.js does the talking)
@@ -937,7 +939,7 @@ let CK_RVTALLY = null;
 function ckShareText(kind) {
   const C = ck();
   if (kind === "list") return "Grocery list\n" + C.groc.filter(g => !g.done).map(g => "☐ " + g.t).join("\n");
-  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
+  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}${r.src.cc ? `\n${r.src.cc}` : ""}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
   if (kind === "book") return ckMine().filter(r => !r.draft && !r.private).map(one).join("\n\n----------\n\n") || "";
   const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + (r.src && r.src.kind === "wb" ? "" : "\n\n- from Cooking Hub") : "";   // a Wikibooks recipe is credited to Wikibooks, never "from Cooking Hub"
 }
