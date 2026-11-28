@@ -453,7 +453,8 @@ function ckHolToggle(hid, rid) {
 // tapped, never just by opening Home. Only reel links (videos) - posts and photos are not videos.
 const CK_VID_MS = 60000;
 let CK_VID = 0, CK_VIDON = false, CK_VIDT = null;
-const ckVideos = () => ckAll().filter(r => r.src && /^https:\/\/www\.facebook\.com\/reel\/\d+/.test(r.src.url || ""));
+// 11/27 (Desktop's library rule): never a page Facebook marks "AI content" (cookbook.js r.ai) in this showcase
+const ckVideos = () => ckAll().filter(r => r.src && !r.ai && /^https:\/\/www\.facebook\.com\/reel\/\d+/.test(r.src.url || ""));
 const ckVidSrc = u => `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true&mute=true&width=267&height=476`;
 function ckVideoBox() {
   const L = ckVideos(); if (!L.length) return "";

@@ -279,6 +279,7 @@ def main():
         nv = a.js("ckVideos().length")
         check(f"the video window: our recipes' creator videos ({nv}), 1 of {nv}, nothing from Facebook loaded yet",
               nv >= 5 and f"1 of {nv}" in vid and a.js("!document.querySelector('.ck-vid iframe')") and not fb, (vid[:120], fb[:2]))
+        check("  a recipe marked AI content never shows in the video window", a.js("(() => { const r = ckVideos()[0]; r.ai = true; const out = !ckVideos().includes(r); delete r.ai; return out; })()"))
         tap(a, ".ck-vid [data-ckvid='play']"); a.page.wait_for_timeout(200)
         src = a.js("(document.querySelector('.ck-vid iframe') || {}).src || ''")
         check("  Play: Facebook's own player with that reel", "facebook.com/plugins/video.php" in src and "reel" in src and "mute=true" in src, src[:140])
