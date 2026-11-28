@@ -83,6 +83,9 @@ const ckSells = () => typeof cookingPass === "function" && cookingPass() && !(ty
 function ckTrial() { const C = ck(), days = (typeof PLAN !== "undefined" && PLAN.COOKING_TRIAL_DAYS) || 14, used = ckIsD(C.setupDay) ? Math.max(0, -daysUntil(C.setupDay)) : 0;
   return { paid: typeof isPro === "function" && isPro(), left: Math.max(0, days - used) }; }
 const ckPaused = () => ckSells() && ckSet() && (t => !t.paid && !t.left)(ckTrial());
+// 11/27 Scott: "Yes, keep them free" - the Community Recipes (Wikibooks, CC BY-SA 4.0) stay open after the free trial: their shelf, a
+// Wikibooks recipe and its Cook Along. Everything else waits for the subscription as before; adding to the grocery list still waits.
+const ckWbFree = tab => { const t = tab || CK_TAB; return (t === "list" && CK_CAT === "wiki" && !CK_PICK) || ((t === "rec" || t === "cook") && /^wb-\d+$/.test(String(CK_CUR || ""))); };
 // Scott's lock screen (11/18 design: "Keep the good food coming." - lead with the good, show what it's worth, both plans with the year as
 // best value, one button, restore access, export). The personal line shows only when this phone really built a cookbook.
 const CK_TABLE = `<svg class="ck-ltable" viewBox="0 0 400 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
@@ -123,6 +126,7 @@ function ckLockHtml() {
       <p class="ck-lcancel">Cancel anytime. Pick yearly or monthly on the next page.</p>
       <button class="hl-link" data-open="sheet">Already subscribed? Restore access</button>
       <button class="hl-link" data-data="export">Save or export my recipes</button>
+      <button class="hl-link ck-lwb" data-ckcat="wiki">📗 Community Recipes stay free - 3,000+ from the Wikibooks Cookbook</button>
       <p class="ck-lsafe"><span aria-hidden="true">🔒</span>Your recipes and pantry stay on this device.</p></div></section>`;
 }
 function ckWaits() { if (!ckPaused()) return false; toast(`Your 2 free weeks are up - subscribe (${PLAN.COOKING_MONTHLY} or ${PLAN.COOKING_YEARLY}) to add new things. Everything you saved is still here.`); return true; }
@@ -335,7 +339,7 @@ function hideCk(fromPop) {
   if (!fromPop && CK_HPUSH) { CK_HPUSH = 0; CK_HSKIP++; try { history.back(); } catch (e) { CK_HSKIP = 0; } }
 }
 function showCk(tab, push) {
-  if (ckPaused() && (tab || CK_TAB) !== "review") { hideCk(true); if (typeof render === "function") render(); return ckSheet(); }   // v1.65 locked (Scott's review page stays open)
+  if (ckPaused() && (tab || CK_TAB) !== "review" && !ckWbFree(tab)) { hideCk(true); if (typeof render === "function") render(); return ckSheet(); }   // v1.65 locked (Scott's review page stays open; 11/27 the Community Recipes stay free)
   const el = ckSheet(), old = el.querySelector(".sheet-body"), same = CK_OPEN && (!tab || tab === CK_TAB), keep = same && old ? old.scrollTop : 0;
   if (tab && tab !== CK_TAB && push !== false && CK_OPEN) CK_STACK.push(CK_TAB);
   if (tab) CK_TAB = tab; if (!CK_OPEN) ckHist(); CK_OPEN = true;
@@ -564,7 +568,7 @@ function ckListHtml() {
   if (CK_PICK) L = ckAll();
   const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "wiki", "fav", "mine"];
   if (!CK_PICK && !CK_Q && CK_CAT === "wiki") return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
-    <div class="ck-chips">${chips.map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckWbShelf()}`;
+    <div class="ck-chips">${(ckPaused() ? ["wiki"] : chips).map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckWbShelf()}`;
   return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     ${CK_PICK ? `<p class="ck-sub">Tap a recipe to put it on ${esc(prettyDate(CK_PICK))}.</p>` : `<div class="ck-chips">${chips.map(c => `<button class="${!CK_Q && CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>`}
     ${L.length ? `<div class="ck-grid">${L.map(r => CK_PICK ? ckCard(r).replace('data-ckrec="', 'data-ckpick="') : ckCard(r)).join("")}</div>`
@@ -576,10 +580,11 @@ const ckWbNote = () => `<p class="fine ck-wbnote">Recipes by Wikibooks contribut
 function ckWbShelf() {
   if (!CK_WB.idx) { ckWbIndex().then(() => { if (CK_OPEN && CK_CAT === "wiki") showCk(); }).catch(() => { if (CK_OPEN && CK_CAT === "wiki") { CK_WB.fail = true; showCk(); } });
     return CK_WB.fail ? `<p class="ck-hint">Community recipes need a connection the first time. <button class="ck-link" data-ckwbretry="1">Try again</button></p>` : `<p class="ck-hint">Opening the community cookbook...</p>`; }
-  const L = CK_WB.idx;
-  return `${ckWbNote()}<div class="ck-grid">${L.slice(0, CK_WB.n).map(ckWbCard).join("")}</div>
-    ${L.length > CK_WB.n ? `<button class="ck-ghost ck-more" data-ckwbmore="1">Show more (${(L.length - CK_WB.n).toLocaleString()} left)</button>` : ""}
-    <p class="fine">Looking for one dish? Search above - it looks through all ${L.length.toLocaleString()}.</p>`;
+  const q = String(CK_WB.q || "").toLowerCase(), L = q ? CK_WB.idx.filter(x => x.t.toLowerCase().includes(q)) : CK_WB.idx;
+  return `${ckWbNote()}${ckPaused() ? `<p class="ck-hint">Community Recipes stay free after your trial.</p>` : ""}
+    <form class="ck-search ck-wbsearch" data-ckwbsearch="1" role="search"><span aria-hidden="true">🔍</span><input name="q" value="${esc(CK_WB.q || "")}" placeholder="Search ${CK_WB.idx.length.toLocaleString()} community recipes" maxlength="40" autocomplete="off" aria-label="Search the community recipes"></form>
+    ${L.length ? `<div class="ck-grid">${L.slice(0, CK_WB.n).map(ckWbCard).join("")}</div>` : `<p class="ck-hint">No community recipe has that in its name.</p>`}
+    ${L.length > CK_WB.n ? `<button class="ck-ghost ck-more" data-ckwbmore="1">Show more (${(L.length - CK_WB.n).toLocaleString()} left)</button>` : ""}`;
 }
 function ckWbFound(q) {
   q = String(q || "").trim().toLowerCase(); if (q.length < 3) return "";
@@ -626,7 +631,7 @@ function ckRecHtml() {
       <button class="ck-cta ${v ? "red" : ""}" data-ckcook="${esc(r.id)}">Start Cooking →</button>
       <div class="ck-acts">
         ${wb ? "" : `<button class="ck-ghost" data-ckaddwk="${esc(r.id)}">📅 Add to this week</button>`}
-        <button class="ck-ghost" data-ckmissing="${esc(r.id)}">🛒 Missing → grocery list</button>
+        ${wb && ckPaused() ? "" : `<button class="ck-ghost" data-ckmissing="${esc(r.id)}">🛒 Missing → grocery list</button>`}
         ${wb ? "" : `<button class="ck-ghost" data-ckrate="${esc(r.id)}">★ Rate it</button>`}
         <button class="ck-ghost" data-ckshare="rec:${esc(r.id)}">↗ Share</button>
         ${r.mine && !r.private && !r.draft && cksOn() ? `<button class="ck-ghost" data-ckshareask="${esc(r.id)}">🌎 ${r.shared ? (r.shared.h === cksHash(r) ? "Sent for review ✓" : "Send the new version") : "Share with Cooking Hub"}</button>` : ""}
@@ -1070,6 +1075,7 @@ function ckSubmit(f, data) {
   if (D.ckreportform) { const id = D.ckreportform, why = ckTxt(`${data.why || ""}${data.more ? " - " + data.more : ""}`, 300);
     if (cksOn()) cksReport(cksSid(id), why).catch(() => {}); C.hidden = [...new Set([...(C.hidden || []), id])]; save(); CK_REPORTBOX = ""; toast("Thanks - we'll look at it. It's hidden on this phone."); ckBack(); render(); return true; }
   if (D.ckcrown) { const r = ckRec(D.ckcrown); if (!r || !cksOn()) return true; cksCrown(r, data.tip).then(() => { toast("🏆 " + r.t + " is this week's Recipe of the Week"); showCk(); }).catch(e => toast("Didn't go through: " + e.message)); return true; }
+  if (D.ckwbsearch) { CK_WB.q = ckTxt(data.q, 40); CK_WB.n = 60; showCk(); return true; }   // 11/27 search inside the Community Recipes shelf
   if (D.cksearch) { CK_Q = ckTxt(data.q, 40); CK_PICK = ""; if (!CK_Q) { CK_CAT = "all"; } showCk("list"); ckNavEnsure(); return true; }
   if (D.ckhaveform) { const w = ckTxt(data.w, 30); if (w && !C.have.some(x => x.toLowerCase() === w.toLowerCase())) C.have.push(w); CK_RESULTS = null; save(); showCk(); setTimeout(() => { const i = document.querySelector('#ckSheet [name="w"]'); if (i) i.focus(); }, 30); return true; }
   if (D.ckgrocadd) { const t = ckTxt(data.t, 120); if (t) C.groc.push({ id: uid(), t, from: "", done: false }); save(); showCk(); setTimeout(() => { const i = document.querySelector('#ckSheet [name="t"]'); if (i) i.focus(); }, 30); return true; }

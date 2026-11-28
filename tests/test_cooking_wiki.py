@@ -85,6 +85,31 @@ def run(b, base):
     check("an NHLBI recipe's share text carries NHLBI's credit line + its page, not 'Video:'", NH in ns and "nhlbi.nih.gov" in ns and "Video:" not in ns, ns[-250:])
     a.ctx.close()
 
+    # Scott 11/27 "Yes, keep them free": after the free trial the Community Recipes stay open; everything else stays locked
+    k = phone(b, base)
+    k.js("ck().setupDay = addDays(today(), -15); save(); render()"); k.page.wait_for_timeout(200)
+    home = k.js("document.getElementById('cards').innerText") or ""
+    check("trial over: the lock shows, with 'Community Recipes stay free'", k.js("ckPaused()") and "Keep the good food coming." in home and "Community Recipes stay free" in home, home[:300])
+    k.page.click(".ck-lock [data-ckcat='wiki']"); k.page.wait_for_function("CK_WB.idx && CK_WB.idx.length > 0", timeout=8000); k.page.wait_for_timeout(300)
+    t = sheet(k)
+    check("...tapping it opens the Community shelf (only its own chip, its own search box)",
+          k.js("CK_OPEN && CK_TAB === 'list'") and k.js("document.querySelectorAll('#ckSheet .ck-chips button').length") == 1 and k.js("!!document.querySelector('#ckSheet form[data-ckwbsearch]')") and "stay free after your trial" in t, t[:200])
+    k.page.fill("#ckSheet form[data-ckwbsearch] input", "lasagna"); k.page.press("#ckSheet form[data-ckwbsearch] input", "Enter"); k.page.wait_for_timeout(300)
+    t = sheet(k)
+    check("...its search finds community recipes by name", "Basic Lasagna" in t and k.js("document.querySelectorAll('#ckSheet .ck-card').length") >= 1, t[:300])
+    wid = k.js("[...document.querySelectorAll('#ckSheet .ck-card')].map(c => c.dataset.ckrec).find(x => /^wb-/.test(x))")
+    k.js(f"ckClick({{ ckrec: '{wid}' }})"); k.page.wait_for_function(f"CK_CUR === '{wid}' && CK_OPEN", timeout=8000); k.page.wait_for_timeout(200)
+    check("...a community recipe opens, with its credits and Copy recipe, and no 'Missing -> grocery list' (adding still waits)",
+          k.js("!!document.querySelector('#ckSheet .ck-wb [data-ckwbcopy]')") and not k.js("!!document.querySelector('#ckSheet [data-ckmissing]')"))
+    k.js(f"ckClick({{ ckcook: '{wid}' }})"); k.page.wait_for_timeout(200)
+    check("...and its Cook Along opens", k.js("CK_OPEN && CK_TAB === 'cook'"))
+    k.js("hideCk(); render()"); k.page.wait_for_timeout(100)
+    k.js("ckClick({ ckrec: 'sunday-pasta' })"); k.page.wait_for_timeout(150)
+    check("...while Cooking Hub's own recipes stay locked", not k.js("CK_OPEN"))
+    k.js("ckClick({ ckcat: 'dinner' })"); k.page.wait_for_timeout(150)
+    check("...and so do its other shelves", not k.js("CK_OPEN"))
+    k.ctx.close()
+
     # no connection: the shelf says so, Try again, no error
     o = phone(b, base)
     o.page.route("**/wikibooks/**", lambda route: route.abort())
