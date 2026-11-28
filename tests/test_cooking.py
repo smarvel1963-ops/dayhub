@@ -138,6 +138,46 @@ def main():
               a.js("CK_BOOK.find(r => r.id === 'd-b2e0268b5f').ing.filter(x => /^optional/i.test(x[1])).every(x => x[2] === '')"))
         check("the About text counts NHLBI and VA apart and says neither endorses Cooking Hub",
               a.js("(() => { const t = ckMoreHtml(); return /53 heart-healthy recipes from the National Heart/.test(t) && /279 recipes from the U\\.S\\. Department of Veterans Affairs/.test(t) && /Neither agency is connected to or endorses Cooking Hub/.test(t); })()"))
+        # 11/28 VINTAGE CLASSICS (1910) (Desktop's library, Scott "Yes, do it"): 733 modern rewrites of Fannie Farmer's 1910 cookbook (public
+        # domain; the rewrites are our text). Own shelf, loads after the page, never in the Finder / day's ideas; Desktop's 4 card rules.
+        a.page.wait_for_function("typeof CK_VINT !== 'undefined'", timeout=15000)
+        FF = "Adapted from The Boston Cooking-School Cook Book by Fannie Merritt Farmer (1910 edition, public domain). Modern version by Marvel Desktop kitchen."
+        check("733 Vintage Classics load after the page: ids ff-, the credit line exactly, not kitchen-tested, servings + minutes, steps, on their own shelf",
+              a.js(f"CK_VINT.length === 733 && CK_VINT.every(r => /^ff-\\d+$/.test(r.id) && r.src.by === {FF!r} && r.tested === false && r.vintage && r.serves > 0 && r.min > 0 && r.ing.length && r.steps.length && r.cat.join() === 'vintage')"))
+        check("Vintage Classics stay apart: never in the main list, the Dinner Finder or the day's ideas; the built-in book is still 479",
+              a.js("!ckAll().some(r => /^ff-/.test(r.id)) && !ckDaily(50).some(r => /^ff-/.test(r.id)) && CK_BOOK.length === 479"))
+        check("no vintage title repeats, and none shows a '(2)' (the second of a shared name reads '... II')",
+              a.js("new Set(CK_VINT.map(r => r.t.toLowerCase())).size === 733 && !CK_VINT.some(r => /\\(2\\)/.test(r.t)) && CK_VINT.some(r => r.t === 'Creamy Corn Soup II')"))
+        check("Desktop's rule 3: no vintage recipe, card or page names where the old text was found",
+              not a.js("/gutenberg/i.test(JSON.stringify(CK_VINT)) || /gutenberg/i.test(document.documentElement.outerHTML)"))
+        check("1910 oven temperatures read °F (never '350 F')", a.js("!CK_VINT.some(r => r.steps.some(x => /\\d\\s?F\\b/.test(x))) && CK_VINT.some(r => r.steps.some(x => /\\d°F/.test(x)))"))
+        check("1910 pantry words: cream of tartar is not a cream soup, baking chocolate is not chocolate chips, 'Oil for frying' + 'Salt and pepper' never go on the grocery list",
+              a.js("(() => { const I = CK_VINT.flatMap(r => r.ing); return I.filter(x => /cream of tartar/i.test(x[1])).every(x => x[2] === 'cream of tartar') && I.filter(x => /unsweetened chocolate/i.test(x[1])).every(x => x[2] === 'baking chocolate') && I.filter(x => /^(oil for frying|salt and pepper)$/i.test(x[1])).every(x => x[2] === ''); })()"))
+        a.js("ckClick({ ckcat: 'vintage' })"); a.page.wait_for_timeout(250)
+        sh = sheet_text(a) or ""
+        check("the Vintage Classics (1910) shelf opens with its credit line, kinds (Desserts...), a search box and 60 recipes + Show more",
+              "Vintage Classics (1910)" in sh and FF in sh and "Desserts" in sh and a.js("document.querySelectorAll('#ckSheet .ck-grid .ck-card').length === 60 && !!document.querySelector('#ckSheet [data-ckvmore]') && !!document.querySelector('#ckSheet form[data-ckvsearch]')"), sh[:300])
+        a.js("ckClick({ ckvc: 'dessert' })"); a.page.wait_for_timeout(150)
+        check("tap Desserts: only vintage desserts (172), 60 at a time", a.js("CK_VINT.filter(r => r.vc === 'dessert').length === 172 && document.querySelectorAll('#ckSheet .ck-grid .ck-card').length === 60 && /112 left/.test(document.querySelector('#ckSheet [data-ckvmore]').innerText)"))
+        a.js("ckClick({ ckvc: 'all' })"); a.page.evaluate("() => { const f = document.querySelector('#ckSheet form[data-ckvsearch]'); f.q.value = 'gingerbread'; f.requestSubmit(); }"); a.page.wait_for_timeout(200)
+        check("the shelf's own search finds 'gingerbread' among the vintage recipes only", a.js("(() => { const c = [...document.querySelectorAll('#ckSheet .ck-grid .ck-card')]; return c.length > 0 && c.every(b => /^ff-/.test(b.dataset.ckrec)); })()"))
+        a.page.evaluate("() => { const f = document.querySelector('#ckSheet form[data-ckvsearch]'); f.q.value = ''; f.requestSubmit(); }"); a.page.wait_for_timeout(100)
+        a.js("ckClick({ ckrec: 'ff-0004' })"); a.page.wait_for_timeout(250)
+        card = sheet_text(a) or ""
+        check("a vintage card: its 1910 name, the credit line exactly, 'Not kitchen-tested yet', never 'Watch the video', no old picture",
+              "In the 1910 book: “How to Make Tea”" in card and FF in card and "Not kitchen-tested yet" in card and "Watch the video" not in card
+              and not a.js("!!document.querySelector('#ckSheet .ck-vint img, #ckSheet .ck-cardpic')"), card[-400:])
+        a.js("ckClick({ ckfav: 'ff-0004' })"); a.page.wait_for_timeout(150)
+        a.js("hideCk()"); a.js("ckClick({ ckcat: 'fav' })"); a.page.wait_for_timeout(200)
+        check("a hearted vintage recipe shows in Favorites with its 📜", a.js("[...document.querySelectorAll('#ckSheet .ck-grid .ck-card')].some(b => b.dataset.ckrec === 'ff-0004' && /📜/.test(b.innerText))"))
+        a.js("ckClick({ ckfav: 'ff-0004' })") if a.js("ckFav('ff-0004')") else None
+        check("a copied vintage recipe carries the credit line", FF in (a.js("ckShareText('rec:ff-0004')") or ""), (a.js("ckShareText('rec:ff-0004')") or "")[-200:])
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        a.page.evaluate("() => { CK_Q = 'gingerbread'; CK_CAT = 'all'; showCk('list'); }"); a.page.wait_for_timeout(250)
+        check("a search shows our recipes first, then a 📜 Vintage Classics (1910) section", "Vintage Classics (1910)" in (sheet_text(a) or ""), (sheet_text(a) or "")[:300])
+        a.js("hideCk()"); a.page.wait_for_timeout(100)
+        check("the About text names the Vintage Classics source and says not kitchen-tested yet",
+              a.js("(() => { const t = ckMoreHtml(); return /733 recipes adapted from The Boston Cooking-School Cook Book by Fannie Merritt Farmer \\(1910 edition, public domain\\)/.test(t) && /not kitchen-tested yet/.test(t); })()"))
         check("batch 3 shelves: crab cakes = Dinners (not Cakes), cornbread dressing = Dinners (not Breads), quiche + cinnamon rolls = Breakfast, key lime pie = Pies, chocolate pudding = a dessert",
               a.js("(() => { const f = t => CK_BOOK.find(r => r.t === t) || { cat: [] }; return f('Maryland-Style Crab Cakes').cat.includes('dinner') && !f('Maryland-Style Crab Cakes').cat.includes('cakes')"
                    " && f('Southern Cornbread Dressing').cat.includes('dinner') && f('Quiche Lorraine').cat.includes('breakfast') && f('Homemade Cinnamon Rolls').cat.includes('breakfast')"

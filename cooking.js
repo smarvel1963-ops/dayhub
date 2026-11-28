@@ -23,7 +23,7 @@ const CK_NAV = [["home", "🏠", "Home"], ["finder", "✨", "Finder"], ["pantry"
 const CK_TABS = { list: "Recipes", rec: "Recipe", cook: "Cook Along", finder: "Magic Meal Finder", pantry: "My Pantry", week: "This Week's Table", groc: "Grocery List",
   book: "My Cookbook", write: "Write My Recipe", ribbon: "The Blue Ribbon Recipes", rate: "Rate a Recipe", more: "More" };
 const CK_CATS = { dinner: ["🍽️", "Dinners"], quick: ["⏱️", "Quick Meals"], healthy: ["🥗", "Healthy"], fav: ["❤️", "Favorites"], soups: ["🥣", "Soups"],
-  breakfast: ["🍳", "Breakfast"], breads: ["🍞", "Breads"], cakes: ["🍰", "Cakes"], pies: ["🥧", "Pies"], cookies: ["🍪", "Cookies"], desserts: ["🧁", "Desserts"], mine: ["📖", "My Family's Recipes"], community: ["🌎", "From Our Cooks"], wiki: ["📗", "Community Recipes (Wikibooks)"], all: ["📚", "All Recipes"] };
+  breakfast: ["🍳", "Breakfast"], breads: ["🍞", "Breads"], cakes: ["🍰", "Cakes"], pies: ["🥧", "Pies"], cookies: ["🍪", "Cookies"], desserts: ["🧁", "Desserts"], mine: ["📖", "My Family's Recipes"], community: ["🌎", "From Our Cooks"], wiki: ["📗", "Community Recipes (Wikibooks)"], vintage: ["📜", "Vintage Classics (1910)"], all: ["📚", "All Recipes"] };
 const CK_HOME_TILES = ["dinner", "quick", "healthy", "fav"];
 const CK_SHELF = ["cakes", "dinner", "pies", "cookies", "breads"];                 // Grandma's Recipe Box side tabs
 const CK_WRITE_CATS = ["dinner", "soups", "breakfast", "breads", "cakes", "pies", "cookies"];
@@ -158,8 +158,21 @@ const ckTime = n => !n ? "" : n < 60 ? `${n} min` : `${Math.floor(n / 60)} hr${n
 function ckMine() { return ck().mine.map(r => ({ ...r, mine: true, e: r.e || (CK_CATS[(r.cat || [])[0]] || ["📖"])[0], min: ckMin(r),
   cat: [...(r.cat || []), ...(ckMin(r) && ckMin(r) <= 30 ? ["quick"] : [])] })); }
 const ckBook = () => (typeof CK_BOOK !== "undefined" ? CK_BOOK : []);
+// 11/28 VINTAGE CLASSICS (1910) (Desktop's library; Scott: "Yes, do it"): 733 recipes adapted from The Boston Cooking-School Cook Book by
+// Fannie Merritt Farmer (1910 edition, public domain) - the modern versions are Marvel Desktop kitchen's own text. vintage.js (CK_VINT,
+// made by docs/recipehub_design_2026-11-15/make_vintage.py) loads after the page (async). Their own shelf + a search section; never in
+// ckAll(), the Finder, the day's ideas, the week's suggestions or the AI helper. Favorites, Cook Along, the week and the grocery list work
+// as for our own recipes. Card rules: the credit line exactly, "not kitchen-tested yet", never where the old text was found, no old pictures.
+const ckVint = () => (typeof CK_VINT !== "undefined" ? CK_VINT : []);
+const CK_VINT_CREDIT = "Adapted from The Boston Cooking-School Cook Book by Fannie Merritt Farmer (1910 edition, public domain). Modern version by Marvel Desktop kitchen.";
+const CK_VC = [["all", "All"], ["main", "Mains"], ["soup", "Soups"], ["side", "Sides"], ["salad", "Salads"], ["sauce", "Sauces"], ["bread", "Breads"], ["breakfast", "Breakfast"],
+  ["dessert", "Desserts"], ["cake", "Cakes"], ["pie", "Pies"], ["cookies", "Cookies"], ["candy", "Candy"], ["drink", "Drinks"], ["other", "More"]];
+const CK_V = { vc: "all", q: "", n: 60 };
+function ckVintReady() {   // vintage.js arrived: show it where the page was waiting for it
+  try { if (CK_OPEN && ((["rec", "cook"].includes(CK_TAB) && /^ff-/.test(String(CK_CUR || ""))) || (CK_TAB === "list" && (["vintage", "fav"].includes(CK_CAT) || CK_Q)) || CK_TAB === "book")) showCk(); } catch (e) { }
+}
 const ckAll = () => [...ckBook(), ...ckMine().filter(r => !r.draft), ...ckShared()];
-const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || CK_WB.recs[id] || null;
+const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || ckVint().find(r => r.id === id) || CK_WB.recs[id] || null;
 // 11/27 COMMUNITY RECIPES FROM THE WIKIBOOKS COOKBOOK (Scott: "Yes, use them"; Desktop's library; CC BY-SA 4.0). 3,000+ recipes, so they
 // are NOT in cookbook.js: wikibooks/index.json (titles, ~170 KB) loads on the shelf or a search; a recipe's chunk of 100 when it opens
 // (made by docs/recipehub_design_2026-11-15/make_wikibooks.py). Kept apart from our own recipes: their own shelf, never in ckAll(), the
@@ -197,7 +210,7 @@ const ckWbCredit = r => `From the Wikibooks Cookbook: ${r.src.url}\nAuthors: Wik
 const ckFav = id => ck().favs.includes(id);
 const ckIsDessert = r => r.cat.some(c => ["cakes", "pies", "cookies", "desserts"].includes(c));   // 11/27: + a dessert that is none of those (banana pudding)
 function ckInCat(r, c) { return /^hol:/.test(c) ? ckInHol(c.slice(4), r) : c === "all" ? true : c === "fav" ? ckFav(r.id) : c === "mine" ? !!r.mine : c === "desserts" ? ckIsDessert(r) : r.cat.includes(c); }
-const ckCatList = c => ckAll().filter(r => ckInCat(r, c));
+const ckCatList = c => (c === "vintage" ? ckVint() : c === "fav" ? [...ckAll(), ...ckVint()] : ckAll()).filter(r => ckInCat(r, c));   // 11/28 Vintage Classics
 
 // Servings: scale the amount's numbers ("1 1/2 cups" x 2 = "3 cups"). Text without numbers stays as written.
 const CK_FR = { "½": .5, "⅓": 1 / 3, "⅔": 2 / 3, "¼": .25, "¾": .75, "⅛": .125 };
@@ -534,6 +547,7 @@ function ckKitchenHome() {
     <div class="ck-grid">${fresh.map(r => ckCard(r)).join("")}</div>
     ${ckShared().length ? `<div class="ck-sec"><h3>From our cooks</h3><button class="ck-link" data-ckcat="community">See all ${ckShared().length} ›</button></div><div class="ck-grid">${ckShared().slice(0, 4).map(ckCard).join("")}</div>` : ""}
     <button class="ck-box ck-bookrow ck-wbrow" data-ckcat="wiki"><span class="ck-ic big">📗</span><span class="grow"><small>Community Recipes</small><b>3,000+ recipes from the Wikibooks Cookbook</b><em>Free to cook, copy and share</em></span><span class="chev">›</span></button>
+    <button class="ck-box ck-bookrow ck-vrow" data-ckcat="vintage"><span class="ck-ic big">📜</span><span class="grow"><small>Vintage Classics (1910)</small><b>733 recipes from Fannie Farmer's cookbook</b><em>Old favorites, written for today's kitchen</em></span><span class="chev">›</span></button>
     <button class="ck-box ck-bookrow" data-cktab="book"><span class="ck-ic big">📖</span><span class="grow"><small>My Family Cookbook</small><b>${mine.length ? ckPl(mine.length, "family recipe") : "Save Grandma's recipes"}</b><em>Write your own or scan an old card</em></span><span class="chev">›</span></button>
     <p class="fine ck-foot">Everything stays on this phone. Recipes from videos are our own versions - tap Watch the video for the creator's.</p></section>`;
 }
@@ -558,7 +572,7 @@ function ckVintageHome() {
     </div>
     <p class="fine ck-foot">Everything stays on this phone. Recipes from videos are our own versions - tap Watch the video for the creator's.</p></section>`;
 }
-const ckCard = r => `<button class="ck-card" data-ckrec="${esc(r.id)}">${ckPlate(r)}<b>${esc(r.t)}</b><small>${ckTime(ckMin(r)) || "&nbsp;"}${ckFav(r.id) ? " · ♥" : ""}</small></button>`;
+const ckCard = r => `<button class="ck-card" data-ckrec="${esc(r.id)}">${ckPlate(r)}<b>${esc(r.t)}</b><small>${ckTime(ckMin(r)) || "&nbsp;"}${r.vintage ? " · 📜" : ""}${ckFav(r.id) ? " · ♥" : ""}</small></button>`;
 
 // ------------------------------------------------------------ LIST (a category, a search, or picking a dinner for a day)
 function ckListTitle() { const hol = /^hol:/.test(CK_CAT) && CK_HOLS.find(h => "hol:" + h.id === CK_CAT);   // 11/27 a holiday's dishes
@@ -566,14 +580,33 @@ function ckListTitle() { const hol = /^hol:/.test(CK_CAT) && CK_HOLS.find(h => "
 function ckListHtml() {
   let L = CK_Q ? ckAll().filter(r => { const q = CK_Q.toLowerCase(); return r.t.toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q)) || r.cat.some(c => (CK_CATS[c] || [""])[1].toLowerCase().includes(q)); }) : ckCatList(CK_CAT);
   if (CK_PICK) L = ckAll();
-  const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "wiki", "fav", "mine"];
+  const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "wiki", "vintage", "fav", "mine"];
+  if (!CK_PICK && !CK_Q && CK_CAT === "vintage") return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
+    <div class="ck-chips">${chips.map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckVintShelf()}`;
   if (!CK_PICK && !CK_Q && CK_CAT === "wiki") return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     <div class="ck-chips">${(ckPaused() ? ["wiki"] : chips).map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckWbShelf()}`;
   return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     ${CK_PICK ? `<p class="ck-sub">Tap a recipe to put it on ${esc(prettyDate(CK_PICK))}.</p>` : `<div class="ck-chips">${chips.map(c => `<button class="${!CK_Q && CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>`}
     ${L.length ? `<div class="ck-grid">${L.map(r => CK_PICK ? ckCard(r).replace('data-ckrec="', 'data-ckpick="') : ckCard(r)).join("")}</div>`
       : `<p class="ck-hint">${CK_CAT === "fav" ? "Tap ♡ on a recipe to keep it here." : CK_CAT === "mine" ? "Your family's recipes show here. " : CK_Q ? "None of Cooking Hub's own recipes match." : "Nothing here yet."}${CK_CAT === "mine" ? `<button class="ck-link" data-ckwrite="1">Write one</button>` : ""}</p>`}
-    ${CK_Q && !CK_PICK ? ckWbFound(CK_Q) : ""}`;
+    ${CK_Q && !CK_PICK ? ckVintFound(CK_Q) + ckWbFound(CK_Q) : ""}`;
+}
+const ckVintNote = () => `<p class="fine ck-wbnote">${esc(CK_VINT_CREDIT)} Not kitchen-tested yet.</p>`;
+function ckVintShelf() {
+  const V = ckVint();
+  if (!V.length) return `<p class="ck-hint">Opening the vintage cookbook...</p>`;
+  const q = String(CK_V.q || "").toLowerCase(), vc = CK_VC.some(([k]) => k === CK_V.vc) ? CK_V.vc : "all";
+  const L = V.filter(r => (vc === "all" || r.vc === vc) && (!q || r.t.toLowerCase().includes(q) || String(r.ot || "").toLowerCase().includes(q)));
+  return `${ckVintNote()}
+    <div class="ck-chips ck-vcs">${CK_VC.filter(([k]) => k === "all" || V.some(r => r.vc === k)).map(([k, l]) => `<button class="${vc === k ? "on" : ""}" data-ckvc="${k}">${esc(l)}</button>`).join("")}</div>
+    <form class="ck-search ck-wbsearch" data-ckvsearch="1" role="search"><span aria-hidden="true">🔍</span><input name="q" value="${esc(CK_V.q || "")}" placeholder="Search ${V.length.toLocaleString()} vintage recipes" maxlength="40" autocomplete="off" aria-label="Search the vintage recipes"></form>
+    ${L.length ? `<div class="ck-grid">${L.slice(0, CK_V.n).map(ckCard).join("")}</div>` : `<p class="ck-hint">No vintage recipe has that in its name.</p>`}
+    ${L.length > CK_V.n ? `<button class="ck-ghost ck-more" data-ckvmore="1">Show more (${(L.length - CK_V.n).toLocaleString()} left)</button>` : ""}`;
+}
+function ckVintFound(q) {
+  q = String(q || "").trim().toLowerCase(); if (q.length < 3) return "";
+  const L = ckVint().filter(r => r.t.toLowerCase().includes(q) || String(r.ot || "").toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q))).slice(0, 30);
+  return L.length ? `<div class="ck-sec"><h3>📜 Vintage Classics (1910)</h3><button class="ck-link" data-ckcat="vintage">See all ›</button></div><div class="ck-grid">${L.map(ckCard).join("")}</div>` : "";
 }
 const ckWbCard = x => `<button class="ck-card" data-ckrec="${esc(x.id)}">${ckPlate(x)}<b>${esc(x.t)}</b><small>${ckTime(x.min) || "Wikibooks"}</small></button>`;
 const ckWbNote = () => `<p class="fine ck-wbnote">Recipes by Wikibooks contributors from the <a href="https://en.wikibooks.org/wiki/Cookbook:Recipes" target="_blank" rel="noopener">Wikibooks Cookbook</a>, under <a href="${CK_WB_LIC}" target="_blank" rel="noopener">CC BY-SA 4.0</a> - free to copy and share. Kept apart from Cooking Hub's own recipes.</p>`;
@@ -595,7 +628,7 @@ function ckWbFound(q) {
 
 // ------------------------------------------------------------ RECIPE
 function ckRecHtml() {
-  const r = ckRec(CK_CUR); if (!r) return `<p class="ck-hint">That recipe isn't here any more.</p>`;
+  const r = ckRec(CK_CUR); if (!r) return `<p class="ck-hint">${/^ff-/.test(String(CK_CUR || "")) && !ckVint().length ? "Opening the vintage cookbook..." : "That recipe isn't here any more."}</p>`;
   const serves = CK_SERV || r.serves, k = r.serves ? serves / r.serves : 1,   /* 11/27: serves 0 = the recipe does not say - amounts as written */ v = ckLook() === "vintage", tab = ["ing", "steps", "tips"].includes(CK_RTAB) ? CK_RTAB : "ing";
   const ing = `${r.ss || r.ot ? `<p class="ck-hint ck-ss">${[r.ss ? `Serving size: ${esc(r.ss)}` : "", r.ot ? `⏲️ ${esc(r.ot)}` : ""].filter(Boolean).join(" · ")}</p>` : ""}<ul class="ck-ing">${r.ing.map((x, i) => ckIsHead(x) ? `<li class="ck-inghead">${esc(String(x[1]).replace(/:\s*$/, ""))}</li>` : `<li><button class="ck-tick ${CK_TICK.has(r.id + ":" + i) ? "on" : ""}" data-cktick="${esc(r.id)}:${i}" aria-pressed="${CK_TICK.has(r.id + ":" + i)}"><span class="box" aria-hidden="true"></span><span>${x[0] ? `<b>${esc(ckScale(x[0], k))}</b> ` : ""}${esc(x[1])}</span></button></li>`).join("")}</ul>`;
   const steps = `<ol class="ck-steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
@@ -616,6 +649,7 @@ function ckRecHtml() {
       <small>${esc(r.src.by)}</small>${r.src.cc ? `<small>${esc(r.src.cc)}</small>` : ""}</div>`   // 11/27 NHLBI, 11/28 VA (public domain): its exact credit line, no logo, nothing that says it backs the app
     : r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
       <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
+    : r.vintage ? `<div class="ck-video ck-vint">${r.ot ? `<b>📜 In the 1910 book: “${esc(r.ot)}”</b>` : ""}<small>${esc(CK_VINT_CREDIT)}</small><small>Not kitchen-tested yet.</small></div>`   // 11/28 Desktop's card rules: no old pictures, nothing about where the old text was found
     : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
   return `<div class="ck-rhero">${ckPlate(r, "lg")}${wb ? "" : `<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button>`}</div>
     <div class="ck-rcard">
@@ -743,7 +777,7 @@ function ckGrocHtml() {
 
 // ------------------------------------------------------------ MY COOKBOOK (family recipes, drafts, favorites)
 function ckBookHtml() {
-  const M = ckMine(), done = M.filter(r => !r.draft), drafts = M.filter(r => r.draft), favs = ckAll().filter(r => ckFav(r.id) && !r.mine);
+  const M = ckMine(), done = M.filter(r => !r.draft), drafts = M.filter(r => r.draft), favs = [...ckAll(), ...ckVint()].filter(r => ckFav(r.id) && !r.mine);
   return `<h2 class="ck-ptitle">My Cookbook</h2><p class="ck-sub">Your family's recipes - kept here, passed down.</p>
     <div class="ck-bookbtns"><button class="ck-cta ${ckLook() === "vintage" ? "red" : ""}" data-ckwrite="1">✎ Write My Recipe</button><button class="ck-ghost" data-ckwrite="scan">📷 Scan an Old Recipe</button></div>
     <h3 class="ck-h3">My Family's Recipes</h3>${done.length ? `<div class="ck-grid">${done.map(ckCard).join("")}</div>` : `<p class="ck-hint">Every family has a recipe worth keeping. Write Grandma's down, or snap a photo of her card.</p>`}
@@ -830,7 +864,7 @@ function ckMoreHtml() {
       <button class="ck-row" data-bx="calc"><span class="ck-ic">🧮</span><span class="grow"><b>Calculator</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-ask="open"><span class="ck-ic">💬</span><span class="grow"><b>Ask Cooking Hub</b></span><span class="chev">›</span></button>
       <button class="ck-row" data-ckclose="1" data-open="sheet"><span class="ck-ic">⚙</span><span class="grow"><b>Settings & backup</b></span><span class="chev">›</span></button></div>
-    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, ${ckBook().filter(r => r.src && r.src.kind !== "pd").length} of our own versions of dishes from creators' videos - each links to the original video with credit - ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nhlbi\.nih\.gov/.test(r.src.url)).length} heart-healthy recipes from the National Heart, Lung, and Blood Institute, and ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nutrition\.va\.gov/.test(r.src.url)).length} recipes from the U.S. Department of Veterans Affairs Healthy Teaching Kitchen (both public domain), each with its source and a link to the original. Neither agency is connected to or endorses Cooking Hub. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
+    <p class="fine">Built-in recipes: ${ckBook().filter(r => !r.src).length} classics written by Cooking Hub, ${ckBook().filter(r => r.src && r.src.kind !== "pd").length} of our own versions of dishes from creators' videos - each links to the original video with credit - ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nhlbi\.nih\.gov/.test(r.src.url)).length} heart-healthy recipes from the National Heart, Lung, and Blood Institute, and ${ckBook().filter(r => r.src && r.src.kind === "pd" && /nutrition\.va\.gov/.test(r.src.url)).length} recipes from the U.S. Department of Veterans Affairs Healthy Teaching Kitchen (both public domain), each with its source and a link to the original. Neither agency is connected to or endorses Cooking Hub. The Vintage Classics shelf holds ${ckVint().length || 733} recipes adapted from The Boston Cooking-School Cook Book by Fannie Merritt Farmer (1910 edition, public domain), written for today's kitchens (modern measures and oven temperatures, safe cooking temperatures) by Marvel Desktop kitchen - not kitchen-tested yet. Safe cooking temperatures follow the USDA. Not nutrition or health advice.</p>`;
 }
 
 // ------------------------------------------------------------ SHARED RECIPES + RECIPE OF THE WEEK (Scott 11/15; cookshare.js does the talking)
@@ -939,7 +973,7 @@ let CK_RVTALLY = null;
 function ckShareText(kind) {
   const C = ck();
   if (kind === "list") return "Grocery list\n" + C.groc.filter(g => !g.done).map(g => "☐ " + g.t).join("\n");
-  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}${r.src.cc ? `\n${r.src.cc}` : ""}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
+  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.vintage ? `\n\n${CK_VINT_CREDIT}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}${r.src.cc ? `\n${r.src.cc}` : ""}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
   if (kind === "book") return ckMine().filter(r => !r.draft && !r.private).map(one).join("\n\n----------\n\n") || "";
   const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + (r.src && r.src.kind === "wb" ? "" : "\n\n- from Cooking Hub") : "";   // a Wikibooks recipe is credited to Wikibooks, never "from Cooking Hub"
 }
@@ -973,6 +1007,8 @@ function ckClick(ds) {
       .catch(() => toast("Community recipes need a connection the first time"));
     return true; }
   if (ds.ckwbmore) { CK_WB.n += 60; showCk(); return true; }
+  if (ds.ckvmore) { CK_V.n += 60; showCk(); return true; }                                   // 11/28 Vintage Classics
+  if (ds.ckvc) { CK_V.vc = ds.ckvc; CK_V.n = 60; showCk(); return true; }
   if (ds.ckwbretry) { CK_WB.fail = false; showCk(); return true; }
   if (ds.ckwbcopy) { const r = ckRec(ds.ckwbcopy); if (r) ckCopy(ckShareText("rec:" + r.id)); return true; }
   if (ds.ckrec) { ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
@@ -1077,7 +1113,8 @@ function ckSubmit(f, data) {
   if (D.ckreportform) { const id = D.ckreportform, why = ckTxt(`${data.why || ""}${data.more ? " - " + data.more : ""}`, 300);
     if (cksOn()) cksReport(cksSid(id), why).catch(() => {}); C.hidden = [...new Set([...(C.hidden || []), id])]; save(); CK_REPORTBOX = ""; toast("Thanks - we'll look at it. It's hidden on this phone."); ckBack(); render(); return true; }
   if (D.ckcrown) { const r = ckRec(D.ckcrown); if (!r || !cksOn()) return true; cksCrown(r, data.tip).then(() => { toast("🏆 " + r.t + " is this week's Recipe of the Week"); showCk(); }).catch(e => toast("Didn't go through: " + e.message)); return true; }
-  if (D.ckwbsearch) { CK_WB.q = ckTxt(data.q, 40); CK_WB.n = 60; showCk(); return true; }   // 11/27 search inside the Community Recipes shelf
+  if (D.ckwbsearch) { CK_WB.q = ckTxt(data.q, 40); CK_WB.n = 60; showCk(); return true; }
+  if (D.ckvsearch) { CK_V.q = ckTxt(data.q, 40); CK_V.n = 60; showCk(); return true; }   // 11/28 search inside Vintage Classics   // 11/27 search inside the Community Recipes shelf
   if (D.cksearch) { CK_Q = ckTxt(data.q, 40); CK_PICK = ""; if (!CK_Q) { CK_CAT = "all"; } showCk("list"); ckNavEnsure(); return true; }
   if (D.ckhaveform) { const w = ckTxt(data.w, 30); if (w && !C.have.some(x => x.toLowerCase() === w.toLowerCase())) C.have.push(w); CK_RESULTS = null; save(); showCk(); setTimeout(() => { const i = document.querySelector('#ckSheet [name="w"]'); if (i) i.focus(); }, 30); return true; }
   if (D.ckgrocadd) { const t = ckTxt(data.t, 120); if (t) C.groc.push({ id: uid(), t, from: "", done: false }); save(); showCk(); setTimeout(() => { const i = document.querySelector('#ckSheet [name="t"]'); if (i) i.focus(); }, 30); return true; }
