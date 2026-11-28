@@ -157,7 +157,7 @@ const ckBook = () => (typeof CK_BOOK !== "undefined" ? CK_BOOK : []);
 const ckAll = () => [...ckBook(), ...ckMine().filter(r => !r.draft), ...ckShared()];
 const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || null;
 const ckFav = id => ck().favs.includes(id);
-const ckIsDessert = r => r.cat.some(c => ["cakes", "pies", "cookies"].includes(c));
+const ckIsDessert = r => r.cat.some(c => ["cakes", "pies", "cookies", "desserts"].includes(c));   // 11/27: + a dessert that is none of those (banana pudding)
 function ckInCat(r, c) { return /^hol:/.test(c) ? ckInHol(c.slice(4), r) : c === "all" ? true : c === "fav" ? ckFav(r.id) : c === "mine" ? !!r.mine : c === "desserts" ? ckIsDessert(r) : r.cat.includes(c); }
 const ckCatList = c => ckAll().filter(r => ckInCat(r, c));
 

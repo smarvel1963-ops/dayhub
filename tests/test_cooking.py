@@ -77,8 +77,14 @@ def main():
         # (later 11/27: +4 Scott pasted himself, no link - Lamb Chops with Garlic Shrimp Fettuccine Alfredo, Cheesy Cajun Shrimp and Beef
         #  Nachos, Garlic Parmesan Shrimp with Creamy Fettuccine Alfredo, Creamy Cajun Shrimp and Sausage Ramen Bowl; the half-pasted shrimp spaghetti stays out)
         # (later 11/27: +1 Fridge Raid Vegetable Fritters, serves 2-3; Desktop's CHECK recipes - no amounts / cut short - and IDEA reels stay out: GOOD only)
-        check("63 built-in recipes, 36 of them Desktop's with their post link", n == 63 and vids == 36, (n, vids))
-        check("the 5 Scott pasted: no video link, not kitchen-tested", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 5 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        # (later 11/27: +26 classics Desktop wrote from scratch, Scott: "write more classic recipes for cooking hub" - no link, not kitchen-tested yet)
+        check("89 built-in recipes, 36 of them Desktop's with their post link", n == 89 and vids == 36, (n, vids))
+        check("31 of Desktop's have no video link (5 Scott pasted + 26 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 31 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
+        check("the classics land on the right shelves: pancakes + French toast + sausage gravy = Breakfast, snickerdoodles = Cookies, brownies = Cakes, banana pudding = a dessert, chicken pot pie = Dinners",
+              a.js("(() => { const c = id => (CK_BOOK.find(r => r.id === id) || { cat: [] }).cat; return c('d-d4775200d1').includes('breakfast') && c('d-2bce117979').includes('breakfast') && c('d-999de60f91').includes('breakfast')"
+                   " && c('d-ba4f1ffdb3').includes('cookies') && c('d-95ad8bedab').includes('cakes') && ckIsDessert(CK_BOOK.find(r => r.id === 'd-60ff5210d2')) && c('d-a69cdcd4d6').includes('dinner'); })()"))
+        check("every recipe has its own emoji (no plain plate) and temperatures read °F", a.js("CK_BOOK.filter(r => r.id.startsWith('d-')).every(r => r.e !== '🍽️') && !CK_BOOK.some(r => r.steps.some(s => /\\d\\s?F\\b/.test(s)))"))
+        check("no recipe card carries Desktop's own credit line", not a.js("CK_BOOK.some(r => /Marvel Desktop/i.test(r.blurb || ''))"))
         check("Desktop's CHECK recipes stay out (Mock Meatballs, Freekeh Salad - the paste had no amounts)", not a.js("CK_BOOK.some(r => ['d-2900695225', 'd-8366c70cc1'].includes(r.id))"))
         check("Fridge Raid Vegetable Fritters: serves 2-3, 30 min", a.js("(() => { const r = CK_BOOK.find(x => x.id === 'd-7e1e51e58a'); return !!r && r.serves === 2 && r.serves2 === 3 && r.min === 30; })()"))
         a.js("ckClick({ ckrec: 'd-32cf77981c' })"); a.page.wait_for_timeout(250)
