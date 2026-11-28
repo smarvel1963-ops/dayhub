@@ -378,3 +378,33 @@ body .ck-lock .hl-buy { margin-top: 18px; padding: 16px; border-radius: 999px; f
 body .ck-lock .hl-link { color: #a8321a; font: 600 16px "Playfair Display", Georgia, serif; margin-top: 8px; }
 .ck-lsafe { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0 !important; padding: 12px; border-radius: 16px; background: #f7ead3;
   font: 500 14.5px "Nunito", sans-serif; color: #4a2c1a; }
+
+/* 11/27 HOLIDAY WINDOW + VIDEO WINDOW (Scott: "need i window for certain food to be in during certain holiday also need little video
+   window for food to show rotation videos of food we have saved") */
+.ck-box.ck-hol, .ck-box.ck-vid { display: block; cursor: default; }
+.ck-hol .ck-sec, .ck-vid .ck-sec { margin-top: 2px; }
+.ck-hol { background: linear-gradient(135deg, #fff1df, var(--ck-paper)); border-color: #f0c38e; }
+.ck-holwhen { margin: 0 2px 8px; font: 800 13px "Nunito", sans-serif; color: var(--ck-red2); }
+.ck-hol .ck-grid { margin-top: 4px; }
+.ck-vidn { color: var(--ck-soft) !important; text-transform: none !important; letter-spacing: 0 !important; }
+.ck-vidrow { display: flex; gap: 12px; align-items: stretch; }
+.ck-vidframe { flex: none; width: 150px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background: #1d1410; position: relative; }
+.ck-vidframe iframe { width: 100%; height: 100%; border: 0; display: block; }
+.ck-vidplay { width: 100%; height: 100%; border: 0; padding: 0; background: #2a1d16; display: grid; place-items: center; position: relative; cursor: pointer; }
+.ck-vidplay .ck-plate { width: 100%; height: 100%; border-radius: 0; opacity: .75; }
+.ck-vidplay b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.ck-vidside { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.ck-vidside b { font: 900 16px "Nunito", sans-serif; color: var(--ck-title); line-height: 1.2; }
+.ck-vidside small { text-transform: none !important; letter-spacing: 0 !important; color: var(--ck-soft) !important; font-weight: 700 !important; }
+.ck-vidbtns { display: flex; gap: 6px; }
+.ck-vidbtns button { flex: 1; min-height: 40px; border-radius: 12px; border: 2px solid var(--ck-line); background: #fff; font: 900 15px "Nunito", sans-serif; color: var(--ck-title); cursor: pointer; }
+.ck-holpick { margin: 10px 0 4px; border: 2px dashed var(--ck-line); border-radius: 16px; padding: 8px 12px; background: var(--ck-paper); }
+.ck-holpick summary { cursor: pointer; font: 900 14px "Nunito", sans-serif; color: var(--ck-title); }
+.ck-holchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+.ck-holchips .ck-chip { border: 2px solid transparent; cursor: pointer; }
+.ck-holchips .ck-chip.on { background: var(--ck-green2); color: #fff; }
+.ck-holpick small { color: var(--ck-soft); font-weight: 700; }
+/* the binder page in Grandma's Recipe Box is narrower: the video shrinks, its buttons can shrink */
+.ck-vidframe { width: clamp(96px, 38%, 150px); }
+.ck-vidbtns button { min-width: 0; }
+.ck-v .ck-hol .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

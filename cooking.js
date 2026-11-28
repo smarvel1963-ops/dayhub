@@ -58,6 +58,9 @@ function ck() {
   const C = S.ck, o = v => v && typeof v === "object" && !Array.isArray(v);
   ["mine", "pantry", "groc", "favs", "have", "hidden"].forEach(k => { C[k] = Array.isArray(C[k]) ? C[k].filter(x => k === "favs" || k === "have" || k === "hidden" ? typeof x === "string" : o(x)) : []; });
   ["week", "rate", "cooked"].forEach(k => { C[k] = o(C[k]) ? C[k] : {}; });
+  ["hol", "holOff"].forEach(k => { if (!o(C[k])) C[k] = {};   // 11/27 holiday window: { holidayId: [recipe ids] } - checked in place (the lists stay the same objects)
+    Object.keys(C[k]).forEach(h => { const v = C[k][h]; if (!CK_HOLS.some(x => x.id === h) || !Array.isArray(v)) delete C[k][h];
+      else if (v.length > 200 || v.some(x => typeof x !== "string")) C[k][h] = v.filter(x => typeof x === "string").slice(0, 200); }); });
   C.groc = C.groc.map(g => ({ id: String(g.id || uid()), t: ckTxt(g.t, 120), from: ckTxt(g.from, 80), done: !!g.done })).filter(g => g.t);
   if (!["kitchen", "vintage"].includes(C.look)) C.look = "kitchen";
   if (C.setup && !ckIsD(C.setupDay)) C.setupDay = today();
@@ -155,7 +158,7 @@ const ckAll = () => [...ckBook(), ...ckMine().filter(r => !r.draft), ...ckShared
 const ckRec = id => ckBook().find(r => r.id === id) || ckMine().find(r => r.id === id) || ckShared().find(r => r.id === id) || null;
 const ckFav = id => ck().favs.includes(id);
 const ckIsDessert = r => r.cat.some(c => ["cakes", "pies", "cookies"].includes(c));
-function ckInCat(r, c) { return c === "all" ? true : c === "fav" ? ckFav(r.id) : c === "mine" ? !!r.mine : c === "desserts" ? ckIsDessert(r) : r.cat.includes(c); }
+function ckInCat(r, c) { return /^hol:/.test(c) ? ckInHol(c.slice(4), r) : c === "all" ? true : c === "fav" ? ckFav(r.id) : c === "mine" ? !!r.mine : c === "desserts" ? ckIsDessert(r) : r.cat.includes(c); }
 const ckCatList = c => ckAll().filter(r => ckInCat(r, c));
 
 // Servings: scale the amount's numbers ("1 1/2 cups" x 2 = "3 cups"). Text without numbers stays as written.
@@ -371,6 +374,109 @@ function ckDashHtml() {
 const ckPart = () => { const h = new Date().getHours(); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening"; };
 function ckDaily(n) { const L = ckAll(), seed = Number(today().replace(/-/g, "")); if (!L.length) return []; const out = []; for (let i = 0; out.length < Math.min(n, L.length) && i < 50; i++) { const r = L[(seed * 7 + i * 13) % L.length]; if (!out.includes(r)) out.push(r); } return out; }
 const ckSearchForm = () => `<form class="ck-search" data-cksearch="1" role="search"><span aria-hidden="true">🔍</span><input name="q" placeholder="Find recipes, ingredients, or meals…" autocomplete="off" aria-label="Find recipes" value="${esc(CK_Q)}"></form>`;
+// ------------------------------------------------------------ HOLIDAY WINDOW (11/27, Scott: "need i window for certain food to be in during
+// certain holiday"): around each holiday a Home box shows its dishes - from 3 weeks before Thanksgiving and Christmas (10-14 days for the
+// others) through the day after. A recipe is in when the cook picked it for that holiday (🎉 on its page) or its name fits (pumpkin, pecan,
+// ham...), unless the cook took it off. Dates are worked out each year (Thanksgiving = 4th Thursday of November, Easter by the calendar).
+const ckYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ckNth = (y, m, dow, n) => { const f = new Date(y, m - 1, 1); return new Date(y, m - 1, 1 + ((dow - f.getDay() + 7) % 7) + (n - 1) * 7); };
+const ckLastDow = (y, m, dow) => { const l = new Date(y, m, 0); return new Date(y, m - 1, l.getDate() - ((l.getDay() - dow + 7) % 7)); };
+function ckEaster(y) {   // the Western (Gregorian) Easter date
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+const CK_COOKOUT = ["ribs", "pulled pork", "bbq", "burger", "hot dog", "corn", "coleslaw", "potato salad", "wings", "brisket", "kabob"];
+const CK_HOLS = [
+  { id: "newyear", e: "🎆", name: "New Year's", day: y => `${y}-01-01`, before: 7, words: ["black-eyed", "cabbage", "meatball", "chili", "ribs", "dip"] },
+  { id: "valentine", e: "💝", name: "Valentine's Day", day: y => `${y}-02-14`, before: 10, words: ["chocolate", "marry me", "steak", "risotto", "salmon"] },
+  { id: "stpatrick", e: "☘️", name: "St. Patrick's Day", day: y => `${y}-03-17`, before: 10, words: ["cabbage", "corned beef", "potato soup", "stew", "soda bread"] },
+  { id: "easter", e: "🐣", name: "Easter", day: y => ckYmd(ckEaster(y)), before: 14, words: ["ham", "deviled egg", "carrot cake", "biscuit", "pound cake", "lamb"] },
+  { id: "mother", e: "💐", name: "Mother's Day", day: y => ckYmd(ckNth(y, 5, 0, 2)), before: 10, words: ["omelet", "quiche", "pound cake", "salmon", "lemon", "banana bread"] },
+  { id: "memorial", e: "🇺🇸", name: "Memorial Day", day: y => ckYmd(ckLastDow(y, 5, 1)), before: 10, words: CK_COOKOUT },
+  { id: "father", e: "👔", name: "Father's Day", day: y => ckYmd(ckNth(y, 6, 0, 3)), before: 10, words: ["steak", "ribs", "pulled pork", "bbq", "burger", "brisket"] },
+  { id: "july4", e: "🎇", name: "Fourth of July", day: y => `${y}-07-04`, before: 10, words: CK_COOKOUT },
+  { id: "labor", e: "🌭", name: "Labor Day", day: y => ckYmd(ckNth(y, 9, 1, 1)), before: 10, words: CK_COOKOUT },
+  { id: "halloween", e: "🎃", name: "Halloween", day: y => `${y}-10-31`, before: 14, words: ["chili", "pumpkin", "caramel", "hot dog", "mug cake"] },
+  { id: "thanksgiving", e: "🦃", name: "Thanksgiving", day: y => ckYmd(ckNth(y, 11, 4, 4)), before: 21,
+    words: ["turkey", "stuffing", "pumpkin", "pecan", "apple pie", "sweet potato", "green bean", "cranberry", "cornbread", "biscuit", "pot roast", "ham", "mashed"] },
+  { id: "christmas", e: "🎄", name: "Christmas", day: y => `${y}-12-25`, before: 21, words: ["ham", "pot roast", "pound cake", "cookie", "pecan", "pie", "cocoa", "hashbrown casserole", "cinnamon"] },
+];
+/** The holiday whose window holds this day: { h, day } (the coming one first when two windows meet), or null. */
+function ckHolNow(t) {
+  t = t || today(); const y = Number(t.slice(0, 4)); let best = null;
+  for (const yy of [y - 1, y, y + 1]) for (const h of CK_HOLS) {
+    const day = h.day(yy); if (t < addDays(day, -h.before) || t > addDays(day, 1)) continue;
+    if (!best || (day >= t && (best.day < t || day < best.day))) best = { h, day };
+  }
+  return best;
+}
+const ckHolWords = (h, r) => h.words.some(w => String(r.t || "").toLowerCase().includes(w));
+/** Is this recipe in this holiday's window? picked (🎉), or its name fits and the cook did not take it off. */
+function ckInHol(hid, r) {
+  const C = ck(), h = CK_HOLS.find(x => x.id === hid); if (!h) return false;
+  if ((C.hol[hid] || []).includes(r.id)) return true;
+  return ckHolWords(h, r) && !(C.holOff[hid] || []).includes(r.id);
+}
+const ckHolList = hid => { const C = ck(); return ckAll().filter(r => ckInHol(hid, r)).sort((a, b) => ((C.hol[hid] || []).includes(b.id) ? 1 : 0) - ((C.hol[hid] || []).includes(a.id) ? 1 : 0)); };
+function ckHolWhen(day) {
+  const n = daysUntil(day);
+  return n === 0 ? "Today!" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday - leftovers ideas" : n > 1 ? `In ${n} days · ${parseDay(day).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}` : "";
+}
+function ckHolidayBox() {
+  const now = ckHolNow(); if (!now) return "";
+  const { h, day } = now, L = ckHolList(h.id);
+  return `<div class="ck-box ck-hol" aria-label="${esc(h.name)} dishes">
+    <div class="ck-sec"><h3>${h.e} ${esc(h.name)} dishes</h3>${L.length > 4 ? `<button class="ck-link" data-ckcat="hol:${h.id}">See all ${L.length} ›</button>` : ""}</div>
+    <p class="ck-holwhen">${esc(ckHolWhen(day))}</p>
+    ${L.length ? `<div class="ck-grid">${L.slice(0, 4).map(r => ckCard(r)).join("")}</div>`
+      : `<p class="ck-hint">No ${esc(h.name)} dishes yet - open any recipe and tap 🎉 Holidays to add it here.</p>`}</div>`;
+}
+/** On a recipe page: the holidays it shows for, tap to add or take it off. */
+function ckHolPick(r) {
+  const on = CK_HOLS.filter(h => ckInHol(h.id, r));
+  return `<details class="ck-holpick"><summary>🎉 Holidays${on.length ? ": " + on.map(h => esc(h.name)).join(", ") : " - show it around a holiday"}</summary>
+    <div class="ck-holchips">${CK_HOLS.map(h => { const x = on.includes(h); return `<button class="ck-chip ${x ? "on" : ""}" data-ckholtog="${h.id}|${esc(r.id)}" aria-pressed="${x}">${h.e} ${esc(h.name)}</button>`; }).join("")}</div>
+    <small>It shows on Home in the weeks before that holiday.</small></details>`;
+}
+function ckHolToggle(hid, rid) {
+  const r = ckRec(rid), h = CK_HOLS.find(x => x.id === hid); if (!r || !h) return;
+  const was = ckInHol(hid, r), C = ck(), pick = C.hol[hid] || (C.hol[hid] = []), off = C.holOff[hid] || (C.holOff[hid] = []);
+  if (was) { C.hol[hid] = pick.filter(x => x !== rid); if (ckHolWords(h, r) && !off.includes(rid)) off.push(rid); toast(`Taken off ${h.name}`); }
+  else { if (!pick.includes(rid)) pick.push(rid); C.holOff[hid] = off.filter(x => x !== rid); toast(`${h.e} Shows for ${h.name}`); }
+  save();
+}
+
+// ------------------------------------------------------------ VIDEO WINDOW (11/27, Scott: "need little video window for food to show rotation
+// videos of food we have saved"): a small player on Home that turns through the creators' videos behind our recipes, a new one every minute.
+// It plays from Facebook's own player (nothing is copied; the creator is named, "Open the recipe" is ours). Facebook loads only after Play is
+// tapped, never just by opening Home. Only reel links (videos) - posts and photos are not videos.
+const CK_VID_MS = 60000;
+let CK_VID = 0, CK_VIDON = false, CK_VIDT = null;
+const ckVideos = () => ckAll().filter(r => r.src && /^https:\/\/www\.facebook\.com\/reel\/\d+/.test(r.src.url || ""));
+const ckVidSrc = u => `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true&mute=true&width=267&height=476`;
+function ckVideoBox() {
+  const L = ckVideos(); if (!L.length) return "";
+  const i = ((CK_VID % L.length) + L.length) % L.length, r = L[i];
+  return `<div class="ck-box ck-vid" aria-label="Cooking videos">
+    <div class="ck-sec"><h3>🎬 Cooking videos</h3><small class="ck-vidn">${i + 1} of ${L.length}</small></div>
+    <div class="ck-vidrow">
+      <div class="ck-vidframe">${CK_VIDON ? `<iframe src="${esc(ckVidSrc(r.src.url))}" title="${esc(r.t)} - video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+        : `<button class="ck-vidplay" data-ckvid="play" aria-label="Play the cooking videos">${ckPlate(r, "md")}<b aria-hidden="true">▶</b></button>`}</div>
+      <div class="ck-vidside"><b>${esc(r.t)}</b><small>${r.src.by ? "Video by " + esc(r.src.by) : "From a creator's video"}</small>
+        <button class="ck-ghost" data-ckrec="${esc(r.id)}">Open the recipe</button>
+        <div class="ck-vidbtns"><button data-ckvid="prev" aria-label="Previous video">‹</button>${CK_VIDON ? `<button data-ckvid="stop">⏸ Stop</button>` : `<button data-ckvid="play">▶ Play</button>`}<button data-ckvid="next" aria-label="Next video">›</button></div></div></div>
+    <p class="fine">${CK_VIDON ? "A new video every minute. " : ""}Plays from Facebook - the video belongs to its creator.</p></div>`;
+}
+function ckVidPaint() { const el = document.querySelector(".ck-vid"); if (el) el.outerHTML = ckVideoBox(); }
+function ckVidTimer() {
+  clearInterval(CK_VIDT); CK_VIDT = null; if (!CK_VIDON) return;
+  CK_VIDT = setInterval(() => {
+    if (!document.querySelector(".ck-vid")) { CK_VIDON = false; clearInterval(CK_VIDT); CK_VIDT = null; return; }   // left Home: stop
+    if (document.hidden) return;
+    CK_VID++; ckVidPaint();
+  }, CK_VID_MS);
+}
 function ckKitchenHome() {
   const t = ckTonight(), soon = ckExpSoon(), best = ckFind()[0], fresh = ckDaily(4), mine = ckMine().filter(r => !r.draft);
   return `<section class="card ck-home ck-k" aria-label="Cooking Hub home">
@@ -382,7 +488,7 @@ function ckKitchenHome() {
       : `<button class="ck-box ck-tonight empty" data-cktab="week"><span class="ck-plate md"><i>📅</i></span><span class="grow"><small>Tonight's dinner</small><b>Plan this week's table</b><em>Pick a dinner for each day</em></span><span class="chev">›</span></button>`}
     <button class="ck-box ck-magic" data-cktab="finder"><span class="ck-sparkle" aria-hidden="true">✨</span><span class="grow"><small>Magic Meal Finder</small><b>${best ? `${esc(best.r.t)}` : "Turn what you have into dinner"}</b><em>${best ? `You have ${best.got} of ${best.need}${best.miss.length ? " · need " + esc(best.miss.slice(0, 2).join(", ")) : " - everything!"}` : "Tap what's in your kitchen"}</em></span>${best ? ckPlate(best.r, "sm") : `<span class="chev">›</span>`}</button>
     ${soon.length ? `<div class="ck-box ck-soon"><h3>⏰ Use it soon</h3>${soon.slice(0, 3).map(p => `<button class="ck-row" data-ckpantry="${esc(p.id)}"><span class="ck-ic">${ckEmoji(p.name)}</span><span class="grow"><b>${esc(p.name)}</b></span><span class="ck-chip red">${ckExpTxt(p)}</span></button>`).join("")}</div>` : ""}
-    ${ckWeekBox()}
+    ${ckWeekBox()}${ckHolidayBox()}${ckVideoBox()}
     <div class="ck-sec"><h3>Fresh ideas today</h3><button class="ck-link" data-ckcat="all">See all ${ckAll().length} ›</button></div>
     <div class="ck-grid">${fresh.map(r => ckCard(r)).join("")}</div>
     ${ckShared().length ? `<div class="ck-sec"><h3>From our cooks</h3><button class="ck-link" data-ckcat="community">See all ${ckShared().length} ›</button></div><div class="ck-grid">${ckShared().slice(0, 4).map(ckCard).join("")}</div>` : ""}
@@ -404,7 +510,7 @@ function ckVintageHome() {
             : `<p class="ck-hand">Every family has a recipe worth keeping.</p>`}
           <button class="ck-cta red" data-ckwrite="1">✎ Write My Recipe</button>
           <button class="ck-ghost" data-ckwrite="scan">📷 Scan an Old Recipe</button>${ckShared().length ? `<button class="ck-ghost" data-ckcat="community">🌎 From Our Cooks (${ckShared().length})</button>` : ""}</div>
-        ${ckWeekBox()}
+        ${ckWeekBox()}${ckHolidayBox()}${ckVideoBox()}
       </div>
       <div class="ck-sidetabs" role="tablist" aria-label="Recipe box tabs">${CK_SHELF.map(c => `<button class="${c === tab ? "on" : ""}" data-ckvtab="${c}" role="tab" aria-selected="${c === tab}"><b>${esc(CK_CATS[c][1])}</b><span aria-hidden="true">${CK_CATS[c][0]}</span></button>`).join("")}</div>
     </div>
@@ -413,7 +519,8 @@ function ckVintageHome() {
 const ckCard = r => `<button class="ck-card" data-ckrec="${esc(r.id)}">${ckPlate(r)}<b>${esc(r.t)}</b><small>${ckTime(ckMin(r)) || "&nbsp;"}${ckFav(r.id) ? " · ♥" : ""}</small></button>`;
 
 // ------------------------------------------------------------ LIST (a category, a search, or picking a dinner for a day)
-function ckListTitle() { return CK_PICK ? `Dinner for ${parseDay(CK_PICK).toLocaleDateString("en-US", { weekday: "long" })}` : CK_Q ? `"${CK_Q}"` : (CK_CATS[CK_CAT] || CK_CATS.all)[1]; }
+function ckListTitle() { const hol = /^hol:/.test(CK_CAT) && CK_HOLS.find(h => "hol:" + h.id === CK_CAT);   // 11/27 a holiday's dishes
+  return CK_PICK ? `Dinner for ${parseDay(CK_PICK).toLocaleDateString("en-US", { weekday: "long" })}` : CK_Q ? `"${CK_Q}"` : hol ? `${hol.e} ${hol.name} dishes` : (CK_CATS[CK_CAT] || CK_CATS.all)[1]; }
 function ckListHtml() {
   let L = CK_Q ? ckAll().filter(r => { const q = CK_Q.toLowerCase(); return r.t.toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q)) || r.cat.some(c => (CK_CATS[c] || [""])[1].toLowerCase().includes(q)); }) : ckCatList(CK_CAT);
   if (CK_PICK) L = ckAll();
@@ -448,7 +555,7 @@ function ckRecHtml() {
       ${v ? `<h3 class="ck-vsec">Ingredients</h3>${ing}<h3 class="ck-vsec">Directions</h3>${steps}${tips}`
         : `<div class="ck-rtabs" role="tablist">${[["ing", "Ingredients"], ["steps", "Steps"], ["tips", "Chef's Tips"]].map(([k2, l]) => `<button class="${tab === k2 ? "on" : ""}" data-ckrtab="${k2}" role="tab" aria-selected="${tab === k2}">${l}</button>`).join("")}</div>
           <div class="ck-rbody">${tab === "ing" ? ing : tab === "steps" ? steps : tips}</div>`}
-      ${srcLine}
+      ${srcLine}${ckHolPick(r)}
       <button class="ck-cta ${v ? "red" : ""}" data-ckcook="${esc(r.id)}">Start Cooking →</button>
       <div class="ck-acts">
         <button class="ck-ghost" data-ckaddwk="${esc(r.id)}">📅 Add to this week</button>
@@ -776,6 +883,9 @@ function ckClick(ds) {
   if (ds.cktab) { if (ds.ckroot) CK_STACK = []; ckReset(); if (ds.cktab === "finder") CK_RESULTS = null; showCk(ds.cktab, !ds.ckroot); ckNavEnsure(); return true; }
   if (ds.ckcat) { CK_CAT = ds.ckcat; CK_Q = ""; CK_PICK = ""; if (ds.cklist && CK_OPEN && CK_TAB === "list") showCk(); else showCk("list"); ckNavEnsure(); return true; }
   if (ds.ckvtab) { CK_VTAB = ds.ckvtab; render(); return true; }
+  if (ds.ckvid) { if (ds.ckvid === "play") CK_VIDON = true; else if (ds.ckvid === "stop") CK_VIDON = false; else CK_VID += ds.ckvid === "next" ? 1 : -1;
+    ckVidPaint(); ckVidTimer(); return true; }                                                                       // 11/27 video window
+  if (ds.ckholtog) { const [hid, rid] = ds.ckholtog.split("|"); ckHolToggle(hid, rid); showCk(); return true; }    // 11/27 holiday window
   if (ds.ckrec) { ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
   if (ds.ckrtab) { CK_RTAB = ds.ckrtab; showCk(); return true; }
   if (ds.ckserv) { const r = ckRec(CK_CUR); if (r && r.serves) { CK_SERV = Math.max(1, Math.min(99, (CK_SERV || r.serves) + Number(ds.ckserv))); showCk(); } return true; }
