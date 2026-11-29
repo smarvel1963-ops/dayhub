@@ -370,6 +370,30 @@ label.pt-dash { flex: 1; min-width: 150px; border: 2px dashed #e6d6c3; border-ra
 .ptp-collar img { width: 32mm; height: 32mm; image-rendering: pixelated; }
 .ptp-collar b { font-size: 7pt; color: #1f2b5e; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 33mm; }
 
+/* 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js): the card (⚙ Settings + More → Care Team), "Done by", the question */
+.pts-box h3 { margin: 0 0 4px; }
+#ptsBox { margin: 0 0 16px; color: var(--text, #f2f4fb); }   /* ⚙ Settings is the engine's dark sheet; Pet Hub's body ink is dark */
+.pts-switch { margin: 6px 0 10px; }
+.pts-setup { margin: 6px 0 4px; font-weight: 800; font-size: 14px; line-height: 1.35; }
+.pts-team { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 8px; }
+.pts-team small { flex-basis: 100%; font-weight: 800; font-size: 12px; opacity: .7; }
+.pts-team span { background: rgba(255, 93, 79, .12); color: inherit; border-radius: 999px; padding: 5px 11px; font-weight: 800; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+.pts-team i { font-style: normal; font-weight: 700; opacity: .7; }
+.pts-by { display: block; color: #23845a; font-weight: 800; font-size: 12px; margin-top: 1px; overflow-wrap: anywhere; }
+.pts-note { margin: 8px 0 2px; color: var(--pt-soft, #8a8aa3); font-weight: 700; font-size: 12.5px; text-align: center; overflow-wrap: anywhere; }
+.pts-setupbox { display: grid; justify-items: center; gap: 4px; text-align: center; background: #fff; border-radius: 20px; padding: 12px 14px; margin: 12px 0 4px;
+  box-shadow: 0 5px 16px rgba(31, 43, 94, .08); border: 1px solid #fbefe2; }
+.pts-setupbox b { color: var(--pt-navy, #1f2b5e); font-family: "Fredoka", "Nunito", sans-serif; font-weight: 700; font-size: 17px; }
+.pts-setupbox small { color: var(--pt-soft, #8a8aa3); font-weight: 700; font-size: 13px; }
+.pts-setupbox .pt-cta { margin: 8px auto 0; }
+.pts-ask { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); width: min(calc(100% - 32px), 520px); box-sizing: border-box;
+  z-index: 45; background: #1f2b5e; color: #fff; border-radius: 18px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(31, 43, 94, .35); }
+.pts-ask p { margin: 0 0 8px; font-weight: 800; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.pts-askbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pts-ask .pt-mini { background: #fff; color: #1f2b5e; border-color: #fff; }
+.pts-ask .pt-mini.ok { background: var(--pt-coral, #ff5d4f); border-color: var(--pt-coral, #ff5d4f); color: #fff; }
+@media print { .pts-ask { display: none !important; } }
+
 @media (min-width: 560px) {
   .pt-grid { grid-template-columns: repeat(3, 1fr); }
   .pt-pic.big { height: 150px; }

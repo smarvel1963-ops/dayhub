@@ -13,6 +13,9 @@
  * 11/28 (Scott: "just work your way through them"), ON: a QR lost-pet tag (passport; the details ride in the link's #hash to
  * pethub/found.html - nothing uploaded), a sitter sheet (print / save as PDF / share as text), and the Card Studio (birthday + Gotcha
  * Day cards in 4 looks, drawn on a canvas, saved or shared as a picture). The QR uses share.js's qrcodejs loader (cdnjs).
+ * 11/28 (Scott: "Yes, build it"), ON: the Family Care Team (petsync.js) - who fed, walked and gave medicine across the family's phones,
+ * no doubles, riding on Family Hub's sharing. Each phone turns it on or off for itself (⚙ Settings, More → Care Team). While it's on,
+ * a ✓ or a Given goes through ptsDone / ptsDose; the rows show "Done by Mom · 7:10 AM". Off (or no petsync.js): everything as before.
  * Loaded after ships.js, before ui.js (pet mode). Every top-level name is pt / PT.
  */
 "use strict";
@@ -38,7 +41,8 @@ const PT_MILES = [[0, 6, "6 months old"], [1, 0, "1st birthday"], [2, 0, "2nd bi
 const PT_NAV = [["home", "🐾", "My Pets"], ["bday", "🎂", "Birthdays"], ["mem", "🖼️", "Memories"], ["more", "•••", "More"]];
 const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼️ Memory Moments", more: "••• More", add: "＋ Add Your Pet", care: "🦮 Daily Care", health: "🩺 Health & Records",
   pass: "🛂 Pet Passport", bridge: "🌈 Rainbow Bridge", needs: "🔔 Needs you", all: "🐾 Our Happy Crew",
-  tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio" };   // 11/28 (Scott: "just work your way through them") - 3 new pages
+  tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio",   // 11/28 (Scott: "just work your way through them") - 3 new pages
+  team: "👥 Care Team" };                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
 const PT_ADV = "General information, not veterinary advice - ask your vet.";
 const PT_ASKS = ["When is each pet's next birthday?", "Which shots are due soon?", "What did the vet say last time?", "How has Biscuit's weight changed?"];
 let PT_OPEN = false, PT_TAB = "pet", PT_MSG = "", PT_EDIT = null, PT_MONTH = 0, PT_PENDING = "", PT_MEMPIC = "", PT_MEMADD = false, PT_FORM = "", PT_STACK = [], PT_ARM = "", PT_BUSY = false;
@@ -247,7 +251,7 @@ function ptNavEnsure() {
 function ptTheme() { if (typeof document === "undefined") return; const p = PT_OPEN ? ptCur() : null; document.body.style.setProperty("--pt-tone", p ? ptTone(p) : "#ff6b57"); }
 function ptPane() {
   const P = { pet: ptPetHtml, bday: ptBdayHtml, mem: ptMemHtml, more: ptMoreHtml, add: ptAddHtml, care: ptCareHtml, health: ptHealthHtml, pass: ptPassHtml, bridge: ptBridgeHtml, needs: ptNeedsHtml, all: ptAllHtml,
-    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml };
+    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "" };   // 11/28 (Scott: "Yes, build it") - Care Team
   if (!ptPets().length && PT_TAB !== "add") return ptAddHtml();
   return (P[PT_TAB] || ptPetHtml)();
 }
@@ -278,6 +282,7 @@ function ptSetupHtml() {
     <h1 class="pt-title">Every pet's <b>life story</b></h1>
     <p class="pt-sub">Care, birthdays, the vet and every memory - one page for each of your animals.</p>
     <div class="pt-promise">${["🎂 Birthdays & ages", "🦮 Daily care", "🩺 Vet & shots", "🖼️ Memories", "🛂 Pet passport", "🔔 Reminders"].map(w => `<span>${w}</span>`).join("")}</div>
+    ${typeof ptsSetupHtml === "function" ? ptsSetupHtml() : ""}${/* 11/28 (Scott: "Yes, build it") - a phone in a sharing family can bring the family's pets in */ ""}
     ${ptPetForm(null, "setup")}
     <p class="fine">Everything stays on this phone. ${PT_ADV}</p></section>`;
 }
@@ -301,7 +306,8 @@ function ptDashHtml() {
       ${tasks.length ? tasks.slice(0, 8).map(x => ptTaskRow(x, t, true)).join("") + (tasks.length > 8 ? `<button class="pt-more" data-pttab="care">+${tasks.length - 8} more</button>` : "")
         : `<p class="pt-hint">No care set up for today. <button class="pt-link" data-pttab="care">Add feeding, walks…</button></p>`}
       ${doses.length ? doses.slice(0, 4).map(d => `<div class="pt-row pt-dose">${ptFace(d.pet, "xs")}<span class="grow"><b>💊 ${esc(d.m.name)}</b><small>${esc(d.pet.name)} · ${hm(d.time)}${d.m.dose ? " · " + esc(d.m.dose) : ""}</small></span>
-          <button class="pt-mini ok" data-ptdose="${d.k}" data-ptst="taken">Given</button></div>`).join("") : ""}</div>
+          <button class="pt-mini ok" data-ptdose="${d.k}" data-ptst="taken">Given</button></div>`).join("") : ""}
+      ${typeof ptsHomeNote === "function" ? ptsHomeNote() : ""}</div>${/* 11/28 (Scott: "Yes, build it") - Care Team: shared with whom, quietly */ ""}
     <div class="pt-box pt-alerts"><div class="pt-boxhead"><h3>🎉 Birthday Alerts <small>(Next 30 Days)</small></h3></div>
       ${bdays.length || gotchas.length ? bdays.map(({ p, b }) => `<button class="pt-row" data-ptpick="${p.id}" data-ptgo="bday">${ptFace(p, "xs")}<span class="grow"><b>${esc(p.name)} ${b.days ? `turns ${b.turns} in ${ptPl(b.days, "day")}!` : `turns ${b.turns} today! 🎂`}</b></span><span class="pt-chip">${prettyDate(b.date)}</span></button>`).join("")
           + gotchas.map(({ p, g }) => `<button class="pt-row" data-ptpick="${p.id}" data-ptgo="mem">${ptFace(p, "xs")}<span class="grow"><b>${esc(p.name)}'s Gotcha Day ${g.days ? `in ${ptPl(g.days, "day")}` : "is today! 🏡"}</b><small>${ptPl(g.years, "year")} with your family</small></span><span class="pt-chip">${prettyDate(g.date)}</span></button>`).join("")
@@ -317,7 +323,7 @@ function ptPetCard(p) {
 }
 function ptTaskRow(x, day, showPet) {
   return `<div class="pt-row pt-task${x.done ? " done" : ""}"><button class="pt-check${x.done ? " on" : ""}" data-ptdone="${x.key}" data-ptday="${day}" aria-pressed="${x.done}" aria-label="${x.done ? "Done" : "Mark done"}: ${esc(x.c.title)}">${x.done ? "✓" : ""}</button>
-    <span class="grow"><b>${ptCk(x.c.kind)[1]} ${esc(x.c.title)}</b><small>${showPet ? esc(x.pet.name) + (x.time ? " · " : "") : ""}${x.time ? hm(x.time) : ""}</small></span>${showPet ? ptFace(x.pet, "xs") : ""}</div>`;
+    <span class="grow"><b>${ptCk(x.c.kind)[1]} ${esc(x.c.title)}</b><small>${showPet ? esc(x.pet.name) + (x.time ? " · " : "") : ""}${x.time ? hm(x.time) : ""}</small>${typeof ptsWhoCare === "function" ? ptsWhoCare(x, day) : ""}</span>${showPet ? ptFace(x.pet, "xs") : ""}</div>`;   // 11/28 (Scott: "Yes, build it") - "Done by Mom · 7:10 AM"
 }
 function ptOnThisDay() {
   const t = today(), md = t.slice(5);
@@ -359,7 +365,7 @@ function ptPetHtml() {
     <button class="pt-ghost" data-ptedit="${p.id}">✏️ Edit ${esc(p.name)}'s profile</button>`;
 }
 function ptDoseRow(d) {
-  return `<div class="pt-row pt-dose${d.st ? " done" : ""}"><span class="pt-dosetime">${hm(d.time)}</span><span class="grow"><b>💊 ${esc(d.m.name)}</b><small>${d.m.dose ? esc(d.m.dose) : "as the vet said"}${d.st ? ` · ${d.st === "taken" ? "given ✓" : "skipped"}` : ""}</small></span>
+  return `<div class="pt-row pt-dose${d.st ? " done" : ""}"><span class="pt-dosetime">${hm(d.time)}</span><span class="grow"><b>💊 ${esc(d.m.name)}</b><small>${d.m.dose ? esc(d.m.dose) : "as the vet said"}${d.st ? ` · ${d.st === "taken" ? "given ✓" : "skipped"}` : ""}</small>${typeof ptsWhoDose === "function" ? ptsWhoDose(d) : ""}</span>
     ${d.st ? `<button class="pt-mini" data-ptdose="${d.k}" data-ptst="">Undo</button>` : `<button class="pt-mini ok" data-ptdose="${d.k}" data-ptst="taken">Given</button><button class="pt-mini" data-ptdose="${d.k}" data-ptst="skipped">Skip</button>`}</div>`;
 }
 
@@ -574,6 +580,7 @@ function ptMoreHtml() {
   return tileNav([["✨", "Share Pet Hub", 'data-stm="1"'], ["＋", "Add a pet", 'data-ptnew="1"'], ["🦮", "Daily care", 'data-pttab="care"'], ["🩺", "Health & records", 'data-pttab="health"'], ["🛂", "Pet passport", 'data-pttab="pass"'],
     ["🖼️", "Memories", 'data-pttab="mem"'], ["🎂", "Birthdays", 'data-pttab="bday"'], ["🐾", "All my pets", 'data-pttab="all"'], ...(gone ? [["🌈", "Rainbow Bridge", 'data-pttab="bridge"']] : []),
     ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'],   // 11/28 (Scott: "just work your way through them")
+    ...(typeof ptsTeamHtml === "function" ? [["👥", "Care Team", 'data-pttab="team"']] : []),   // 11/28 (Scott: "Yes, build it") - petsync.js
     ["📅", "Calendar", 'data-bx="cal"'], ["📝", "Notes", 'data-bx="notes"'], ["🧮", "Calculator", 'data-bx="calc"'],   // v1.73 basics.js
     ["💡", "Ask Pet Hub", 'data-ask="open" data-ptclose="1"'], ["⚙️", "Settings & backup", 'data-open="sheet" data-ptclose="1"']].map(([i, l, a]) => ({ icon: i, label: l, attrs: a })), 3, "pt-tiles")
     + `<p class="fine pt-adv">Pet Hub - a Marvel Corp app, part of the Hub family. ${PT_ADV} Everything you type stays on this phone unless you turn on backup; photos stay on this phone only.</p>`;
@@ -923,6 +930,7 @@ async function ptCardSave() {
 // ------------------------------------------------------------ taps
 function ptClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
+  if (typeof ptsClick === "function" && ptsClick(ds)) return true;    // 11/28 (Scott: "Yes, build it") - Care Team switch + "do it again?"
   if (ds.ptshowclose) { ptShowClose(); return true; }
   if (ds.ptshow) { ptShow(ds.ptshow); return true; }
   // 11/28 (Scott: "just work your way through them") - lost-pet tag, sitter sheet, card studio
@@ -944,9 +952,12 @@ function ptClick(ds) {
   if (ds.ptform !== undefined) { PT_FORM = ds.ptform; showPt(); return true; }
   if (ds.ptmonth) { PT_MONTH += Number(ds.ptmonth) || 0; showPt(); return true; }
   if (ds.ptmemnew !== undefined) { PT_MEMADD = ds.ptmemnew === "1"; PT_MEMPIC = ""; showPt(); return true; }
-  if (ds.ptdone) { const P = pt(), day = ds.ptday || today(), k = ds.ptdone; P.done[day] = P.done[day] || {};
+  if (ds.ptdone) { const P = pt(), day = ds.ptday || today(), k = ds.ptdone;
+    if (typeof ptsDone === "function" && ptsDone(k, day)) return true;   // 11/28 (Scott: "Yes, build it") - Care Team on: shared, no doubles
+    P.done[day] = P.done[day] || {};
     if (P.done[day][k]) delete P.done[day][k]; else P.done[day][k] = 1;
     ptTrim(); save(); if (PT_OPEN) showPt(); render(); if (P.done[day][k] && ptCareDue(day).every(x => x.done)) toast("🐾 Everyone's taken care of today!"); return true; }
+  if (ds.ptdose && typeof ptsDose === "function" && ptsDose(ds.ptdose, ds.ptst || "")) return true;   // 11/28 (Scott: "Yes, build it") - Care Team on
   if (ds.ptdose) { const P = pt(), day = today(); P.doses[day] = P.doses[day] || {};
     const prev = P.doses[day][ds.ptdose] || "", m = P.meds.find(x => x.id === ds.ptdose.split("|")[0]), per = m ? Math.max(1, ptNum(m.per) || 1) : 1;
     if (ds.ptst) P.doses[day][ds.ptdose] = ds.ptst; else delete P.doses[day][ds.ptdose];
