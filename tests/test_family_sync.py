@@ -340,8 +340,16 @@ def main():
         check("the owner sees every phone in the family", A.page.locator("#fhSheet [data-fhsrm]").count() == 2)
         A.js("fhClick({ fhsrm: 'uidG' })")
         check("the owner takes Grandma's phone off; it stops, keeping its copy", until(G, "!FHS && FHS_STATE === 'removed'", 10000) and G.js("S.fh.events.length") > 0, G.js("[!!FHS, FHS_STATE, FHS_ERR, S.fh.events.length]"))
+        # 11/28 ("Family Hub: a phone that leaves stays listed"): Jen leaves with NO connection - her phone stops sharing at once, and the family's
+        # list hears it when she's back online (it used to keep her phone listed for good)
+        fake.offline.add("uidB")
         B.js("showFh('share'); fhClick({ fhsleave: '1' })"); B.js("fhClick({ fhsleave: '1' })")
-        check("Jen's phone leaves (two taps); the family no longer lists it", until(B, "!FHS") and "uidB" not in fake.docs[f"families/{fid}"]["members"])
+        check("Jen's phone leaves (two taps) while offline: it stops sharing right away, and says the list hears it once back online",
+              until(B, "!FHS") and "back online" in B.js("document.getElementById('toast').textContent") and "uidB" in fake.docs[f"families/{fid}"]["members"]
+              and B.js("!!localStorage.getItem('familyhub.leave')"))
+        fake.offline.discard("uidB"); B.js("window.dispatchEvent(new Event('online'))")
+        check("...back online: the family no longer lists her phone, and the reminder is gone", until(B, "!localStorage.getItem('familyhub.leave')", 10000)
+              and "uidB" not in fake.docs[f"families/{fid}"]["members"])
         check("the owner can't leave their own family (no Stop button for Scott)", A.page.locator("#fhSheet [data-fhsleave]").count() == 0)
         fake.docs["invites/ZZZZZZZZZZ"] = {"fid": fid, "m": "jen", "role": "adult", "by": "uidA", "exp": now_ms() - 1000, "name": "x", "who": "Jen"}
         E = phone(b, base, fake, "uidE", setup=False)

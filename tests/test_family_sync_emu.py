@@ -24,11 +24,17 @@ def check(name, cond, extra=""):
 
 SDK = r"D:\Tools\fbtest\node_modules\firebase"
 PROJ = "demo-familyhub"
-def server(path):   # read the emulator's copy directly, past the rules (the emulator's admin header)
+def server(path, tries=4):   # read the emulator's copy directly, past the rules (the emulator's admin header)
     u = f"http://127.0.0.1:8085/v1/projects/{PROJ}/databases/(default)/documents/{path}"
-    try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer owner"}), timeout=5) as r: return json.loads(r.read())
-    except Exception: return None
+    for i in range(tries):   # 11/28: a busy PC once took longer than 5 s to answer - try again before calling it empty
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer owner"}), timeout=5) as r: return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404: return None   # really not there
+        except Exception:
+            pass
+        time.sleep(0.5)
+    return None
 def fields(doc): return (doc or {}).get("fields", {})
 def rmap(doc): return fields(doc).get("r", {}).get("mapValue", {}).get("fields", {})
 
@@ -53,6 +59,13 @@ def phone(b, base, setup=True, name="Scott"):
     return a
 
 def until(a, expr, ms=15000): return FS.until(a, expr, ms)
+def server_until(path, ok, secs=15):   # 11/28: a phone shows its own change a moment before the server has it - wait for the server's copy
+    f = {}
+    for _ in range(int(secs * 2)):
+        f = fields(server(path))
+        if ok(f): break
+        time.sleep(0.5)
+    return f
 
 
 def main():
@@ -82,12 +95,13 @@ def main():
         # v1.72 (Scott 11/19 "$25 once per year"): the yearly plan puts the end of the paid year on the family, by the real rules
         A.js("setProState({ buyer: 'year@example.com', ok: true, checked: Date.now(), status: 'active', until: Math.floor(Date.now() / 1000) + 365 * 86400, product: 'familyhub' }); fhsPaidNow()")
         check("v1.72 the yearly buyer's phone puts the end of the year on the family, by the real rules", until(A, "FHS_FAM && FHS_FAM.paidTo > Date.now()", 30000), A.js("[FHS_STATE, FHS_ERR, FHS_PAIDBAD]"))
-        pt = fields(server(f"families/{fid}")).get("paidTo", {})
-        check("...the server has it as a number, and the family isn't paid for good", ("integerValue" in pt or "doubleValue" in pt) and fields(server(f"families/{fid}")).get("paid", {}).get("booleanValue") is False, pt)
+        fam = server_until(f"families/{fid}", lambda f: "integerValue" in f.get("paidTo", {}) or "doubleValue" in f.get("paidTo", {}))
+        pt = fam.get("paidTo", {})
+        check("...the server has it as a number, and the family isn't paid for good", ("integerValue" in pt or "doubleValue" in pt) and fam.get("paid", {}).get("booleanValue") is False, pt)
         check("...and a member's phone is covered by the year", until(B, "fhsPaid() && !fhBought() && FHS.paidTo > 0", 30000))
         A.js("setProState({ buyer: 'buyer@example.com', ok: true, checked: Date.now(), status: 'completed', product: 'familyhub' }); fhsPaidNow()")
         check("the buyer's phone marks the family paid, by the real rules", until(A, "FHS_FAM && FHS_FAM.paid === true", 30000), A.js("[FHS_STATE, FHS_ERR]"))
-        check("...the server has it", fields(server(f"families/{fid}")).get("paid", {}).get("booleanValue") is True)
+        check("...the server has it", server_until(f"families/{fid}", lambda f: f.get("paid", {}).get("booleanValue") is True).get("paid", {}).get("booleanValue") is True)
         check("...and a member's phone is covered, with no purchase of its own", until(B, "fhsPaid() && !fhBought()", 30000) and B.js("fhTrial().paid"))
         check("sharing is still running on both phones after it", until(A, "FHS_STATE === 'ok'", 30000) and until(B, "FHS_STATE === 'ok'", 30000), [A.js("FHS_STATE"), B.js("FHS_STATE")])
         check("Jen (adult) gets the parents' part", B.js("S.fh.events.some(e => e.id === 'e2')"))
@@ -125,8 +139,13 @@ def main():
         check("the owner takes Grandma's phone off; it stops and keeps its copy", until(G, "!FHS && FHS_STATE === 'removed'", 30000) and G.js("S.fh.events.length") > 0)
         B.js("showFh('share'); fhClick({ fhsleave: '1' })"); B.js("fhClick({ fhsleave: '1' })")
         check("Jen's phone leaves", until(B, "!FHS"))
-        mem = fields(server(f"families/{fid}")).get("members", {}).get("mapValue", {}).get("fields", {})
-        check("the family on the server now lists only the owner's phone", list(mem.keys()) == [A.js("FHS.uid")], list(mem.keys()))
+        # 11/28: read the server until it settles (a busy PC once read it a moment too early and saw 2 phones)
+        owner_uid, mem = A.js("FHS.uid"), {}
+        for _ in range(30):
+            mem = fields(server(f"families/{fid}")).get("members", {}).get("mapValue", {}).get("fields", {})
+            if list(mem.keys()) == [owner_uid]: break
+            time.sleep(0.5)
+        check("the family on the server now lists only the owner's phone", list(mem.keys()) == [owner_uid], list(mem.keys()))
         errs = [e for e in T.ERRORS[before:] if "favicon" not in e]
         check("no page errors", not errs, errs[:3])
         for x in (A, B, G):

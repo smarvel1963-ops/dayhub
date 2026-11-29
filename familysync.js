@@ -413,10 +413,33 @@ async function fhsJoin(raw) {
   try { history.replaceState(null, "", location.pathname); } catch (e) { /* fine */ }
   toast(`💛 Welcome to ${inv.name || "the family"}! Bringing everything over...`); await fhsListen(); return "";
 }
+// 11/28 (Scott: "Do this task here" - "Family Hub: a phone that leaves stays listed"): a phone that stops sharing (or is erased) while the
+// server can't be reached used to forget the family anyway and stay on the family's list for good - a phone nobody has any more, still
+// counted. Now it remembers it still has to go (FHS_LEAVE_KEY, this phone only, never in the backup) and tells the server as soon as it can:
+// at the next start and whenever the phone comes back online. If the owner already took it off (or the family is gone), it just forgets.
+const FHS_LEAVE_KEY = "familyhub.leave";
+function fhsLeaveLater(fid, uid) { try { localStorage.setItem(FHS_LEAVE_KEY, JSON.stringify({ fid, uid })); } catch (e) { /* storage blocked */ } }
+async function fhsLeaveRetry() {
+  let me = null; try { me = JSON.parse(localStorage.getItem(FHS_LEAVE_KEY) || "null"); } catch (e) { me = null; }
+  if (!me || typeof me.fid !== "string" || typeof me.uid !== "string") { try { localStorage.removeItem(FHS_LEAVE_KEY); } catch (e) { /* fine */ } return false; }
+  const done = () => { try { localStorage.removeItem(FHS_LEAVE_KEY); } catch (e) { /* fine */ } return true; };
+  if (FHS && FHS.fid === me.fid) return done();                    // joined that family again: nothing to take off
+  try {
+    const net = fhsNet(), u = await net.start();
+    if (!u || u.uid !== me.uid) return done();                       // a different sign-in now: it can't speak for the old one
+    await net.update(`families/${me.fid}`, { [`members.${me.uid}`]: null });
+    return done();
+  } catch (e) {
+    if (/permission|denied|not.?found/i.test(String(e && (e.code || e.message)))) return done();   // already off the list, or no family any more
+    return false;                                                      // still offline: next start / next time online
+  }
+}
 async function fhsLeave() {
   if (!FHS || !FHS_FAM || fhsOwner()) return;
-  try { await fhsNet().update(`families/${FHS.fid}`, { [`members.${FHS.uid}`]: null }); } catch (e) { /* offline: rejoining later picks this phone up again */ }
-  fhsReset(); toast("This phone stopped sharing. Your copy stays here.");
+  const fid = FHS.fid, uid = FHS.uid;
+  let told = false;
+  try { await fhsNet().update(`families/${fid}`, { [`members.${uid}`]: null }); told = true; } catch (e) { fhsLeaveLater(fid, uid); }
+  fhsReset(); toast(told ? "This phone stopped sharing. Your copy stays here." : "This phone stopped sharing. Your copy stays here. The family's list hears it as soon as this phone is back online.");
 }
 async function fhsRemovePhone(uid) {
   if (!fhsOwner() || uid === FHS.uid || !FHS_FAM.members[uid]) return;
@@ -528,10 +551,12 @@ if (typeof MODE !== "undefined" && MODE === "family" && typeof save === "functio
   if (typeof eraseAll === "function") { const E0 = eraseAll;
     eraseAll = function () { const armed = typeof ERASE_ARMED !== "undefined" && Date.now() - ERASE_ARMED <= 5000;   // eslint-disable-line no-global-assign
       if (armed && FHS) { const was = FHS, owner = fhsOwner(); fhsStopListening(); FHS = null; fhsStore(); FHS_STATE = "off";
-        if (!owner && FHS_FAM) fhsNet().update(`families/${was.fid}`, { [`members.${was.uid}`]: null }).catch(() => {}); FHS_FAM = null; }   // the owner's family stays: "I'm the owner" brings it back
+        if (!owner && FHS_FAM) fhsNet().update(`families/${was.fid}`, { [`members.${was.uid}`]: null }).catch(() => fhsLeaveLater(was.fid, was.uid)); FHS_FAM = null; }   // the owner's family stays: "I'm the owner" brings it back; 11/28 a failed "off the list" is tried again
       return E0.apply(this, arguments); }; }
   if (FHS) setTimeout(fhsListen, 0);
   if (typeof window !== "undefined") window.addEventListener("online", () => { if (FHS && (FHS_STATE !== "ok" || FHS_DEAD.size)) fhsListen(); });
+  try { if (localStorage.getItem(FHS_LEAVE_KEY)) setTimeout(fhsLeaveRetry, 0); } catch (e) { /* storage blocked */ }   // 11/28 a leave the server never heard
+  if (typeof window !== "undefined") window.addEventListener("online", () => { try { if (localStorage.getItem(FHS_LEAVE_KEY)) fhsLeaveRetry(); } catch (e) { /* fine */ } });
 }
 
 fhMod({
