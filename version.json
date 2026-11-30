@@ -1,6 +1,12 @@
 {
- "version": "1.82",
+ "version": "1.83",
  "notes": {
+  "1.83": [
+   "🪙 Collection Hub: a new Home - Set Completion rings for the sets you track, your Key Collectibles, Recently Added, Missing From Sets and your Watchlist, with one big Scan & Add button.",
+   "🪙 Collection Hub: Sets & Progress - pick a set (Lincoln Wheat Cents, Morgan Dollars, a comic run and more), tick what you have, and see what's still missing and roughly what it costs. Prices are estimates, clearly marked.",
+   "🪙 Collection Hub: Learn and Collector Radar - plain guides for what you collect, why each piece matters, possible key pieces in your collection, and pieces worth a grading check.",
+   "🪙 Collection Hub: Keep values current - turn it on and the AI helper refreshes your values once a month, within the credits you choose. A value you set yourself is never overwritten."
+  ],
   "1.82": [
    "🍳 Cooking Hub: Recipe Reel - swipe up through the recipes one big picture at a time, like a photo feed. Tap ♡ to save one, Open the recipe to cook it, and Back brings you to the same spot. Start it from Home, from any shelf (Swipe through these), or from a shelf in Grandma's Recipe Box.",
    "🍳 Cooking Hub: add your own photo to any recipe - tap 📷 on a Reel slide or Add my photo on the recipe page. Your picture shows on that recipe everywhere in the app and stays on your phone."
