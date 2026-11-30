@@ -26,9 +26,11 @@ def check(name, cond, extra=""):
 
 JHP = "/../jobhub/"
 AT = "2026-10-01T08:00:00"          # a Thursday morning
-FIELDS = ["id", "title", "company", "loc", "state", "remote", "min", "max", "period", "posted", "url", "src", "kw", "shard", "ind", "type"]
+FIELDS = ["id", "title", "company", "loc", "state", "remote", "min", "max", "period", "posted", "url", "src", "kw", "shard", "ind", "type", "geo"]
+# 11/29 "geo": the job's map points (the real ones from tools/places.py for these towns)
+GEO = {"Little Rock, AR": [[34.76, -92.34]], "Conway, AR": [[35.09, -92.4]], "Dallas, TX": [[32.79, -96.79]], "Washington, DC": [[38.9, -77.02]], "Memphis, TN": [[35.12, -89.97]]}
 def row(id_, t, co, loc, st, rem, mn, mx, d, src, kw, sh=3, ind="", ty=""):
-    return [id_, t, co, loc, st, rem, mn, mx, "year", d, f"https://jobs.example.com/{id_.replace(':', '-')}", src, kw, sh, ind, ty]
+    return [id_, t, co, loc, st, rem, mn, mx, "year", d, f"https://jobs.example.com/{id_.replace(':', '-')}", src, kw, sh, ind, ty, GEO.get(loc, 0)]
 FEED = {"made": "2026-10-01T06:00Z", "credit": "Jobs from employers' own boards, Jobicy and USAJOBS.", "counts": {"Greenhouse": 3, "Lever": 1, "Ashby": 1, "Jobicy": 1, "USAJOBS": 1},
         "fields": FIELDS, "m": [
     row("gh:acme:1", "Operations Manager", "Acme Logistics", "Little Rock, AR", "AR", 0, 70000, 90000, "2026-10-01", "Greenhouse", ["excel", "logistics", "scheduling", "leadership", "years:5"], 3, "Logistics", "Full-time"),
@@ -39,6 +41,10 @@ FEED = {"made": "2026-10-01T06:00Z", "credit": "Jobs from employers' own boards,
     row("gh:acme:6", "Warehouse Operations Manager", "Acme Logistics", "Conway, AR", "AR", 0, 60000, 70000, "2026-09-25", "Greenhouse", ["forklift", "inventory"], 3, "Logistics"),
     row("gh:bigbox:7", "Regional Operations Manager", "BigBox", "Memphis, TN", "TN", 0, 80000, 100000, "2026-09-26", "Greenhouse", ["management"], 7, "Retail")]}
 DETAIL3 = {"made": FEED["made"], "d": {"gh:acme:1": {"sum": "Run daily operations for our Little Rock hub.", "req": ["5+ years in operations", "Advanced Excel"], "type": "Full-time", "dept": "Operations"}}}
+# the phone's town lists (jobs/places/): ZIP prefix -> state, then one state's towns + ZIPs
+PL_INDEX = {"made": FEED["made"], "credit": "Places: GeoNames postal codes (geonames.org), CC BY 4.0", "z3": {"720": "AR", "722": "AR", "381": "TN", "752": "TX"}}
+PL_STATE = {"AR": {"st": "AR", "c": [["Conway", 35.09, -92.4], ["Little Rock", 34.76, -92.34], ["North Little Rock", 34.79, -92.29]], "z": {"72032": [35.08, -92.42], "72201": [34.75, -92.27]}},
+            "TN": {"st": "TN", "c": [["Memphis", 35.12, -89.97]], "z": {"38103": [35.15, -90.05]}}}
 VOCAB = {"made": FEED["made"], "words": ["excel", "logistics", "scheduling", "leadership", "dispatch", "sql", "cdl", "forklift", "inventory", "budgeting", "management", "customer service"]}
 
 def feed_routes(ctx, fail=False):
@@ -50,8 +56,23 @@ def feed_routes(ctx, fail=False):
     ctx.route(re.compile(r"/jobhub/jobs/detail_03\.json"), lambda r: r.fulfill(json=DETAIL3))
     ctx.route(re.compile(r"/jobhub/jobs/detail_\d\d\.json"), lambda r: r.fulfill(json={"made": FEED["made"], "d": {}}) if "detail_03" not in r.request.url else r.fallback())
     ctx.route(re.compile(r"/jobhub/jobs/vocab\.json"), lambda r: r.fulfill(json=VOCAB))
+    ctx._places = []
+    def places(r):
+        name = re.search(r"/places/(\w+)\.json", r.request.url).group(1); ctx._places.append(name)
+        if name == "index": return r.fulfill(json=PL_INDEX)
+        return r.fulfill(json=PL_STATE[name]) if name in PL_STATE else r.fulfill(status=404, body="no")
+    ctx.route(re.compile(r"/jobhub/jobs/places/\w+\.json"), places)
     ctx.route(re.compile(r"jobs\.example\.com"), lambda r: r.fulfill(body="<title>posting</title>the employer's posting", content_type="text/html"))
 
+def ai_fake(a, answers, unknown=()):
+    """The AI relay for Job Hub's own tasks (11/29 kit + import); everything else goes to the suite's usual fake relay."""
+    a.ctx._ai = []
+    def h(r):
+        body = json.loads(r.request.post_data or "{}"); t = body.get("task")
+        if t in unknown: a.ctx._ai.append(body); return r.fulfill(json={"error": "unknown task"})
+        if t in answers: a.ctx._ai.append(body); return r.fulfill(json={"text": json.dumps(answers[t])})
+        return r.fallback()
+    a.ctx.unroute("**/macros/s/**"); a.ctx.route("**/macros/s/**", h)
 def pane(a): return a.js("(document.querySelector('#jhSheet .jh-pane') || {}).innerText || ''")
 def tap(a, sel): a.page.click(sel); a.page.wait_for_timeout(150)
 def titles(a): return a.js("[...document.querySelectorAll('#jhSheet .jh-row .grow > b')].map(x => x.innerText)")
@@ -66,7 +87,7 @@ def phone(b, base, width=390, fail=False, setup=True):
     a.page.wait_for_selector("form[data-jhsetup]")
     if setup:
         f = "form[data-jhsetup] "
-        a.page.fill(f + '[name="titles"]', "Operations Manager"); a.page.select_option(f + '[name="loc"]', "AR")
+        a.page.fill(f + '[name="titles"]', "Operations Manager"); a.page.fill(f + '[name="near"]', "AR")
         a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(300)
         a.js("S.jh.me.minPay = 75000; JH_SCORES = null; save(); render()"); a.page.wait_for_timeout(150)
     return a
@@ -89,13 +110,14 @@ def main():
         check("nothing downloads before setup", a.ctx._jobs == [], a.ctx._jobs)
         a.page.click("form[data-jhsetup] .jh-cta"); a.page.wait_for_timeout(150)
         check("setup needs a job title", not a.js("jhSet()"))
-        a.page.fill('form[data-jhsetup] [name="titles"]', "Nurse"); a.page.select_option('form[data-jhsetup] [name="loc"]', "remote"); a.page.select_option('form[data-jhsetup] [name="type"]', "Part-time")
+        a.page.fill('form[data-jhsetup] [name="titles"]', "Nurse"); a.page.fill('form[data-jhsetup] [name="near"]', "Remote"); a.page.select_option('form[data-jhsetup] [name="type"]', "Part-time")
         a.page.click("form[data-jhsetup] .jh-cta"); a.page.wait_for_timeout(200)
         check("Location 'Remote' and Job type save as remote-only and Part-time", a.js("jhSet() && S.jh.me.work.join() === 'remote' && S.jh.me.where === '' && S.jh.me.type === 'Part-time'"))
         a.close()
 
         a = phone(b, base)
-        check("Find Jobs saves what they want", a.js("jhSet() && S.jh.me.titles[0] === 'Operations Manager' && S.jh.me.where === 'AR' && S.jh.me.work.length === 0 && S.jh.me.type === ''"))
+        check("Find Jobs saves what they want (a state alone = anywhere in it, no lookup)", a.js("jhSet() && S.jh.me.titles[0] === 'Operations Manager' && S.jh.me.where === 'AR' && S.jh.me.work.length === 0 && S.jh.me.type === '' && S.jh.me.near === null")
+              and a.ctx._places == [], a.ctx._places)
         check("the weights start at Scott's: pay 30, skills 25, location & work style 20, experience 15, industry 10",
               a.js("JSON.stringify(S.jh.me.w)") == json.dumps({"pay": 30, "match": 25, "remote": 20, "exp": 15, "ind": 10}, separators=(",", ":")))
 
@@ -138,6 +160,66 @@ def main():
         pick(a, '#jhSheet [data-jhsel="role"]', "")
         check("no sideways scroll on Job Radar", no_sideways(a))
 
+        print("\n[3b. Where I want to work: closest jobs first, then farther out (Scott 11/29)]")
+        t = pane(a)
+        check("with only a state picked, Radar offers to add a place", "Add where you want to work" in t and a.js("!document.querySelector('#jhSheet [data-jhsel=\"mi\"]')"), t[:600])
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        f = "#jhSheet form[data-jhprefs] "
+        check("Preferences shows what they typed in the Where box (saving unchanged keeps it)", a.js("document.querySelector('#jhSheet [name=\"nearQ\"]').value") == "AR", a.js("document.querySelector('#jhSheet [name=\"nearQ\"]').value"))
+        a.page.fill(f + '[name="nearQ"]', "Little Rock, AR"); a.page.select_option(f + '[name="miles"]', "50"); a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(400)
+        check("a town is looked up in its state's list only (one small file)", a.ctx._places == ["AR"], a.ctx._places)
+        check("the place, its state and how far they'll go are saved", a.js("S.jh.me.near && S.jh.me.near.label === 'Little Rock, AR' && S.jh.me.where === 'AR' && S.jh.me.miles === 50 && !S.jh.me.near.gps"), a.js("JSON.stringify(S.jh.me.near)"))
+        a.js("jhClick({ jhtab: 'radar', jhroot: '1' })"); a.page.wait_for_timeout(200)
+        t = pane(a)
+        check("Radar: 'From Little Rock, AR · up to 50 mi', Within + Sort, Closest first", "From Little Rock, AR" in t and "up to 50 mi" in t
+              and a.js("document.querySelector('#jhSheet [data-jhsel=\"sort\"]').value") == "near" and a.js("!!document.querySelector('#jhSheet [data-jhsel=\"mi\"]')"), t[:700])
+        order = titles(a)
+        check("closest first, then farther out (Little Rock, Conway 23 mi, Memphis, Washington DC), remote last",
+              order == ["Operations Manager", "Warehouse Operations Manager", "Regional Operations Manager", "Operations Manager", "Fleet Operations Manager"], order)
+        locs = a.js("[...document.querySelectorAll('#jhSheet .jh-row .jh-loc')].map(x => x.innerText.trim())")
+        check("each row says how far: under 1 mi, 23 mi, 137 mi, 893 mi (remote shows no miles)", "Little Rock, AR · under 1 mi" in locs[0] and "Conway, AR · 23 mi" in locs[1] and "Memphis, TN · 137 mi" in locs[2]
+              and "Washington, DC · 893 mi" in locs[3] and locs[-1] == "Remote", locs)
+        pick(a, '#jhSheet [data-jhsel="mi"]', 50)
+        check("Within 50 mi keeps only Little Rock and Conway", titles(a) == ["Operations Manager", "Warehouse Operations Manager"], titles(a))
+        pick(a, '#jhSheet [data-jhsel="mi"]', 0); pick(a, '#jhSheet [data-jhsel="sort"]', "match")
+        check("Best match sorts by match again (the remote Fleet job back up to 2nd)", titles(a) == ["Operations Manager", "Fleet Operations Manager", "Warehouse Operations Manager", "Regional Operations Manager", "Operations Manager"], titles(a))
+        check("Memphis is 137 mi, past twice their 50: location counts 0.2 there, not 0 (65 -> 67)", a.js("jhScore(jhJob('gh:bigbox:7'))") == 67, a.js("jhScore(jhJob('gh:bigbox:7'))"))
+        pick(a, '#jhSheet [data-jhsel="sort"]', "near"); pick(a, '#jhSheet [data-jhsel="mi"]', 100)
+        a.page.fill("#jhSheet form[data-jhsearch] input", "warehouse"); a.page.press("#jhSheet form[data-jhsearch] input", "Enter"); a.page.wait_for_timeout(150)
+        check("Radar's choices are saved with their data (search, distance, sort)", a.js("JSON.stringify(S.jh.me.radar)") == json.dumps({"q": "warehouse", "role": "", "work": "any", "pay": 0, "mi": 100, "sort": "near"}, separators=(",", ":")), a.js("JSON.stringify(S.jh.me.radar)"))
+        a.js("hideJh(); render()"); a.page.wait_for_timeout(250)
+        a.js("JH_RLOAD = false; JH_Q = ''; JH_F = { work: 'any', pay: 0, mi: 0, sort: '' }; JH_SCORES = null; jhClick({ jhtab: 'radar', jhroot: '1' })"); a.page.wait_for_timeout(200)
+        check("...and come back the next time the app opens", titles(a) == ["Warehouse Operations Manager"] and a.js("document.querySelector('#jhSheet [data-jhsel=\"mi\"]').value") == "100"
+              and a.js("document.querySelector('#jhSheet form[data-jhsearch] input').value") == "warehouse", titles(a))
+        a.page.fill("#jhSheet form[data-jhsearch] input", ""); a.page.press("#jhSheet form[data-jhsearch] input", "Enter"); a.page.wait_for_timeout(100); pick(a, '#jhSheet [data-jhsel="mi"]', 0)
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.fill(f + '[name="nearQ"]', "72032"); a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(400)
+        check("a ZIP finds its state from the ZIP list, then its point + the town's name", a.js("S.jh.me.near.label") == "Conway, AR 72032" and a.ctx._places == ["AR", "index"], [a.js("S.jh.me.near.label"), a.ctx._places])
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.fill(f + '[name="nearQ"]', "north little rock"); a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(400)
+        check("a town alone uses the state they picked before (any capitals)", a.js("S.jh.me.near.label") == "North Little Rock, AR", a.js("S.jh.me.near.label"))
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.fill(f + '[name="nearQ"]', "Zzyzx, AR"); a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(400)
+        check("a town that isn't there says so - and the old place stays", "Couldn't find" in a.js("document.getElementById('toast').innerText") and a.js("S.jh.me.near.label") == "North Little Rock, AR", a.js("document.getElementById('toast').innerText"))
+        a.ctx.grant_permissions(["geolocation"]); a.ctx.set_geolocation({"latitude": 35.1171, "longitude": -89.9711})
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        tap(a, "#jhSheet [data-jhgps]"); a.page.wait_for_timeout(500)
+        check("'Use my phone's location' sorts from where the phone is (rounded, kept on the phone)", a.js("S.jh.me.near.gps === true && S.jh.me.near.label === 'My location' && S.jh.me.near.lat === 35.117"), a.js("JSON.stringify(S.jh.me.near)"))
+        a.js("jhClick({ jhtab: 'radar', jhroot: '1' })"); a.page.wait_for_timeout(200)
+        check("...so from Memphis the Memphis job comes first", titles(a)[0] == "Regional Operations Manager", titles(a))
+        check("Ask never gets the phone's location point", "35.117" not in json.dumps(a.js("jhContext()")) and "My location" not in json.dumps(a.js("jhContext()")))
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(200)
+        check("saving Preferences with the Where box empty keeps the phone's location", a.js("S.jh.me.near && S.jh.me.near.gps === true"))
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        tap(a, "#jhSheet [data-jhnearclear]")
+        check("Clear takes the place off (Best match again)", a.js("S.jh.me.near === null && jhSortNow(false) === 'match'"))
+        a.js("jhClick({ jhtab: 'prefs', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.fill(f + '[name="nearQ"]', "Arkansas"); a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(200)
+        check("back to 'anywhere in Arkansas' for the rest of the checks", a.js("S.jh.me.near === null && S.jh.me.where === 'AR' && S.jh.me.miles === 50"))
+        a.js("JH_F = { work: 'any', pay: 0, mi: 0, sort: '' }; jhRadarKeep(); hideJh(); render()"); a.page.wait_for_timeout(250)
+        tap(a, ".jh-tile")   # Job Radar open again from Home, as section 3 left it
+
         print("\n[4. The job: Overview, Pay, Company, Requirements]")
         openjob(a, "gh:acme:1")
         t = pane(a)
@@ -160,6 +242,11 @@ def main():
         tap(a, '#jhSheet [data-jhjtab="over"]')
         tap(a, "#jhSheet .jh-pane [data-jhheart]")
         check("Save Role puts it in the pipeline as Saved", a.js("S.jh.jobs['gh:acme:1'] && S.jh.jobs['gh:acme:1'].st === 'saved' && S.jh.jobs['gh:acme:1'].add === '2026-10-01'"))
+        t = pane(a)
+        check("the heart opens the job's Application Kit (Scott 11/29): resume, cover letter, send it - and asks for a resume first", a.js("JH_TAB") == "apply"
+              and "Application" in t and "Your Resume" in t and "Add your resume first" in t and "Cover Letter" in t and "Apply on Acme Logistics" in t, t[:700])
+        check("...no resume yet = no letter yet (letters are made from the resume)", a.js("S.jh.letters.length") == 0)
+        a.js("jhBack()"); a.page.wait_for_timeout(150)
         check("the job page now says it's in the pipeline, and the top heart is gold", "In your pipeline · Saved" in pane(a) and a.js("document.querySelector('#jhSheet .jh-head [data-jhheart]').classList.contains('on')"))
         check("no sideways scroll on the job page", no_sideways(a))
 
@@ -254,6 +341,110 @@ def main():
         check("no sideways scroll on the Pipeline", no_sideways(a))
         a.js("hideJh(); render()"); a.page.wait_for_timeout(150)
         check("Home's Interviews tile counts it, and Your Next Steps lists it", a.js("document.querySelectorAll('.jh-tile b')[1].innerText") == "1" and "Interview Reminder" in a.js("document.getElementById('cards').innerText"))
+
+        print("\n[8b. The ♥ Application Kit, Cover Letters, a resume from a file (Scott 11/29)]")
+        a.js("window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } })")
+        a.js("window.__cv0 = JSON.parse(JSON.stringify(S.jh.cv)); S.jh.letters = []; save(); jhKitOpen('gh:acme:1')"); a.page.wait_for_timeout(250)
+        t = pane(a); L = a.js("(S.jh.letters[0] || {}).text || ''")
+        check("with a resume in, the kit has it (Word + text file) and a letter for this job is made at once", "Sam Rivers" in t and "Word File" in t and a.js("S.jh.letters.length") == 1
+              and a.js("S.jh.letters[0].job") == "gh:acme:1" and a.js("S.jh.letters[0].ai") is False, t[:900])
+        check("the letter from the resume: greeting, the role at the company, their own result lines, their name - nothing made up",
+              L.startswith("Dear Hiring Manager,") and "Operations Manager role at Acme Logistics" in L and "Cut delivery delays 18% in one year" in L and L.rstrip().endswith("Sam Rivers"), L)
+        check("no email or phone yet: the kit asks for them", "Add your email, phone" in t, t[:900])
+        boxes = a.js("[...document.querySelectorAll('#jhSheet .jh-copy small')].map(x => x.innerText).join('|')")
+        check("copy boxes for their form: name, the letter, the resume (empty ones left out)", boxes == "Name|Cover letter|Resume (text)", boxes)
+        tap(a, '#jhSheet [data-jhkitcopy="5"]'); a.page.wait_for_timeout(150)
+        check("a copy box puts that answer on the clipboard", a.js("window.__clip[window.__clip.length - 1]") == L and "Cover letter copied" in a.js("document.getElementById('toast').innerText"))
+        check("no email address in the posting: apply on the employer's site (the link marks it Applied)", "takes applications by email" not in t and a.js("!!document.querySelector('#jhSheet .jh-kit a[data-jhapply]')"))
+        with a.page.expect_download() as dl: a.page.click("#jhSheet [data-jhdlx]")
+        check("the resume as a Word file", dl.value.suggested_filename == "Sam Rivers resume.docx", dl.value.suggested_filename)
+        back = a.js("async () => await jhDocxText(await jhResumeDocx().arrayBuffer())")
+        check("...a real Word file - Job Hub's own reader opens it again with the job and its lines", "Dispatch Supervisor · ShipCo" in back and "Led a team of 12 dispatchers" in back, back[:300])
+
+        ai_fake(a, {"xjob_cover": {"text": "I run dispatch for ShipCo.\n\nI cut delivery delays 18% in one year."}})
+        a.js("localStorage.setItem('dayhub.aipass', 'test-pass'); S.jh.letters = []; save(); jhKitOpen('gh:acme:1')"); a.page.wait_for_timeout(700)
+        L = a.js("(S.jh.letters[0] || {}).text || ''"); sent = a.ctx._ai[-1] if a.ctx._ai else {}
+        check("with the AI helper, the ♥ has AI write this job's letter - the phone adds the greeting and their name", a.js("S.jh.letters[0].ai") is True
+              and L.startswith("Dear Hiring Manager,\n\nI run dispatch for ShipCo.") and L.rstrip().endswith("Sam Rivers"), L)
+        check("...AI got the job + resume only - never their name, contact lines or current pay", sent.get("task") == "xjob_cover" and "Sam Rivers" not in sent.get("input", "")
+              and "Dispatch Supervisor" in sent.get("input", "") and "Operations Manager" in sent.get("input", ""), sent)
+        ai_fake(a, {"xjob_letter": {"text": "Acme's hub needs steady hands."}}, unknown=("xjob_cover",))
+        a.js("S.jh.letters = []; save(); jhKitOpen('gh:acme:1')"); a.page.wait_for_timeout(700)
+        L = a.js("(S.jh.letters[0] || {}).text || ''")
+        check("an AI relay without the full-letter task yet: its opening + the rest from the resume", L.startswith("Dear Hiring Manager,\n\nAcme's hub needs steady hands.") and "Cut delivery delays 18%" in L, L)
+        a.js("localStorage.removeItem('dayhub.aipass')")
+
+        a.js("jhClick({ jhtab: 'letters', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        t = pane(a)
+        check("Cover Letters lists every letter with the job it's for", "Cover" in t and "Letters" in t and "Operations Manager - Acme Logistics" in t and "Operations Manager · Acme Logistics" in t, t[:500])
+        tap(a, '#jhSheet [data-jhletnew]')
+        check("a new letter starts from the resume, for any job", "New" in pane(a) and a.js("document.querySelector('#jhSheet [name=\"job\"]').value") == ""
+              and "Dear Hiring Manager" in a.js("document.querySelector('#jhSheet [name=\"text\"]').value"))
+        a.page.fill('#jhSheet form[data-jhletf] [name="t"]', "My general letter"); a.page.fill('#jhSheet form[data-jhletf] [name="text"]', "Dear Hiring Manager,\n\nHello there.")
+        a.page.click('#jhSheet form[data-jhletf] .jh-cta'); a.page.wait_for_timeout(200)
+        check("Save Letter keeps it (marked edited, so AI never writes over it) and goes back to the list", a.js("S.jh.letters.length") == 2 and a.js("S.jh.letters[0].t") == "My general letter"
+              and a.js("S.jh.letters[0].ed") is True and a.js("JH_TAB") == "letters", a.js("JSON.stringify(S.jh.letters.map(l => l.t))"))
+        a.js("jhClick({ jhlet: S.jh.letters[0].id })"); a.page.wait_for_timeout(150)
+        with a.page.expect_download() as dl: a.page.click('#jhSheet [data-jhletdlx="draft"]')
+        check("a letter saves as a Word file", dl.value.suggested_filename == "Sam Rivers cover letter - My general letter.docx", dl.value.suggested_filename)
+        tap(a, '#jhSheet [data-jhletdel]')
+        check("Delete asks for a second tap", "Tap again to delete" in pane(a))
+        tap(a, '#jhSheet [data-jhletdel]')
+        check("...then it's gone", a.js("S.jh.letters.length") == 1)
+
+        a.js("S.jh.mine.unshift({ id: 'p-mail1', t: 'Plant Manager', co: 'Mill Co', loc: 'Conway, AR', url: '', text: 'Great job. To apply, send your resume to hiring@millco.com today. Questions about access: accommodations@millco.com', min: 0, max: 0, rem: 0, add: today() }); jh(); jhSaveJob({ ...S.jh.mine[0], pasted: true }); save(); jhKitOpen('p-mail1')")
+        a.page.wait_for_timeout(250); t = pane(a)
+        check("a posting that says where to email: the kit offers to email it (the accommodations address is skipped)", "hiring@millco.com" in t and "accommodations@" not in t
+              and a.js("!!document.querySelector('#jhSheet [data-jhkitmail]')"), t[:900])
+
+        a.js("jhClick({ jhtab: 'edit', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        a.page.fill('#jhcvform [name="email"]', "sam@example.com"); a.page.fill('#jhcvform [name="phone"]', "(501) 555-0100"); a.page.fill('#jhcvform [name="city"]', "Conway, AR")
+        a.page.click('#jhSheet button[form="jhcvform"]'); a.page.wait_for_timeout(200)
+        check("Edit My Resume keeps email, phone and city - on the resume and its text", a.js("S.jh.cv.email") == "sam@example.com" and "Conway, AR · (501) 555-0100 · sam@example.com" in a.js("jhResumeTxt()")
+              and "sam@example.com" in pane(a), a.js("jhResumeTxt()")[:200])
+        ctxs = json.dumps(a.js("jhContext()"))
+        check("...and they never go to Ask", "sam@example.com" not in ctxs and "555-0100" not in ctxs)
+
+        a.js("jhClick({ jhtab: 'cvin', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        pat = {"jobhub": "resume", "v": 1, "cv": {"name": "Pat Lee", "head": "Plant Manager", "email": "pat@example.com", "exp": [{"t": "Plant Manager", "co": "Mill Co", "from": "2020-03", "to": "", "bul": ["Ran 2 shifts"]}], "skills": ["Lean"]},
+               "letters": [{"t": "General", "text": "Dear Hiring Manager,\n\nPat's letter."}]}
+        a.page.set_input_files('#jhSheet input[data-jhimport]', files=[{"name": "Pat resume.json", "mimeType": "application/json", "buffer": json.dumps(pat).encode()}]); a.page.wait_for_timeout(300)
+        t = pane(a)
+        check("a Job Hub resume file shows what's in it before anything changes", "Found in Pat resume.json" in t and "Pat Lee" in t and "1 job" in t and "1 cover letter" in t and a.js("S.jh.cv.name") == "Sam Rivers", t[:600])
+        tap(a, '#jhSheet [data-jhimportgo]')
+        check("Use This Resume asks again before replacing one", "Tap again" in pane(a) and a.js("S.jh.cv.name") == "Sam Rivers")
+        tap(a, '#jhSheet [data-jhimportgo]'); a.page.wait_for_timeout(200)
+        check("...then the resume is replaced and its letter added; saved jobs and other letters stay (2 + Pat's)", a.js("S.jh.cv.name") == "Pat Lee" and a.js("S.jh.cv.exp[0].bul[0]") == "Ran 2 shifts"
+              and a.js("S.jh.letters.length") == 3 and a.js("!!S.jh.jobs['gh:acme:1']") and a.js("JH_TAB") == "resume")
+        a.js("jhClick({ jhtab: 'cvin', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        docx = a.js("""async () => Array.from(new Uint8Array(await jhDocx([{ t: 'JORDAN KIM' }, { t: 'Warehouse Lead' }, { t: 'Little Rock, AR · jordan@example.com' }, { t: 'EXPERIENCE' },
+          { t: 'ACME LOGISTICS · Little Rock, AR    Mar 2021 – Present' }, { t: 'Shift Lead' }, { t: '•  Ran a 20-person shift' }, { t: 'SKILLS' }, { t: 'Forklift · Inventory' }]).arrayBuffer()))""")
+        a.page.set_input_files('#jhSheet input[data-jhimport]', files=[{"name": "Jordan.docx", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "buffer": bytes(docx)}]); a.page.wait_for_timeout(400)
+        cv = a.js("JH_IMPORT && JH_IMPORT.cv")
+        check("a Word file is read on the phone: name, contact, the company line + its job, the lines, the skills", cv and cv["name"] == "Jordan Kim" and cv["city"] == "Little Rock, AR" and cv["email"] == "jordan@example.com"
+              and cv["exp"][0]["t"] == "Shift Lead" and cv["exp"][0]["co"] == "Acme Logistics, Little Rock, AR" and cv["exp"][0]["from"] == "2021-03" and cv["exp"][0]["bul"] == ["Ran a 20-person shift"] and cv["skills"] == ["Forklift", "Inventory"], cv)
+        tap(a, '#jhSheet [data-jhimportno]')
+        a.page.set_input_files('#jhSheet input[data-jhimport]', files=[{"name": "resume.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4"}]); a.page.wait_for_timeout(250)
+        check("a PDF says to copy its text and paste it", "A PDF can't be read here" in a.js("document.getElementById('toast').innerText") and a.js("JH_IMPORT") is None)
+        a.page.fill('#jhSheet form[data-jhcvpaste] textarea', "Robin Diaz\nrobin@example.com · (501) 555-0199\nEXPERIENCE\nDispatcher at RoadCo  Jan 2019 – Dec 2022\n- Booked 40 loads a day\nSKILLS\nTMS, Excel")
+        a.page.click('#jhSheet form[data-jhcvpaste] .jh-cta'); a.page.wait_for_timeout(200)
+        cv = a.js("JH_IMPORT && JH_IMPORT.cv")
+        check("pasted text is read too ('Title at Company' + dates)", cv and cv["name"] == "Robin Diaz" and cv["exp"][0]["t"] == "Dispatcher" and cv["exp"][0]["co"] == "RoadCo" and cv["exp"][0]["to"] == "2022-12", cv)
+        ai_fake(a, {"xjob_resume": {"head": "Dispatcher", "sum": "", "exp": [{"t": "Dispatcher", "co": "RoadCo", "from": "2019-01", "to": "2022-12", "bul": ["Booked 40 loads a day"]}], "skills": ["TMS", "Excel"]}})
+        a.js("localStorage.setItem('dayhub.aipass', 'test-pass')"); a.js("jhClick({ jhtab: 'cvin', jhroot: '1' })"); a.page.wait_for_timeout(100)
+        tap(a, '#jhSheet [data-jhimportai]'); a.page.wait_for_timeout(500)
+        sent = a.ctx._ai[-1] if a.ctx._ai else {}
+        check("Tidy it with AI: the name, email and phone lines are taken out before it's sent", sent.get("task") == "xjob_resume" and "Robin" not in sent.get("input", "") and "robin@" not in sent.get("input", "")
+              and "555-0199" not in sent.get("input", "") and "Booked 40 loads" in sent.get("input", ""), sent)
+        check("...and its tidy fields come back for the same preview (the name kept from the phone's read)", a.js("JH_IMPORT.ai === true && JH_IMPORT.cv.name === 'Robin Diaz' && JH_IMPORT.cv.exp[0].from === '2019-01'"))
+        a.js("localStorage.removeItem('dayhub.aipass')")
+        a.js("JH_CUR = 'gh:acme:1'; jhClick({ jhtab: 'track', jhroot: '1' })"); a.page.wait_for_timeout(150)
+        mail = a.js("(document.querySelector('#jhSheet a.jh-inpipe') || {}).href || ''")
+        check("the tracker: the Application Kit + 'Check my email from Acme Logistics' (Gmail searched for the employer)", a.js("!!document.querySelector('#jhSheet [data-jhkit=\"gh:acme:1\"]')")
+              and mail.startswith("https://mail.google.com/") and mail.endswith("#search/%22Acme%20Logistics%22") and "Check my email from Acme Logistics" in pane(a), mail)
+        check("no sideways scroll on the kit, letters or import pages", all(a.js(f"(() => {{ jhClick({{ jhtab: '{p}', jhroot: '1' }}); return true; }})()") and no_sideways(a) for p in ("apply", "letters", "cvin")))
+        a.js("S.jh.cv = window.__cv0; S.jh.mine = S.jh.mine.filter(x => x.id !== 'p-mail1'); delete S.jh.jobs['p-mail1']; S.jh.letters = []; JH_IMPORT = null; JH_SCORES = null; save()")
+        a.js("hideJh(); render()"); a.page.wait_for_timeout(250)
 
         print("\n[9. Smart Alerts]")
         a.js("jhClick({ jhtab: 'alerts', jhroot: '1' })"); a.page.wait_for_timeout(150)

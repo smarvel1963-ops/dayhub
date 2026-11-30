@@ -174,6 +174,16 @@ body.jhapp #jhSheet .sheet-body.jh-sheet { position: absolute; inset: 0; max-hei
 .jh-dd select { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; background: none; border: 0; color: #fff; font: 600 13px "Inter", sans-serif; padding: 10px 26px 10px 11px; outline: none; text-overflow: ellipsis; }
 .jh-dd select option { color: #111; }
 .jh-dd .jh-i { position: absolute; right: 7px; width: 15px; height: 15px; color: #dbe3f7; pointer-events: none; }
+/* 11/29 where I want to work: Within + Sort, and the "From Conway, AR" line */
+.jh-dds.jh-dds2 { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+.jh-dds.jh-dds2 .jh-dd:only-child { grid-column: 1 / -1; }
+.jh-dds.jh-dds2 .jh-dd:first-child:not(:only-child) { grid-column: auto; }   /* the narrow-phone rule widens the first box of row one only */
+.jh-near { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 2px 0; color: var(--jh-soft); font: 500 13px/1.35 "Inter", sans-serif; }
+.jh-near > .jh-i { width: 16px; height: 16px; color: var(--jh-gold); flex: none; }
+.jh-near b { color: var(--jh-ink); font-weight: 700; }
+.jh-near .jh-link { padding: 4px 0; font-size: 13px; }
+.jh-nearrow { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -4px 0 4px; }
+.jh-nearrow .jh-link { padding: 6px 0; font-size: 13.5px; }
 
 /* ---- the job */
 .jh-jobcard { display: flex; align-items: center; gap: 12px; margin-top: -46px; position: relative; z-index: 2; padding: 12px 14px; border-radius: 18px;
@@ -429,3 +439,21 @@ body.jhapp .jh-lock .hl-link { color: #ffe08a; font: 600 15px "Inter", sans-seri
 .jh-trialbar { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(242, 193, 78, .45); background: rgba(242, 193, 78, .07); }
 .jh-trialbar > .jh-i { color: #f2c14e; width: 22px; height: 22px; }
 .jh-trialbar b { display: block; color: #fff; font-size: 14px; } .jh-trialbar small { display: block; color: #9fb0d6; font-size: 12.5px; margin-top: 1px; }
+
+/* ---- 11/29 the Application Kit (the ♥), Cover Letters, Add My Resume From a File */
+.jh-kit .jh-h3 { display: flex; align-items: center; gap: 8px; }
+.jh-kn { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex: none; font: 800 13px "Inter", sans-serif; color: #1a1408;
+  background: linear-gradient(180deg, var(--jh-gold2), var(--jh-gold)); }
+.jh-kit .jh-line .jh-i { color: var(--jh-teal); }
+.jh-letprev { white-space: pre-line; margin: 8px 0 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--jh-line);
+  color: #e6ecfa; font: 400 13.5px/1.5 "Inter", sans-serif; max-height: 220px; overflow: hidden; }
+.jh-apply.wide { margin: 10px 0 4px; padding: 13px 14px; }
+.jh-copies { display: grid; gap: 6px; margin-top: 6px; }
+.jh-copy { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--jh-line); background: var(--jh-panel); color: #fff; cursor: pointer; min-width: 0; }
+.jh-copy .grow { min-width: 0; } .jh-copy small { display: block; color: var(--jh-soft); font: 600 11px "Inter", sans-serif; letter-spacing: .3px; }
+.jh-copy b { display: block; font: 600 13.5px "Inter", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jh-copy > .jh-i { width: 18px; height: 18px; color: var(--jh-gold); flex: none; }
+.jh-file { position: relative; overflow: hidden; cursor: pointer; }
+.jh-file input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.jh-rcontact { color: #5a6275; font-size: 11.5px; margin-top: 2px; }
+a.jh-inpipe { text-decoration: none; box-sizing: border-box; }   /* 11/29 the tracker's "Check my email from ..." link */

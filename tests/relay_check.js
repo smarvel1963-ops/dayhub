@@ -158,6 +158,13 @@ r = ai("money@example.com", "moneyhub", "mscan", { image: IMG });
 check("Money Hub Pro alone (in its trial): Add by Photo answers in Money Hub", r.text && ctx.__lastClaude.messages[0].content[0].type === "image", r);
 check("Cooking Hub alone: Ask answers in Cooking Hub", ai("cook@example.com", "cookinghub").text !== undefined);
 check("Job Hub alone (set to end, still paid up): Ask answers in Job Hub", ai("job@example.com", "jobhub").text !== undefined);
+// v27 (Scott 11/29): the Application Kit's full cover letter + sorting a resume brought in from a file (Job Hub's own plan, same caps)
+r = ai("job@example.com", "jobhub", "xjob_cover", { input: JSON.stringify({ job: { title: "Plant Manager" }, resume: { headline: "Ops leader" } }) });
+check("v27 xjob_cover: a Job Hub buyer gets a cover letter body (its prompt: resume facts only, no greeting / name / contact)", r.text !== undefined
+  && /ONLY facts/.test(ctx.__lastClaude.system || "") && /No greeting, no sign-off, no name and no contact/.test(ctx.__lastClaude.system || ""), r);
+r = ai("job@example.com", "jobhub", "xjob_resume", { input: "EXPERIENCE\nPlant Manager\nRan the plant" });
+check("v27 xjob_resume: sorts a resume into fields, copying their words (never inventing)", r.text !== undefined && /COPY, don't write/.test(ctx.__lastClaude.system || "") && ctx.__lastClaude.max_tokens === 2500, r);
+check("...and both stay Job Hub-plan or Day Hub Pro only (an Auto Hub buyer is refused in Job Hub)", ai("auto@example.com", "jobhub", "xjob_cover").error === "Day Hub Pro isn't active for this phone");
 r = ai("auto@example.com", "dayhub");
 check("a Hub's own plan gives the AI in THAT Hub only - Auto Hub Pro in Day Hub is refused", r.error === "Day Hub Pro isn't active for this phone", r);
 check("...and in Money Hub", ai("auto@example.com", "moneyhub").error === "Day Hub Pro isn't active for this phone");
@@ -171,7 +178,7 @@ check("...and a Pass stays its own Hub's (a Trip Hub Pass in Cruise Hub is refus
 props.CRUISE_PRODUCT_ID = "prod_SOMETHING_ELSE"; Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
 check("a Script Property still overrides the built-in product id", ai("cruise@example.com", "cruisehub").error === "Day Hub Pro isn't active for this phone");
 delete props.CRUISE_PRODUCT_ID; Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
-let answered = 1; r = {};                                            // Job Hub's buyer already asked once above
+let answered = 3; r = {};                                            // Job Hub's buyer already asked 3 times above (Ask, xjob_cover, xjob_resume)
 for (let i = 0; i < 40 && !r.error; i++) { r = ai("job@example.com", "jobhub"); if (!r.error) answered++; }
 check("the same daily limit as a Day Hub Pro buyer: 30 a day, then 'your daily AI limit is used up'", answered === 30 && /daily AI limit is used up/.test(r.error || ""), { answered, r });
 

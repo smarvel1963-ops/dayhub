@@ -199,6 +199,13 @@
  *   already in another household is not taken over (the reply lists it under "taken"). Stored: MMHM_<hash(member)> = the owner's email
  *   (so a member's check can ask Whop about the owner), MMH_<owner who> = { o, h: [member hashes] } - members' emails are never stored.
  *   Scott's own accounts are free for life the same way as before: the Script Property FRIENDS (never in this file - it is public).
+ * v27 JOB HUB APPLICATION KIT (Scott 11/29: "when you hit the heart that should be signale for you to send resume cover sheet or fill out
+ *   online for that job", "app needs a place for cover letters to be saved for client"): two more fixed Job Hub tasks, same caps as the
+ *   other x* helpers (BUYER_CAP a day for a buyer, DAILY_CAP for all). xjob_cover = the body of a full cover letter for one saved job,
+ *   from the person's own resume only (the phone adds "Dear Hiring Manager", the sign-off, the name and contact lines - none of those are
+ *   sent). xjob_resume = a pasted or Word resume sorted into Job Hub's fields, copying the person's own words (the phone takes the name,
+ *   email, phone and profile-link lines out before sending). ~$0.004 a letter, ~$0.01 a resume. Until this is pasted + deployed the
+ *   phone falls back to xjob_letter (the opening) + a starter built on the phone, and the plain read of a resume.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 200;              // requests per day, all tasks together
@@ -330,6 +337,16 @@ Reply with ONLY this JSON: {"qs":[{"q":"","use":"under 25 words"}],"ask":["",""]
 `You write the opening of a cover letter in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume.
 Write 2-3 warm, specific sentences to open the letter, using ONLY facts from the resume - no claims, numbers or skills that are not in it, and no name (they add their own). Plain words, no clichés like "I am writing to express".
 Reply with ONLY this JSON: {"text":""}` },
+
+  xjob_cover: { max: 900, system:
+`You write a cover letter in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume (headline, summary, past jobs with what they did, skills).
+Write the BODY of the letter: 3 or 4 short paragraphs, about 220-320 words. First, why this role (name the job and company when given). Then the person's most relevant results and experience for THIS job, using ONLY facts, numbers, employers and skills that are in the resume - never invent anything, and leave out what the resume doesn't support. End with a short, confident close asking for a conversation. Plain, warm, specific words; no cliches like "I am writing to express my interest". No greeting, no sign-off, no name and no contact details (the app adds them).
+Reply with ONLY this JSON: {"text":"first paragraph\n\nsecond paragraph\n\n..."}` },
+
+  xjob_resume: { max: 2500, system:
+`You sort a resume someone brought into Job Hub into its fields. Today is {today}. Below is the resume's text (their name and contact lines were taken out on their phone).
+COPY, don't write: keep their own words for every line, fixing only spacing and lines broken in the middle; never add, improve, shorten the meaning of or invent anything. Fields: the headline (their title line), the summary, each job (title; company, with its city if given; start and end as YYYY-MM only when both the month and year are written - a year alone or a missing date stays "" and the years go at the end of company like "Virco (1995 - 2012)"; end "" when it says Present), each job's lines (up to 12, one duty or result each), and skills (short phrases, up to 40). Leave out education, references and anything that is none of these.
+Reply with ONLY this JSON: {"head":"","sum":"","exp":[{"t":"","co":"","from":"","to":"","bul":[""]}],"skills":[""]}` },
 
   xtrip_day: { max: 600, system:
 `You plan ONE day of someone's trip in a travel app (Trip Hub or Cruise Hub). Today is {today}. Below, as JSON: the date, where they are, what is already booked that day with times, and for a cruise port day the arrival time, the all-aboard time and the time to head back.

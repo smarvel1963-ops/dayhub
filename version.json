@@ -1,6 +1,12 @@
 {
- "version": "1.80",
+ "version": "1.81",
  "notes": {
+  "1.81": [
+   "💼 Job Hub: tap ♥ on a job and its Application Kit opens - your resume as a Word file, a cover letter made for that job from your own resume, and the way to send them: your email app when the posting gives an address, or the employer's site with one-tap copy boxes for their form.",
+   "💼 Job Hub: Cover Letters - every letter is kept, a general one and one for each job, to edit, copy or save as a Word file.",
+   "💼 Job Hub: bring in the resume you already have (a Word file, a text file, or paste it), and add your email, phone and city to it.",
+   "💼 Job Hub: tell it where you want to work - a town, a ZIP code or your phone's location - and how far you'll go. Job Radar shows the closest jobs first, then farther out, with the miles on each one, and keeps your search and filters for next time."
+  ],
   "1.80": [
    "💵 Money Hub: a heads-up in Smart Insights when a bill or subscription costs more than last time, a What-if on your Cash Forecast (a raise, a new bill or a spending cut), snowball and avalanche side by side on Debt, and a Retirement estimate from your own numbers.",
    "🚗 Auto Hub: Tire Sets - keep each set of tires with tread readings, rotations and a replace-by warning. The classic look also gets a Seller Packet (your full service history as one PDF) and a 12-month maintenance forecast.",

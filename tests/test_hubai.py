@@ -131,7 +131,8 @@ def main():
         a.js("""(() => { const x = jhSaveJob(jhJob('gh:acme:1'), 'applied'); x.note = 'Talked to Dana on Tuesday'; x.fuNote = 'Email Dana';
               S.jh.cv.name = 'Sam Secretname'; S.jh.me.curPay = 55555; S.jh.cv.head = 'Operations lead';
               S.jh.cv.exp = [{ id: 'e1', t: 'Dispatch Supervisor', co: 'ShipCo', from: '2024-01', to: '', bul: ['Led a team of 12'] }]; save(); })()""")
-        check("both buttons on the saved job's tracker", (lambda h: 'data-hx="job.prep"' in h and 'data-hx="job.letter"' in h)(a.js("(() => { JH_CUR = 'gh:acme:1'; return jhTrackHtml(); })()")))
+        # 11/29: the tracker's letter button became the Application Kit (a whole letter, saved in Cover Letters); job.letter still runs below
+        check("the tracker: interview prep + the Application Kit (the full letter lives there now)", (lambda h: 'data-hx="job.prep"' in h and 'data-jhkit="gh:acme:1"' in h and 'data-hx="job.letter"' not in h)(a.js("(() => { JH_CUR = 'gh:acme:1'; return jhTrackHtml(); })()")))
         fake(a, {"xjob_prep": {"qs": [{"q": "How do you keep schedules on track?", "use": "Leading a team of 12 at ShipCo"}], "ask": ["What does a great first 90 days look like?"]},
                  "xjob_letter": {"text": "Leading a dispatch team of 12 at ShipCo taught me to keep busy operations calm and on time."}})
         t = run(a, "job.prep", "gh:acme:1")
