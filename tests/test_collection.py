@@ -13,7 +13,11 @@ credits), and when the relay fails; the AI Value Refresh (10 pieces = 1 credit, 
 credits part way); Delete (tap twice, photos too); what Ask reads (never where it's kept, never the cert number); damaged data; the
 price ($2.99/month with 100 AI credits and 10 GB "coming soon" - inert until Scott's checkout link exists, then 30 free days, the
 lock screen and the +100 credits add-on; never in the Play app); Erase (photos too); the engine hooks; the relay (its tasks, and
-tests/relay_check.js run against the real relay code); and no sideways scroll on any page.
+tests/relay_check.js run against the real relay code); and no sideways scroll on any page. 11/29 boards: the new Home (tabs, bell, set rings,
+key pieces, recently added, missing, watchlist, Scan & Add) and bottom bar; Sets & Progress (the checklists are facts: slot counts, key
+dates; pieces count when their details match, ticks by hand, your own sets); Missing From My Collection (filters, search, sort, your own
+price, labeled AI estimates for 1 credit per 10, the budget only from priced pieces, no made-up "recent sold"); Watchlist; Key Finds;
+Rarity Guide (no prices); Price Research; List on UseMart; Notices; damaged sets data.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -65,6 +69,7 @@ def phone(b, base, width=390, setup=True, cats=("coins", "comics")):
     if setup:
         a.js("cats => cats.forEach(c => { document.querySelector(`form[data-clsetup] input[value=\"${c}\"]`).checked = true; })", list(cats))
         a.page.click("form[data-clsetup] .cl-cta"); wait(a, 300)
+        a.page.wait_for_function("typeof clsClick === 'function'"); wait(a, 150)     # collectionsets.js (11/29) is fetched once Home draws
     return a
 def relay(a, answer=None, fail=False, credits=None):
     """A fake AI relay. Records each request; answers cscan with `answer` (a dict, sent as the model's text). credits=(left, total) makes it
@@ -120,10 +125,15 @@ def main():
         print("\n[2. Home: My Collection]")
         t = cards(a)
         check("an empty Home: $0 total, 0 items, $0 invested, no made-up gain", "TOTAL ESTIMATED VALUE" in t and "$0" in t and a.js("[...document.querySelectorAll('.cl-stats b')].map(x => x.innerText).join('|')") == "0|$0|–", t[:300])
-        check("category tiles: what they collect first (Coins, Comics) then More", a.js("[...document.querySelectorAll('.cl-tile b')].map(x => x.innerText).join('|')") == "Coins|Comics|More")
+        check("11/29 board: Home's tabs - My Collection, Sets & Progress, Key Finds, Rarity Guide, Price Research",
+              a.js("[...document.querySelectorAll('.cl-htab span')].map(x => x.innerText).join('|')") == "My Collection|Sets & Progress|Key Finds|Rarity Guide|Price Research")
+        check("Set Completion asks them to pick a set (nothing tracked, no made-up rings)", "Pick a set to track" in t and not a.js("!!document.querySelector('.cl-home .cls-ring')"))
+        check("the bell: nothing needs them on an empty Home (no number)", not a.js("!!document.querySelector('.cl-bell em')"))
         check("Recent Additions points to Scan or Add by hand", "Nothing here yet" in t and "Add by hand" in t)
-        check("the trend waits for real values (nothing made up)", "fills in as you value pieces" in t)
-        check("the bottom bar: Home, Scan, Collection, Values, More", a.js("[...document.querySelectorAll('#clNav button')].map(b => b.innerText.trim()).join('|')") == "Home|Scan|Collection|Values|More")
+        check("the big Scan & Add Item button", a.js("!!document.querySelector('.cl-home .cl-scanbig[data-cltab=scan]')"))
+        check("11/29 bottom bar: Collection, Inventory, Sets, Research, List on UseMart",
+              a.js("[...document.querySelectorAll('#clNav button')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).join('|')") == "Collection|Inventory|Sets|Research|List on UseMart",
+              a.js("[...document.querySelectorAll('#clNav button')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).join('|')"))
         check("no sideways scroll on Home (390 px)", no_sideways(a))
 
         print("\n[3. Add by hand, with a photo]")
@@ -162,8 +172,10 @@ def main():
         stats = a.js("[...document.querySelectorAll('.cl-stats b')].map(x => x.innerText).join('|')")
         check("total = the valued piece only ($150), 1 not valued yet", "$150" in a.js("document.querySelector('.cl-total b').innerText") and "1 piece not valued yet" in t, t[:300])
         check("2 items, $485 invested, +76.5% gain counted only on pieces with both a cost and a value", stats == "2|$485|+76.5%", stats)
-        check("Recent Additions: newest first", a.js("[...document.querySelectorAll('.cl-home .cl-row b')].map(x => x.innerText)")[0] == "Amazing Spider-Man #300")
-        check("a category tile counts its pieces", a.js("[...document.querySelectorAll('.cl-tile small')].map(x => x.innerText).slice(0, 2).join('|')") == "1 item|1 item")
+        check("Recently Added: newest first, as cards", a.js("[...document.querySelectorAll('.cl-home .cl-recent .cl-card .grow b')].map(x => x.innerText)") == ["Amazing Spider-Man #300", "1881-S Morgan Dollar"])
+        check("each card's value says where it came from", "$120 – $150 · your est." in t or "$140 – $160 · sold" in t, t[:600])
+        kc = a.js("[...document.querySelectorAll('.cl-home .cl-cards:not(.cl-recent) .cl-card')].map(x => x.innerText.replace(/\\s+/g, ' '))")
+        check("Key Collectibles: ASM #300 is a key issue - a fact from the set list, even before they track it", len(kc) == 1 and "Amazing Spider-Man #300" in kc[0] and "Key issue" in kc[0], kc)
         check("Life pulse: 1 piece not valued yet", a.js("(() => { const out = []; clPulse((w, i, t) => out.push(t)); return out; })()") == ["1 piece not valued yet"])
 
         print("\n[6. My Collections]")
@@ -183,14 +195,17 @@ def main():
         tiles = a.js("[...document.querySelectorAll('#clSheet .cl-ctile')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
         check("category tiles show count and value", tiles == ["🪙 Coins & Currency 1 item $150", "📚 Comic Books 1 item $0"], tiles)
         check("no sideways scroll on My Collections", no_sideways(a))
-        click(a, {"clclose": "1"}); click(a, {"clcatgo": "coins"})
-        check("a Home tile opens My Collections on that kind", a.js("CL_TAB") == "list" and rows() == ["1881-S Morgan Dollar"])
+        click(a, {"clclose": "1"}); a.page.click(".cl-htab[data-cltab=list]"); wait(a); click(a, {"clcat": "coins"})
+        check("Home's My Collection tab opens Inventory (My Collections)", a.js("CL_TAB") == "list" and rows() == ["1881-S Morgan Dollar"]
+              and a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.trim()") == "Inventory")
         click(a, {"clcat": "all"})
 
         print("\n[7. Values]")
         click(a, {"cltab": "values", "clroot": "1"})
         t = pane(a)
         check("Values: total, invested, gain, by collection, most valuable", "$150" in t and "$485" in t and "+$65" in t and "Coins & Currency" in t and "Most Valuable" in t, t[:500])
+        check("the value trend moved here from Home, and waits for real values (nothing made up)", "Collection Value Trend" in t and "fills in as you value pieces" in t)
+        check("Values sits under Research in the bottom bar", a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.trim()") == "Research")
         check("no sideways scroll on Values", no_sideways(a))
 
         print("\n[8. Should I Get It Graded?]")
@@ -399,7 +414,9 @@ def main():
         check("and the page still draws", "TOTAL ESTIMATED VALUE" in cards(a) and "$30" in cards(a))
         a.js("""S.cl.items = { m: { t: 'Morgan', cat: 'coins', vals: [{ d: '2026-06-10', lo: 110, hi: 130 }, { d: '2026-09-20', lo: 140, hi: 160, src: 'sold' }] },
               s: { t: 'Spidey', cat: 'comics', vals: [{ d: '2026-07-01', lo: 900, hi: 1100 }] } }; cl(); save(); render()"""); wait(a)
-        trend = a.js("(document.querySelector('.cl-trendlab') || {}).innerText || ''")
+        click(a, {"cltab": "values", "clroot": "1"})          # 11/29: the trend lives on Values now
+        trend = a.js("(document.querySelector('#clSheet .cl-trendlab') || {}).innerText || ''")
+        click(a, {"clclose": "1"})
         check("the trend's % is like for like - a piece added later is not a gain: Morgan $120 -> $150 = +25% since Jun, total $1,150", "+25% on pieces valued since Jun" in trend and "$1,150" in trend, trend)
         a.close()
 
@@ -622,16 +639,139 @@ def main():
         html = open(os.path.join(cldir, "index.html"), encoding="utf-8").read()
         check("its page loads collection.js and its own look, in collection mode", 'window.DH_MODE = "collection"' in html and "../dayhub/collection.js" in html and "../dayhub/collectiontiles.css" in html)
 
+        print("\n[17b. 11/29 boards: Sets, Missing, Watchlist, Key Finds, Rarity Guide, Price Research, List on UseMart]")
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a)
+        click(a, {"cltab": "sets", "clroot": "1"}); t = pane(a)
+        check("Sets & Progress offers the four built-in sets, nothing tracked yet", all(w in t for w in ("Lincoln Wheat Cents", "Buffalo Nickels", "Morgan Dollars", "Amazing Spider-Man"))
+              and a.js("document.querySelectorAll('#clSheet [data-clstrack]').length") == 4 and a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.trim()") == "Sets", t[:400])
+        counts = a.js("Object.fromEntries(CLS_SETS.map(s => [s.id, s.slots.length]))")
+        check("the checklists are facts: 140 Lincoln wheat cents, 64 Buffalo nickels, 96 Morgan dollars, ASM #1-#400", counts == {"lincoln": 140, "buffalo": 64, "morgan": 96, "asm": 400}, counts)
+        facts = a.js("""(() => { const L = CLS_SETS[0].slots, B = CLS_SETS[1].slots, M = CLS_SETS[2].slots;
+          return [L.includes('1922-D'), L.includes('1922'), L.includes('1909-S-VDB'), L.includes('1932-S'), L.includes('1933-S'), L.includes('1956-S'),
+            B.includes('1921-D'), B.includes('1931-S'), B.includes('1938-D'), B.includes('1938'), M.includes('1893-CC'), M.includes('1894-CC'), M.includes('1921-O')]; })()""")
+        check("dates + mint marks as minted (1922 Denver only, no 1932-S / 1933-S / 1956-S cent, no 1921-D or 1938 P nickel, Carson City Morgans end 1893, no 1921-O)",
+              facts == [True, False, True, False, False, False, False, True, True, False, True, False, False], facts)
+        click(a, {"clstrack": "lincoln"}); t = pane(a)
+        check("Track opens the set: 0 of 140, every date a tile, key dates marked", a.js("CL_TAB") == "set" and "0 of 140" in t and a.js("document.querySelectorAll('#clSheet .cls-slot').length") == 140
+              and a.js("document.querySelectorAll('#clSheet .cls-slot.key').length") == 7 and a.js("S.cl.sets.lincoln.on") is True, t[:300])
+        click(a, {"cladd": "1"}); save_item(a, {"t": "1914-D Lincoln Cent", "cat": "coins", "year": "1914", "grade": "VF 20", "lo": "300", "hi": "400"})
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Lincoln Wheat Cent", "cat": "coins", "year": "1909", "ed": "S VDB", "grade": "VF 30"})
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Lincoln Cent", "cat": "coins", "year": "1931", "maker": "San Francisco"})
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Morgan Dollar", "cat": "coins", "year": "1931"})
+        click(a, {"clclose": "1"}); click(a, {"clsset": "lincoln"}); t = pane(a)
+        have = a.js("[...document.querySelectorAll('#clSheet .cls-slot.have')].map(x => x.dataset.clsslot)")
+        check("pieces count when their own details match: '1914-D', 1909 + 'S VDB', 1931 + San Francisco mint (a Morgan dollar doesn't)", sorted(have) == ["1909-S-VDB", "1914-D", "1931-S"] and "3 of 140" in t, (have, t[:200]))
+        click(a, {"clsslot": "1958"}); click(a, {"clsslot": "1914-D"})
+        have = a.js("[...document.querySelectorAll('#clSheet .cls-slot.have')].map(x => x.dataset.clsslot)")
+        check("tap a date to tick it by hand, or untick one the app matched", sorted(have) == ["1909-S-VDB", "1931-S", "1958"] and a.js("S.cl.sets.lincoln.not['1914-D'] === 1 && S.cl.sets.lincoln.have['1958'] === 1"), have)
+        click(a, {"clssv": "missing"})
+        check("the Missing filter shows only what they don't have (137)", a.js("document.querySelectorAll('#clSheet .cls-slot').length") == 137 and a.js("document.querySelectorAll('#clSheet .cls-slot.have').length") == 0)
+        click(a, {"clssv": "all"})
+
+        print("  - Missing From My Collection")
+        click(a, {"cltab": "missing"}); t = pane(a)
+        rows_m = lambda: a.js("[...document.querySelectorAll('#clSheet .cls-mrow .grow > b')].map(x => x.innerText)")
+        check("Total missing 137, no budget until something is priced, and no made-up 'recent sold' or 90-day numbers",
+              "137" in t and "Estimated to complete" in t and "Price pieces to see a budget" in t and "Recent Sold" not in t and "(90d)" not in t and "90-day" not in t, t[:700])
+        check("each row: name, set, badge + why for keys, Not priced, and Watch / Have it / My price / Sold prices / Search UseMart", rows_m()[0] == "1909 Lincoln Cent"
+              and "Set: Lincoln Wheat Cents (1909-1958)" in t and "Not priced" in t and all(w in t for w in ("☆ Watch", "✓ Have it", "$ My price", "Sold prices", "Search UseMart")), t[:900])
+        click(a, {"clsmf": "keys"})
+        check("Key items: the set's key dates still missing, each with its badge and a plain why", rows_m() == ["1909-S Lincoln Cent", "1911-S Lincoln Cent", "1914-D Lincoln Cent", "1924-D Lincoln Cent", "1926-S Lincoln Cent"]
+              and "Key date" in pane(a) and "Semi-key" in pane(a) and "hard to find in any grade" in pane(a), rows_m())
+        um = a.js("[...document.querySelectorAll('#clSheet .cls-mrow')].find(r => r.innerText.includes('1914-D')).querySelector('a.gold').href")
+        sold = a.js("[...document.querySelectorAll('#clSheet .cls-mrow')].find(r => r.innerText.includes('1914-D')).querySelector('a:not(.gold)').href")
+        check("Search UseMart = a plain UseMart search link; Sold prices = past SOLD listings (new tab)", um == "https://usemart.net/#shop?q=1914-D%20Lincoln%20Cent" and "LH_Sold=1" in sold and "1914-D" in sold
+              and a.js("[...document.querySelectorAll('#clSheet .cls-mrow a')].every(x => x.target === '_blank' && x.rel.includes('noopener'))"), (um, sold))
+        click(a, {"clsp": "lincoln|1914-D"}); fill(a, "#clSheet form[data-clsprice]", {"lo": "250", "hi": "450"}); submit(a, "#clSheet form[data-clsprice]"); wait(a)
+        t = pane(a)
+        check("My price: their own range, labeled 'Your estimate', and the budget counts only priced pieces", a.js("S.cl.sets.lincoln.est['1914-D']") == {"d": "2026-10-01", "lo": 250, "hi": 450, "src": "me"}
+              and "Your estimate" in t and "$250 - $450" in t and "From 1 priced piece of 137" in t, t[:800])
+        click(a, {"clswatch": "lincoln|1914-D"})
+        check("Watch: on the watchlist with its price, the star shows Watching", a.js("S.cl.watch['lincoln|1914-D'].t") == "1914-D Lincoln Cent" and "★ Watching" in pane(a)
+              and a.js("S.cl.watch['lincoln|1914-D'].vals.length") == 1)
+        n0 = len(asks(a, "crefresh"))
+        check("the AI button says what it costs (4 unpriced keys = 1 credit)", "AI estimates for 4 unpriced pieces shown · 1 credit" in pane(a), pane(a)[-500:])
+        click(a, {"clsest": "missing"}); a.page.wait_for_function("CLS_RUN && !CLS_RUN.busy"); wait(a)
+        sent = asks(a, "crefresh")[n0:]
+        items = json.loads(sent[0]["input"])["items"] if sent else []
+        check("AI estimates: one request (1 credit) for the 4 unpriced keys shown, names only", len(sent) == 1 and [x["id"] for x in items] == ["lincoln|1909-S", "lincoln|1911-S", "lincoln|1924-D", "lincoln|1926-S"]
+              and items[0]["name"] == "1909-S Lincoln Cent" and a.js("clCred().left") == 99, items)
+        t = pane(a)
+        check("they come back labeled 'AI estimate - not sold-price evidence', and the budget adds them", a.js("S.cl.sets.lincoln.est['1909-S'].src") == "ai" and "AI estimate - not sold-price evidence" in t
+              and "Priced 4 pieces" in t and "From 5 priced pieces of 137" in t, t[:900])
+        click(a, {"clsmf": "all"}); a.page.fill("#clSheet form[data-clsmq] input", "1955"); a.page.press("#clSheet form[data-clsmq] input", "Enter"); wait(a)
+        check("search the missing list", rows_m() == ["1955 Lincoln Cent", "1955-D Lincoln Cent", "1955-S Lincoln Cent"], rows_m())
+        a.page.fill("#clSheet form[data-clsmq] input", ""); a.page.press("#clSheet form[data-clsmq] input", "Enter"); wait(a)
+        a.page.select_option("#clSheet [data-clsms]", "price"); wait(a)
+        check("sort by highest estimate", rows_m()[0] == "1914-D Lincoln Cent", rows_m()[:3])
+        click(a, {"clsgot": "lincoln|1911-S"})
+        check("Have it ticks it in the set (136 missing) and leaves the watchlist alone", a.js("S.cl.sets.lincoln.have['1911-S']") == 1 and "136" in pane(a) and "lincoln|1914-D" in a.js("Object.keys(S.cl.watch)"))
+
+        print("  - Watchlist, Home, Key Finds, Rarity Guide")
+        click(a, {"cltab": "watch"}); t = pane(a)
+        check("Watchlist: the piece, its price + where it came from, Sold prices + Search UseMart", "1914-D Lincoln Cent" in t and "$250 - $450" in t and "Your estimate" in t and "Search UseMart" in t, t[:500])
+        fill(a, "#clSheet form[data-clswadd]", {"t": "Incredible Hulk #181", "cat": "comics"}); submit(a, "#clSheet form[data-clswadd]"); wait(a)
+        check("watch anything else by name (not priced yet - nothing made up)", "Incredible Hulk #181" in pane(a) and "Not priced" in pane(a))
+        click(a, {"clclose": "1"}); t = cards(a)
+        check("Home: the Lincoln ring (3%), a Missing From Sets card and the Watchlist", a.js("!!document.querySelector('.cl-home .cls-ring')") and "Lincoln Wheat Cents" in t and "3%" in t
+              and "Missing From Sets" in t and "MISSING" in t.upper() and "Watchlist" in t and "Incredible Hulk #181" in t, t[:1200])
+        check("the bell counts what needs them (pieces not valued yet)", a.js("+document.querySelector('.cl-bell em').innerText") == a.js("clsNotes().length") >= 1)
+        click(a, {"cltab": "notices"})
+        check("Notices lists it and opens the page that fixes it", "not valued yet" in pane(a) and a.js("!!document.querySelector('#clSheet .cl-row[data-cltab=values]')"), pane(a))
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Wolverine #1", "cat": "comics", "grade": "VF+ 8.0", "key": "1st solo series", "rarity": "High", "lo": "400", "hi": "750"})
+        check("the edit form keeps a Key note and Rarity; the item page shows them", "1st solo series" in pane(a) and "High" in pane(a) and a.js("S.cl.items[CL_CUR].key") == "1st solo series")
+        click(a, {"cltab": "keys", "clroot": "1"}); t = pane(a)
+        check("Key Finds: their own key note + the set's key dates they own (1909-S VDB, 1931-S), most valuable first",
+              "Wolverine #1" in t and "1st solo series" in t and "Lincoln Wheat Cent" in t and "Key date" in t and t.index("Wolverine #1") < t.index("Lincoln Wheat Cent"), t[:700])
+        click(a, {"cltab": "rarity"}); t = pane(a)
+        check("Rarity Guide: key dates, varieties and plain words - facts, never a price", "1893-S" in t and "lowest-mintage regular Morgan dollar" in t and "1937-D 3-Legged" in t
+              and "1922 No D" in t and "Condition rarity" in t and "$" not in t, t[:400])
+
+        print("  - Price Research, your own set, List on UseMart")
+        click(a, {"cltab": "research", "clroot": "1"})
+        fill(a, "#clSheet form[data-clsrq]", {"q": "1893-S Morgan Dollar VF", "cat": "coins"}); submit(a, "#clSheet form[data-clsrq]"); wait(a)
+        links = a.js("[...document.querySelectorAll('#clSheet .cl-links a')].map(x => x.href)")
+        check("Price Research: sold listings, PriceCharting, Heritage archives and a UseMart search for what they typed", len(links) == 4 and "LH_Sold=1" in links[0] and "1893-S" in links[0]
+              and "pricecharting.com" in links[1] and "ha.com" in links[2] and links[3].startswith("https://usemart.net/#shop?q=1893-S%20Morgan"), links)
+        n0 = len(asks(a, "crefresh")); click(a, {"clsrai": "1"}); a.page.wait_for_function("CLS_RAI && !CLS_RAI.busy"); wait(a)
+        check("Ask the AI helper: 1 credit, the answer labeled 'AI estimate - not sold-price evidence'", len(asks(a, "crefresh")) == n0 + 1 and "AI estimate - not sold-price evidence" in pane(a) and "$10" in pane(a), pane(a)[-400:])
+        click(a, {"clsrwatch": "1"})
+        check("Watch it: on the watchlist with that AI estimate", any(w["t"] == "1893-S Morgan Dollar VF" and w["vals"] and w["vals"][0]["src"] == "ai" for w in a.js("Object.values(S.cl.watch)")))
+        click(a, {"cltab": "research", "clroot": "1"}); click(a, {"clsradd": "1"})
+        check("I have it: the Add form, filled with the name + kind (they check the rest)", a.js("CL_TAB") == "edit" and a.js("document.querySelector('#clSheet [name=t]').value") == "1893-S Morgan Dollar VF")
+        click(a, {"cltab": "sets", "clroot": "1"})
+        fill(a, "#clSheet form[data-clsnew]", {"name": "Wolverine", "cat": "comics", "from": "1", "to": "10"}); submit(a, "#clSheet form[data-clsnew]"); wait(a)
+        t = pane(a)
+        check("your own set: Wolverine #1-#10, and 'Wolverine #1' already counts", a.js("CL_TAB") == "set" and "1 of 10" in t and a.js("[...document.querySelectorAll('#clSheet .cls-slot.have')].map(x => x.dataset.clsslot)") == ["#1"], t[:200])
+        click(a, {"cltab": "sellpick", "clroot": "1"})
+        check("List on UseMart: pick a piece -> its listing page", "Pick a piece" in pane(a) and (click(a, {"clsell": a.js("Object.values(S.cl.items)[0].id")}) or a.js("CL_TAB")) == "sell"
+              and a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.replace(/\\s+/g, ' ').trim()") == "List on UseMart")
+        ctx = a.js("clContext().sets")
+        check("Ask reads the sets: how far along + the key pieces still missing (facts + their ticks)", any(x["set"] == "Lincoln Wheat Cents" and x["have"] == 4 and "1909-S Lincoln Cent" in x["missingKeys"] for x in ctx), ctx)
+        click(a, {"clsuntrack": "lincoln"}); check("Stop tracking asks twice", a.js("S.cl.sets.lincoln.on") is True)
+        click(a, {"clsset": "lincoln"}); click(a, {"clsuntrack": "lincoln"}); click(a, {"clsuntrack": "lincoln"})
+        check("...then the set leaves Home and the missing list (its ticks are kept)", a.js("S.cl.sets.lincoln.on") is False and a.js("S.cl.sets.lincoln.have['1958']") == 1)
+        a.js("S.cl.sets = { lincoln: 'x', 'bad id!': {}, morgan: { on: true, have: { '1893-S': 1, ['x'.repeat(50)]: 1 }, est: { '1894': { d: 'soon', lo: 5 } } } }; S.cl.watch = [1, 2]; "
+             "S.cl.custom = [{ id: 'nope', name: 'x', slots: ['#1'] }, { id: 'xabcdefgh1', name: 'Mine', cat: 'zzz', slots: ['#1', '#1', ''] }]; render()")
+        d = a.js("[S.cl.sets, S.cl.watch, S.cl.custom]")
+        check("damaged sets data is cleaned: bad ids / shapes out, long names out, a bad date out, duplicate slots folded",
+              d[0] == {"morgan": {"on": True, "have": {"1893-S": 1}, "not": {}, "est": {}}} and d[1] == {} and d[2] == [{"id": "xabcdefgh1", "name": "Mine", "cat": "antiques", "slots": ["#1"], "find": ""}], d)
+        a.close()
+
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)
         click(a, {"cladd": "1"}); save_item(a, MORGAN, jpeg())
         mid = a.js("CL_CUR")
         bad = [] if (click(a, {"clclose": "1"}) or no_sideways(a)) else ["home"]
         for how in ({"cltab": "scan", "clroot": "1"}, {"cltab": "list", "clroot": "1"}, {"clitem": mid}, {"cledit": mid}, {"clgrade": mid}, {"clsell": mid},
-                    {"cltab": "values", "clroot": "1"}, {"cltab": "refresh"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"}):
+                    {"cltab": "values", "clroot": "1"}, {"cltab": "refresh"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"},
+                    {"cltab": "sets", "clroot": "1"}, {"clstrack": "morgan"}, {"cltab": "missing"}, {"cltab": "keys"}, {"cltab": "watch"}, {"cltab": "rarity"},
+                    {"cltab": "research", "clroot": "1"}, {"cltab": "sellpick", "clroot": "1"}, {"cltab": "notices"}):
             click(a, how)
             if not no_sideways(a): bad.append(how)
-        check("no sideways scroll at 360 px on any Collection Hub page", not bad, bad)
+        click(a, {"clclose": "1"})
+        if not no_sideways(a): bad.append("home with a set")
+        check("no sideways scroll at 360 px on any Collection Hub page (the 11/29 pages too)", not bad, bad)
         a.close()
         b.close()
     srv.shutdown()
