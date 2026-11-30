@@ -151,9 +151,12 @@ the real count (U_<hash> per buyer) and charges only for an answer that came bac
 2. DONE 10/11: relay v7 (deploy version 12, same URL) + Script Property
    `AI_CREDIT_PRODUCTS` = `{"prod_PZs1nowbQqbau":100,"prod_8ZVor6HNWoWLP":500}`. Live-checked: task credits answers,
    no-credit buyer told "add Hub AI Credits", Pass checks unchanged.
-3. TO DO - real test: a $0 promo code on the 100 pack, bought from a second Whop account -> any hub -> ⚙ -> AI helper ->
-   that email -> Add credits -> "100 questions left" -> ask one -> 99. Then buy again (checks Whop lets a repeat buy through).
-4. Then: flip `AI_CREDITS` in features.js and un-hide both Whop products (+ List on Discover).
+3. DONE 10/11: real test buys with marvelcalls (two $0 CREDITSTEST buys) -> relay v8 counts PAYMENTS (200 questions).
+4. DONE 10/11: `AI_CREDITS` ON in features.js (Scott "ok"). Both pack links answer; the products stay off Whop Discover.
+5. DONE 11/29 (Scott: "turn on the AI credits for all apps"): relay v28 (deploy version 28) raised DAILY_CAP 200 -> 1000,
+   because a paid question counted inside the same all-apps limit as every free one. Live check 11/29: all 11 web Hubs
+   (Day, Auto, Cooking, Cruise, Family, Health, Home, Job, Money, Pet, Trip) show both packs + Add credits; the Play app
+   (?src=play) shows no price. Collection Hub keeps its own monthly credits (relay v25).
 
 **Delivery text for the Cruise Hub Pass (paste into Whop):**
 
