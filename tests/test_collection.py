@@ -547,6 +547,24 @@ def main():
         a.js("hideCl(); eraseAll(); eraseAll()"); wait(a, 600)
         check("Erase wipes this phone only - nothing is deleted in the cloud", not any(x[0] in ("DELETE", "POST") for x in a.ctx._cl["reqs"][before:]))
         a.close()
+        # before relay v29 is deployed: the relay says "unknown task" - the phone says so once and waits, it never keeps asking
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a); fake_cloud(a)
+        a.ctx.route("**/macros/s/**", lambda r: r.fulfill(json={"error": "unknown task"}) if json.loads(r.request.post_data or "{}").get("task") == "clcloud" else r.fallback())
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Early coin", "cat": "coins"}, jpeg()); wait(a, 300)
+        n0 = len([x for x in a.ctx._ai if x.get("task") == "clcloud"])
+        for k in range(3): click(a, {"cladd": "1"}); save_item(a, {"t": f"Early coin {k}", "cat": "coins"}, jpeg(color=(k * 40, 50, 60))); wait(a, 200)
+        click(a, {"cltab": "more", "clroot": "1"}); wait(a, 300)
+        check("a relay without the cloud yet: asked once, then it waits (no more asks), says it's coming, nothing sent to the cloud, photos stay on the phone",
+              n0 <= 1 and len([x for x in a.ctx._ai if x.get("task") == "clcloud"]) == n0 and "Cloud backup arrives with the next update." in pane(a)
+              and not puts(a) and photos_in_db(a) == 4, (n0, pane(a)[-300:]))
+        a.close()
+        # relay v29 live but the cloud not deployed yet (the old cloud refuses the pass): two tries, then it waits
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a); fake_cloud(a)
+        a.ctx.route(CLOUD + "/**", lambda r: r.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*"})
+                    if r.request.method == "OPTIONS" else (a.ctx._cl["reqs"].append((r.request.method, "old", "")) or r.fulfill(status=401, headers={"Access-Control-Allow-Origin": "*"}, json={"error": "Please sign in"})))
+        for k in range(3): click(a, {"cladd": "1"}); save_item(a, {"t": f"Coin {k}", "cat": "coins"}, jpeg(color=(9, k * 40, 9))); wait(a, 300)
+        check("an old cloud that refuses the pass: two tries (the pass, then a fresh one), then it waits - no knocking on every save", len(a.ctx._cl["reqs"]) == 2, a.ctx._cl["reqs"])
+        a.close()
         a = phone(b, base); relay(a); fake_cloud(a)
         click(a, {"cladd": "1"}); save_item(a, {"t": "Trial coin", "cat": "coins"}, jpeg()); click(a, {"cltab": "more", "clroot": "1"}); wait(a, 300)
         check("a phone without the plan: no pass asked, nothing sent - the plan box says the 10 GB comes with the plan", not a.ctx._cl["reqs"] and not [x for x in a.ctx._ai if x.get("task") == "clcloud"]

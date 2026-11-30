@@ -564,9 +564,13 @@ const CL_CLOUD_URL = "https://photohub-cloud.photohub-cloud.workers.dev";
 const CL_PASS_KEY = "collectionhub.cloudpass";                    // this phone's cloud pass { token, exp, gb } - from the relay
 const CL_SYNC_MAX = 25;                                           // photos backed up in one pass (Cloudflare's free plan is shared)
 let CL_SYNC = null, CL_SYNC_AT = 0, CL_CLOUD_MSG = "", CL_WIPING = false;
+// A cloud that answers "no" (a relay without the cloud yet, a cloud not set up yet, a refused pass, a busy service): this phone waits
+// CL_BACK_MS before asking again - it never keeps knocking (Cloudflare's free requests are shared, and the relay has its own limits).
+let CL_BACK = 0;
+const CL_BACK_MS = 30 * 60 * 1000;
 const CL_PULLS = new Set();
 const clCloudWho = () => clMetered() ? "member" : typeof aiPass === "function" && aiPass() ? "owner" : "";   // who can have a pass
-const clCloudOn = () => !!clCloudWho() && cl().cloud.on !== false && typeof fetch !== "undefined" && typeof AI_URL !== "undefined";
+const clCloudOn = () => !!clCloudWho() && cl().cloud.on !== false && typeof fetch !== "undefined" && typeof AI_URL !== "undefined" && Date.now() >= CL_BACK;
 const clPassFor = () => clMetered() ? "m:" + String(aiBuyer()).toLowerCase() : typeof aiPass === "function" && aiPass() ? "owner" : "";   // a pass belongs to one sign-in
 function clPassRead() { try { const p = JSON.parse(localStorage.getItem(CL_PASS_KEY) || "null"); return p && p.token && p.for === clPassFor() && p.exp > Date.now() / 1000 + 300 ? p : null; } catch (e) { return null; } }
 async function clPass() {
@@ -574,7 +578,7 @@ async function clPass() {
   const body = { task: "clcloud", app: APP_ID };
   if (clMetered()) { body.buyer = aiBuyer(); body.device = deviceId(); } else if (typeof aiPass === "function" && aiPass()) body.pass = aiPass(); else return null;
   let j = {}; try { j = await (await fetch(AI_URL, { method: "POST", body: JSON.stringify(body) })).json(); } catch (e) { return null; }
-  if (!j || !j.token) { CL_CLOUD_MSG = /unknown task/i.test(String(j && j.error || "")) ? "Cloud backup arrives with the next update." : ""; return null; }
+  if (!j || !j.token) { CL_BACK = Date.now() + CL_BACK_MS; CL_CLOUD_MSG = /unknown task/i.test(String(j && j.error || "")) ? "Cloud backup arrives with the next update." : ""; return null; }
   const p = { token: String(j.token), exp: Number(j.exp) || 0, gb: Number(j.gb) || 0, for: clPassFor() }; CL_CLOUD_MSG = "";
   try { localStorage.setItem(CL_PASS_KEY, JSON.stringify(p)); } catch (e) { /* private mode: asked again next time */ }
   return p;
@@ -583,6 +587,7 @@ async function clCloud(path, opts = {}, again = true) {           // one request
   const p = await clPass(); if (!p) throw new Error("no cloud pass");
   const r = await fetch(CL_CLOUD_URL + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "CL " + p.token } });
   if (r.status === 401 && again) { try { localStorage.removeItem(CL_PASS_KEY); } catch (e) { /* private mode */ } return clCloud(path, opts, false); }
+  if (!r.ok && r.status !== 413 && r.status !== 404) CL_BACK = Date.now() + CL_BACK_MS;   // refused again / not set up / busy: wait (full and "not here" are answers)
   return r;
 }
 const clBytes = d => Uint8Array.from(atob(String(d).split(",")[1] || ""), c => c.charCodeAt(0));
