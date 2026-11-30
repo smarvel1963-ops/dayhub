@@ -206,9 +206,13 @@
  *   sent). xjob_resume = a pasted or Word resume sorted into Job Hub's fields, copying the person's own words (the phone takes the name,
  *   email, phone and profile-link lines out before sending). ~$0.004 a letter, ~$0.01 a resume. Until this is pasted + deployed the
  *   phone falls back to xjob_letter (the opening) + a starter built on the phone, and the plain read of a resume.
+ * v28 AI CREDITS IN EVERY APP (Scott 11/29: "turn on the AI credits for all apps"): DAILY_CAP 200 -> 1000. Hub AI Credits
+ *   (100 / $2.99, 500 / $9.99, every Hub's website - never the Play apps) were already on sale, but a paid question counted
+ *   inside the same 200-a-day limit as every free one, so a buyer could be told "daily limit reached" with credits left.
+ *   1000 a day at ~$0.003-0.004 each = about $4 a day at most. BUYER_CAP (30 a day per Pro buyer) is unchanged.
  */
 const MODEL = "claude-haiku-4-5";
-const DAILY_CAP = 200;              // requests per day, all tasks together
+const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
 const BUYER_CAP = 30;               // per Pro buyer per day (inside DAILY_CAP)
 const MAX_PHONES = 3;
 const MAGIC_PHONES = 12;            // v22: Marvel Magic is one membership for the household - TVs + phones, its own list; v26 12 = 6 people x (a phone + a TV)
