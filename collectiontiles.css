@@ -261,3 +261,14 @@ em.up, em.down { font-style: normal; }
 .cls-mrow { gap: 6px 9px; padding: 9px; } .cls-mrow .cl-thumb { width: 44px; height: 44px; } .cls-mrow .cl-thumb i { font-size: 22px; }
 .cls-acts { gap: 5px; } .cls-acts .cl-chip { font-size: 12px; padding: 5px 9px; }
 @media (min-width: 360px) { .cl-home .cl-top .cl-bt b { white-space: nowrap; font-size: 18px; } }   /* Home's name on one line beside the menu + bell (wraps under 360 px) */
+/* ---- 11/29 later: Learn guides, Why it's collectible, Collector Radar, Keep values current */
+.cls-guide summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #fff; }
+.cls-guide summary::-webkit-details-marker { display: none; }
+.cls-guide summary b { font: 800 16px "Inter", sans-serif; } .cls-guide summary small { color: var(--cl-soft); font-size: 12.5px; }
+.cls-guide summary::after { content: "▾"; color: var(--cl-gold2); margin-left: auto; } .cls-guide[open] summary::after { content: "▴"; }
+.cls-guide[open] summary { margin-bottom: 6px; } .cls-guide .cl-links { margin-top: 8px; }
+button.cls-radarbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.cls-radarbits { display: flex; flex-wrap: wrap; gap: 6px 14px; color: #dbe5ff; font-size: 13.5px; } .cls-radarbits b { color: var(--cl-gold2); }
+.cl-total .cl-asof { display: block; margin-top: 2px; font-size: 12px; color: var(--cl-soft); }
+.cl-autobox h3 .cl-chip { min-width: 52px; }
+.cls-gsel select { width: 100%; }

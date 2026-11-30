@@ -51,12 +51,13 @@ const CL_NAV = [["home", "home", "Collection"], ["list", "coins", "Inventory"], 
 const CL_TABS = { scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Values", refresh: "Refresh Values", grade: "Should I Get It Graded?",
   sell: "Sell It Through UseMart", report: "Insurance Report", prefs: "What You Collect", more: "More",
   sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
-  sellpick: "List on UseMart", notices: "Notices" };   // the last nine: collectionsets.js (11/29)
+  sellpick: "List on UseMart", notices: "Notices", learn: "Learn", radar: "Collector Radar" };   // the last eleven: collectionsets.js (11/29)
 const CL_ASKS = ["What's my most valuable piece?", "Which items haven't I valued yet?", "How much have I spent on comics?", "What should I get graded first?"];
 const CL_REFRESH_BATCH = 10;        // a value refresh sends up to 10 pieces a request = 1 AI credit (the relay refuses more)
 const CL_FRESH_DAYS = 30;           // a refresh leaves alone a piece the person valued themselves (or found a sale for) in the last 30 days
 const CL_CREDIT_NOTE = "A photo scan uses 1 AI credit; a value refresh uses 1 for every 10 pieces. Typing a value yourself never uses credits.";
 const CL_USEMART = "https://usemart.net/";
+const CL_AUTO_CAPS = [1, 3, 5, 10];   // 11/29 Keep values current: the most AI credits a month it may use (10 pieces a credit)
 let CL_OPEN = false, CL_TAB = "list", CL_STACK = [], CL_MSG = "", CL_CUR = "", CL_Q = "", CL_CAT = "all", CL_SORT = "new", CL_ARM = "", CL_DRAFT = null,
   CL_BUSY = false, CL_HSKIP = 0, CL_HPUSH = 0, CL_GRADE = null, CL_CRED_AT = 0, CL_RUN = null;
 const CL_IMG = {};                  // photo id -> data URL, once read from IndexedDB
@@ -86,7 +87,8 @@ function cl() {
   if (!o(C.cloud.use) || !Number.isFinite(C.cloud.use.at) || !Number.isFinite(C.cloud.use.bytes) || !Number.isFinite(C.cloud.use.limit)) delete C.cloud.use;
   if (!clIsD(C.setupDay)) C.setupDay = "";
   // 11/29 sets: which are tracked, pieces ticked / unticked by hand, the person's own or AI estimates for missing pieces; their own sets; the watchlist
-  const val = v => o(v) && clIsD(v.d) && (clNum(v.lo) || clNum(v.hi)) ? { d: v.d, lo: clNum(v.lo) || clNum(v.hi), hi: Math.max(clNum(v.hi), clNum(v.lo)), src: v.src === "ai" ? "ai" : "me" } : null;
+  const val = v => { if (!o(v) || !clIsD(v.d) || !(clNum(v.lo) || clNum(v.hi))) return null;
+    const x = { d: v.d, lo: clNum(v.lo) || clNum(v.hi), hi: Math.max(clNum(v.hi), clNum(v.lo)), src: v.src === "ai" ? "ai" : "me" }; if (clTxt(v.g)) x.g = clTxt(v.g, 40); return x; };
   // Tidied IN PLACE (never swapped for new objects): a page holding a set or a watched piece while cl() runs again must not lose its change.
   const clean = (m, keep) => { if (!o(m)) return {}; let n = 0; for (const k of Object.keys(m)) { const x = k.length <= 40 && ++n <= 600 ? keep(m[k]) : null; if (x) m[k] = x; else delete m[k]; } return m; };
   const flag = v => v ? 1 : 0, only = (x, keys) => { for (const k of Object.keys(x)) if (!keys.includes(k)) delete x[k]; };
@@ -96,7 +98,8 @@ function cl() {
   if (!o(C.sets)) C.sets = {};
   for (const [k, st] of Object.entries(C.sets)) {
     if (!/^[a-z0-9]{1,25}$/.test(k) || !o(st)) { delete C.sets[k]; continue; }
-    st.on = st.on === true; st.have = clean(st.have, flag); st.not = clean(st.not, flag); st.est = clean(st.est, val); only(st, ["on", "have", "not", "est"]);
+    st.on = st.on === true; st.have = clean(st.have, flag); st.not = clean(st.not, flag); st.est = clean(st.est, val); if (st.g !== undefined) st.g = clTxt(st.g, 40);
+    if (!st.g) delete st.g; only(st, ["on", "have", "not", "est", "g"]);
   }
   if (!o(C.watch)) C.watch = {};
   for (const [k, w] of Object.entries(C.watch)) {
@@ -105,6 +108,11 @@ function cl() {
     w.vals = (Array.isArray(w.vals) ? w.vals : []).map(val).filter(Boolean).slice(-12); only(w, ["t", "cat", "note", "at", "vals"]);
   }
   if (Object.keys(C.watch).length > 300) for (const k of Object.keys(C.watch).slice(300)) delete C.watch[k];
+  // 11/29 Keep values current: on/off, the monthly credit cap they picked, and this month's run (month, pieces updated, credits used)
+  if (!o(C.auto)) C.auto = {};
+  C.auto.on = C.auto.on === true; if (!CL_AUTO_CAPS.includes(C.auto.cap)) C.auto.cap = 3;
+  if (!/^\d{4}-\d{2}$/.test(C.auto.ym)) C.auto.ym = ""; for (const f of ["n", "used"]) if (!Number.isFinite(C.auto[f]) || C.auto[f] < 0) C.auto[f] = 0;
+  for (const k of Object.keys(C.auto)) if (!["on", "cap", "ym", "n", "used"].includes(k)) delete C.auto[k];
   for (const [k, it] of Object.entries(C.items)) {
     if (!o(it) || !clTxt(it.t)) { delete C.items[k]; continue; }
     it.id = k; it.t = clTxt(it.t, 90); if (!CL_CATS.some(c => c[0] === it.cat)) it.cat = "antiques";
@@ -280,7 +288,7 @@ function clHeadHtml() {
     : roots.includes(CL_TAB) ? `<span class="cl-ib ghost" aria-hidden="true"></span>` : `<button class="cl-ib" data-clclose="1" aria-label="Back to Home">${clIco("back")}</button>`;
   return `<div class="cl-head">${left}<h2 class="cl-title">${esc(CL_TABS[CL_TAB] || "Collection Hub")}</h2><span class="cl-ib ghost" aria-hidden="true"></span></div>`;
 }
-const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity"], CL_RES_TABS = ["research", "values", "refresh", "report"];
+const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity"], CL_RES_TABS = ["research", "values", "refresh", "report", "learn", "radar"];
 const clNavFor = tab => ["list", "sets", "research", "sellpick"].includes(tab) ? tab : CL_SETS_TABS.includes(tab) ? "sets" : CL_RES_TABS.includes(tab) ? "research"
   : ["item", "edit", "grade", "sell"].includes(tab) ? (CL_STACK.includes("sellpick") ? "sellpick" : CL_STACK.some(x => CL_RES_TABS.includes(x)) ? "research"
     : CL_STACK.some(x => CL_SETS_TABS.includes(x)) ? "sets" : CL_STACK.includes("list") ? "list" : CL_STACK.length ? "home" : "list") : "home";
@@ -332,16 +340,18 @@ function clSetupHtml() {
 // ------------------------------------------------------------ HOME: My Collection
 function clDashHtml() {
   clNavEnsure();
-  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => { clPaint(document.getElementById("cards")); clCloudSync(); }, 0); }
+  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => { clPaint(document.getElementById("cards")); clCloudSync(); clAutoRun(); }, 0); }
   clSetsLoad();
   const L = clItems(), T = clTotals(L), recent = L.slice().sort((a, b) => b.at - a.at).slice(0, 2), on = clSetsOn(), bell = on ? clsNotes().length : 0;
+  const newest = L.reduce((m, it) => { const v = clLast(it); return v && v.d > m ? v.d : m; }, "");
   const tabs = [["list", "coins", "My Collection"], ["sets", "target", "Sets &amp; Progress"], ["keys", "diamond", "Key Finds"], ["rarity", "chart", "Rarity Guide"], ["research", "search", "Price Research"]]
     .map(([k, i, l], n) => `<button class="cl-htab ${n ? "" : "on"}" data-cltab="${k}" data-clroot="1">${clIco(i)}<span>${l}</span></button>`).join("");
   return `<section class="card cl-home" aria-label="My Collection">
     <div class="cl-top"><button class="cl-ib" data-cltab="more" aria-label="More">${clIco("menu")}</button>${clBrand()}<button class="cl-ib cl-bell" data-cltab="notices" aria-label="Notices${bell ? ` (${bell})` : ""}">${clIco("bell")}${bell ? `<em>${bell}</em>` : ""}</button></div>
     <div class="cl-htabs">${tabs}</div>
     ${clTrialHtml()}
-    <button class="cl-total" data-cltab="values"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}</button>
+    <button class="cl-total" data-cltab="values"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}
+      ${newest ? `<span class="cl-asof">Values as of ${esc(prettyD(newest))}${cl().auto.on ? " · kept current monthly" : ""}</span>` : ""}</button>
     <div class="cl-stats"><span>${clIco("layers")}<b>${T.n.toLocaleString()}</b><small>${T.n === 1 ? "Item" : "Items"}</small></span>
       <span>${clIco("tag")}<b>${clMoney(T.invested)}</b><small>Invested</small></span>
       <span>${clIco("trend")}<b class="${T.pct == null ? "" : T.pct >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>${T.pct == null ? "Gain / loss" : T.pct >= 0 ? "Value gain" : "Value loss"}</small></span></div>
@@ -441,6 +451,7 @@ function clItemHtml() {
     <div class="cl-box"><h3>Value History</h3>${it.vals.length ? `<div class="cl-hist">${it.vals.slice().reverse().map(x => `<div><span>${esc(prettyD(x.d))}</span><b>${clRange(x)}</b><small>${esc(x.src === "ai" ? "AI estimate" : x.src === "sold" ? "Sold" : "Your estimate")}${x.note ? " · " + esc(x.note) : ""}</small></div>`).join("")}</div>` : `<p class="cl-hint">No values yet.</p>`}
       <form class="cl-addval" data-claddval="${esc(it.id)}"><input name="lo" inputmode="decimal" placeholder="Low $" aria-label="Low value"><input name="hi" inputmode="decimal" placeholder="High $" aria-label="High value">
         <select name="src" aria-label="Where this value came from"><option value="me">My estimate</option><option value="sold">A real sale I found</option></select><button class="cl-ghost">Add</button></form></div>
+    ${clSetsOn() ? clsWhyHtml(it) : ""}
     <div class="cl-box"><h3>Research Sold Prices</h3><p class="cl-hint">Look at what pieces like this actually SOLD for (not asking prices), then add the value above.</p>
       <div class="cl-links">${clResearch(it).map(([n, u]) => `<a class="cl-ghost" href="${esc(u)}" target="_blank" rel="noopener">${clIco("link")} ${esc(n)}</a>`).join("")}</div></div>
     <div class="cl-btns"><button class="cl-ghost" data-clgrade="${esc(it.id)}">${clIco("scale")} Should I get it graded?</button><button class="cl-ghost" data-clsell="${esc(it.id)}">${clIco("tag")} Sell it through UseMart</button></div>
@@ -483,7 +494,7 @@ function clValuesHtml() {
     <div class="cl-stats"><span><b>${clMoney(T.invested)}</b><small>Invested</small></span><span><b class="${T.gain >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.gain >= 0 ? "+" : "−") + clMoney(Math.abs(T.gain))}</b><small>Gain / loss</small></span><span><b>${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>On pieces with a cost and a value</small></span></div>
     ${ai ? `<p class="fine cl-warn">${clPl(ai, "piece")} ${ai === 1 ? "is" : "are"} valued by the AI helper's guess only - research sold prices before relying on the total.</p>` : ""}
     ${L.length ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
-      <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button></div>` : ""}
+      <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button><p class="fine">${cl().auto.on ? "🔄 Keep values current is on - " + clPl(cl().auto.cap, "credit") + " a month at most." : "Or turn on Keep values current there - once a month, with a credit limit you pick."}</p></div>` : ""}
     <div class="cl-box"><h3>Collection Value Trend</h3>${clTrendSvg()}</div>
     <div class="cl-box"><h3>By Collection</h3>${rows || `<p class="cl-hint">Nothing valued yet.</p>`}</div>
     <div class="cl-box"><h3>Most Valuable</h3>${top.length ? top.map(clRowHtml).join("") : `<p class="cl-hint">Add values to your pieces to see them here.</p>`}</div>
@@ -513,11 +524,11 @@ function clRefreshHtml() {
       : !can ? clOutHtml()
       : `${afford < cost ? `<p class="fine cl-warn">You have ${clPl(afford, "credit")} left - this refresh covers the first ${Math.min(todo.length, afford * CL_REFRESH_BATCH)} pieces.</p>` : ""}
         <button class="cl-cta" data-clrefreshgo="1" ${R && R.busy ? "disabled" : ""}>${clIco("spark")} Refresh ${clPl(Math.min(todo.length, afford * CL_REFRESH_BATCH), "piece")} · ${clPl(afford, "credit")}</button>`}
-    <p class="fine">${CL_CREDIT_NOTE}</p>`;
+    ${clAutoHtml()}<p class="fine">${CL_CREDIT_NOTE}</p>`;
 }
-async function clRefreshRun() {
+async function clRefreshRun(list, auto) {
   if (CL_RUN && CL_RUN.busy) return;
-  const todo = clRefreshable(), groups = [];
+  const todo = list || clRefreshable(), groups = [];
   for (let i = 0; i < todo.length; i += CL_REFRESH_BATCH) groups.push(todo.slice(i, i + CL_REFRESH_BATCH));
   const R = CL_RUN = { busy: true, msg: "", updated: 0, used: 0, thin: 0, err: "" };
   let done = 0;
@@ -544,8 +555,35 @@ async function clRefreshRun() {
     }
     done += g.length;
   }
-  R.busy = false; if (CL_OPEN && CL_TAB === "refresh") showCl("refresh", false); render();
-  toast(R.updated ? `🔄 ${clPl(R.updated, "value")} refreshed` : "No values changed");
+  R.busy = false;
+  if (auto && (R.used || !R.err)) { const A = cl().auto; A.ym = clYm(); A.n = R.updated; A.used = R.used; save(); }   // the relay down with nothing done: try again next open
+  if (CL_OPEN && CL_TAB === "refresh") showCl("refresh", false); render();
+  if (!auto || R.updated) toast(R.updated ? `🔄 ${clPl(R.updated, "value")} ${auto ? "kept current" : "refreshed"}` : "No values changed");
+}
+// KEEP VALUES CURRENT (11/29 Scott: "running price of pieces they do"): opt-in. Once a month, when Collection Hub opens, the AI helper
+// refreshes the pieces whose newest value is oldest (never one they valued themselves in the last 30 days), at most the credits they
+// picked (10 pieces a credit). Saved as AI estimates - not sold-price evidence. Trial phones and phones without the AI never run it.
+let CL_AUTO_TRIED = false;
+function clAutoList() {
+  const A = cl().auto, n = A.cap * CL_REFRESH_BATCH, c = clCred(), left = clMetered() && c ? c.left * CL_REFRESH_BATCH : n;
+  return clRefreshable().sort((a, b) => ((clLast(a) || {}).d || "") < ((clLast(b) || {}).d || "") ? -1 : 1).slice(0, Math.min(n, left));
+}
+function clAutoRun() {
+  const A = cl().auto;
+  if (CL_AUTO_TRIED || !A.on || A.ym === clYm() || !(typeof aiOn === "function" && aiOn()) || clOut() || (CL_RUN && CL_RUN.busy)) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  CL_AUTO_TRIED = true;
+  const L = clAutoList();
+  if (!L.length) { A.ym = clYm(); A.n = 0; A.used = 0; save(); return; }
+  clRefreshRun(L, true);
+}
+function clAutoHtml() {
+  const A = cl().auto, ai = typeof aiOn === "function" && aiOn();
+  return `<div class="cl-box cl-autobox"><h3>Keep Values Current <button class="cl-chip ${A.on ? "on" : ""}" data-clauto="toggle" aria-pressed="${A.on}">${A.on ? "On" : "Off"}</button></h3>
+    <p class="cl-hint">Once a month, the AI helper refreshes the values that have gone longest without a look - never one you valued yourself in the last ${CL_FRESH_DAYS} days. Saved as AI estimates, not sold-price evidence.</p>
+    <label class="field">At most <select data-clautocap="1" aria-label="Most AI credits a month">${CL_AUTO_CAPS.map(n => `<option value="${n}" ${A.cap === n ? "selected" : ""}>${clPl(n, "credit")} a month (${n * CL_REFRESH_BATCH} pieces)</option>`).join("")}</select></label>
+    ${A.on && A.ym === clYm() ? `<p class="fine">This month: ${clPl(A.n, "value")} updated, ${clPl(A.used, "credit")} used. Next run: the 1st.</p>` : A.on ? `<p class="fine">Runs the next time Collection Hub opens.</p>` : ""}
+    ${!ai ? `<p class="fine">${esc(clAiMissing().replace("Snap & Value's AI", "Keeping values current"))}</p>` : ""}</div>`;
 }
 
 // ------------------------------------------------------------ SHOULD I GET IT GRADED?
@@ -743,6 +781,8 @@ function clMoreHtml() {
     <button class="cl-row" data-cltab="values">${clIco("chart")}<span class="grow"><b>Values</b><small>Totals, by collection, most valuable, value trend</small></span></button>
     <button class="cl-row" data-cltab="watch">${clIco("star")}<span class="grow"><b>Watchlist</b><small>Pieces you want</small></span></button>
     <button class="cl-row" data-cltab="missing">${clIco("search")}<span class="grow"><b>Missing From My Collection</b><small>What your tracked sets still need</small></span></button>
+    <button class="cl-row" data-cltab="learn">${clIco("file")}<span class="grow"><b>Learn</b><small>Guides for what you collect</small></span></button>
+    <button class="cl-row" data-cltab="radar">${clIco("target")}<span class="grow"><b>Collector Radar</b><small>Keys, sets your pieces fit, grading worth checking</small></span></button>
     <button class="cl-row" data-cltab="prefs">${clIco("layers")}<span class="grow"><b>What You Collect</b><small>The kinds that show first</small></span></button>
     <button class="cl-row" data-cltab="report">${clIco("shield")}<span class="grow"><b>Insurance Report</b><small>Print or save as PDF</small></span></button>
     <button class="cl-row" data-clcsv="1">${clIco("file")}<span class="grow"><b>Export Inventory</b><small>A spreadsheet file (CSV) of every piece</small></span></button>
@@ -774,6 +814,7 @@ function clClick(ds) {
     CL_ARM = ""; CL_STACK = []; showCl("list", false); render(); return true;
   }
   if (ds.clrefreshgo) { clRefreshRun(); return true; }
+  if (ds.clauto === "toggle") { const A = cl().auto; A.on = !A.on; save(); toast(A.on ? `🔄 On - up to ${clPl(A.cap * CL_REFRESH_BATCH, "piece")} now, then once a month` : "Keep values current is off"); showCl(); if (A.on) { CL_AUTO_TRIED = false; clAutoRun(); } return true; }
   if (ds.clcloud === "toggle") { const C = cl(); C.cloud.on = C.cloud.on === false; save(); if (C.cloud.on) clCloudSync(true); showCl(); return true; }
   if (ds.clcloud === "wipe") { if (CL_ARM !== "wipe") { CL_ARM = "wipe"; showCl(); return true; } clCloudWipe(); return true; }
   if (ds.clcsv) { clDownload(`collection-hub-inventory-${today()}.csv`, clCsv(), "text/csv"); toast("📄 Inventory saved as a spreadsheet file"); return true; }
@@ -789,6 +830,7 @@ if (typeof document !== "undefined") document.addEventListener("change", e => {
   if (typeof MODE === "undefined" || MODE !== "collection" || !e.target) return;
   const t = e.target;
   if (t.dataset && t.dataset.clsortsel) { CL_SORT = ["new", "value", "name"].includes(t.value) ? t.value : "new"; showCl(); return; }
+  if (t.dataset && t.dataset.clautocap) { const n = Number(t.value); cl().auto.cap = CL_AUTO_CAPS.includes(n) ? n : 3; save(); showCl(); return; }
   if (t.type === "file" && t.name === "photo" && t.files && t.files[0]) {   // show the picked photo right away
     const drop = t.closest("label"); if (!drop) return; const url = URL.createObjectURL(t.files[0]); let im = drop.querySelector("img.cl-preview");
     if (!im) { im = document.createElement("img"); im.className = "cl-preview"; im.alt = "The photo you picked"; drop.appendChild(im); } im.src = url; drop.classList.add("has");
@@ -836,7 +878,7 @@ async function clSaveItem(f, data, id) {
     it.ph.slice(0, -6).forEach(clPhotoDel); it.ph = it.ph.slice(-6);   // the oldest photo past 6 is removed from the phone too, not left behind
   } catch (e) { toast("The photo couldn't be saved (" + (e.message || "the phone may be full") + ") - the rest is saved"); }
   C.items[it.id] = it; save(); CL_DRAFT = null; CL_CUR = it.id; buzz(); clCloudSync(true);   // 11/29 its photo to the cloud
-  toast(id === "new" ? "✨ Added to your collection" : "Saved ✓");
+  toast(id === "new" ? (clSetsOn() && clsRadarNote(it)) || "✨ Added to your collection" : "Saved ✓");
   CL_STACK = CL_STACK.filter(x => x !== "edit" && x !== "scan"); showCl("item", false); render();
 }
 

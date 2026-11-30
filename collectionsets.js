@@ -10,6 +10,10 @@
  *  - The person picks which sets to track. A piece counts toward a set when its own details match a slot (e.g. "1914-D" + "Lincoln");
  *    any slot can be ticked or unticked by hand.
  *  - UseMart: plain links to a UseMart search (usemart.net/#shop?q=...), nothing else.
+ * 11/29 later (Scott: "do research on the users specific collection type to help them collect and learn also be beneficial approx price
+ * of item doent have and running price of pieces they do"): LEARN (our own plain guides per set + per kind, Ask goes deeper), WHY IT'S
+ * COLLECTIBLE on each piece, COLLECTOR RADAR (keys, sets they fit, grading worth checking), a target grade per set for the prices of
+ * missing pieces; the running value of owned pieces lives in collection.js (Keep values current). No outside data copied: plain links.
  * Every top-level name is cls / CLS.
  */
 "use strict";
@@ -139,7 +143,7 @@ function clsHomeTop() {
     : `<div class="cl-box"><h3>Set Completion</h3><p class="cl-hint">Track a set and see what you have and what's missing - Lincoln cents, Buffalo nickels, Morgan dollars, Amazing Spider-Man, or your own list.</p>
       <button class="cl-ghost cls-wide" data-cltab="sets">${clIco("target")} Pick a set to track</button></div>`;
   const keys = K.length ? `<div class="cl-box"><h3>Key Collectibles <button class="cl-link" data-cltab="keys">View all ›</button></h3><div class="cl-cards">${K.map(({ it, k }) => clsKeyCard(it, k)).join("")}</div></div>` : "";
-  return sets + keys;
+  return sets + keys + clsRadarHome();
 }
 function clsKeyCard(it, k) {
   const v = clLast(it);
@@ -179,6 +183,8 @@ function clsSetHtml() {
     <div class="cl-chips">${[["all", "All"], ["missing", "Missing"], ["have", "Have"]].map(([k, l]) => `<button class="cl-chip ${CLS_SV === k ? "on" : ""}" data-clssv="${k}">${l}</button>`).join("")}</div>
     <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.</p>
     <div class="cls-grid">${show.map(x => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(clsLabel(s, x))}${p.h.has(x) ? " ✓" : ""}</button>`).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>
+    <label class="field cls-gsel">Price missing pieces in <select data-clsg="1" aria-label="Condition to price missing pieces in"><option value="">Any condition</option>${clsGrades(s).map(g => `<option ${st.g === g ? "selected" : ""}>${clsE(g)}</option>`).join("")}</select></label>
+    ${CLS_GUIDES[s.id] ? `<button class="cl-ghost cls-wide" data-clslearn="${clsE(s.id)}">📘 Learn about ${clsE(s.name)}</button>` : ""}
     <div class="cl-btns"><button class="cl-ghost" data-cltab="missing">${clIco("search")} Missing list</button><button class="cl-ghost danger" data-clsuntrack="${clsE(s.id)}">${CL_ARM === "untrack:" + s.id ? "Tap again to stop tracking" : "Stop tracking"}</button></div>
     ${s.custom ? `<button class="cl-link danger" data-clsdelset="${clsE(s.id)}">${CL_ARM === "delset:" + s.id ? "Tap again to delete this set" : "Delete this set"}</button>` : ""}`;
 }
@@ -210,7 +216,7 @@ function clsMissingHtml() {
 function clsMissRow(m) {
   return `<div class="cls-mrow"><span class="cl-thumb cl-cth"><i>${clsCatIco(m.s.cat)}</i></span>
     <span class="grow"><b>${clsE(m.name)}</b><small>Set: ${clsE(m.s.name)} (${clsE(m.s.span)})</small>${m.key ? `<span class="cls-badge key">${clsE(m.key[0])}</span><small class="cls-why">${clsE(m.key[1])}</small>` : ""}
-      <span class="cls-est">${m.est ? `<b>${clsE(clsMoneyR(m.est))}</b><small>${clsE(clsSrc(m.est))}${m.est.src === "ai" ? " - not sold-price evidence" : ""}</small>` : `<small>Not priced</small>`}</span></span>
+      <span class="cls-est">${m.est ? `<b>${clsE(clsMoneyR(m.est))}</b><small>${clsE(clsSrc(m.est))}${m.est.g ? " · " + clsE(m.est.g) : ""}${m.est.src === "ai" ? " - not sold-price evidence" : ""}</small>` : `<small>Not priced</small>`}</span></span>
     <span class="cls-acts"><button class="cl-chip ${m.watch ? "on" : ""}" data-clswatch="${clsE(m.id)}" aria-pressed="${m.watch}">${m.watch ? "★ Watching" : "☆ Watch"}</button>
       <button class="cl-chip" data-clsgot="${clsE(m.id)}">✓ Have it</button>
       <button class="cl-chip" data-clsp="${clsE(m.id)}" aria-expanded="${CLS_PRICE === m.id}">$ ${m.est ? "Change price" : "My price"}</button>
@@ -251,7 +257,8 @@ function clsResearchHtml() {
   const q = CLS_RQ, ai = typeof aiOn === "function" && aiOn(), A = CLS_RAI;
   const links = q ? [["Sold listings (eBay)", CLS_SOLD(q)], ["PriceCharting", `https://www.pricecharting.com/search-products?q=${encodeURIComponent(q)}&type=prices`],
     ["Heritage auction archives", `https://www.ha.com/c/search-results.zx?N=0&Ntt=${encodeURIComponent(q)}`], ["Search UseMart", CLS_USEMART(q)]] : [];
-  return `<form class="cl-box cl-form" data-clsrq="1"><h3>What Are You Pricing?</h3><label class="field">Piece <input name="q" maxlength="90" value="${clsE(q)}" required placeholder="e.g. 1909-S VDB Lincoln Cent VF"></label>
+  return `<div class="cl-btns"><button class="cl-ghost" data-cltab="learn">📘 Learn</button><button class="cl-ghost" data-cltab="radar">📡 Collector Radar</button></div>
+    <form class="cl-box cl-form" data-clsrq="1"><h3>What Are You Pricing?</h3><label class="field">Piece <input name="q" maxlength="90" value="${clsE(q)}" required placeholder="e.g. 1909-S VDB Lincoln Cent VF"></label>
       <label class="field">Kind of item <select name="cat">${CL_CATS.map(([k, n, e]) => `<option value="${k}" ${CLS_RCAT === k ? "selected" : ""}>${e} ${clsE(n)}</option>`).join("")}</select></label><button class="cl-cta">${clIco("search")} Research</button></form>
     ${q ? `<div class="cl-box"><h3>Real Sold Prices</h3><p class="cl-hint">Look at what pieces like this actually SOLD for - not asking prices.</p><div class="cl-links">${links.map(([n, u]) => `<a class="cl-ghost" href="${clsE(u)}" target="_blank" rel="noopener">${clIco("link")} ${clsE(n)}</a>`).join("")}</div></div>
       <div class="cl-box"><h3>AI Estimate</h3>${A && A.q === q ? (A.busy ? `<p>✨ Thinking…</p>` : A.err ? `<p class="fine cl-warn">${clsE(A.err)}</p>` : `<div class="cl-vrow"><span>${clsE(q)}</span><b>${clsE(clsMoneyR(A.v))}</b></div><p class="fine">AI estimate - not sold-price evidence.${A.note ? " " + clsE(A.note) : ""}</p>`)
@@ -268,6 +275,7 @@ function clsNotes() {                          // the bell: what needs the perso
   const out = []; if (typeof clPulse === "function") clPulse((w, i, t) => out.push([i, t, "values"]));
   const mk = clsMissing().filter(m => m.key && m.watch).length;
   if (mk) out.push(["♛", `${clPl(mk, "key piece")} you're watching still missing`, "missing"]);
+  const A = cl().auto; if (A && A.on && A.ym === clYm() && A.n) out.push(["🔄", `${clPl(A.n, "value")} kept current this month (AI estimates, ${clPl(A.used, "credit")})`, "values"]);
   return out;
 }
 function clsNoticesHtml() {
@@ -275,8 +283,118 @@ function clsNoticesHtml() {
   return N.length ? `<div class="cls-list">${N.map(([i, t, tab]) => `<button class="cl-row" data-cltab="${tab}"><span class="cls-ni">${clsE(i)}</span><span class="grow"><b>${clsE(t)}</b></span><em>›</em></button>`).join("")}</div>`
     : `<p class="cl-hint">Nothing needs you right now.</p>`;
 }
+
+// ------------------------------------------------------------ LEARN (11/29 Scott: "do research on the users specific collection type to help them collect
+// and learn"): our own plain-words guides - facts only, no prices, no mintage figures until a checked source (U.S. Mint, with credit) is wired.
+// Each guide: [heading, text]. The AI helper (Ask) goes deeper on request - the person's own Ask, never a price as fact.
+const CLS_GUIDES = {
+  lincoln: [["Why people collect it", "The first U.S. cent to show a real person - Abraham Lincoln, for his 100th birthday in 1909. Almost every date from 1909 to 1958 is easy to find, with a handful of famous keys, so it's the classic first set."],
+    ["Where to look", "The mint mark is under the date: no letter = Philadelphia, D = Denver, S = San Francisco. On 1909 \"VDB\" cents the designer's initials sit at the bottom of the back; from 1918 they're tiny, on Lincoln's shoulder."],
+    ["Grading in a sentence", "Wear shows first on Lincoln's cheek and jaw and on the wheat lines on the back. For never-circulated cents the color matters a lot: red (RD), red-brown (RB) or brown (BN)."],
+    ["Fakes to watch for", "Key dates get faked by adding a mint mark (1909-S VDB, 1914-D) or removing one (1922 \"No D\"). 1943 cents are steel: a \"copper 1943\" is almost always plated steel or an altered 1948, and a magnet sticks to steel. Have a key date graded before paying key-date money."]],
+  buffalo: [["Why people collect it", "James Earle Fraser's Native American portrait and bison (1913-1938) is one of the best-loved U.S. designs - a short set with real keys."],
+    ["Where to look", "The mint mark is on the back, under the words FIVE CENTS. 1913 comes in Type 1 (the bison stands on a raised mound) and Type 2 (on a flat line)."],
+    ["Grading in a sentence", "The date sits on the highest point and wears away fast - a full, clear date adds a lot. Check the horn, the hair braid and the bison's head and shoulder."],
+    ["Fakes to watch for", "\"3-legged\" 1937-D fakes are normal coins with a leg scraped off - look for tool marks. Mint marks get added to the S-mint keys, and dates \"restored\" with acid are worth far less than a coin with a natural date."]],
+  morgan: [["Why people collect it", "George T. Morgan's big silver dollar, struck 1878-1904 and again in 1921 - 90% silver, with famous Carson City (CC) coins from the Old West."],
+    ["Where to look", "The mint mark is on the back, under the wreath, above the letters \"DO\" in DOLLAR: no letter = Philadelphia, O = New Orleans, S = San Francisco, CC = Carson City, D = Denver (1921 only)."],
+    ["Grading in a sentence", "Wear shows first on the hair above Liberty's ear, her cheek and the eagle's breast. \"Prooflike\" coins (PL / DMPL) with mirror-like fields are collected on their own."],
+    ["Fakes to watch for", "Morgans are among the most-faked U.S. coins. A real one weighs 26.73 grams. Be careful with key dates, CC coins and coins in look-alike holders - buy keys graded by PCGS or NGC."]],
+  asm: [["Why people collect it", "Spider-Man's own series, started in 1963 by Stan Lee and Steve Ditko, the year after his first appearance in Amazing Fantasy #15. First appearances of villains and landmark stories drive the run."],
+    ["Where to look", "Check the issue number, the cover and the fine print (indicia) inside. From around 1980, newsstand copies (with a barcode) and direct-market copies (a logo or picture in the barcode box) can sell differently."],
+    ["Grading in a sentence", "Comics are graded 0.5 to 10. Spine stress, creases, corner wear and page color matter most. CGC and CBCS are the main grading companies."],
+    ["Fakes to watch for", "Reprints and facsimile editions of famous issues look like the original - read the indicia. Restoration (color touch, trimming, added paper) lowers value; CGC marks restored books with a purple label."]] };
+const CLS_KIND = {   // what every kind of collecting turns on - [what raises value, grading, care, fakes]
+  coins: ["Date and mint mark, condition (graded 1-70), eye appeal and demand.", "PCGS and NGC grade coins; a graded coin sells with less doubt.", "Hold coins by the edge and never clean them - cleaning cuts the value.", "Added or removed mint marks, altered dates and cast copies; weigh and measure anything pricey."],
+  comics: ["First appearances and landmark stories, grade (0.5-10), page quality and demand.", "CGC and CBCS grade comics.", "Bags and boards, stored upright, away from sunlight and damp.", "Reprints that look original, and restoration (color touch, trimming) passed off as untouched."],
+  cards: ["The player or character, rookie cards, short prints, parallels, autographs and condition (centering, corners, edges, surface).", "PSA, BGS (Beckett) and SGC grade cards.", "Penny sleeves and top loaders; keep them flat and dry.", "Trimmed edges, re-colored corners and counterfeit autographs."],
+  games: ["Complete in box (CIB) vs loose, sealed copies, label and manual condition, and region.", "WATA and VGA grade sealed games.", "Keep boxes out of sunlight; protect labels.", "Reproduction cartridges and resealed boxes."],
+  toys: ["Original packaging and its condition, every accessory, and the line or wave.", "AFA grades carded figures.", "Keep packaging out of sunlight and crush-free.", "Reproduction parts and figures put back on cards."],
+  watches: ["Brand and reference, condition, original parts, service history, and box and papers.", "No grading scale - documents and a watchmaker's check matter most.", "Service on schedule; keep the papers with the watch.", "Replicas and swapped dials, hands or movements - ask for serial numbers and papers."],
+  jewelry: ["Metal and purity marks (14k, 925...), stones and their grading reports, the maker and condition.", "Diamonds and gems get lab reports (GIA is the best known).", "Store pieces apart so they don't scratch each other.", "Plated metal sold as solid, and lab-made stones sold as natural - get a written appraisal for insurance."],
+  vinyl: ["The pressing (first press, label, country), the numbers in the run-out groove, and the condition of record and sleeve.", "Records and sleeves are graded by eye (M, NM, VG+, VG...).", "Stand records upright in inner sleeves, away from heat.", "Counterfeit and bootleg pressings of famous albums."],
+  antiques: ["Maker's marks, age, rarity, original finish, provenance (where it came from) and condition.", "No single scale - an appraiser's written opinion carries weight.", "Keep pieces out of direct sun and damp; don't refinish.", "Reproductions and \"married\" pieces made from parts of others; restoration usually lowers value."] };
+const CLS_REFS = { coins: [["PCGS CoinFacts", "https://www.pcgs.com/coinfacts"], ["NGC Coin Explorer", "https://www.ngccoin.com/coin-explorer/"], ["U.S. Mint - learn", "https://www.usmint.gov/learn"]],
+  comics: [["Grand Comics Database", "https://www.comics.org/"], ["Metron", "https://metron.cloud/"]], cards: [["PSA population report", "https://www.psacard.com/pop"]],
+  games: [["PriceCharting", "https://www.pricecharting.com/"]], vinyl: [["Discogs", "https://www.discogs.com/"]] };
+const CLS_KIND_ROWS = ["What raises value", "Grading", "Care", "Fakes to watch for"];
+let CLS_LEARN = "";
+function clsAskBtn(q, label = "Ask the AI helper") { return `<button class="cl-ghost cls-wide" data-clsask="${clsE(q)}">${clIco("spark")} ${clsE(label)}</button>`; }
+function clsAsk(q) {
+  if (!(typeof aiOn === "function" && aiOn()) || typeof askDayHub !== "function") { toast(clAiMissing().replace("Snap & Value's AI helper", "The AI helper").replace("Snap & Value's AI", "The AI helper")); return; }
+  hideCl(); askDayHub(q);
+}
+function clsLearnHtml() {
+  const T = clsTracked().filter(s => CLS_GUIDES[s.id]), kinds = [...new Set([...cl().cats, ...clItems().map(it => it.cat)])].filter(k => CLS_KIND[k]);
+  const order = CLS_LEARN ? [...T.filter(s => s.id === CLS_LEARN), ...T.filter(s => s.id !== CLS_LEARN)] : T;
+  const guide = (s, open) => `<details class="cl-box cls-guide" ${open ? "open" : ""}><summary><b>${clsCatIco(s.cat)} ${clsE(s.name)}</b><small>${clsE(s.span)}</small></summary>
+      ${CLS_GUIDES[s.id].map(([h, t]) => `<div class="cls-rg"><b>${clsE(h)}</b><small>${clsE(t)}</small></div>`).join("")}
+      <div class="cls-rg"><b>Key pieces</b><small>${Object.keys(s.keys).map(x => clsE(clsLabel(s, x))).join(" · ")}</small></div>
+      ${clsAskBtn(`Teach me more about collecting ${s.name} (${s.span}): how to spot the key pieces, which varieties matter, the fakes to avoid and how to judge condition.`)}</details>`;
+  const kind = k => `<details class="cl-box cls-guide"><summary><b>${clCat(k)[2]} ${clsE(clCat(k)[1])}</b><small>the basics</small></summary>
+      ${CLS_KIND[k].map((t, i) => `<div class="cls-rg"><b>${CLS_KIND_ROWS[i]}</b><small>${clsE(t)}</small></div>`).join("")}
+      ${(CLS_REFS[k] || []).length ? `<div class="cl-links">${CLS_REFS[k].map(([n, u]) => `<a class="cl-ghost" href="${clsE(u)}" target="_blank" rel="noopener">${clIco("link")} ${clsE(n)}</a>`).join("")}</div>` : ""}
+      ${clsAskBtn(`What should I know about collecting ${clCat(k)[1].toLowerCase()}? What raises value, how is condition judged, and which fakes should I watch for?`)}</details>`;
+  return `<p class="cl-hint">Plain guides for what you collect - the sets you track and the kinds of pieces you keep. Facts only; the AI helper goes deeper when you ask.</p>
+    ${order.map((s, i) => guide(s, i === 0)).join("")}
+    ${!T.length ? `<div class="cl-box"><p class="cl-hint">Track a set (Lincoln cents, Buffalo nickels, Morgan dollars, Amazing Spider-Man) to get its guide here.</p><button class="cl-ghost cls-wide" data-cltab="sets">${clIco("target")} Pick a set</button></div>` : ""}
+    ${kinds.map(kind).join("")}
+    <div class="cl-box"><h3>Why Pieces Get Valuable</h3>${CLS_TERMS.map(([t, d]) => `<div class="cls-rg"><b>${clsE(t)}</b><small>${clsE(d)}</small></div>`).join("")}
+      <div class="cls-rg"><b>Survival and high grades</b><small>A piece can be common worn but scarce in top condition - few survive untouched, and that's where prices jump.</small></div></div>`;
+}
+// "Why it's collectible" on a piece's page: the set facts it matches (our data), its own notes, and the AI helper on request
+function clsSlotOf(it) { for (const s of clsAll()) { const a = clsAuto(s); for (const slot in a) if (a[slot] === it.id) return { s, slot }; } return null; }
+function clsWhyHtml(it) {
+  const hit = clsSlotOf(it), k = hit && hit.s.keys[hit.slot], st = hit ? cl().sets[hit.s.id] : null;
+  const lines = [];
+  if (k) lines.push(`<div class="cls-rg"><span class="cls-badge key">${clsE(k[0])}</span><small>${clsE(k[1])}</small></div>`);
+  if (it.key && (!k || it.key !== k[0])) lines.push(`<div class="cls-rg"><span class="cls-badge key">${clsE(it.key)}</span><small>Your key note.</small></div>`);
+  if (hit) lines.push(`<div class="cls-rg"><b>Part of ${clsE(hit.s.name)} (${clsE(hit.s.span)})</b><small>${CLS_GUIDES[hit.s.id] ? clsE(CLS_GUIDES[hit.s.id][0][1]) : "Your own set."}</small></div>`);
+  if (it.rarity) lines.push(`<div class="cls-rg"><b>Rarity</b><small>${clsE(it.rarity)}</small></div>`);
+  const q = `Why is my ${[it.year, it.t, it.ed, it.grade].filter(Boolean).join(" ")} collectible? What makes it scarce or wanted, which varieties exist, and what fakes should I watch for?`;
+  return `<div class="cl-box"><h3>Why It's Collectible</h3>${lines.join("") || `<p class="cl-hint">Nothing on file for this piece yet.</p>`}
+    <div class="cl-btns">${hit && !(st && st.on) && !hit.s.custom ? `<button class="cl-ghost" data-clstrack="${clsE(hit.s.id)}">${clIco("target")} Track ${clsE(hit.s.name)}</button>` : hit && CLS_GUIDES[hit.s.id] ? `<button class="cl-ghost" data-clslearn="${clsE(hit.s.id)}">📘 Learn about this set</button>` : ""}
+      <button class="cl-ghost" data-clsask="${clsE(q)}">${clIco("spark")} Ask why</button></div></div>`;
+}
+
+// ------------------------------------------------------------ COLLECTOR RADAR (Scott's note: flag keys, gaps and grading chances in what they have)
+const CLS_GRADED = /\b(PCGS|NGC|ANACS|ICG|CAC|CGC|CBCS|PSA|BGS|BECKETT|SGC|WATA|VGA|AFA)\b/i;
+const CLS_GRADE_AT = 100;          // a raw piece valued at $100+ is worth running through the grading calculator (the person types the real fees)
+function clsRadar() {
+  const keys = clsKeyItems(), fits = [], grade = clItems().filter(it => !it.cert && !CLS_GRADED.test(it.grade) && clVal(it) >= CLS_GRADE_AT).sort((a, b) => clVal(b) - clVal(a));
+  for (const s of CLS_SETS) { const n = Object.keys(clsAuto(s)).length; if (n && !(cl().sets[s.id] || {}).on) fits.push({ s, n }); }
+  return { keys, fits, grade, n: keys.length + fits.length + grade.length };
+}
+function clsRadarHtml() {
+  const R = clsRadar();
+  return `<p class="cl-hint">What in your collection deserves a closer look - from the pieces you've added and the sets in this app.</p>
+    <div class="cl-box"><h3>♛ Possible Keys <small>review</small></h3>${R.keys.length ? R.keys.map(({ it, k }) => `<button class="cl-row" data-clitem="${clsE(it.id)}">${clThumb(it)}<span class="grow"><b>${clsE(it.t)}</b><small>${clsE(k[0])}${k[1] ? " - " + clsE(k[1]) : ""}</small></span><em>›</em></button>`).join("")
+      : `<p class="cl-hint">No key pieces spotted yet.</p>`}</div>
+    <div class="cl-box"><h3>🧩 Fits a Set <small>wanted</small></h3>${R.fits.length ? R.fits.map(({ s, n }) => `<div class="cls-setrow"><span class="cl-thumb"><i>${clsCatIco(s.cat)}</i></span><span class="grow"><b>${clsE(s.name)}</b><small>You have ${clPl(n, "piece")} that ${n === 1 ? "fits" : "fit"} - see what's missing</small></span><button class="cl-chip" data-clstrack="${clsE(s.id)}">Track</button></div>`).join("")
+      : `<p class="cl-hint">${clsTracked().length ? "Your pieces already count toward the sets you track." : "No pieces match a built-in set yet."}</p>`}</div>
+    <div class="cl-box"><h3>🔍 Grading Worth Checking <small>analyze</small></h3><p class="fine">Not graded and valued at ${clMoney(CLS_GRADE_AT)} or more. The calculator weighs a graded price against the fees you type.</p>
+      ${R.grade.length ? R.grade.map(it => `<button class="cl-row" data-clgrade="${clsE(it.id)}">${clThumb(it)}<span class="grow"><b>${clsE(it.t)}</b><small>${clsE(clRange(clLast(it)))} · ${clSrcShort(clLast(it).src)}</small></span><em>›</em></button>`).join("") : `<p class="cl-hint">Nothing to check right now.</p>`}</div>`;
+}
+function clsRadarHome() {
+  const R = clsRadar(); if (!R.n) return "";
+  const bit = (n, i, w) => n ? `<span>${i} <b>${n}</b> ${w}</span>` : "";
+  return `<button class="cl-box cls-radarbox" data-cltab="radar"><h3>📡 Collector Radar <span class="cl-link">Open ›</span></h3><span class="cls-radarbits">${bit(R.keys.length, "♛", R.keys.length === 1 ? "possible key" : "possible keys")}
+    ${bit(R.fits.length, "🧩", R.fits.length === 1 ? "set you don't track" : "sets you don't track")}${bit(R.grade.length, "🔍", "grading check" + (R.grade.length === 1 ? "" : "s"))}</span></button>`;
+}
+function clsRadarNote(it) {        // the toast after adding a piece: what the radar sees in it
+  const hit = clsSlotOf(it); if (!hit) return it.key ? `♛ Added - marked as a key: ${it.key}` : "";
+  const k = hit.s.keys[hit.slot], on = (cl().sets[hit.s.id] || {}).on;
+  if (k) return `♛ ${k[0]}! ${clsFull(hit.s, hit.slot)} - ${on ? "counts toward your set" : "track " + hit.s.name + " on Sets"}`;
+  if (on) { const p = clsProg(hit.s); return `🧩 Counts toward ${hit.s.name} (${p.have} of ${p.total})`; }
+  return hit.s.custom ? "" : `🧩 Fits ${hit.s.name} - track the set to see what's missing`;
+}
+// ------------------------------------------------------------ the grade a set's missing pieces are priced for (11/29: approximate prices for what they don't have)
+const CLS_GRADES = { coins: ["Good (G)", "Fine (F)", "Very Fine (VF)", "Extremely Fine (XF)", "About Uncirculated (AU)", "Uncirculated (MS 60-63)", "Choice Uncirculated (MS 64-65)"],
+  comics: ["Good (2.0)", "Very Good (4.0)", "Fine (6.0)", "Very Fine (8.0)", "Near Mint (9.4)"] };
+const clsGrades = s => CLS_GRADES[s.cat] || ["Fair", "Good", "Excellent", "Mint"];
+
 const CLS_PANES = { sets: clsSetsHtml, set: clsSetHtml, missing: clsMissingHtml, keys: clsKeysHtml, rarity: clsRarityHtml, research: clsResearchHtml,
-  watch: clsWatchHtml, sellpick: clsSellPickHtml, notices: clsNoticesHtml };
+  watch: clsWatchHtml, sellpick: clsSellPickHtml, notices: clsNoticesHtml, learn: clsLearnHtml, radar: clsRadarHtml };
 
 // ------------------------------------------------------------ AI estimates for missing / watched pieces (relay crefresh: 10 a credit)
 async function clsEstimate(kind) {
@@ -284,20 +402,20 @@ async function clsEstimate(kind) {
   const W = cl().watch, list = kind === "watch"
     ? Object.entries(W).filter(([, w]) => !(w.vals || []).length).map(([id, w]) => ({ id, category: clCat(w.cat)[1], name: w.t }))
     : clsMissing().filter(m => !m.est && (CLS_MF === "all" || ({ keys: !!m.key, watch: m.watch, coins: m.s.cat === "coins", comics: m.s.cat === "comics" })[CLS_MF])
-        && (!CLS_MQ || m.name.toLowerCase().includes(CLS_MQ.toLowerCase()))).slice(0, 50).map(m => ({ id: m.id, category: clCat(m.s.cat)[1], name: m.name }));
+        && (!CLS_MQ || m.name.toLowerCase().includes(CLS_MQ.toLowerCase()))).slice(0, 50).map(m => ({ id: m.id, category: clCat(m.s.cat)[1], name: m.name, grade: clsSt(m.s.id).g || "" }));
   const R = CLS_RUN = { busy: true, msg: "", done: 0, used: 0, err: "" };
   for (let i = 0; i < list.length; i += 10) {
     if (clOut()) { R.err = "You've used this month's AI credits."; break; }
     const g = list.slice(i, i + 10); R.msg = `Pricing ${i + 1}-${i + g.length} of ${list.length}…`; showCl();
     try {
-      const j = await aiCall("crefresh", JSON.stringify({ items: g.map(x => ({ id: x.id, category: x.category, name: x.name, value: "not valued" })) }));
+      const j = await aiCall("crefresh", JSON.stringify({ items: g.map(x => ({ id: x.id, category: x.category, name: x.name, grade: x.grade || undefined, value: "not valued" })) }));
       R.used++; clCredSet(j.cl_left, j.cl_total);
       const a = typeof aiJSON === "function" ? aiJSON(j.text) : null;
       for (const x of (a && Array.isArray(a.items) ? a.items : [])) {
         const lo = clNum(x.low), hi = Math.max(clNum(x.high), lo); if (!lo && !hi) continue;
         const v = { d: today(), lo: lo || hi, hi: hi || lo, src: "ai" }, id = String(x.id);
         if (kind === "watch") { if (W[id]) { W[id].vals = (W[id].vals || []).concat([v]).slice(-12); R.done++; } }
-        else { const k = id.indexOf("|"), s = clsSet(id.slice(0, k)); if (s && g.some(y => y.id === id)) { clsSt(s.id).est[id.slice(k + 1)] = v; R.done++; } }
+        else { const k = id.indexOf("|"), s = clsSet(id.slice(0, k)), y = g.find(z => z.id === id); if (s && y) { if (y.grade) v.g = y.grade; clsSt(s.id).est[id.slice(k + 1)] = v; R.done++; } }
       }
       save();
     } catch (e) { R.err = clIsOutErr(e) ? "You've used this month's AI credits." : "The AI helper stopped (" + (e.message || "try again") + ")."; if (clIsOutErr(e)) clCredSet(0); break; }
@@ -342,6 +460,8 @@ function clsClick(ds) {
     else { delete cl().watch[id]; save(); CL_DRAFT = { img: "", f: { cat: w.cat, t: w.t }, ai: null }; CL_CUR = ""; showCl("edit"); }
     return true; }
   if (ds.clsest) { clsEstimate(ds.clsest); return true; }
+  if (ds.clsask) { clsAsk(ds.clsask); return true; }
+  if (ds.clslearn) { CLS_LEARN = ds.clslearn; showCl("learn"); return true; }
   if (ds.clsrai) { clsResearchAi(); return true; }
   if (ds.clsrwatch) { if (!CLS_RQ) return true; const id = "w" + uid(); cl().watch[id] = { t: CLS_RQ, cat: CLS_RCAT || "antiques", note: "", at: Date.now(), vals: CLS_RAI && CLS_RAI.q === CLS_RQ && CLS_RAI.v ? [CLS_RAI.v] : [] };
     save(); toast("☆ On your watchlist"); showCl("watch"); render(); return true; }
@@ -355,7 +475,7 @@ function clsSubmit(f, data) {
   if (D.clsmq) { CLS_MQ = clTxt(data.q, 60); showCl(); return true; }
   if (D.clsprice) { const id = D.clsprice, k = id.indexOf("|"), s = k > 0 ? clsSet(id.slice(0, k)) : null; if (!s) return true;
     const st = clsSt(s.id), x = id.slice(k + 1), lo = clNum(data.lo), hi = Math.max(clNum(data.hi), lo);
-    if (lo || hi) st.est[x] = { d: today(), lo: lo || hi, hi: hi || lo, src: "me" }; else delete st.est[x];
+    if (lo || hi) { st.est[x] = { d: today(), lo: lo || hi, hi: hi || lo, src: "me" }; if (st.g) st.est[x].g = st.g; } else delete st.est[x];
     if (cl().watch[id]) { const w = cl().watch[id]; w.vals = (lo || hi) ? (w.vals || []).concat([st.est[x]]).slice(-12) : w.vals; }
     CLS_PRICE = ""; save(); toast(lo || hi ? "Price saved ✓" : "Price cleared"); showCl(); return true; }
   if (D.clsrq) { CLS_RQ = clTxt(data.q, 90); CLS_RCAT = CL_CATS.some(c => c[0] === data.cat) ? data.cat : ""; showCl(); return true; }
@@ -376,7 +496,8 @@ function clsSubmit(f, data) {
 if (typeof document !== "undefined") document.addEventListener("change", e => {
   if (typeof MODE === "undefined" || MODE !== "collection" || !e.target || !e.target.dataset) return;
   if (e.target.dataset.clsms) { CLS_MS = ["set", "key", "name", "price"].includes(e.target.value) ? e.target.value : "set"; showCl(); }
+  if (e.target.dataset.clsg) { const s = clsSet(CLS_CUR); if (s) { const v = e.target.value; clsSt(s.id).g = clsGrades(s).includes(v) ? v : ""; save(); showCl(); } }
 });
 // Ask: the sets they track, how far along, and the key pieces still missing (facts + their own ticks)
 const clsContext = () => clsTracked().map(s => { const p = clsProg(s); return { set: s.name, span: s.span, have: p.have, of: p.total,
-  missingKeys: s.slots.filter(x => s.keys[x] && !p.h.has(x)).map(x => clsFull(s, x)) }; });
+  missingKeys: s.slots.filter(x => s.keys[x] && !p.h.has(x)).map(x => clsFull(s, x)), pricedFor: clsSt(s.id).g || undefined }; });
