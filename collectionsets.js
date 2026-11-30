@@ -201,7 +201,7 @@ function clsMissingHtml() {
   return `<div class="cl-box cls-misshead"><div class="cls-ringwrap">${clsRings(T)}</div>
       <div class="cl-vrow"><span>Total missing</span><b>${all.length.toLocaleString()}</b></div>
       <div class="cl-vrow"><span>Estimated to complete</span><b>${priced.length ? `${clMoney(lo)} - ${clMoney(hi)}` : "-"}</b></div>
-      <p class="fine">${priced.length ? `From ${clPl(priced.length, "priced piece")} of ${all.length.toLocaleString()} (your own estimates and AI estimates - not sold-price evidence).` : "Price pieces to see a budget: type your own, or ask the AI helper below."}</p></div>
+      <p class="fine">${priced.length ? `From ${clPl(priced.length, "priced piece")} of ${all.length.toLocaleString()} (your own estimates and AI estimates - not sold-price evidence).` : `Price pieces to see a budget: ${ai ? "type your own, or ask the AI helper below." : "tap “$ My price” on any piece."}`}</p></div>
     <div class="cl-chips">${[["all", "All missing"], ["keys", "Key items"], ["watch", "Watching"], ["coins", "Coins"], ["comics", "Comics"], ["priced", "Priced"]].filter(([k]) => k === "all" || cnt(F[k]))
       .map(([k, l]) => `<button class="cl-chip ${CLS_MF === k ? "on" : ""}" data-clsmf="${k}">${l} (${cnt(F[k]).toLocaleString()})</button>`).join("")}</div>
     <form class="cl-search" data-clsmq="1"><label class="cl-inp">${clIco("search")}<input name="q" value="${clsE(CLS_MQ)}" placeholder="Search missing pieces..." aria-label="Search missing pieces"></label><button class="cl-ghost">Search</button></form>

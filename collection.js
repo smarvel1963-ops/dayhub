@@ -133,6 +133,7 @@ const clLast = it => (it.vals && it.vals.length ? it.vals[it.vals.length - 1] : 
 const clMid = v => (v ? (v.lo + v.hi) / 2 : 0);
 const clVal = it => clMid(clLast(it));
 const clSrcWord = s => s === "ai" ? "AI estimate - not sold-price evidence" : s === "sold" ? "Sold for (you typed it)" : "Your estimate";
+const aiOnCl = () => typeof aiOn === "function" && aiOn();   // the Play app (STORE_MODE) has no AI unless this phone has it on
 const clSrcShort = s => s === "ai" ? "AI est." : s === "sold" ? "sold" : "your est.";   // the short label on rows + cards
 const clRange = v => !v ? "Not valued yet" : v.lo === v.hi ? clMoney(v.lo) : `${clMoney(v.lo)} – ${clMoney(v.hi)}`;
 const clYm = () => today().slice(0, 7);
@@ -493,7 +494,7 @@ function clValuesHtml() {
   return `<div class="cl-total"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}</div>
     <div class="cl-stats"><span><b>${clMoney(T.invested)}</b><small>Invested</small></span><span><b class="${T.gain >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.gain >= 0 ? "+" : "−") + clMoney(Math.abs(T.gain))}</b><small>Gain / loss</small></span><span><b>${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>On pieces with a cost and a value</small></span></div>
     ${ai ? `<p class="fine cl-warn">${clPl(ai, "piece")} ${ai === 1 ? "is" : "are"} valued by the AI helper's guess only - research sold prices before relying on the total.</p>` : ""}
-    ${L.length ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
+    ${L.length && (aiOnCl() || !(typeof STORE_MODE !== "undefined" && STORE_MODE)) ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
       <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button><p class="fine">${cl().auto.on ? "🔄 Keep values current is on - " + clPl(cl().auto.cap, "credit") + " a month at most." : "Or turn on Keep values current there - once a month, with a credit limit you pick."}</p></div>` : ""}
     <div class="cl-box"><h3>Collection Value Trend</h3>${clTrendSvg()}</div>
     <div class="cl-box"><h3>By Collection</h3>${rows || `<p class="cl-hint">Nothing valued yet.</p>`}</div>
