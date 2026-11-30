@@ -21,7 +21,7 @@
 "use strict";
 const CK_NAV = [["home", "🏠", "Home"], ["finder", "✨", "Finder"], ["pantry", "🫙", "Pantry"], ["week", "📅", "Week"], ["book", "📖", "My Book"]];
 const CK_TABS = { list: "Recipes", rec: "Recipe", cook: "Cook Along", finder: "Magic Meal Finder", pantry: "My Pantry", week: "This Week's Table", groc: "Grocery List",
-  book: "My Cookbook", write: "Write My Recipe", ribbon: "The Blue Ribbon Recipes", rate: "Rate a Recipe", more: "More" };
+  book: "My Cookbook", write: "Write My Recipe", ribbon: "The Blue Ribbon Recipes", rate: "Rate a Recipe", more: "More", reel: "Recipe Reel" };
 const CK_CATS = { dinner: ["🍽️", "Dinners"], quick: ["⏱️", "Quick Meals"], healthy: ["🥗", "Healthy"], fav: ["❤️", "Favorites"], soups: ["🥣", "Soups"],
   breakfast: ["🍳", "Breakfast"], breads: ["🍞", "Breads"], cakes: ["🍰", "Cakes"], pies: ["🥧", "Pies"], cookies: ["🍪", "Cookies"], desserts: ["🧁", "Desserts"], mine: ["📖", "My Family's Recipes"], community: ["🌎", "From Our Cooks"], wiki: ["📗", "Community Recipes (Wikibooks)"], vintage: ["📜", "Vintage Classics (1910)"], all: ["📚", "All Recipes"] };
 const CK_HOME_TILES = ["dinner", "quick", "healthy", "fav"];
@@ -58,6 +58,8 @@ function ck() {
   const C = S.ck, o = v => v && typeof v === "object" && !Array.isArray(v);
   ["mine", "pantry", "groc", "favs", "have", "hidden"].forEach(k => { C[k] = Array.isArray(C[k]) ? C[k].filter(x => k === "favs" || k === "have" || k === "hidden" ? typeof x === "string" : o(x)) : []; });
   ["week", "rate", "cooked"].forEach(k => { C[k] = o(C[k]) ? C[k] : {}; });
+  if (!o(C.pics)) C.pics = {};   // 11/29 my own photo of a recipe from the book: { recipe id: photo id in this phone's photo store } (checked in place)
+  Object.keys(C.pics).forEach((k, n) => { if (n >= 1500 || k.length > 80 || typeof C.pics[k] !== "string" || !/^[a-z0-9]{4,40}$/i.test(C.pics[k])) delete C.pics[k]; });
   ["hol", "holOff"].forEach(k => { if (!o(C[k])) C[k] = {};   // 11/27 holiday window: { holidayId: [recipe ids] } - checked in place (the lists stay the same objects)
     Object.keys(C[k]).forEach(h => { const v = C[k][h]; if (!CK_HOLS.some(x => x.id === h) || !Array.isArray(v)) delete C[k][h];
       else if (v.length > 200 || v.some(x => typeof x !== "string")) C[k][h] = v.filter(x => typeof x === "string").slice(0, 200); }); });
@@ -337,7 +339,23 @@ const ckJars = () => `<svg class="ck-jars" viewBox="0 0 340 120" aria-hidden="tr
     <rect x="${x + 2}" y="${94 - h}" width="30" height="8" rx="3" fill="#b88a5a"/><path d="M${x + 8} ${104 - h + 14} h18" stroke="${d}" stroke-width="3" stroke-dasharray="3 4"/></g>`).join("")}<rect x="0" y="100" width="340" height="12" rx="3" fill="#a8743f"/><rect x="0" y="110" width="340" height="6" fill="#7d5126"/></svg>`;
 // A recipe's picture: the cook's own photo when there is one, else a plate drawn in code with the dish's emoji (the boards' food
 // photos would need photos we may use in an app we sell - the plate stands in until then).
-const ckPlate = (r, cls = "") => r && r.photoUrl ? `<span class="ck-plate has ${cls}"><i aria-hidden="true">${esc(r.e || "🍽️")}</i><img src="${esc(r.photoUrl)}" alt=""></span>` : `<span class="ck-plate ${cls}"><i aria-hidden="true">${esc(r && r.e || "🍽️")}</i>${r && r.photo ? `<img data-ckimg="${esc(r.photo)}" alt="">` : ""}</span>`;
+// 11/29: + my own photo of ANY recipe (📷 Add my photo, S.ck.pics) - it wins over the drawn plate and a shared recipe's photo.
+const ckPicId = r => !r ? "" : (!r.mine && S.ck && S.ck.pics && typeof S.ck.pics[r.id] === "string" ? S.ck.pics[r.id] : "") || r.photo || "";
+const ckPlate = (r, cls = "") => { const pid = ckPicId(r);
+  return !pid && r && r.photoUrl ? `<span class="ck-plate has ${cls}"><i aria-hidden="true">${esc(r.e || "🍽️")}</i><img src="${esc(r.photoUrl)}" alt=""></span>` : `<span class="ck-plate ${cls}"><i aria-hidden="true">${esc(r && r.e || "🍽️")}</i>${pid ? `<img data-ckimg="${esc(pid)}" alt="">` : ""}</span>`; };
+const ckPicBtn = (r, cls, label) => `<label class="${cls}" aria-label="${ckPicId(r) ? "Change my photo of this dish" : "Add my photo of this dish"}"><input type="file" accept="image/*" data-ckpicfor="${esc(r.id)}" hidden>${label}</label>`;
+async function ckPicSet(id, file) {
+  if (ckWaits()) return;
+  const r = ckRec(id); if (!r) return;
+  try { const data = await ckShrink(file, 1200), pid = await ckPhotoPut(data), C = ck(), m = r.mine && C.mine.find(x => x.id === id);
+    if (m) { if (m.photo && m.photo !== pid) ckPhotoDel(m.photo); m.photo = pid; } else { if (C.pics[id]) ckPhotoDel(C.pics[id]); C.pics[id] = pid; }
+    save(); toast("📷 Photo saved - it shows on this recipe all over Cooking Hub");
+    if (CK_OPEN && CK_TAB === "reel" && CK_REEL) { const box = document.getElementById("ckReel");
+      if (box) { [...box.children].forEach((x, j) => { if (CK_REEL.ids[j] === id) x.dataset.ckfill = ""; }); ckReelFill(box, CK_REEL.i); } }
+    else if (CK_OPEN) showCk();
+    render();
+  } catch (e) { toast(e && /not a photo/.test(e.message || "") ? "That file isn't a photo" : "Couldn't save the photo - the phone may be full"); }
+}
 
 // ------------------------------------------------------------ the sheet (one page per tab) + the bottom bar + the phone's back button
 function ckSheet() {
@@ -346,9 +364,9 @@ function ckSheet() {
   return el;
 }
 function ckReset() { CK_MSG = ""; CK_PEDIT = null; CK_PFORM = false; CK_EDIT = null; CK_ARM = ""; CK_ADDWK = ""; CK_SHAREBOX = ""; CK_REPORTBOX = ""; }
-let CK_SHAREBOX = "", CK_REPORTBOX = "";
+let CK_SHAREBOX = "", CK_REPORTBOX = "", CK_REEL = null;   // 11/29 CK_REEL = { ids, i, title } - the Recipe Reel on screen
 function hideCk(fromPop) {
-  const el = document.getElementById("ckSheet"); if (el) el.classList.add("hidden"); CK_OPEN = false; CK_STACK = []; CK_PICK = ""; ckReset(); ckWakeOff(); ckNavEnsure();
+  const el = document.getElementById("ckSheet"); if (el) el.classList.add("hidden"); document.body.classList.remove("ck-reelon"); CK_OPEN = false; CK_STACK = []; CK_PICK = ""; ckReset(); ckWakeOff(); ckNavEnsure();
   if (!fromPop && CK_HPUSH) { CK_HPUSH = 0; CK_HSKIP++; try { history.back(); } catch (e) { CK_HSKIP = 0; } }
 }
 function showCk(tab, push) {
@@ -366,7 +384,9 @@ function showCk(tab, push) {
   el.classList.remove("hidden");
   if (keep) { const b = el.querySelector(".sheet-body"); b.style.animation = "none"; b.scrollTop = keep; }
   if (CK_TAB === "rec") ckStarsFill(CK_CUR);
-  ckPaint(el); if (CK_TAB === "cook" && !CK_DONE) { ckWakeOn(); const said = CK_CUR + ":" + CK_STEP; if (said !== CK_SAID) { CK_SAID = said; ckSay(); } }   // read a step once, when it changes
+  document.body.classList.toggle("ck-reelon", CK_TAB === "reel");   // 11/29 the reel's buttons sit low: messages show at the top while it is open
+  ckPaint(el); if (CK_TAB === "reel") ckReelStart(el);
+  if (CK_TAB === "cook" && !CK_DONE) { ckWakeOn(); const said = CK_CUR + ":" + CK_STEP; if (said !== CK_SAID) { CK_SAID = said; ckSay(); } }   // read a step once, when it changes
 }
 const ckBrand = () => ckLook() === "vintage" ? `<span class="ck-brand v"><small>Marvel Corp's</small>Cooking Hub</span>` : `<span class="ck-brand"><b>Cooking Hub</b><small>by Marvel Corp</small></span>`;
 const ckMsgShow = () => { const el = document.getElementById("ckMsg"); if (el) el.textContent = CK_MSG ? "⚠️ " + CK_MSG : ""; };
@@ -387,7 +407,7 @@ function ckNavEnsure() {
 }
 function ckPane() {
   const P = { list: ckListHtml, rec: ckRecHtml, cook: ckCookHtml, finder: ckFinderHtml, pantry: ckPantryHtml, week: ckWeekHtml, groc: ckGrocHtml, book: ckBookHtml,
-    write: ckWriteHtml, ribbon: ckRibbonHtml, rate: ckRateHtml, more: ckMoreHtml, weekly: ckWeeklyHtml, vote: ckVoteHtml, fame: ckFameHtml, review: ckReviewHtml };
+    write: ckWriteHtml, ribbon: ckRibbonHtml, rate: ckRateHtml, more: ckMoreHtml, weekly: ckWeeklyHtml, vote: ckVoteHtml, fame: ckFameHtml, review: ckReviewHtml, reel: ckReelHtml };
   return (P[CK_TAB] || ckListHtml)();
 }
 function ckBack() { if (CK_STACK.length) { ckReset(); showCk(CK_STACK.pop(), false); } else hideCk(); }
@@ -538,6 +558,7 @@ function ckKitchenHome() {
     <div class="ck-hero">${ckFox()}<div><h1 class="ck-title">Good ${ckPart()},<br>${esc(S.name || "Chef")}!</h1><p class="ck-sub">What are we cooking today?</p></div></div>
     ${ckTrialHtml()}${ckSearchForm()}
     <div class="ck-tiles">${CK_HOME_TILES.map(c => `<button class="ck-tile ${c === "dinner" ? "on" : ""}" data-ckcat="${c}"><span aria-hidden="true">${CK_CATS[c][0]}</span>${c === "quick" ? "Quick Meals" : c === "fav" ? "Favorites" : CK_CATS[c][1].replace(/s$/, "")}</button>`).join("")}</div>
+    <button class="ck-box ck-reelbox" data-ckreel="all"><span class="ck-reelic" aria-hidden="true">📲</span><span class="grow"><small>Recipe Reel</small><b>Swipe through ${ckAll().length} recipes</b><em>One big picture at a time - swipe up for the next</em></span><span class="chev">›</span></button>
     ${t ? `<button class="ck-box ck-tonight" data-ckrec="${esc(t.id)}">${ckPlate(t, "md")}<span class="grow"><small>Tonight's dinner</small><b>${esc(t.t)}</b><em>${ckTime(ckMin(t))}${ck().week[today()].done ? " · done ✓" : ""}</em></span><span class="chev">›</span></button>`
       : `<button class="ck-box ck-tonight empty" data-cktab="week"><span class="ck-plate md"><i>📅</i></span><span class="grow"><small>Tonight's dinner</small><b>Plan this week's table</b><em>Pick a dinner for each day</em></span><span class="chev">›</span></button>`}
     <button class="ck-box ck-magic" data-cktab="finder"><span class="ck-sparkle" aria-hidden="true">✨</span><span class="grow"><small>Magic Meal Finder</small><b>${best ? `${esc(best.r.t)}` : "Turn what you have into dinner"}</b><em>${best ? `You have ${best.got} of ${best.need}${best.miss.length ? " · need " + esc(best.miss.slice(0, 2).join(", ")) : " - everything!"}` : "Tap what's in your kitchen"}</em></span>${best ? ckPlate(best.r, "sm") : `<span class="chev">›</span>`}</button>
@@ -558,7 +579,7 @@ function ckVintageHome() {
     <div class="ck-banner">❧ Grandma's Recipe Box ❧</div>${ckTrialHtml()}
     <div class="ck-binder">
       <div class="ck-page">${ckSearchForm()}
-        <h2 class="ck-vh2">${esc(CK_CATS[tab][1])}</h2>
+        <h2 class="ck-vh2">${esc(CK_CATS[tab][1])}</h2>${L.length > 1 ? `<button class="ck-ghost ck-reelgo" data-ckreel="shelf">📲 Swipe through these ${L.length}</button>` : ""}
         <div class="ck-vlist">${L.length ? L.map(r => `<button class="ck-vrow" data-ckrec="${esc(r.id)}">${ckPlate(r, "sm")}<span class="grow"><b>${esc(r.t)}</b><small>${[r.serves ? "Serves " + r.serves : "", ckMin(r) ? ckTime(ckMin(r)) : "", ckFav(r.id) ? "♥" : ""].filter(Boolean).join(" · ") || "&nbsp;"}</small></span><span class="chev">›</span></button>`).join("")
           : `<p class="ck-hint">No ${esc(CK_CATS[tab][1].toLowerCase())} yet - add Grandma's below.</p>`}</div>
         <div class="ck-vfam"><h3 class="ck-script">From Grandma's Kitchen</h3>
@@ -572,14 +593,69 @@ function ckVintageHome() {
     </div>
     <p class="fine ck-foot">Everything stays on this phone. Recipes from videos are our own versions - tap Watch the video for the creator's.</p></section>`;
 }
+// ------------------------------------------------------------ RECIPE REEL (Scott 11/29: "easy way to scroll recipes and pics of said recipes")
+// One recipe per screen, full height, swipe up for the next (CSS scroll snap). Only the slides near the one on screen are drawn (a shelf
+// can hold hundreds); the rest are empty frames of the same height, filled as they come close. The picture is the cook's own photo of
+// the dish when there is one (📷 on the slide or the recipe page - this phone's photo store, never the backup), else the drawn plate on
+// its shelf's colors. "all" = every recipe of ours in a fresh mix each day (same order all day).
+const CK_REEL_G = { dinner: "#ffc58f,#e8632f", quick: "#ffe7a3,#f2a93b", healthy: "#cdeaa9,#5f9b3c", soups: "#ffbfa8,#d9442e", breakfast: "#fff3b5,#f6c64f",
+  breads: "#f6e0b3,#c9944e", cakes: "#ffd3de,#e86a8a", pies: "#ffe0ad,#d98b2e", cookies: "#efcfae,#9a6a3c", desserts: "#ead3f7,#a46ad1", vintage: "#f8ecd3,#c9a46a" };
+const ckReelGrad = r => { const c = (r.cat || []).find(x => CK_REEL_G[x]) || (r.vintage ? "vintage" : ""); const g = (CK_REEL_G[c] || "#fff1dc,#f2b84b").split(","); return `--g1:${g[0]};--g2:${g[1]}`; };
+function ckReelIds(kind) {
+  if (kind === "list") return ckListNow().map(r => r.id);
+  if (kind === "shelf") return ckCatList(CK_SHELF.includes(CK_VTAB) ? CK_VTAB : "cakes").map(r => r.id);
+  if (/^cat:/.test(kind)) return ckCatList(kind.slice(4)).map(r => r.id);
+  const L = ckAll().map(r => r.id); let s = Number(today().replace(/-/g, "")) % 2147483647 || 1;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+  return L;
+}
+function ckReelHtml() {
+  const R = CK_REEL; if (!R || !R.ids.length) return `<p class="ck-hint">No recipes to show here.</p>`;
+  return `<div class="ck-reel" id="ckReel" aria-label="${esc(R.title)}">${R.ids.map((id, i) => `<section class="ck-rs" data-ckrs="${i}" aria-label="Recipe ${i + 1} of ${R.ids.length}"></section>`).join("")}</div>`;
+}
+function ckReelSlide(r, i, n) {
+  const pid = ckPicId(r), url = !pid && r.photoUrl ? r.photoUrl : "", fav = ckFav(r.id), wb = /^wb-/.test(String(r.id));
+  const meta = [ckMin(r) ? "⏱ " + ckTime(ckMin(r)) : "", r.serves ? `👥 ${Number.isInteger(r.serves2) && r.serves2 > r.serves ? r.serves + "-" + r.serves2 : r.serves} ${r.serves === 1 && !(r.serves2 > 1) ? "serving" : "servings"}` : "",
+    ckRates(r.id).length ? "★ " + ckAvg(r.id).toFixed(1) : "", r.vintage ? "📜 1910 book" : r.mine ? "📖 Family recipe" : r.community ? "🌎 From our cooks" : ""].filter(Boolean);
+  const keys = [...new Set((r.ing || []).filter(x => x[2]).map(x => String(x[2])))].slice(0, 4);
+  return `<div class="ck-rspic" style="${ckReelGrad(r)}"><span class="ck-plate xl"><i aria-hidden="true">${esc(r.e || "🍽️")}</i></span>${pid ? `<img class="ck-rsimg" data-ckimg="${esc(pid)}" alt="${esc(r.t)}">` : url ? `<img class="ck-rsimg" src="${esc(url)}" alt="${esc(r.t)}">` : ""}
+      <span class="ck-rsn">${i + 1} / ${n}</span>${i === 0 && n > 1 ? `<span class="ck-rshint">Swipe up for the next one ↑</span>` : ""}</div>
+    <div class="ck-rsinfo"><h3>${esc(r.t)}</h3>${meta.length ? `<p class="ck-rsmeta">${meta.map(esc).join(" · ")}</p>` : ""}${r.blurb ? `<p class="ck-rsblurb">${esc(r.blurb)}</p>` : ""}
+      ${keys.length ? `<div class="ck-rsing">${keys.map(k => `<span>${ckEmoji(k)} ${esc(k)}</span>`).join("")}</div>` : ""}
+      <div class="ck-rsacts">${wb ? "" : `<button class="ck-round ck-rsfav ${fav ? "on" : ""}" data-ckreelfav="${esc(r.id)}" aria-label="${fav ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${fav}">${fav ? "♥" : "♡"}</button>`}
+        <button class="ck-cta ck-rsopen" data-ckrec="${esc(r.id)}">Open the recipe</button>${ckPicBtn(r, "ck-round ck-rspicbtn", "📷")}</div></div>`;
+}
+function ckReelFill(box, i) {
+  const R = CK_REEL; if (!R || !box) return;
+  for (let j = Math.max(0, i - 2); j <= Math.min(R.ids.length - 1, i + 4); j++) {
+    const x = box.children[j]; if (!x || x.dataset.ckfill === "1") continue;
+    const r = ckRec(R.ids[j]); x.dataset.ckfill = "1";
+    x.innerHTML = r ? ckReelSlide(r, j, R.ids.length) : `<p class="ck-hint">That recipe isn't here any more.</p>`;
+    if (r) x.setAttribute("aria-label", `Recipe ${j + 1} of ${R.ids.length}: ${r.t}`);
+    ckPaint(x);
+  }
+}
+function ckReelStart(el) {
+  const box = el.querySelector("#ckReel"); if (!box || !CK_REEL) return;
+  const i = Math.max(0, Math.min(CK_REEL.ids.length - 1, CK_REEL.i || 0)); CK_REEL.i = i;
+  ckReelFill(box, i); box.scrollTop = i * box.clientHeight;   // back from a recipe: the same slide
+  let raf = 0;
+  box.addEventListener("scroll", () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (!CK_REEL || !box.isConnected || !box.clientHeight || CK_TAB !== "reel") return;   /* a reel just taken off the page reads 0 - keep the place */ const k = Math.max(0, Math.min(CK_REEL.ids.length - 1, Math.round(box.scrollTop / (box.clientHeight || 1)))); CK_REEL.i = k; ckReelFill(box, k); }); }, { passive: true });
+}
+
 const ckCard = r => `<button class="ck-card" data-ckrec="${esc(r.id)}">${ckPlate(r)}<b>${esc(r.t)}</b><small>${ckTime(ckMin(r)) || "&nbsp;"}${r.vintage ? " · 📜" : ""}${ckFav(r.id) ? " · ♥" : ""}</small></button>`;
 
 // ------------------------------------------------------------ LIST (a category, a search, or picking a dinner for a day)
 function ckListTitle() { const hol = /^hol:/.test(CK_CAT) && CK_HOLS.find(h => "hol:" + h.id === CK_CAT);   // 11/27 a holiday's dishes
   return CK_PICK ? `Dinner for ${parseDay(CK_PICK).toLocaleDateString("en-US", { weekday: "long" })}` : CK_Q ? `"${CK_Q}"` : hol ? `${hol.e} ${hol.name} dishes` : (CK_CATS[CK_CAT] || CK_CATS.all)[1]; }
+function ckListNow() {   // 11/29 the recipes the list page shows (the Recipe Reel swipes through the same ones)
+  if (CK_PICK) return ckAll();
+  if (CK_Q) { const q = CK_Q.toLowerCase(); return ckAll().filter(r => r.t.toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q)) || r.cat.some(c => (CK_CATS[c] || [""])[1].toLowerCase().includes(q))); }
+  return ckCatList(CK_CAT);
+}
 function ckListHtml() {
-  let L = CK_Q ? ckAll().filter(r => { const q = CK_Q.toLowerCase(); return r.t.toLowerCase().includes(q) || r.ing.some(x => String(x[1]).toLowerCase().includes(q)) || r.cat.some(c => (CK_CATS[c] || [""])[1].toLowerCase().includes(q)); }) : ckCatList(CK_CAT);
-  if (CK_PICK) L = ckAll();
+  const L = ckListNow();
   const chips = ["all", "dinner", "quick", "healthy", "soups", "breakfast", "breads", "desserts", ...(ckShared().length ? ["community"] : []), "wiki", "vintage", "fav", "mine"];
   if (!CK_PICK && !CK_Q && CK_CAT === "vintage") return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     <div class="ck-chips">${chips.map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckVintShelf()}`;
@@ -587,6 +663,7 @@ function ckListHtml() {
     <div class="ck-chips">${(ckPaused() ? ["wiki"] : chips).map(c => `<button class="${CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>${ckWbShelf()}`;
   return `<h2 class="ck-ptitle">${esc(ckListTitle())}</h2>
     ${CK_PICK ? `<p class="ck-sub">Tap a recipe to put it on ${esc(prettyDate(CK_PICK))}.</p>` : `<div class="ck-chips">${chips.map(c => `<button class="${!CK_Q && CK_CAT === c ? "on" : ""}" data-ckcat="${c}" data-cklist="1">${CK_CATS[c][0]} ${esc(CK_CATS[c][1])}</button>`).join("")}</div>`}
+    ${!CK_PICK && L.length > 1 ? `<button class="ck-ghost ck-reelgo" data-ckreel="list">📲 Swipe through ${L.length === ckAll().length ? "all" : "these"} ${L.length}</button>` : ""}
     ${L.length ? `<div class="ck-grid">${L.map(r => CK_PICK ? ckCard(r).replace('data-ckrec="', 'data-ckpick="') : ckCard(r)).join("")}</div>`
       : `<p class="ck-hint">${CK_CAT === "fav" ? "Tap ♡ on a recipe to keep it here." : CK_CAT === "mine" ? "Your family's recipes show here. " : CK_Q ? "None of Cooking Hub's own recipes match." : "Nothing here yet."}${CK_CAT === "mine" ? `<button class="ck-link" data-ckwrite="1">Write one</button>` : ""}</p>`}
     ${CK_Q && !CK_PICK ? ckVintFound(CK_Q) + ckWbFound(CK_Q) : ""}`;
@@ -670,6 +747,7 @@ function ckRecHtml() {
         ${wb && ckPaused() ? "" : `<button class="ck-ghost" data-ckmissing="${esc(r.id)}">🛒 Missing → grocery list</button>`}
         ${wb ? "" : `<button class="ck-ghost" data-ckrate="${esc(r.id)}">★ Rate it</button>`}
         <button class="ck-ghost" data-ckshare="rec:${esc(r.id)}">↗ Share</button>
+        ${ckPicBtn(r, "ck-ghost", ckPicId(r) ? "📷 Change my photo" : "📷 Add my photo")}${!r.mine && S.ck.pics && S.ck.pics[r.id] ? `<button class="ck-ghost" data-ckpicdel="${esc(r.id)}">Remove my photo</button>` : ""}
         ${r.mine && !r.private && !r.draft && cksOn() ? `<button class="ck-ghost" data-ckshareask="${esc(r.id)}">🌎 ${r.shared ? (r.shared.h === cksHash(r) ? "Sent for review ✓" : "Send the new version") : "Share with Cooking Hub"}</button>` : ""}
         ${r.community ? `<button class="ck-ghost" data-ckreportask="${esc(r.id)}">⚑ Report</button>` : ""}
         ${r.mine ? `<button class="ck-ghost" data-ckedit="${esc(r.id)}">✎ Edit</button><button class="ck-ghost danger" data-ckdel="${esc(r.id)}">${CK_ARM === "del:" + r.id ? "Tap again to delete" : "🗑 Delete"}</button>` : ""}</div>
@@ -1001,6 +1079,13 @@ function ckClick(ds) {
   if (ds.ckvid) { if (ds.ckvid === "play") CK_VIDON = true; else if (ds.ckvid === "stop") CK_VIDON = false; else CK_VID += ds.ckvid === "next" ? 1 : -1;
     ckVidPaint(); ckVidTimer(); return true; }                                                                       // 11/27 video window
   if (ds.ckholtog) { const [hid, rid] = ds.ckholtog.split("|"); ckHolToggle(hid, rid); showCk(); return true; }    // 11/27 holiday window
+  if (ds.ckreel) { const ids = ckReelIds(ds.ckreel); if (!ids.length) { toast("No recipes here yet"); return true; }   // 11/29 Recipe Reel
+    CK_REEL = { ids, i: 0, title: ds.ckreel === "list" ? ckListTitle() : ds.ckreel === "shelf" ? CK_CATS[CK_SHELF.includes(CK_VTAB) ? CK_VTAB : "cakes"][1] : "Recipe Reel" };
+    ckReset(); showCk("reel"); ckNavEnsure(); return true; }
+  if (ds.ckreelfav) { const id = ds.ckreelfav, k = C.favs.indexOf(id); if (k >= 0) C.favs.splice(k, 1); else C.favs.push(id); save(); buzz();   // the reel stays put: only the heart changes
+    const on = ckFav(id); document.querySelectorAll(`[data-ckreelfav="${CSS.escape(id)}"]`).forEach(b => { b.classList.toggle("on", on); b.textContent = on ? "♥" : "♡"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "Remove from favorites" : "Add to favorites"); });
+    toast(on ? "♥ Saved to Favorites" : "Taken off Favorites"); return true; }
+  if (ds.ckpicdel) { const id = ds.ckpicdel; if (C.pics[id]) { ckPhotoDel(C.pics[id]); delete C.pics[id]; save(); toast("Your photo is off this recipe"); } showCk(); render(); return true; }
   if (ds.ckrec && /^wb-\d+$/.test(ds.ckrec) && !CK_WB.recs[ds.ckrec]) {   // 11/27 a Wikibooks recipe: its chunk loads first
     toast("Opening the recipe...");
     ckWbLoad(ds.ckrec).then(r => { if (r) ckClick({ ckrec: r.id }); else toast("That recipe isn't in the community cookbook anymore"); })
@@ -1091,6 +1176,7 @@ if (typeof document !== "undefined") {
     if (typeof MODE === "undefined" || MODE !== "cooking" || !e.target) return;
     const t = e.target;
     if (t.dataset && t.dataset.ckvoice) { ck().voice = !!t.checked; save(); if (t.checked) ckSay(); else ckWakeOff(), ckWakeOn(); const s = t.parentElement.querySelector("small"); if (s) s.textContent = t.checked ? "On" : "Off"; return; }
+    if (t.type === "file" && t.dataset && t.dataset.ckpicfor && t.files && t.files[0]) { const f = t.files[0]; t.value = ""; ckPicSet(t.dataset.ckpicfor, f); return; }   // 11/29 my photo of a recipe
     if (t.type === "file" && (t.name === "photo" || t.name === "card") && t.closest("form[data-ckwrite]") && t.files && t.files[0]) {   // show the picked photo right away
       const drop = t.closest("label"), url = URL.createObjectURL(t.files[0]); let im = drop.querySelector("img.ck-preview");
       if (!im) { im = document.createElement("img"); im.className = "ck-preview"; drop.appendChild(im); } im.src = url; drop.classList.add("has"); }

@@ -1,6 +1,10 @@
 {
- "version": "1.81",
+ "version": "1.82",
  "notes": {
+  "1.82": [
+   "🍳 Cooking Hub: Recipe Reel - swipe up through the recipes one big picture at a time, like a photo feed. Tap ♡ to save one, Open the recipe to cook it, and Back brings you to the same spot. Start it from Home, from any shelf (Swipe through these), or from a shelf in Grandma's Recipe Box.",
+   "🍳 Cooking Hub: add your own photo to any recipe - tap 📷 on a Reel slide or Add my photo on the recipe page. Your picture shows on that recipe everywhere in the app and stays on your phone."
+  ],
   "1.81": [
    "💼 Job Hub: tap ♥ on a job and its Application Kit opens - your resume as a Word file, a cover letter made for that job from your own resume, and the way to send them: your email app when the posting gives an address, or the employer's site with one-tap copy boxes for their form.",
    "💼 Job Hub: Cover Letters - every letter is kept, a general one and one for each job, to edit, copy or save as a Word file.",
