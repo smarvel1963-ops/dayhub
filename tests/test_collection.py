@@ -17,7 +17,7 @@ tests/relay_check.js run against the real relay code); and no sideways scroll on
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
-import io, json, os, re, sys
+import hashlib, io, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tests as T
 from playwright.sync_api import sync_playwright
@@ -54,8 +54,13 @@ def save_item(a, vals, photo=None):
 def photos_in_db(a):
     return a.js("new Promise(ok => { const r = indexedDB.open('collectionhub.photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); "
                 "r.onsuccess = () => { const db = r.result, t = db.transaction('pics', 'readonly'), q = t.objectStore('pics').count(); q.onsuccess = () => { db.close(); ok(q.result); }; }; r.onerror = () => ok(-1); })")
+CLOUD_URL = "https://photohub-cloud.photohub-cloud.workers.dev"
+def no_cloud(ctx):
+    """A test phone never reaches the LIVE photo cloud (it would use Cloudflare's shared free requests): 503 unless a test fakes it."""
+    ctx.route(CLOUD_URL + "/**", lambda r: r.fulfill(status=503, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*"}, json={"error": "test"}))
 def phone(b, base, width=390, setup=True, cats=("coins", "comics")):
     a = T.App(b, base, path=CLP, at=AT, width=width, look=None)
+    no_cloud(a.ctx)
     a.page.wait_for_selector("form[data-clsetup]")
     if setup:
         a.js("cats => cats.forEach(c => { document.querySelector(`form[data-clsetup] input[value=\"${c}\"]`).checked = true; })", list(cats))
@@ -70,6 +75,9 @@ def relay(a, answer=None, fail=False, credits=None):
         body = json.loads(r.request.post_data or "{}"); a.ctx._ai.append(body); t = body.get("task")
         if t == "verify": return r.fulfill(json={"valid": True, "status": "active", "product": "collectionhub"})
         if t == "clcredits": return r.fulfill(json={"left": st["left"], "total": st["total"], "used": st["total"] - st["left"]} if st["total"] else {"left": 0, "total": 0, "status": "not found"})
+        if t == "clcloud":                                         # 11/29 relay v29: a cloud pass (a fresh one each time it's asked)
+            n = len([x for x in a.ctx._ai if x.get("task") == "clcloud"])
+            return r.fulfill(json={"token": f"pass{n}." + "s" * 43, "exp": int(time.time()) + 12 * 3600, "gb": 10} if (body.get("buyer") or body.get("pass")) else {"valid": False})
         if fail: return r.fulfill(json={"error": "busy, try again"})
         if st["total"] is not None:
             if st["left"] <= 0: return r.fulfill(json={"error": "no AI credits left this month", "cl_left": 0, "cl_total": st["total"]})
@@ -375,6 +383,8 @@ def main():
         for i in range(6):
             click(a, {"cledit": rid}); save_item(a, {"t": "Rolex Submariner"}, jpeg(color=(i * 30, 90, 160)))
         check("at most 6 photos a piece, and the oldest is removed from the phone too", a.js(f"S.cl.items['{rid}'].ph.length") == 6 and photos_in_db(a) == 6, photos_in_db(a))
+        dbk = a.js("new Promise(ok => { const r = indexedDB.open('collectionhub.photos', 1); r.onsuccess = () => { const q = r.result.transaction('pics').objectStore('pics').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result); }; }; })")
+        check("...the piece keeps the NEWEST 6, exactly the ones on the phone (found 11/29: a tidy-up mid-save kept the oldest)", sorted(a.js(f"S.cl.items['{rid}'].ph")) == sorted(dbk), dbk)
         click(a, {"cldel": rid})
         check("Delete asks for a second tap", "Tap again to delete" in pane(a) and a.js(f"!!S.cl.items['{rid}']"))
         click(a, {"cldel": rid}); wait(a, 300)
@@ -403,11 +413,11 @@ def main():
         a.js("openSettings()"); wait(a, 150)
         box = a.js("document.getElementById('proBox').innerText")
         check("⚙ shows the plan: $2.99/month after the free month, 100 AI credits, 10 GB cloud backup 'coming soon' - and no buy link yet", "Every piece you collect" in box and "$2.99/month after your free month" in box
-              and "100 AI credits a month - Snap & Value and value refreshes" in box and "10 GB cloud photo backup - coming soon" in box and not a.js("!!document.querySelector('#proBox a[href*=\"whop\"]')"), box[:500])
+              and "100 AI credits a month - Snap & Value and value refreshes" in box and "10 GB cloud photo backup" in box and "coming soon" not in box and not a.js("!!document.querySelector('#proBox a[href*=\"whop\"]')"), box[:500])
         a.js("closeSettings()"); click(a, {"cltab": "more", "clroot": "1"})
         t = pane(a)
-        check("More: Your Plan & AI Credits - 100 a month, what a scan and a refresh use, hand-typed values free, 10 GB coming soon", "Your Plan & AI Credits" in t and "100 AI credits every month" in t
-              and "Typing a value yourself never uses credits." in t and "Cloud photo backup: 10 GB with the plan - coming soon. Today every photo is kept on this phone." in t, t)
+        check("More: Your Plan, AI Credits & Cloud - 100 a month, what a scan and a refresh use, hand-typed values free, 10 GB of cloud photos with the plan", "Your Plan, AI Credits & Cloud" in t and "100 AI credits every month" in t
+              and "Typing a value yourself never uses credits." in t and "Cloud photo backup: 10 GB with the Collection Hub plan. Today every photo is kept on this phone." in t, t)
         click(a, {"clclose": "1"})
         a.js("closeSettings()"); a.close()
         # PLAN is frozen at load, so the day Scott sets a price is tested with a copy of features.js that has one.
@@ -415,7 +425,7 @@ def main():
         priced = feats.replace('COLLECTION_CHECKOUT_URL: "",', 'COLLECTION_CHECKOUT_URL: "https://whop.com/example/collection-hub",', 1).replace('COLLECTION_CREDITS_URL: "",', 'COLLECTION_CREDITS_URL: "https://whop.com/example/collection-credits",', 1)
         check("(test) the copy has both checkout links", "example/collection-hub" in priced and "example/collection-credits" in priced)
         def priced_phone(play=False):
-            x = T.App(b, base, path=CLP + ("?src=play" if play else ""), at=AT, look=None)
+            x = T.App(b, base, path=CLP + ("?src=play" if play else ""), at=AT, look=None); no_cloud(x.ctx)
             x.ctx.route(re.compile(r"/dayhub/features\.js"), lambda r: r.fulfill(body=priced, content_type="application/javascript"))
             x.page.reload(); x.page.wait_for_selector("form[data-clsetup]")
             x.page.click("form[data-clsetup] .cl-cta"); wait(x, 300)
@@ -453,6 +463,94 @@ def main():
         click(a, {"cltab": "scan", "clroot": "1"})
         t = pane(a) + a.js("document.getElementById('clSheet').innerHTML")
         check("in the Play app, out of credits says so with no price and no link", "You've used this month's AI credits." in t and "$" not in pane(a) and "whop" not in t.lower(), pane(a))
+        a.close()
+
+        print("\n[16b. cloud photos: the plan's 10 GB (relay v29 cloud pass -> photohub-cloud /v1/cl/)]")
+        CLOUD = "https://photohub-cloud.photohub-cloud.workers.dev"
+        def fake_cloud(a, store=None):
+            st = a.ctx._cl = {"store": {} if store is None else store, "reqs": [], "full": False, "fail401": False}
+            cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-PH-SHA1", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS"}
+            def h(r):
+                m, path, hdr = r.request.method, r.request.url.split("workers.dev")[1], r.request.headers
+                if m == "OPTIONS": return r.fulfill(status=204, headers=cors)
+                st["reqs"].append((m, path, hdr.get("authorization", "")))
+                if not hdr.get("authorization", "").startswith("CL pass"): return r.fulfill(status=401, headers=cors, json={"error": "Open Collection Hub"})
+                if st["fail401"]: st["fail401"] = False; return r.fulfill(status=401, headers=cors, json={"error": "expired"})
+                if path == "/v1/cl/me": return r.fulfill(headers=cors, json={"photos": len(st["store"]), "bytes": 10e9 if st["full"] else sum(len(v) for v in st["store"].values()), "limitBytes": 10e9, "gb": 10})
+                if path == "/v1/cl/wipe": n = len(st["store"]); st["store"].clear(); return r.fulfill(headers=cors, json={"ok": True, "removed": n, "more": False})
+                sha = path.rsplit("/", 1)[1]
+                if m == "PUT":
+                    if st["full"]: return r.fulfill(status=413, headers=cors, json={"error": "Your cloud photo storage is full", "full": True})
+                    body = r.request.post_data_buffer
+                    if hashlib.sha256(body).hexdigest() != sha or hashlib.sha1(body).hexdigest() != hdr.get("x-ph-sha1"): return r.fulfill(status=422, headers=cors, json={"error": "damaged"})
+                    st["store"][sha] = body; return r.fulfill(headers=cors, json={"ok": True, "duplicate": False, "sha256": sha, "size": len(body)})
+                if m == "GET": return r.fulfill(status=200, headers=cors, body=st["store"][sha], content_type="image/jpeg") if sha in st["store"] else r.fulfill(status=404, headers=cors, json={"error": "Not found"})
+                if m == "DELETE": had = st["store"].pop(sha, None); return r.fulfill(headers=cors, json={"ok": True, "removed": had is not None})
+                return r.fulfill(status=405, headers=cors, json={})
+            a.ctx.route(CLOUD + "/**", h)
+        def puts(a): return [x for x in a.ctx._cl["reqs"] if x[0] == "PUT"]
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a); fake_cloud(a)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Silver Eagle", "cat": "coins"}, jpeg())
+        a.page.wait_for_function("Object.keys(S.cl.cloud.map).length === 1")
+        P = puts(a); rid = a.js("Object.values(S.cl.items)[0].ph[0]"); sha = a.js(f"S.cl.cloud.map['{rid}']")
+        check("a member's new photo goes to the cloud right after the save: one PUT with the cloud pass, stored under its fingerprint", len(P) == 1 and P[0][2].startswith("CL pass1.")
+              and P[0][1] == "/v1/cl/photos/" + sha and sha in a.ctx._cl["store"], P)
+        cc = [x for x in a.ctx._ai if x.get("task") == "clcloud"]
+        check("the pass came from the relay (clcloud: the member's email + phone id, no passphrase)", len(cc) == 1 and cc[0].get("buyer") == "sam@example.com" and cc[0].get("device") and not cc[0].get("pass") and cc[0].get("app") == "collectionhub")
+        check("the photo stays on the phone too", photos_in_db(a) == 1)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Walking Liberty Half", "cat": "coins"}, jpeg(color=(90, 90, 90)))
+        a.page.wait_for_function("Object.keys(S.cl.cloud.map).length === 2")
+        check("the next photo uses the same pass (the relay isn't asked again)", len([x for x in a.ctx._ai if x.get("task") == "clcloud"]) == 1 and len(puts(a)) == 2)
+        click(a, {"cltab": "more", "clroot": "1"})
+        a.page.wait_for_function("(document.querySelector('#clSheet .cl-pane') || {}).innerText.includes('of 10.0 GB used')")
+        t = pane(a)
+        check("the plan box: backup On, how much of the 10 GB is used, how many photos, all backed up", "Back up my photos to the cloud" in t and "On" in t and "of 10.0 GB used" in t and "2 photos" in t and "Every photo is backed up" in t, t)
+        check("no storage add-on link while Scott has no product for it", "Add 50 GB" not in t)
+        saved = a.js("localStorage.getItem('collectionhub.v1')")
+        a2 = T.App(b, base, path=CLP, at=AT, look=None); no_cloud(a2.ctx)
+        relay(a2, credits=(100, 100)); fake_cloud(a2, store=a.ctx._cl["store"])
+        a2.js("v => { localStorage.setItem('collectionhub.v1', v); localStorage.setItem('collectionhub.pro', JSON.stringify({ buyer: 'sam@example.com', ok: true, checked: Date.now() })); }", saved)
+        a2.page.reload(); a2.page.wait_for_function("typeof render === 'function' && typeof clSet === 'function' && clSet()"); wait(a2, 300)
+        a2.js(f"clClick({{ clitem: Object.values(S.cl.items).find(x => x.ph[0] === '{rid}').id }})")
+        a2.page.wait_for_function("(document.querySelector('#clSheet .cl-photos img') || {}).src && document.querySelector('#clSheet .cl-photos img').src.startsWith('data:image/jpeg')", timeout=10000)
+        check("a new phone with the restored backup: the photo comes back from the cloud, shows, and is kept on that phone", any(x[0] == "GET" and x[1] == "/v1/cl/photos/" + sha for x in a2.ctx._cl["reqs"]) and photos_in_db(a2) >= 1)
+        a2.close()
+        did = a.js(f"Object.values(S.cl.items).find(x => x.ph[0] === '{rid}').id")
+        click(a, {"cldel": did}); click(a, {"cldel": did}); wait(a, 300)
+        check("deleting a piece deletes its cloud photo too", any(x[0] == "DELETE" and x[1] == "/v1/cl/photos/" + sha for x in a.ctx._cl["reqs"]) and sha not in a.ctx._cl["store"] and not a.js(f"!!S.cl.cloud.map['{rid}']"))
+        a.ctx._cl["full"] = True
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Buffalo Nickel", "cat": "coins"}, jpeg(color=(10, 120, 10)))
+        a.page.wait_for_function("S.cl.cloud.full === true")
+        n = len(puts(a))
+        click(a, {"cltab": "more", "clroot": "1"}); wait(a, 300)
+        check("a full plan: says so - the new photo stays on this phone", "Your cloud storage is full - new photos stay on this phone." in pane(a) and photos_in_db(a) == 2, pane(a))
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Indian Head Cent", "cat": "coins"}, jpeg(color=(200, 10, 10))); wait(a, 400)
+        check("...and nothing more is sent while it's full", len(puts(a)) == n)
+        a.ctx._cl["full"] = False; a.js("S.cl.cloud.full = false; save()")
+        click(a, {"cltab": "more", "clroot": "1"}); click(a, {"clcloud": "toggle"}); n = len(puts(a))
+        check("the switch turns cloud backup off", a.js("S.cl.cloud.on") is False and "Off: new photos stay on this phone only." in pane(a))
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Mercury Dime", "cat": "coins"}, jpeg(color=(5, 5, 200))); wait(a, 400)
+        check("...and while it's off nothing goes up", len(puts(a)) == n)
+        click(a, {"cltab": "more", "clroot": "1"}); click(a, {"clcloud": "toggle"})
+        a.page.wait_for_function("Object.keys(S.cl.cloud.map).length >= 4")
+        check("turned back on, the waiting photos go up", a.js("S.cl.cloud.on") is True and len(puts(a)) > n)
+        a.ctx._cl["fail401"] = True; asked = len([x for x in a.ctx._ai if x.get("task") == "clcloud"])
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Seated Liberty Dime", "cat": "coins"}, jpeg(color=(1, 77, 99)))
+        a.page.wait_for_function(f"Object.keys(S.cl.cloud.map).length >= 5")
+        check("a pass the cloud refuses: a new one from the relay, and the photo still goes up", len([x for x in a.ctx._ai if x.get("task") == "clcloud"]) == asked + 1 and puts(a)[-1][2].startswith(f"CL pass{asked + 1}."), puts(a)[-1])
+        click(a, {"cltab": "more", "clroot": "1"})
+        click(a, {"clcloud": "wipe"})
+        check("Delete my cloud photos asks for a second tap", "Tap again to delete every cloud photo" in pane(a) and a.ctx._cl["store"])
+        click(a, {"clcloud": "wipe"}); a.page.wait_for_function("Object.keys(S.cl.cloud.map).length === 0")
+        check("the second tap deletes every cloud photo - this phone keeps its own", not a.ctx._cl["store"] and photos_in_db(a) >= 5)
+        before = len(a.ctx._cl["reqs"])
+        a.js("hideCl(); eraseAll(); eraseAll()"); wait(a, 600)
+        check("Erase wipes this phone only - nothing is deleted in the cloud", not any(x[0] in ("DELETE", "POST") for x in a.ctx._cl["reqs"][before:]))
+        a.close()
+        a = phone(b, base); relay(a); fake_cloud(a)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Trial coin", "cat": "coins"}, jpeg()); click(a, {"cltab": "more", "clroot": "1"}); wait(a, 300)
+        check("a phone without the plan: no pass asked, nothing sent - the plan box says the 10 GB comes with the plan", not a.ctx._cl["reqs"] and not [x for x in a.ctx._ai if x.get("task") == "clcloud"]
+              and "Cloud photo backup: 10 GB with the Collection Hub plan." in pane(a))
         a.close()
 
         print("\n[16. Erase]")

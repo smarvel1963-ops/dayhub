@@ -210,6 +210,13 @@
  *   (100 / $2.99, 500 / $9.99, every Hub's website - never the Play apps) were already on sale, but a paid question counted
  *   inside the same 200-a-day limit as every free one, so a buyer could be told "daily limit reached" with credits left.
  *   1000 a day at ~$0.003-0.004 each = about $4 a day at most. BUYER_CAP (30 a day per Pro buyer) is unchanged.
+ * v29 COLLECTION HUB CLOUD PHOTOS (Scott 11/29 "need to build those"; the plan from 11/27: 10 GB with the plan, +50 GB $1.99/month):
+ *   photos go to the Photo Hub cloud (Cloudflare Worker -> Backblaze B2) in their own place (cl/<member>/p/), never through Photo
+ *   Hub's own sign-in or its invite list. clcloud = a member's (or the owner's passphrase's) CLOUD PASS: { token, exp, gb } - the
+ *   relay signs { member, GB, expires in CL_PASS_HOURS } with its own key (Script Property CL_CLOUD_SECRET, made here on first use -
+ *   nobody types it). gb = CL_CLOUD_GB + CL_STORAGE_GB for each paid-up "+50 GB" add-on (Script Property COLLECTION_STORAGE_PRODUCT_ID
+ *   once Scott creates it). clcheck = the Worker asks "is this pass real?" once per pass and remembers the answer - no Claude call,
+ *   no Whop call, nothing counted. The phone asks for a pass about twice a day.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
@@ -240,6 +247,8 @@ const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
 const CL_METERED = ["cscan", "crefresh"];
 const CL_PACK_STATUS = ["active", "trialing", "past_due", "canceling"];
 const CL_EMPTY = "no AI credits left this month";
+// v29 Collection Hub cloud photos: GB with the plan, GB per "+50 GB" add-on, the owner's GB, how long a cloud pass lasts
+const CL_CLOUD_GB = 10, CL_STORAGE_GB = 50, CL_OWNER_GB = 100, CL_PASS_HOURS = 12;
 const IMG_MAX = 1500000;            // v15: ~1.1 MB JPEG as base64 - the phone sends ~1024px photos (~150-300 KB)
 
 const TASKS = {
@@ -379,6 +388,19 @@ function doPost(e) {
     if (req.task === "release") return out(releasePhone(P, req.buyer, req.device, req.app));
     if (req.task === "credits") return out(creditsFor(P, req.buyer, req.device));
     if (req.task === "clcredits") return out(clCreditsFor(P, req.buyer, req.device));   // v25 Collection Hub's credits this month
+    if (req.task === "clcheck") return out(clCheck(P, req.token));                       // v29 the cloud asks: is this pass real?
+    if (req.task === "clcloud") {                                                        // v29 a cloud pass for this phone
+      if (req.pass && !req.buyer) {                                // the owner's passphrase (same lock + guess limit as the AI)
+        const pass = prop(P, "PASS"), locked = passLocked(P);
+        if (locked) return out({ error: locked });
+        if (!pass || norm(req.pass) !== norm(pass)) { passFailed(P); return out({ error: "wrong passphrase" }); }
+        return out(clCloudPass(P, keyHash("owner|collectionhub"), CL_OWNER_GB));
+      }
+      const v = verifyBuyer(P, req.buyer, req.device, "collectionhub");
+      if (v.error) return out({ error: v.error });
+      if (!v.valid) return out({ valid: false, status: v.status });
+      return out(clCloudPass(P, v.who, CL_CLOUD_GB + CL_STORAGE_GB * clAddons(P, String(req.buyer || "").trim(), "COLLECTION_STORAGE_PRODUCT_ID")));
+    }
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
@@ -741,8 +763,10 @@ function clAllowance(P, buyer) {
   return CL_CREDITS + CL_PACK * n;
 }
 // How many "+100 AI credits" add-ons this buyer is paying for now (cached 10 min, 5 min for none).
-function clPacks(P, b) {
-  const pid = prop(P, "COLLECTION_CREDITS_PRODUCT_ID"), whop = prop(P, "WHOP_API_KEY");
+function clPacks(P, b) { return clAddons(P, b, "COLLECTION_CREDITS_PRODUCT_ID"); }
+// v29: how many of one add-on (its product id in that Script Property) this buyer is paying for now - the credits one or the "+50 GB" one.
+function clAddons(P, b, idProp) {
+  const pid = prop(P, idProp), whop = prop(P, "WHOP_API_KEY");
   if (!pid || !whop || !b) return 0;
   const isMem = /^mem_[A-Za-z0-9]{4,40}$/.test(b), co = prop(P, "WHOP_COMPANY_ID") || WHOP_COMPANY;
   const cache = CacheService.getScriptCache(), ck = "CP_" + keyHash(b.toLowerCase() + "|" + pid), hit = cache.get(ck);
@@ -761,6 +785,36 @@ function clCreditsFor(P, buyer, device) {
   if (!v.valid) return { left: 0, total: 0, status: v.status };
   const total = clAllowance(P, buyer), used = Number(P.getProperty(clMonthKey(v.who)) || 0);
   return { left: Math.max(0, total - used), total: total, used: used, month: Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM") };
+}
+
+// ---- v29 Collection Hub cloud passes ----
+// The relay's own signing key: made once, kept in Script Properties, never sent anywhere (only the signatures it makes are).
+function clSecret(P, make) {
+  let s = P.getProperty("CL_CLOUD_SECRET");
+  if (s || !make) return s || "";
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  try { s = P.getProperty("CL_CLOUD_SECRET"); if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); P.setProperty("CL_CLOUD_SECRET", s); } } finally { lock.releaseLock(); }
+  return s;
+}
+const clB64 = x => Utilities.base64EncodeWebSafe(x).replace(/=+$/, "");
+const clSig = (body, secret) => clB64(Utilities.computeHmacSha256Signature(body, secret));
+// -> { token, exp, gb }. The token = base64url({ a: "cl", w: member, gb, exp }) + "." + its HMAC-SHA256 signature.
+function clCloudPass(P, who, gb) {
+  const exp = Math.floor(Date.now() / 1000) + CL_PASS_HOURS * 3600, body = clB64(JSON.stringify({ a: "cl", w: who, gb: gb, exp: exp }));
+  return { token: body + "." + clSig(body, clSecret(P, true)), exp: exp, gb: gb };
+}
+// The cloud's question. -> { ok: true, w, gb, exp } | { ok: false }. Only the signature and the clock decide: no Whop call, nothing counted.
+function clCheck(P, token) {
+  const t = String(token || ""), i = t.indexOf("."), secret = clSecret(P, false);
+  if (!secret || i < 16 || t.length > 800) return { ok: false };
+  const body = t.slice(0, i), sig = t.slice(i + 1), want = clSig(body, secret);
+  let diff = sig.length === want.length ? 0 : 1;                 // the same time whatever matches
+  for (let k = 0; k < want.length; k++) diff |= want.charCodeAt(k) ^ sig.charCodeAt(k % Math.max(1, sig.length));
+  if (diff) return { ok: false };
+  let o = null;
+  try { o = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(body + "===".slice((body.length + 3) % 4))).getDataAsString()); } catch (e) { o = null; }
+  if (!o || o.a !== "cl" || !(Number(o.exp) > Date.now() / 1000)) return { ok: false };
+  return { ok: true, w: String(o.w), gb: Number(o.gb) || 0, exp: Number(o.exp) };
 }
 
 // v10: counts uncached Whop lookups today; false once LOOKUP_CAP is reached (cleared with the day's N_ counters).

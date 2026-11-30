@@ -18,7 +18,8 @@ const WHOP = {                                     // email -> { user, membershi
   "member@example.com": { user: "user_1", mems: [{ product_id: "prod_CL", status: "active" }] },
   "pro@example.com": { user: "user_2", mems: [{ product_id: "prod_DAY", status: "active" }] },
   "packs@example.com": { user: "user_3", mems: [{ product_id: "prod_CL", status: "active" }, { product_id: "prod_CLX", status: "active" },
-    { product_id: "prod_CLX", status: "canceling" }, { product_id: "prod_CLX", status: "expired" }] },
+    { product_id: "prod_CLX", status: "canceling" }, { product_id: "prod_CLX", status: "expired" },
+    { product_id: "prod_CLS", status: "active" }, { product_id: "prod_CLS", status: "active" }] },   // v29: two "+50 GB" add-ons
   // v25 "Yes, include AI": each bought only that Hub's own plan (the relay's built-in product ids, no Script Property needed)
   "auto@example.com": { user: "user_4", mems: [{ product_id: "prod_JZvlJLr71aVz4", status: "active" }] },
   "money@example.com": { user: "user_5", mems: [{ product_id: "prod_xg2i3uygnEw5s", status: "trialing" }] },
@@ -47,7 +48,11 @@ const ctx = {
     formatDate: (d, tz, fmt) => chicago(d, fmt),
     DigestAlgorithm: { SHA_256: "sha256" },
     computeDigest: (alg, s) => [...crypto.createHash("sha256").update(String(s)).digest()],
-    base64EncodeWebSafe: bytes => Buffer.from(bytes.map(b => b & 255)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
+    base64EncodeWebSafe: x => Buffer.from(typeof x === "string" ? Buffer.from(x, "utf8") : x.map(b => b & 255)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
+    base64DecodeWebSafe: s => [...Buffer.from(String(s).replace(/-/g, "+").replace(/_/g, "/"), "base64")].map(b => (b > 127 ? b - 256 : b)),   // Apps Script bytes are signed
+    computeHmacSha256Signature: (value, key) => [...crypto.createHmac("sha256", String(key)).update(String(value)).digest()].map(b => (b > 127 ? b - 256 : b)),
+    getUuid: () => crypto.randomUUID(),
+    newBlob: bytes => ({ getDataAsString: () => Buffer.from(bytes.map(b => b & 255)).toString("utf8") }),
   },
   UrlFetchApp: { fetch: (url, opts) => {
     if (url.startsWith("https://api.anthropic.com/")) {
@@ -242,6 +247,36 @@ console.log("\n[8. v26 Marvel Magic households (Scott 11/28: \"yes build it and 
   check("friends (Scott's own accounts) unlock every Hub, Marvel Magic included", ["dayhub", "marvelmagic", "cookinghub"].every(app => { ctx.markConfirmed(SP, "someone@else.com", "frd_" + app + "_x"); return ver("someone@else.com", "frd_" + app + "_x", app).valid === true; }));
   delete props.EMAIL_CODES;
 }
+
+console.log("\n[9. v29 Collection Hub cloud passes]");
+check("no signing key before the first pass, and a pass check then says no", !("CL_CLOUD_SECRET" in props) && post({ task: "clcheck", token: "x".repeat(20) + "." + "y".repeat(43) }).ok === false && !("CL_CLOUD_SECRET" in props));
+const c0 = calls.claude;
+r = post({ task: "clcloud", buyer: "member@example.com", device: DEV, app: "collectionhub" });
+const tok = r.token || "", exp = r.exp || 0;
+check("a member's cloud pass: 10 GB, for 12 hours, signed - the relay made its own key", /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{40,}$/.test(tok) && r.gb === 10 && Math.abs(exp - (Date.now() / 1000 + 12 * 3600)) < 60
+      && typeof props.CL_CLOUD_SECRET === "string" && props.CL_CLOUD_SECRET.length >= 60, r);
+check("the key itself is never in the answer", !JSON.stringify(r).includes(props.CL_CLOUD_SECRET));
+r = post({ task: "clcheck", token: tok });
+const body = JSON.parse(Buffer.from(tok.split(".")[0], "base64url").toString());
+check("the cloud's check: ok, the same member, 10 GB - no Claude call", r.ok === true && r.w === body.w && r.gb === 10 && r.exp === exp && calls.claude === c0, r);
+const forged = Buffer.from(JSON.stringify(Object.assign({}, body, { gb: 5000 }))).toString("base64url") + "." + tok.split(".")[1];
+check("a pass with its size changed is refused", post({ task: "clcheck", token: forged }).ok === false);
+check("a pass with a made-up signature is refused", post({ task: "clcheck", token: tok.split(".")[0] + "." + "A".repeat(43) }).ok === false);
+const RealDate = ctx.Date;
+ctx.Date = class extends RealDate { static now() { return RealDate.now() + 13 * 3600 * 1000; } constructor(...a) { super(...(a.length ? a : [RealDate.now() + 13 * 3600 * 1000])); } };
+check("after 12 hours the pass is refused", post({ task: "clcheck", token: tok }).ok === false);
+ctx.Date = RealDate;
+props.COLLECTION_STORAGE_PRODUCT_ID = "prod_CLS";
+r = post({ task: "clcloud", buyer: "packs@example.com", device: DEV, app: "collectionhub" });
+check("two paid-up '+50 GB' add-ons: 110 GB", r.gb === 110 && post({ task: "clcheck", token: r.token }).gb === 110, r);
+r = post({ task: "clcloud", buyer: "nobody@example.com", device: DEV, app: "collectionhub" });
+check("no plan, no pass", !r.token && r.valid === false, r);
+r = post({ task: "clcloud", pass: "Owner Words", app: "collectionhub" });
+check("the owner's passphrase: a 100 GB pass", r.gb === 100 && post({ task: "clcheck", token: r.token }).ok === true, r);
+const pf = Number(props[day() + "_PF"] || 0);
+r = post({ task: "clcloud", pass: "wrong words", app: "collectionhub" });
+check("a wrong passphrase: refused and counted toward the guess limit", r.error === "wrong passphrase" && !r.token && Number(props[day() + "_PF"]) === pf + 1, r);
+check("a different member's pass names a different member", (() => { const a = post({ task: "clcloud", buyer: "pro@example.com", device: DEV, app: "collectionhub" }); return a.token && post({ task: "clcheck", token: a.token }).w !== body.w; })());
 
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

@@ -196,3 +196,9 @@ body.clapp .cl-lock .hl-link { color: #ffe58a; }
 .cl-outbox .cl-cta { margin-top: 8px; text-decoration: none; }
 .cl-rdone > b { color: var(--cl-green); font: 800 15px "Inter", sans-serif; }
 .cl-planbox .cl-ghost, .cl-refreshbox .cl-ghost { width: 100%; text-decoration: none; margin-top: 6px; }
+
+/* ---- 11/29 cloud photos in the plan box */
+.cl-cloud { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--cl-line); }
+.cl-cloud .cl-chip { min-width: 56px; }
+.cl-link.danger { color: var(--cl-red); }
+.cl-cloud .cl-ghost { width: 100%; text-decoration: none; margin-top: 6px; }

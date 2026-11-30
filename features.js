@@ -111,9 +111,9 @@ const PLAN = Object.freeze({
   COLLECTION_CLOUD_GB: 10,          // with the plan, once cloud photo storage exists
   COLLECTION_CREDITS_MONTHLY: "$0.99/month",   // add-on: +100 AI credits a month, can be bought more than once (the relay's CL_PACK)
   COLLECTION_CREDITS_URL: "",       // its Whop link once Scott creates it - empty = no add-on offered
-  COLLECTION_STORAGE_MONTHLY: "$1.99/month",   // add-on: +50 GB of cloud photo storage - offered only once the cloud exists
+  COLLECTION_STORAGE_MONTHLY: "$1.99/month",   // add-on: +50 GB of cloud photo storage (11/29 the cloud is built - relay v29 + photohub-cloud /v1/cl/)
   COLLECTION_STORAGE_GB: 50,
-  COLLECTION_STORAGE_URL: "",       // stays empty until cloud photo storage is built
+  COLLECTION_STORAGE_URL: "",       // its Whop link once Scott creates it - empty = no storage add-on offered (the relay's COLLECTION_STORAGE_PRODUCT_ID)
   UNIVERSE_NAME: "Hub Universe Pro",
   UNIVERSE_CHECKOUT_URL: "",         // the Whop link once Scott creates "Hub Universe Pro" (price not set yet)
   AI_PACKS: [{ n: 100, price: "$2.99", url: "https://whop.com/commander-marvel-por-picks/hub-ai-credits-100-questions" },   // prod_PZs1nowbQqbau

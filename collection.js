@@ -23,8 +23,12 @@
  * credits to update prices", "yes those numbers"): $2.99/month after the 30 free days, with 100 AI CREDITS a month and 10 GB of cloud photo
  * storage. AI credits are counted on the RELAY per member per month (relay v25): a photo scan (task "cscan") = 1 credit, a VALUE REFRESH
  * (task "crefresh", text only, up to 10 pieces) = 1 credit. Add-ons on the web only: +100 AI credits $0.99/month, +50 GB $1.99/month.
- * Out of credits: the app says so and offers more (web only) - typing a value by hand never needs a credit. The cloud photo storage is
- * NOT built yet: photos stay on this phone and the plan shows the 10 GB as "coming soon" (no storage add-on is offered until it exists).
+ * Out of credits: the app says so and offers more (web only) - typing a value by hand never needs a credit.
+ * CLOUD PHOTOS (11/29, Scott: "need to build those"): a member's photos are backed up to the Photo Hub cloud (Cloudflare Worker ->
+ * Backblaze B2) in Collection Hub's own place, with a CLOUD PASS the relay signs (task clcloud, ~12 hours, kept on this phone). One
+ * request per photo backed up, one per photo brought back to a new phone (when the backup is restored, the pictures come back as they
+ * are shown), one "how much" when the plan box opens. 10 GB with the plan, +50 GB add-ons (web only). The phone keeps every photo either
+ * way; Erase never touches the cloud ("Delete my cloud photos" does); deleting a piece deletes its cloud photos.
  * Loaded after ships.js, before basics.js / ui.js (collection mode). Every top-level name is cl / CL.
  */
 "use strict";
@@ -67,13 +71,19 @@ function cl() {
   if (!Array.isArray(C.cats)) C.cats = []; C.cats = C.cats.filter(k => CL_CATS.some(c => c[0] === k)).slice(0, 9);
   if (!o(C.scans)) C.scans = {};
   if (!o(C.cred) || !/^\d{4}-\d{2}$/.test(C.cred.m) || !Number.isFinite(C.cred.left) || !Number.isFinite(C.cred.total)) delete C.cred;   // the relay's last word on credits
+  if (!o(C.cloud)) C.cloud = {};                                   // 11/29 cloud photos: photo id -> its SHA-256 in the cloud, on/off, full, the last count
+  if (!o(C.cloud.map)) C.cloud.map = {};
+  for (const [k, v] of Object.entries(C.cloud.map)) if (!/^[a-z0-9]{8,20}$/.test(k) || !/^[0-9a-f]{64}$/.test(String(v))) delete C.cloud.map[k];
+  if (typeof C.cloud.on !== "boolean") delete C.cloud.on;
+  C.cloud.full = C.cloud.full === true;
+  if (!o(C.cloud.use) || !Number.isFinite(C.cloud.use.at) || !Number.isFinite(C.cloud.use.bytes) || !Number.isFinite(C.cloud.use.limit)) delete C.cloud.use;
   if (!clIsD(C.setupDay)) C.setupDay = "";
   for (const [k, it] of Object.entries(C.items)) {
     if (!o(it) || !clTxt(it.t)) { delete C.items[k]; continue; }
     it.id = k; it.t = clTxt(it.t, 90); if (!CL_CATS.some(c => c[0] === it.cat)) it.cat = "antiques";
     for (const f of ["year", "maker", "ed", "grade", "cert", "where", "keep"]) it[f] = clTxt(it[f], f === "keep" || f === "where" ? 60 : 40);
     it.notes = clTxt(it.notes, 600); it.cost = clNum(it.cost); it.ins = clNum(it.ins); if (!clIsD(it.bought)) it.bought = "";
-    if (!Array.isArray(it.ph)) it.ph = []; it.ph = it.ph.filter(x => typeof x === "string" && /^[a-z0-9]{8,20}$/.test(x)).slice(0, 6);
+    if (!Array.isArray(it.ph)) it.ph = []; it.ph = it.ph.filter(x => typeof x === "string" && /^[a-z0-9]{8,20}$/.test(x)).slice(-6);   // the newest 6, as a save keeps
     if (!Array.isArray(it.vals)) it.vals = [];
     it.vals = it.vals.filter(v => o(v) && clIsD(v.d) && (clNum(v.lo) || clNum(v.hi))).map(v => ({ d: v.d, lo: clNum(v.lo) || clNum(v.hi), hi: Math.max(clNum(v.hi), clNum(v.lo)),
       src: ["me", "ai", "sold"].includes(v.src) ? v.src : "me", note: clTxt(v.note, 120) })).slice(-40);
@@ -154,12 +164,14 @@ async function clShrink(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function clPhotoPut(data) { const id = uid() + uid(); await clIdb("readwrite", s => s.put(data, id)); CL_IMG[id] = data; return id; }
-const clPhotoDel = id => { if (!id) return; delete CL_IMG[id]; try { clIdb("readwrite", s => s.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } };
+const clPhotoDel = id => { if (!id) return; delete CL_IMG[id]; try { clIdb("readwrite", s => s.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } clCloudDel(id); };   // 11/29 + its cloud copy
 async function clPaint(root) {
   if (typeof document === "undefined") return;
   for (const im of (root || document).querySelectorAll("img[data-climg]")) {
     const id = im.dataset.climg; if (!id || im.dataset.cldone === id) continue;
-    try { const d = CL_IMG[id] || (CL_IMG[id] = await clIdb("readonly", s => s.get(id))); if (d) { im.src = d; im.dataset.cldone = id; const p = im.closest(".cl-thumb"); if (p) p.classList.add("has"); } } catch (e) { /* the drawn icon stays */ }
+    try { let d = CL_IMG[id] || (CL_IMG[id] = await clIdb("readonly", s => s.get(id)));
+      if (!d) d = await clPull(id);                                // 11/29 not on this phone (a new phone, a restored backup): from the cloud
+      if (d) { im.src = d; im.dataset.cldone = id; const p = im.closest(".cl-thumb"); if (p) p.classList.add("has"); } } catch (e) { /* the drawn icon stays */ }
   }
 }
 const clThumb = (it, cls = "") => `<span class="cl-thumb ${cls}"><i aria-hidden="true">${clCat(it.cat)[2]}</i>${it.ph && it.ph[0] ? `<img data-climg="${esc(it.ph[0])}" alt="">` : ""}</span>`;
@@ -271,7 +283,7 @@ function clSetupHtml() {
 // ------------------------------------------------------------ HOME: My Collection
 function clDashHtml() {
   clNavEnsure();
-  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => clPaint(document.getElementById("cards")), 0); }
+  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => { clPaint(document.getElementById("cards")); clCloudSync(); }, 0); }
   const L = clItems(), T = clTotals(L), mine = cl().cats.length ? cl().cats : CL_CATS.map(c => c[0]);
   const byCat = k => L.filter(it => it.cat === k), recent = L.slice().sort((a, b) => b.at - a.at).slice(0, 3);
   const tiles = mine.slice(0, 5).map(k => { const c = clCat(k), n = byCat(k).length;
@@ -547,13 +559,121 @@ function clDownload(name, text, type) {
 function clPrefsHtml() {
   return `<form class="cl-panel" data-clprefs="1"><h3>What do you collect?</h3><p class="cl-hint">These show first on Home and in My Collections. You can add any kind of piece either way.</p>${clCatChecks(cl().cats)}<button class="cl-cta">Save</button></form>`;
 }
+// ------------------------------------------------------------ CLOUD PHOTOS (11/29; the plan's 10 GB) - see the header
+const CL_CLOUD_URL = "https://photohub-cloud.photohub-cloud.workers.dev";
+const CL_PASS_KEY = "collectionhub.cloudpass";                    // this phone's cloud pass { token, exp, gb } - from the relay
+const CL_SYNC_MAX = 25;                                           // photos backed up in one pass (Cloudflare's free plan is shared)
+let CL_SYNC = null, CL_SYNC_AT = 0, CL_CLOUD_MSG = "", CL_WIPING = false;
+const CL_PULLS = new Set();
+const clCloudWho = () => clMetered() ? "member" : typeof aiPass === "function" && aiPass() ? "owner" : "";   // who can have a pass
+const clCloudOn = () => !!clCloudWho() && cl().cloud.on !== false && typeof fetch !== "undefined" && typeof AI_URL !== "undefined";
+const clPassFor = () => clMetered() ? "m:" + String(aiBuyer()).toLowerCase() : typeof aiPass === "function" && aiPass() ? "owner" : "";   // a pass belongs to one sign-in
+function clPassRead() { try { const p = JSON.parse(localStorage.getItem(CL_PASS_KEY) || "null"); return p && p.token && p.for === clPassFor() && p.exp > Date.now() / 1000 + 300 ? p : null; } catch (e) { return null; } }
+async function clPass() {
+  const have = clPassRead(); if (have) return have;
+  const body = { task: "clcloud", app: APP_ID };
+  if (clMetered()) { body.buyer = aiBuyer(); body.device = deviceId(); } else if (typeof aiPass === "function" && aiPass()) body.pass = aiPass(); else return null;
+  let j = {}; try { j = await (await fetch(AI_URL, { method: "POST", body: JSON.stringify(body) })).json(); } catch (e) { return null; }
+  if (!j || !j.token) { CL_CLOUD_MSG = /unknown task/i.test(String(j && j.error || "")) ? "Cloud backup arrives with the next update." : ""; return null; }
+  const p = { token: String(j.token), exp: Number(j.exp) || 0, gb: Number(j.gb) || 0, for: clPassFor() }; CL_CLOUD_MSG = "";
+  try { localStorage.setItem(CL_PASS_KEY, JSON.stringify(p)); } catch (e) { /* private mode: asked again next time */ }
+  return p;
+}
+async function clCloud(path, opts = {}, again = true) {           // one request to the cloud with this phone's pass (a refused pass: a new one, once)
+  const p = await clPass(); if (!p) throw new Error("no cloud pass");
+  const r = await fetch(CL_CLOUD_URL + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "CL " + p.token } });
+  if (r.status === 401 && again) { try { localStorage.removeItem(CL_PASS_KEY); } catch (e) { /* private mode */ } return clCloud(path, opts, false); }
+  return r;
+}
+const clBytes = d => Uint8Array.from(atob(String(d).split(",")[1] || ""), c => c.charCodeAt(0));
+const clHex = async (alg, b) => [...new Uint8Array(await crypto.subtle.digest(alg, b))].map(x => x.toString(16).padStart(2, "0")).join("");
+const clWaiting = () => { const M = cl().cloud.map; return clItems().reduce((n, it) => n + it.ph.filter(id => !M[id]).length, 0); };
+function clCloudSync(now) {                                       // back up the photos not in the cloud yet - a few at a time, never twice at once
+  if (CL_SYNC || !clCloudOn() || cl().cloud.full) return CL_SYNC;
+  if (!now && Date.now() - CL_SYNC_AT < 60000) return null;
+  CL_SYNC_AT = Date.now();
+  CL_SYNC = (async () => {
+    const C = cl(), want = clItems().flatMap(it => it.ph).filter((id, i, a) => !C.cloud.map[id] && a.indexOf(id) === i);
+    let n = 0;
+    for (const id of want.slice(0, CL_SYNC_MAX)) {
+      const d = CL_IMG[id] || await clIdb("readonly", st => st.get(id)).catch(() => null); if (!d) continue;
+      const b = clBytes(d); if (!b.length) continue;
+      const sha = await clHex("SHA-256", b), sha1 = await clHex("SHA-1", b);
+      const r = await clCloud("/v1/cl/photos/" + sha, { method: "PUT", body: b, headers: { "Content-Type": "image/jpeg", "X-PH-SHA1": sha1 } });
+      if (r.status === 413) { const j = await r.json().catch(() => ({})); if (j.full) { C.cloud.full = true; save(); } break; }
+      if (!r.ok) break;                                           // offline, busy: the next pass tries again
+      C.cloud.map[id] = sha; n++; save();
+    }
+    if (n) delete C.cloud.use;                                    // counted fresh next time the plan box opens
+  })().catch(() => { /* no pass, offline: the next pass */ }).finally(() => { CL_SYNC = null; if (CL_OPEN && CL_TAB === "more") showCl(); });
+  return CL_SYNC;
+}
+async function clPull(id) {                                       // one photo back from the cloud onto this phone
+  const sha = cl().cloud.map[id];
+  if (!sha || CL_PULLS.has(id) || !clCloudOn()) return null;
+  CL_PULLS.add(id);
+  try {
+    const r = await clCloud("/v1/cl/photos/" + sha); if (!r.ok) return null;
+    const blob = await r.blob();
+    const d = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
+    const dd = d.replace(/^data:[^;,]*;/, "data:image/jpeg;");
+    await clIdb("readwrite", st => st.put(dd, id)); CL_IMG[id] = dd;
+    return dd;
+  } catch (e) { return null; } finally { CL_PULLS.delete(id); }
+}
+function clCloudDel(id) {                                         // a photo taken off a piece: its cloud copy goes too (unless another photo is the same picture)
+  // S.cl read directly, never cl(): this runs in the middle of a save, and cl()'s tidy-up must not touch the piece being saved
+  const K = S.cl && S.cl.cloud, M = K && K.map, sha = M && M[id]; if (!sha) return;
+  delete M[id];
+  if (Object.values(M).includes(sha) || K.on === false || !clCloudWho()) return;
+  clCloud("/v1/cl/photos/" + sha, { method: "DELETE" }).then(() => { delete K.use; }).catch(() => { /* the copy stays; Delete my cloud photos clears it */ });
+}
+async function clCloudUse(force) {                                // how much is stored - asked when the plan box opens, at most every 6 hours
+  const C = cl(); if (!clCloudOn()) return;
+  if (!force && C.cloud.use && Date.now() - C.cloud.use.at < 6 * 3600 * 1000) return;
+  try {
+    const r = await clCloud("/v1/cl/me"); if (!r.ok) return;
+    const j = await r.json();
+    C.cloud.use = { at: Date.now(), bytes: Number(j.bytes) || 0, photos: Number(j.photos) || 0, limit: Number(j.limitBytes) || 0 };
+    if (C.cloud.full && C.cloud.use.bytes < C.cloud.use.limit * 0.98) C.cloud.full = false;   // more room (deleted photos, a bigger plan)
+    save(); if (CL_OPEN && CL_TAB === "more") showCl();
+  } catch (e) { /* offline */ }
+}
+async function clCloudWipe() {                                    // "Delete my cloud photos": all of them, 40 a request; this phone keeps its own
+  if (CL_WIPING) return; CL_WIPING = true; showCl();
+  let removed = 0;
+  try {
+    for (let i = 0; i < 500; i++) {
+      const r = await clCloud("/v1/cl/wipe", { method: "POST" }); if (!r.ok) break;
+      const j = await r.json(); removed += Number(j.removed) || 0;
+      if (!j.more) { const C = cl(); C.cloud.map = {}; C.cloud.full = false; delete C.cloud.use; save(); break; }
+    }
+  } catch (e) { /* offline: the rest stay */ }
+  CL_WIPING = false; CL_ARM = ""; toast(`☁️ ${clPl(removed, "photo")} deleted from the cloud - this phone keeps its own`); showCl();
+}
+const clGB = b => (b / 1e9 < 0.1 ? (b / 1e6).toFixed(0) + " MB" : (b / 1e9).toFixed(1) + " GB");
+function clCloudHtml() {
+  const gb = (typeof PLAN !== "undefined" && PLAN.COLLECTION_CLOUD_GB) || 10, C = cl(), who = clCloudWho();
+  const web = !(typeof STORE_MODE !== "undefined" && STORE_MODE), more = web && typeof PLAN !== "undefined" && PLAN.COLLECTION_STORAGE_URL;
+  if (!who) { try { localStorage.removeItem(CL_PASS_KEY); } catch (e) { /* private mode */ } }   // no plan on this phone (any more): no pass kept
+  if (!who) return `<p class="cl-hint">☁️ Cloud photo backup: ${gb} GB with the Collection Hub plan. Today every photo is kept on this phone.</p>`;
+  if (C.cloud.on !== false) { clCloudUse(); clCloudSync(); }
+  const U = C.cloud.use, wait = clWaiting();
+  return `<div class="cl-cloud"><div class="cl-vrow"><span>☁️ Back up my photos to the cloud</span><button class="cl-chip ${C.cloud.on !== false ? "on" : ""}" data-clcloud="toggle" aria-pressed="${C.cloud.on !== false}">${C.cloud.on !== false ? "On" : "Off"}</button></div>
+    ${C.cloud.on === false ? `<p class="fine">Off: new photos stay on this phone only.</p>`
+      : `${U ? `<div class="cl-vrow"><span>${clGB(U.bytes)} of ${clGB(U.limit)} used</span><b>${clPl(U.photos, "photo")}</b></div>` : `<p class="fine">Counting what's in the cloud…</p>`}
+        ${C.cloud.full ? `<p class="fine cl-warn">Your cloud storage is full - new photos stay on this phone.</p>` : wait ? `<p class="fine">${clPl(wait, "photo")} waiting to back up.</p>` : U ? `<p class="fine">Every photo is backed up. On a new phone they come back when you restore your backup.</p>` : ""}
+        ${CL_CLOUD_MSG ? `<p class="fine">${esc(CL_CLOUD_MSG)}</p>` : ""}`}
+    ${more ? `<a class="cl-ghost" href="${esc(PLAN.COLLECTION_STORAGE_URL)}" target="_blank" rel="noopener">${clIco("plus")} Add ${(PLAN.COLLECTION_STORAGE_GB || 50)} GB - ${esc(PLAN.COLLECTION_STORAGE_MONTHLY)}</a>` : ""}
+    ${C.cloud.on !== false && (U && U.photos || Object.keys(C.cloud.map).length) ? `<button class="cl-link danger" data-clcloud="wipe">${CL_WIPING ? "Deleting…" : CL_ARM === "wipe" ? "Tap again to delete every cloud photo" : "Delete my cloud photos"}</button>` : ""}</div>`;
+}
 function clPlanHtml() {
   const c = clCred(), url = clMoreCredUrl(), n = (typeof PLAN !== "undefined" && PLAN.COLLECTION_AI_CREDITS) || 100, gb = (typeof PLAN !== "undefined" && PLAN.COLLECTION_CLOUD_GB) || 10; clCredFetch();
-  return `<div class="cl-box cl-planbox"><h3>Your Plan &amp; AI Credits</h3>
+  return `<div class="cl-box cl-planbox"><h3>Your Plan, AI Credits &amp; Cloud</h3>
     <p class="cl-hint">${n} AI credits every month with the Collection Hub plan. ${CL_CREDIT_NOTE}</p>
     ${clMetered() && c ? `<div class="cl-vrow"><span>Left this month</span><b>${c.left.toLocaleString()} of ${c.total.toLocaleString()}</b></div><p class="fine">They refill on the 1st.</p>` : ""}
     ${url ? `<a class="cl-ghost" href="${esc(url)}" target="_blank" rel="noopener">${clIco("plus")} Add 100 AI credits a month - ${esc(PLAN.COLLECTION_CREDITS_MONTHLY)}</a>` : ""}
-    <p class="cl-hint">☁️ Cloud photo backup: ${gb} GB with the plan - coming soon. Today every photo is kept on this phone.</p></div>`;
+    ${clCloudHtml()}</div>`;
 }
 function clMoreHtml() {
   return `<div class="cl-more">
@@ -587,6 +707,8 @@ function clClick(ds) {
     CL_ARM = ""; CL_STACK = []; showCl("list", false); render(); return true;
   }
   if (ds.clrefreshgo) { clRefreshRun(); return true; }
+  if (ds.clcloud === "toggle") { const C = cl(); C.cloud.on = C.cloud.on === false; save(); if (C.cloud.on) clCloudSync(true); showCl(); return true; }
+  if (ds.clcloud === "wipe") { if (CL_ARM !== "wipe") { CL_ARM = "wipe"; showCl(); return true; } clCloudWipe(); return true; }
   if (ds.clcsv) { clDownload(`collection-hub-inventory-${today()}.csv`, clCsv(), "text/csv"); toast("📄 Inventory saved as a spreadsheet file"); return true; }
   if (ds.clprint) { try { window.print(); } catch (e) { toast("Printing isn't available here - export the CSV instead"); } return true; }
   if (ds.clcopy) {
@@ -645,7 +767,7 @@ async function clSaveItem(f, data, id) {
     else if (id === "new" && CL_DRAFT && CL_DRAFT.img) it.ph.push(await clPhotoPut(CL_DRAFT.img));
     it.ph.slice(0, -6).forEach(clPhotoDel); it.ph = it.ph.slice(-6);   // the oldest photo past 6 is removed from the phone too, not left behind
   } catch (e) { toast("The photo couldn't be saved (" + (e.message || "the phone may be full") + ") - the rest is saved"); }
-  C.items[it.id] = it; save(); CL_DRAFT = null; CL_CUR = it.id; buzz();
+  C.items[it.id] = it; save(); CL_DRAFT = null; CL_CUR = it.id; buzz(); clCloudSync(true);   // 11/29 its photo to the cloud
   toast(id === "new" ? "✨ Added to your collection" : "Saved ✓");
   CL_STACK = CL_STACK.filter(x => x !== "edit" && x !== "scan"); showCl("item", false); render();
 }
