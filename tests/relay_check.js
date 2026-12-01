@@ -3,7 +3,8 @@
  * and a fake Whop + Claude, so the money parts can be checked BEFORE Scott pastes it into Apps Script. v25 (11/27): Collection Hub's
  * AI credits - 100 a month per member, counted on the relay; +100 for each paid-up add-on; a scan or a 10-piece value refresh = 1 credit;
  * out of credits = refused before Claude is called; a failed answer gives the credit back; a new month starts fresh; the other Hubs,
- * Ask and the owner's passphrase are unchanged.
+ * Ask and the owner's passphrase are unchanged. v30 (11/30): the research tasks (web search, sources, paused turns, credits by cost, the
+ * research day guard, photos) and the PCGS cert check (no token = not set up, cached, daily caps, prices only once allowed).
  * RUN:  node tests/relay_check.js      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
  */
 "use strict";
@@ -14,6 +15,8 @@ const check = (name, cond, extra) => { if (cond) { OK++; console.log("  PASS  " 
 let OFFSET = 0;                                   // shifts the relay's clock (a new month)
 const props = {}, cache = {}, calls = { claude: 0, whop: 0 };
 let claudeStatus = 200, claudeText = '{"name":"x"}';
+const claudeQueue = [], claudeBodies = [];          // v30: whole Claude answers, in order (research turns); every body sent
+const pcgsCalls = [];                               // v30: each PCGS request { url, auth }
 const WHOP = {                                     // email -> { user, memberships: [{ product_id, status }] }
   "member@example.com": { user: "user_1", mems: [{ product_id: "prod_CL", status: "active" }] },
   "pro@example.com": { user: "user_2", mems: [{ product_id: "prod_DAY", status: "active" }] },
@@ -28,6 +31,7 @@ const WHOP = {                                     // email -> { user, membershi
   "family@example.com": { user: "user_8", mems: [{ product_id: "prod_uPpRIheUlmL76", status: "completed" }] },
   "cruise@example.com": { user: "user_9", mems: [{ product_id: "prod_D1Rb57NYoYxR5", status: "active" }] },
   "trip@example.com": { user: "user_10", mems: [{ product_id: "prod_xFJeMtq6FYVgk", status: "active" }] },
+  "intel@example.com": { user: "user_11", mems: [{ product_id: "prod_CL", status: "active" }] },   // v30 research
 };
 const chicago = (d, fmt) => {
   const t = new Date(d.getTime() + OFFSET), parts = {};
@@ -56,8 +60,17 @@ const ctx = {
   },
   UrlFetchApp: { fetch: (url, opts) => {
     if (url.startsWith("https://api.anthropic.com/")) {
-      calls.claude++; ctx.__lastClaude = JSON.parse(opts.payload);
+      calls.claude++; ctx.__lastClaude = JSON.parse(opts.payload); claudeBodies.push(ctx.__lastClaude);
+      if (claudeStatus === 200 && claudeQueue.length) return resp(200, claudeQueue.shift());
       return claudeStatus === 200 ? resp(200, { content: [{ type: "text", text: claudeText }], usage: { input_tokens: 900, output_tokens: 200 } }) : resp(claudeStatus, { error: { message: "busy" } });
+    }
+    if (url.startsWith("https://api.pcgs.com/")) {            // v30 a fake PCGS
+      pcgsCalls.push({ url, auth: (opts.headers || {}).authorization || "" });
+      const cert = url.split("/").pop().split("?")[0], all = /retrieveAllData=true/.test(url);
+      if (cert === "12345678") return resp(200, Object.assign({ PCGSNo: "2426", CertNo: "12345678", Name: "1909-S VDB 1C", Year: 1909, MintMark: "S", Mintage: "484,000", Grade: "VF30",
+        Designation: "BN", MajorVariety: "", CoinFactsLink: "https://www.pcgs.com/coinfacts/coin/2426", IsValidRequest: true, ServerMessage: "Request successful" },
+        all ? { PriceGuideValue: 1500, AuctionList: [{ Date: "2026-10-02", Price: 1410, Auctioneer: "Heritage", SaleName: "Fall Sale", AuctionLotUrl: "https://coins.ha.com/lot/1" }] } : {}));
+      return resp(200, { IsValidRequest: true, ServerMessage: "No data found" });
     }
     calls.whop++;
     const u = new URL(url), q = u.searchParams;
@@ -277,6 +290,87 @@ const pf = Number(props[day() + "_PF"] || 0);
 r = post({ task: "clcloud", pass: "wrong words", app: "collectionhub" });
 check("a wrong passphrase: refused and counted toward the guess limit", r.error === "wrong passphrase" && !r.token && Number(props[day() + "_PF"]) === pf + 1, r);
 check("a different member's pass names a different member", (() => { const a = post({ task: "clcloud", buyer: "pro@example.com", device: DEV, app: "collectionhub" }); return a.token && post({ task: "clcheck", token: a.token }).w !== body.w; })());
+
+console.log("\n[10. v30 research (web search) + the PCGS cert check]");
+const research = (extra = {}) => post(Object.assign({ task: "cresearch", app: "collectionhub", buyer: "intel@example.com", device: DEV,
+  input: JSON.stringify({ name: "1909-S VDB Lincoln Cent", year: "1909", mint: "S", grade: "VF 30", graded: false }) }, extra));
+const left = () => post({ task: "clcredits", buyer: "intel@example.com", device: DEV, app: "collectionhub" }).left;
+let L0 = left(), c1 = calls.claude; claudeBodies.length = 0; const keysBefore = new Set(Object.keys(props));
+claudeQueue.push({ stop_reason: "pause_turn", content: [{ type: "text", text: "Looking it up." }, { type: "server_tool_use", id: "srv1", name: "web_search", input: { query: "1909-S VDB mintage" } },
+  { type: "web_search_tool_result", tool_use_id: "srv1", content: [{ type: "web_search_result", url: "https://www.pcgs.com/coinfacts/coin/2426", title: "1909-S VDB 1C", page_age: "2026", encrypted_content: "x" },
+    { type: "web_search_result", url: "https://www.usmint.gov/learn/history", title: "U.S. Mint history", encrypted_content: "y" }] }],
+  usage: { input_tokens: 5000, output_tokens: 40, server_tool_use: { web_search_requests: 1 } } });
+claudeQueue.push({ stop_reason: "end_turn", content: [{ type: "text", text: '{"name":"1909-S VDB Lincoln Cent","mintage":{"value":"484,000","url":"https://www.pcgs.com/coinfacts/coin/2426"}' },
+  { type: "text", text: ',"keyDate":{"is":true,"why":"low mintage"}}', citations: [{ type: "web_search_result_location", url: "https://www.usmint.gov/learn/history", title: "U.S. Mint history", cited_text: "484,000 struck", encrypted_index: "z" }] }],
+  usage: { input_tokens: 9000, output_tokens: 300, server_tool_use: { web_search_requests: 2 } } });
+r = research();
+const b0 = claudeBodies[0] || {}, tool = (b0.tools || [])[0] || {};
+check("coin research: the web search tool, at most 3 searches, only the coin sites Scott named (never Numista)", tool.type === "web_search_20250305" && tool.name === "web_search" && tool.max_uses === 3
+  && ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov"].every(d => tool.allowed_domains.includes(d)) && !tool.allowed_domains.some(d => /numista/.test(d)), tool);
+check("a paused search turn is sent back unchanged to resume (2 Claude calls, the assistant's blocks as the 2nd message)", calls.claude === c1 + 2 && claudeBodies[1].messages.length === 2
+  && claudeBodies[1].messages[1].role === "assistant" && claudeBodies[1].messages[1].content[2].type === "web_search_tool_result", claudeBodies.map(x => x.messages.length));
+check("the answer comes back whole, with its sources (cited first, each once) and 3 searches", r.text.includes('"mintage"') && r.text.includes('"keyDate"') && r.searches === 3
+  && r.sources.length === 2 && r.sources[0].url === "https://www.usmint.gov/learn/history" && r.sources[0].cited === "484,000 struck" && r.sources[1].url === "https://www.pcgs.com/coinfacts/coin/2426", r);
+check("research costs 5 credits, said with the answer", r.cl_cost === 5 && r.cl_left === L0 - 5 && left() === L0 - 5, [r.cl_left, L0]);
+claudeStatus = 500; L0 = left(); const cr0 = Number(props[day() + "_CR"] || 0);
+r = research();
+check("Claude fails: all 5 credits and the research count are given back", r.error && left() === L0 && Number(props[day() + "_CR"] || 0) === cr0, r);
+claudeStatus = 200;
+const mkey = Object.keys(props).find(k => k.startsWith("M_") && !keysBefore.has(k));   // this member's month counter (made by its first research)
+props[mkey] = String(100 - 4); c1 = calls.claude;
+r = research();
+check("4 credits left is not enough for research (5): refused BEFORE Claude, the cost said", r.error === "no AI credits left this month" && r.cl_left === 4 && r.cl_cost === 5 && calls.claude === c1, r);
+r = scan("intel@example.com");
+check("...but a 1-credit scan still works", r.text && r.cl_left === 3, r);
+props[mkey] = "0"; props[day() + "_CR"] = "150"; c1 = calls.claude;
+r = research();
+check("the research day guard: refused when every member's research hits 150 today, nothing used", /research is very busy/.test(r.error || "") && calls.claude === c1 && left() === 100, r);
+props[day() + "_CR"] = "0";
+r = post({ task: "cresearch", app: "dayhub", buyer: "pro@example.com", device: DEV, input: "{}" });
+check("research is Collection Hub's only", r.error === "unknown task", r);
+r = post({ task: "cresearch", app: "collectionhub", buyer: "nobody@example.com", device: DEV, input: "{}" });
+check("no Collection Hub plan: no research", !!r.error && calls.claude === c1, r);
+const IMGS = ["aaaa", "bbbb", "cccc", "dddd"].map(x => Buffer.from(x).toString("base64"));
+claudeBodies.length = 0; L0 = left();
+r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: '{"labels":["front","back","maker\'s mark"]}', images: IMGS });
+const ab = claudeBodies[0] || { messages: [{ content: [] }] }, ac = ab.messages[0].content;
+check("antique research: up to 3 photos then the words, 4 searches, any site", ac.length === 4 && ac.slice(0, 3).every((x, i) => x.type === "image" && x.source.data === IMGS[i]) && ac[3].type === "text"
+  && ab.tools[0].max_uses === 4 && !("allowed_domains" in ab.tools[0]), ac.map(x => x.type));
+check("it costs 6 credits", r.cl_cost === 6 && left() === L0 - 6, r);
+r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "{}" });
+check("no photo: refused before anything is used", r.error === "add a photo first" && left() === L0 - 6, r);
+r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "{}", images: ["not base64!"] });
+check("a bad photo is refused", /photo/.test(r.error || ""), r);
+claudeBodies.length = 0; scan("intel@example.com");
+check("other tasks send no tools (unchanged)", !("tools" in (claudeBodies[0] || {})));
+
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "12345678" });
+check("PCGS before Scott's token exists: 'not set up', PCGS never called", r.setup === false && pcgsCalls.length === 0, r);
+props.PCGS_TOKEN = "pcgs_test_token";
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "1234-5678" });
+check("a cert checks out: name, year, mint, mintage, grade, link - with the token as a bearer header, no price data asked for", r.found === true && r.cert === "12345678" && r.year === "1909" && r.mint === "S"
+  && r.mintage === "484,000" && r.grade === "VF30" && r.link.startsWith("https://www.pcgs.com/") && !("priceGuide" in r) && !("sales" in r)
+  && pcgsCalls[0].auth === "bearer pcgs_test_token" && /retrieveAllData=false/.test(pcgsCalls[0].url), [r, pcgsCalls[0]]);
+check("the token never comes back to the phone", !JSON.stringify(r).includes("pcgs_test_token"));
+post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "12345678" });
+check("the same cert again is answered from the cache (PCGS asked once)", pcgsCalls.length === 1);
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "99999999" });
+check("a cert PCGS doesn't know: found false", r.found === false && pcgsCalls.length === 2, r);
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "abc" });
+check("not a cert number: refused without asking PCGS", !!r.error && pcgsCalls.length === 2, r);
+for (let i = 0; i < 12; i++) r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: String(70000000 + i) });
+check("10 PCGS checks a day per member (PCGS allows 100 a day for the whole app)", /10 certs today/.test(r.error || "") && pcgsCalls.length === 10, [r, pcgsCalls.length]);
+props[day() + "_PCGS"] = "90";
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "member@example.com", device: DEV, cert: "55555555" });
+check("90 a day for everyone together, then 'busy' (10 kept spare)", /busy today/.test(r.error || "") && pcgsCalls.length === 10, r);
+props[day() + "_PCGS"] = "0"; props.PCGS_PRICES_OK = "yes";
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "member@example.com", device: DEV, cert: "12345678" });
+check("PCGS prices only once PCGS_PRICES_OK = yes (after its agreement is read): price guide + auction sales with links", r.priceGuide === 1500 && r.sales.length === 1 && r.sales[0].url === "https://coins.ha.com/lot/1"
+  && /retrieveAllData=true/.test(pcgsCalls[pcgsCalls.length - 1].url), r);
+r = post({ task: "cpcgs", app: "collectionhub", buyer: "nobody@example.com", device: DEV, cert: "12345678" });
+check("no plan: no PCGS check", !r.found && r.valid === false, r);
+r = post({ task: "cpcgs", pass: "Owner Words", app: "collectionhub", cert: "12345678" });
+check("the owner's passphrase can check too", r.found === true, r);
 
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

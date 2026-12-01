@@ -297,3 +297,17 @@ button.clv-homemovers { display: block; width: 100%; text-align: left; color: in
 .clv-fform, .clv-tform { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; } .clv-fform label, .clv-tform label { display: grid; gap: 3px; font-size: 12.5px; color: var(--cl-soft); flex: 1; min-width: 110px; }
 .clv-tform > input { flex: 1; min-width: 90px; } .clv-fform .cl-ghost, .clv-tform .cl-ghost { min-height: 42px; padding: 8px 12px; }
 .cls-wplink { border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+
+/* ---- 11/30 intelligence: Coin Intelligence Report + Antique Intelligence */
+button.cli-entry { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; } .cli-entry small { color: var(--cl-soft); font-size: 12.5px; }
+.cli-row { display: grid; grid-template-columns: 112px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(80, 170, 255, .14); font-size: 14px; }
+.cli-row > span:first-child { color: var(--cl-soft); } .cli-row b { font-weight: 700; color: #fff; } .cli-row em { color: #ffd9a0; font-style: normal; font-weight: 700; }
+.cli-by { color: var(--cl-teal); font-weight: 600; } .cli-src { color: var(--cl-teal); font-size: 12.5px; font-weight: 600; margin-left: 4px; }
+.cli-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; } .cli-tabs .cl-chip { text-align: center; padding: 9px 6px; }
+.cli-trend { margin: 8px 0 2px; } .cli-srow { padding: 5px 0; border-bottom: 1px solid rgba(80, 170, 255, .12); font-size: 13.5px; overflow-wrap: anywhere; }
+.cli-srow a { color: var(--cl-teal); } .cli-srow small { display: block; color: var(--cl-soft); font-size: 12px; }
+.cli-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; } .cli-ph { display: grid; gap: 4px; } .cli-ph .cl-thumb { width: 100%; height: 84px; } .cli-ph select { font-size: 12.5px; padding: 6px; }
+.cli-warnbox { border-color: rgba(255, 180, 80, .6); } .cli-warnbox p { margin: 4px 0; color: #ffe2b8; font-size: 14px; }
+.cli-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cli-two > div { padding: 10px; border-radius: 14px; background: rgba(6, 16, 40, .7); border: 1px solid rgba(80, 170, 255, .25); }
+.cli-two small { color: var(--cl-soft); font-weight: 800; letter-spacing: .5px; font-size: 11.5px; } .cli-two b { display: block; color: var(--cl-gold2); font: 800 18px "Inter", sans-serif; margin: 2px 0; }
+.cli-busy b { color: var(--cl-teal); }

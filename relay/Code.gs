@@ -217,6 +217,21 @@
  *   nobody types it). gb = CL_CLOUD_GB + CL_STORAGE_GB for each paid-up "+50 GB" add-on (Script Property COLLECTION_STORAGE_PRODUCT_ID
  *   once Scott creates it). clcheck = the Worker asks "is this pass real?" once per pass and remembers the answer - no Claude call,
  *   no Whop call, nothing counted. The phone asks for a pass about twice a day.
+ * v30 COLLECTION HUB INTELLIGENCE (Scott 11/30 research pastes: a Coin Intelligence Report + Antique Intelligence, "stop suggesting by
+ *   hand ... we want auto"): two RESEARCH tasks that use Claude's web search tool (web_search_20250305 on MODEL; $10 per 1,000 searches
+ *   plus tokens) and return the pages they read with the answer, so the phone shows its sources:
+ *     cresearch - a coin: mintage, key date, varieties, fakes, recent sales FOUND on the pages, a rough range for its grade. Searches only
+ *                 the coin sites Scott named (allowed_domains below - never Numista, Scott 11/29 "no"); at most CL_RESEARCH_SEARCHES searches.
+ *     cantique  - an antique from up to CL_ANTIQUE_PHOTOS photos (front / back / underside / maker's mark): maker's mark, age + origin,
+ *                 reproduction warnings, rarity, an AUCTION range and a RESALE range kept apart; at most CL_ANTIQUE_SEARCHES searches.
+ *   Paid in Collection Hub AI credits at CL_COST each (a scan / refresh stays 1). Research runs about $0.03-$0.08 on Haiku 4.5 (the
+ *   searches ~$0.01 each, the pages read as input tokens); 5 / 6 credits covers it at the plan's price (~3c a credit). The credits are
+ *   reserved under the lock BEFORE Claude is called and all given back if no answer comes. CL_RESEARCH_DAY_CAP = the runaway guard for
+ *   all members' research together. A paused search turn (pause_turn) is resumed at most RESEARCH_TURNS times.
+ *   cpcgs - PCGS cert check (no Claude, no credit): once Scott's PCGS_TOKEN Script Property exists, a member's cert number is checked
+ *   with the PCGS Public API (GetCoinFactsByCertNo) - name, year, mint, mintage, grade, designation, variety, CoinFacts link. PCGS gives
+ *   100 calls a day for the whole app: PCGS_DAY_CAP of them, PCGS_MEMBER_DAY per member a day, each answer cached 6 hours. PCGS PRICE data
+ *   (price guide + auction prices realized) only once Script Property PCGS_PRICES_OK = yes - set after its End User Agreement is read.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
@@ -244,7 +259,11 @@ const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"
 const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];   // v25: every paid Hub plan (Scott 11/27 "Yes, include AI", "should be a staple of what we do better")
 // v25 Collection Hub AI credits (per member per month, counted here). Add-on statuses: a paid-up subscription only (not a one-time "completed").
 const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
-const CL_METERED = ["cscan", "crefresh"];
+const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6 };   // v30: credits each request uses (research = web searches + the pages read)
+const CL_METERED = Object.keys(CL_COST);
+const CL_RESEARCH_SEARCHES = 3, CL_ANTIQUE_SEARCHES = 4, CL_ANTIQUE_PHOTOS = 3, CL_RESEARCH_DAY_CAP = 150, RESEARCH_TURNS = 3;
+const CL_COIN_SITES = ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov"];
+const PCGS_API = "https://api.pcgs.com/publicapi/coindetail/GetCoinFactsByCertNo/", PCGS_DAY_CAP = 90, PCGS_MEMBER_DAY = 10;
 const CL_PACK_STATUS = ["active", "trialing", "past_due", "canceling"];
 const CL_EMPTY = "no AI credits left this month";
 // v29 Collection Hub cloud photos: GB with the plan, GB per "+50 GB" add-on, the owner's GB, how long a cloud pass lasts
@@ -313,6 +332,22 @@ Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name"
 For each piece give a rough US dollar range that a piece like this, in this condition, has typically SOLD for recently (sold, not asking prices). Whole dollars. Estimate from what you know of the market - do not just repeat the recorded value, though it may come out the same. If the description is too thin to tell, give a wide range with confidence "low", or leave that piece out. Never present it as an appraisal.
 note = what moves this piece's value most, under 15 words.
 Reply with ONLY this JSON: {"items":[{"id":"...","low":0,"high":0,"confidence":"high|medium|low","note":""}]}` },
+
+  // v30 (Collection Hub COIN INTELLIGENCE): research one coin on the coin sites (web search) -> facts + sales FOUND on the pages, each with its page.
+  cresearch: { max: 1800, web: CL_RESEARCH_SEARCHES, sites: CL_COIN_SITES, system:
+`You research ONE coin for Collection Hub, an app where collectors keep track of what they own. Today is {today}. Below is the coin as JSON: name, year, mint mark, grade or condition (the owner's, not verified), whether it is professionally graded.
+Search the web (only reference and auction-record sites are available) and use ONLY what the pages you read say. Never invent a mintage, a sale, a price or a date.
+Find: the original mintage (with its source page); whether it is a key date for its series and why; well-known varieties for this date and mint; common fakes or alterations to watch for; what matters most for its grade; up to 5 recent SALES that a page actually lists (price, grade, date, where, the page url); a rough US dollar range for a coin like this in about this grade, from those pages; one sentence on how prices have moved, only if a page shows it.
+Every fact you give must come from a page you read: put that page's url beside it. Leave out anything you could not find.
+Reply with ONLY this JSON: {"name":"","year":"","mint":"","mintage":{"value":"","url":""},"keyDate":{"is":false,"why":"","url":""},"varieties":[{"name":"","why":"","url":""}],"fakes":"","grading":"","sales":[{"price":0,"grade":"","date":"","where":"","url":""}],"range":{"grade":"","low":0,"high":0,"basis":""},"trend":"","note":""}` },
+
+  // v30 (Collection Hub ANTIQUE INTELLIGENCE): up to 3 photos of one antique (front / back / underside / maker's mark) + web search.
+  cantique: { max: 2000, web: CL_ANTIQUE_SEARCHES, imgs: CL_ANTIQUE_PHOTOS, system:
+`You study ONE antique for Collection Hub, an app where collectors keep track of what they own. Today is {today}. You get up to 3 photos (the text says which is the front, back, underside or maker's mark) and what the owner typed about it as JSON.
+First read the photos: describe any maker's mark, stamp, signature, label or pattern exactly as it looks - never guess letters you cannot read. Then search the web for that mark and pieces like this one and use ONLY what the photos show and the pages you read say. Never invent a maker, a date, a sale or a price.
+Give: the maker's mark (what it reads, the maker it matches, the years that mark was used - with the page url); an age estimate and the place it was likely made, with why; reproduction and authenticity warnings for pieces like this (what fakes look like, what to check); why it is or isn't rare; up to 5 comparable SALES a page actually lists (what, price, date, where, url); an AUCTION range (what pieces like this hammer for at auction) and a RESALE range (what a private seller or shop typically gets) as two separate US dollar ranges, each with its basis. If the photos are too unclear to tell, say so and keep ranges wide.
+Every fact from the web must carry the url of the page you read. Leave out anything you could not find. Never present a range as an appraisal.
+Reply with ONLY this JSON: {"what":"","mark":{"reads":"","maker":"","years":"","url":""},"age":{"estimate":"","why":""},"origin":{"estimate":"","why":""},"warnings":[""],"rarity":"","sales":[{"what":"","price":0,"date":"","where":"","url":""}],"auction":{"low":0,"high":0,"basis":""},"resale":{"low":0,"high":0,"basis":""},"photoNote":""}` },
 
   // v25 ✨ PAGE HELPERS (hubai.js; Scott 11/27 "yup and just make pages use it in cool helpful way"). Fixed prompts; the phone sends only
   // the page's own data as JSON. Every answer is labeled on the phone as an AI suggestion to check. Never prices as facts, never invented facts.
@@ -401,6 +436,13 @@ function doPost(e) {
       if (!v.valid) return out({ valid: false, status: v.status });
       return out(clCloudPass(P, v.who, CL_CLOUD_GB + CL_STORAGE_GB * clAddons(P, String(req.buyer || "").trim(), "COLLECTION_STORAGE_PRODUCT_ID")));
     }
+    if (req.task === "cpcgs") {                                                          // v30 PCGS cert check (no Claude, no credit)
+      let who = "";
+      if (req.pass && !req.buyer) { const pass = prop(P, "PASS"), locked = passLocked(P);
+        if (locked) return out({ error: locked }); if (!pass || norm(req.pass) !== norm(pass)) { passFailed(P); return out({ error: "wrong passphrase" }); } who = keyHash("owner|collectionhub"); }
+      else { const v = verifyBuyer(P, req.buyer, req.device, "collectionhub"); if (v.error) return out({ error: v.error }); if (!v.valid) return out({ valid: false, status: v.status }); who = v.who; }
+      return out(pcgsCert(P, req.cert, who));
+    }
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
@@ -445,7 +487,12 @@ function doPost(e) {
     const input = String(req.input || "").slice(0, 16000);
     const image = t.img && typeof req.image === "string" && req.image ? req.image : "";   // v15: Auto Hub photo jobs only
     if (image && (image.length > IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(image))) return out({ error: "that photo is too big - try again" });
-    if (!input.trim() && !image) return out({ error: "nothing to send" });   // v13: before it counts against the cap
+    const images = t.imgs && Array.isArray(req.images) ? req.images.slice(0, t.imgs) : [];   // v30 Antique Intelligence: up to 3 photos
+    for (let k = 0; k < images.length; k++) if (typeof images[k] !== "string" || images[k].length > IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(images[k])) return out({ error: "a photo is too big - try again" });
+    if (t.imgs && !images.length) return out({ error: "add a photo first" });
+    if (t.web && String(req.app || "") !== "collectionhub" && !req.pass) return out({ error: "unknown task" });   // v30: research is Collection Hub's
+    if (t.web && !req.pass && !clMeter) return out({ error: "Collection Hub's plan isn't active for this phone" });   // v30: paid in its credits only, never a 1-question Hub credit
+    if (!input.trim() && !image && !images.length) return out({ error: "nothing to send" });   // v13: before it counts against the cap
     if (req.task === "crefresh") {                               // v25: one credit = at most CL_REFRESH_ITEMS pieces
       let list = null; try { list = JSON.parse(input).items; } catch (pe) { list = null; }
       if (!Array.isArray(list) || !list.length) return out({ error: "nothing to refresh" });
@@ -455,12 +502,15 @@ function doPost(e) {
     const lock = LockService.getScriptLock(); lock.waitLock(5000);
     const n = Number(P.getProperty(dayKey()) || 0);
     if (!clMeter && n >= DAILY_CAP) { lock.releaseLock(); return out({ error: "daily limit reached — try again tomorrow" }); }
-    let clUsed = 0, cn = 0;                                      // v25: the member's month + every member's day
+    let clUsed = 0, cn = 0, rn = 0;                              // v25: the member's month + every member's day
+    const cost = clMeter ? CL_COST[req.task] || 1 : 0;           // v30: research uses more than 1
+    if (t.web) { rn = Number(P.getProperty(dayKey() + "_CR") || 0);
+      if (rn >= CL_RESEARCH_DAY_CAP) { lock.releaseLock(); return out({ error: "research is very busy today - try again tomorrow" }); } }
     if (clMeter) {
       cn = Number(P.getProperty(dayKey() + "_CL") || 0);
       if (cn >= CL_DAY_CAP) { lock.releaseLock(); return out({ error: "Snap & Value is very busy today - try again tomorrow" }); }
       clUsed = Number(P.getProperty(clMeter.key) || 0);
-      if (clUsed >= clMeter.total) { lock.releaseLock(); return out({ error: CL_EMPTY, cl_left: 0, cl_total: clMeter.total }); }
+      if (clUsed + cost > clMeter.total) { lock.releaseLock(); return out({ error: CL_EMPTY, cl_left: Math.max(0, clMeter.total - clUsed), cl_total: clMeter.total, cl_cost: cost }); }
     }
     const kn = keyCounter ? Number(P.getProperty(keyCounter) || 0) : 0;
     if (keyCounter && kn >= BUYER_CAP) { lock.releaseLock(); return out({ error: "your daily AI limit is used up — try again tomorrow" }); }
@@ -471,34 +521,50 @@ function doPost(e) {
       P.setProperty("U_" + credit.who, String(creditUsed + 1));
     }
     if (clMeter ? cn === 0 : n === 0) clearOldCounters(P);       // first request of the day
-    if (clMeter) { P.setProperty(dayKey() + "_CL", String(cn + 1)); P.setProperty(clMeter.key, String(clUsed + 1)); }   // v25: reserved now, given back below if no answer
+    if (clMeter) { P.setProperty(dayKey() + "_CL", String(cn + 1)); P.setProperty(clMeter.key, String(clUsed + cost)); }   // v25: reserved now, given back below if no answer (v30: all of its cost)
     else P.setProperty(dayKey(), String(n + 1));
+    if (t.web) P.setProperty(dayKey() + "_CR", String(rn + 1));       // v30: every member's research today
     if (keyCounter) P.setProperty(keyCounter, String(kn + 1));
     lock.releaseLock();
     const refund = () => { if (!credit && !clMeter) return;      // no answer came back: give the credit back
       const l3 = LockService.getScriptLock(); l3.waitLock(5000);
-      const down = k => P.setProperty(k, String(Math.max(0, Number(P.getProperty(k) || 0) - 1)));
-      try { if (credit) down("U_" + credit.who); if (clMeter) { down(clMeter.key); down(dayKey() + "_CL"); } } finally { l3.releaseLock(); } };
+      const down = (k, by) => P.setProperty(k, String(Math.max(0, Number(P.getProperty(k) || 0) - (by || 1))));
+      try { if (credit) down("U_" + credit.who); if (clMeter) { down(clMeter.key, cost); down(dayKey() + "_CL"); } if (t.web) down(dayKey() + "_CR"); } finally { l3.releaseLock(); } };
 
     const today = /^\d{4}-\d{2}-\d{2}$/.test(req.today || "") ? req.today : Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd");
     const system = t.system.split("{today}").join(today).split("{weekday}").join(String(req.weekday || "").slice(0, 10));
-    let r;
-    try { r = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
-      method: "post", contentType: "application/json", muteHttpExceptions: true,
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-      payload: JSON.stringify({ model: MODEL, max_tokens: t.max, system: system, messages: [{ role: "user", content: image   // v15: the photo first, then the words
-        ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: input.trim() || "Read this photo." }]
-        : input }] }),
-    }); } catch (fe) { refund(); throw fe; }
-    const code = r.getResponseCode(), j = JSON.parse(r.getContentText() || "{}");
-    if (code !== 200) {                                          // v13: details to the log, plain words to the phone
-      refund(); Logger.log("Claude " + code + ": " + (j.error && j.error.message || ""));
-      return out({ error: code === 429 || code >= 500 ? "the AI is busy right now — try again in a minute" : "the AI couldn't answer that one — try again" }); }
-    if (j.stop_reason === "refusal") { refund(); return out({ error: "Claude declined that one" }); }
-    const text = (j.content || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).join("");
+    const content = images.length                                // v30: the photos (each after its label), then the words
+      ? images.map(function (d) { return { type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } }; }).concat([{ type: "text", text: input.trim() || "Study these photos." }])
+      : image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: input.trim() || "Read this photo." }]   // v15: the photo first, then the words
+      : input;
+    const body = { model: MODEL, max_tokens: t.max, system: system, messages: [{ role: "user", content: content }] };
+    if (t.web) { const tool = { type: "web_search_20250305", name: "web_search", max_uses: t.web }; if (t.sites) tool.allowed_domains = t.sites; body.tools = [tool]; }
+    let j = null, texts = [], searches = 0, found = [];
+    for (let turn = 0; turn < (t.web ? RESEARCH_TURNS : 1); turn++) {   // v30: a paused search turn is sent back unchanged to resume
+      let r;
+      try { r = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
+        method: "post", contentType: "application/json", muteHttpExceptions: true,
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" }, payload: JSON.stringify(body) }); } catch (fe) { refund(); throw fe; }
+      const code = r.getResponseCode(); j = JSON.parse(r.getContentText() || "{}");
+      if (code !== 200) {                                        // v13: details to the log, plain words to the phone
+        refund(); Logger.log("Claude " + code + ": " + (j.error && j.error.message || ""));
+        return out({ error: code === 429 || code >= 500 ? "the AI is busy right now — try again in a minute" : "the AI couldn't answer that one — try again" }); }
+      if (j.stop_reason === "refusal") { refund(); return out({ error: "Claude declined that one" }); }
+      (j.content || []).forEach(function (b) {
+        if (b.type === "text") { texts.push(b.text); (b.citations || []).forEach(function (c) { if (c && c.url) found.push({ url: String(c.url), title: String(c.title || ""), cited: String(c.cited_text || "").slice(0, 160) }); }); }
+        if (b.type === "web_search_tool_result" && Array.isArray(b.content)) b.content.forEach(function (x) { if (x && x.url) found.push({ url: String(x.url), title: String(x.title || ""), age: String(x.page_age || "") }); });
+      });
+      searches += Number(j.usage && j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests || 0);
+      if (j.stop_reason !== "pause_turn") break;
+      body.messages = [body.messages[0], { role: "assistant", content: j.content }];
+    }
+    const text = texts.join("");
     const creditsLeft = credit ? Math.max(0, credit.total - (creditUsed + 1)) : null;   // reserved above
     const res = { text: text, usage: j.usage || null, credits_left: creditsLeft };
-    if (clMeter) { res.cl_left = Math.max(0, clMeter.total - (clUsed + 1)); res.cl_total = clMeter.total; }   // v25
+    if (clMeter) { res.cl_left = Math.max(0, clMeter.total - (clUsed + cost)); res.cl_total = clMeter.total; res.cl_cost = cost; }   // v25 (v30: its cost)
+    if (t.web) { const seen = {}; res.searches = searches;             // v30: the pages it read, cited ones first, each once
+      res.sources = found.filter(function (f) { return /^https?:\/\//i.test(f.url); }).sort(function (a, b) { return (b.cited ? 1 : 0) - (a.cited ? 1 : 0); })
+        .filter(function (f) { const k = f.url.split("#")[0]; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 20); }
     return out(res);
   } catch (err) {
     Logger.log("relay error: " + (err && err.stack || err));   // v13: the real error stays in the log
@@ -785,6 +851,32 @@ function clCreditsFor(P, buyer, device) {
   if (!v.valid) return { left: 0, total: 0, status: v.status };
   const total = clAllowance(P, buyer), used = Number(P.getProperty(clMonthKey(v.who)) || 0);
   return { left: Math.max(0, total - used), total: total, used: used, month: Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM") };
+}
+
+// ---- v30 PCGS cert check ----
+// -> { setup:false } until PCGS_TOKEN exists | { found:false, message } | { found:true, cert, pcgsNo, name, year, mint, mintage, grade, designation,
+//    variety, link (+ priceGuide, sales once PCGS_PRICES_OK) } | { error }. Cached 6 hours per cert; PCGS_DAY_CAP a day for all, PCGS_MEMBER_DAY each.
+function pcgsCert(P, cert, who) {
+  const tok = prop(P, "PCGS_TOKEN"); if (!tok) return { setup: false };
+  const c = String(cert || "").replace(/[\s-]/g, ""); if (!/^\d{5,12}$/.test(c)) return { error: "that isn't a PCGS cert number" };
+  const prices = /^(1|true|yes|on)$/i.test(String(prop(P, "PCGS_PRICES_OK") || "").trim()), cache = CacheService.getScriptCache(), ck = "PCGS_" + (prices ? "P" : "") + c, hit = cache.get(ck);
+  if (hit !== null && hit !== undefined) return JSON.parse(hit);
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  try { const dk = dayKey() + "_PCGS", mk = dk + "_" + who, n = Number(P.getProperty(dk) || 0), m = Number(P.getProperty(mk) || 0);
+    if (n >= PCGS_DAY_CAP) return { error: "the PCGS check is busy today - try again tomorrow" };
+    if (m >= PCGS_MEMBER_DAY) return { error: "you've checked " + PCGS_MEMBER_DAY + " certs today - try again tomorrow" };
+    P.setProperty(dk, String(n + 1)); P.setProperty(mk, String(m + 1)); } finally { lock.releaseLock(); }
+  let r; try { r = UrlFetchApp.fetch(PCGS_API + c + "?retrieveAllData=" + (prices ? "true" : "false"), { method: "get", muteHttpExceptions: true, headers: { authorization: "bearer " + tok } }); }
+  catch (e) { Logger.log("PCGS: " + e); return { error: "PCGS couldn't be reached - try again later" }; }
+  const code = r.getResponseCode(); let j = null; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) { j = null; }
+  if (code !== 200 || !j) { Logger.log("PCGS " + code); return { error: code === 500 ? "the PCGS check isn't working right now (its sign-in may need renewing)" : "PCGS couldn't check that one" }; }
+  if (!j.IsValidRequest || /no data/i.test(String(j.ServerMessage || "")) || !j.CertNo) { const o = { found: false, message: String(j.ServerMessage || "No coin found for that cert number") }; cache.put(ck, JSON.stringify(o), 3600); return o; }
+  const o = { found: true, cert: String(j.CertNo), pcgsNo: String(j.PCGSNo || ""), name: String(j.Name || ""), year: String(j.Year || ""), mint: String(j.MintMark || ""), mintage: String(j.Mintage || ""),
+    grade: String(j.Grade || ""), designation: String(j.Designation || ""), variety: String(j.MajorVariety || j.MinorVariety || ""), link: /^https?:\/\//.test(String(j.CoinFactsLink || "")) ? String(j.CoinFactsLink) : "" };
+  if (prices) { o.priceGuide = Number(j.PriceGuideValue) || 0; o.sales = (Array.isArray(j.AuctionList) ? j.AuctionList : []).slice(0, 10).map(function (a) {
+    return { date: String(a.Date || ""), price: Number(a.Price) || 0, where: String(a.Auctioneer || ""), sale: String(a.SaleName || ""), url: /^https?:\/\//.test(String(a.AuctionLotUrl || "")) ? String(a.AuctionLotUrl) : "" }; }); }
+  cache.put(ck, JSON.stringify(o), 21600);
+  return o;
 }
 
 // ---- v29 Collection Hub cloud passes ----

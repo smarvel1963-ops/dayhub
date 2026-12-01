@@ -24,7 +24,10 @@ first, the monthly credit cap, once a month, never without the AI), damaged data
 7d-All (like for like), Your Movers (their own pieces, not the market), costs, Mark as sold (leaves value, lists and sets; realized profit
 apart; undo), sold comparables (http links only, use as value), possible grades (expected value + the lower-grade risk, AI values),
 Should I Buy It? (saved sales by grade, own estimates, labeled AI estimate, watch with a target), wanted-piece target price + the bell,
-Sell or hold (fees + shipping, no forecast), Variation Finder (facts), groups / tags, the CSV, damaged data.
+Sell or hold (fees + shipping, no forecast), Variation Finder (facts), groups / tags, the CSV, damaged data. 11/30 intelligence: the Coin
+Intelligence Report (year + mint, key date, mintage, grade / authentication "not verified" until a PCGS cert checks out - the check runs by
+itself, research on one tap at 5 credits with every page cited, Recent Sales / Verify Grade / Price History / Missing Sets, the
+own-value rule) and Antique Intelligence (1-3 labeled photos, 6 credits, auction and resale apart), never without the AI, damaged data.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -81,7 +84,7 @@ def phone(b, base, width=390, setup=True, cats=("coins", "comics")):
 def relay(a, answer=None, fail=False, credits=None):
     """A fake AI relay. Records each request; answers cscan with `answer` (a dict, sent as the model's text). credits=(left, total) makes it
     count a member's monthly AI credits like relay v25: cl_left / cl_total on each answer, "no AI credits left this month" at 0."""
-    a.ctx._ai = []
+    a.ctx._ai = []; a.ctx._intel = {}; a.ctx._intelerr = ""; a.ctx._pcgs = {"setup": False}; a.ctx._pc = []   # 11/30 research + PCGS
     st = a.ctx._st = {"left": credits[0] if credits else None, "total": credits[1] if credits else None}
     def h(r):
         body = json.loads(r.request.post_data or "{}"); a.ctx._ai.append(body); t = body.get("task")
@@ -90,6 +93,17 @@ def relay(a, answer=None, fail=False, credits=None):
         if t == "clcloud":                                         # 11/29 relay v29: a cloud pass (a fresh one each time it's asked)
             n = len([x for x in a.ctx._ai if x.get("task") == "clcloud"])
             return r.fulfill(json={"token": f"pass{n}." + "s" * 43, "exp": int(time.time()) + 12 * 3600, "gb": 10} if (body.get("buyer") or body.get("pass")) else {"valid": False})
+        if t == "cpcgs": a.ctx._pc.append(body); return r.fulfill(json=a.ctx._pcgs)
+        if t in ("cresearch", "cantique"):                         # relay v30: 5 / 6 credits, the pages it read come back too
+            if a.ctx._intelerr: return r.fulfill(json={"error": a.ctx._intelerr})
+            cost = 5 if t == "cresearch" else 6
+            if st["total"] is not None:
+                if st["left"] < cost: return r.fulfill(json={"error": "no AI credits left this month", "cl_left": st["left"], "cl_total": st["total"], "cl_cost": cost})
+                st["left"] -= cost
+            ans = a.ctx._intel.get(t, {})
+            out = {"text": "Here: " + json.dumps(ans.get("data", {})), "sources": ans.get("sources", []), "searches": ans.get("searches", 2), "usage": {}}
+            if st["total"] is not None: out.update(cl_left=st["left"], cl_total=st["total"], cl_cost=cost)
+            return r.fulfill(json=out)
         if fail: return r.fulfill(json={"error": "busy, try again"})
         if st["total"] is not None:
             if st["left"] <= 0: return r.fulfill(json={"error": "no AI credits left this month", "cl_left": 0, "cl_total": st["total"]})
@@ -633,7 +647,7 @@ def main():
               and 'const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];' in gs
               and '"jobhub", "collectionhub", "marvelmagic"' in gs and "AI_OWN_PLAN.indexOf(String(req.app" in gs)
         check("relay v25: 100 credits a month, +100 an add-on, 10 pieces a refresh, the crefresh task (text only)", "const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10" in gs
-              and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_METERED = ["cscan", "crefresh"];' in gs)
+              and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6 };' in gs and "const CL_METERED = Object.keys(CL_COST);" in gs)
         import subprocess
         rc = subprocess.run(["node", os.path.join(T.ROOT, "tests", "relay_check.js")], capture_output=True, text=True, encoding="utf-8")
         check("the relay's own code passes its credit checks (tests/relay_check.js)", rc.returncode == 0 and " 0 failed" in rc.stdout, rc.stdout[-600:] + rc.stderr[-300:])
@@ -963,6 +977,94 @@ def main():
               and "target" not in zz and zz["comps"] == [] and fees == {"pct": 50, "ship": 0}, (z, zz, fees))
         a.close()
 
+        print("\n[17e. 11/30 Coin Intelligence Report + Antique Intelligence]")
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a)
+        a.ctx._intel = {
+            "cresearch": {"data": {"name": "1909-S VDB Lincoln Cent", "mintage": {"value": "484,000", "url": "https://www.usmint.gov/x"}, "keyDate": {"is": True, "why": "low mintage"},
+                                   "varieties": [{"name": "VDB on the reverse", "why": "designer's initials", "url": "https://www.pcgs.com/coinfacts/x"}], "fakes": "Added S mint marks", "grading": "Wear on the cheek",
+                                   "sales": [{"price": 1350, "grade": "VF30", "date": "2026-10-02", "where": "Heritage", "url": "https://coins.ha.com/lot/1"}, {"price": 0, "where": "nothing"}],
+                                   "range": {"grade": "VF30", "low": 1100, "high": 1500}, "trend": "Up a little this year", "note": ""},
+                          "sources": [{"url": "https://www.usmint.gov/x", "title": "U.S. Mint", "cited": "484,000 struck"}, {"url": "https://coins.ha.com/lot/1", "title": "Heritage lot"}, {"url": "javascript:alert(1)", "title": "bad"}], "searches": 3},
+            "cantique": {"data": {"what": "A blue and white transfer-printed plate", "mark": {"reads": "STAFFORDSHIRE ENGLAND", "maker": "a Staffordshire pottery", "years": "1890s-1910s", "url": "https://www.kovels.com/marks/x"},
+                                  "age": {"estimate": "about 1900", "why": "the mark style"}, "origin": {"estimate": "England", "why": "the mark says so"}, "warnings": ["Modern copies have a shiny, even glaze"], "rarity": "Common pattern; this mark is less common.",
+                                  "sales": [{"what": "Similar plate", "price": 45, "date": "2026-09", "where": "LiveAuctioneers", "url": "https://www.liveauctioneers.com/item/1"}],
+                                  "auction": {"low": 30, "high": 60, "basis": "recent hammer prices"}, "resale": {"low": 50, "high": 90, "basis": "shop prices"}, "photoNote": ""},
+                         "sources": [{"url": "https://www.kovels.com/marks/x", "title": "Kovels marks", "cited": "Staffordshire mark"}], "searches": 4}}
+        click(a, {"cladd": "1"}); save_item(a, {"t": "1909-S VDB Lincoln Cent", "cat": "coins", "year": "1909", "grade": "VF 30", "cert": "12345678", "cost": "900", "keep": "Safe box"})
+        cid = a.js("CL_CUR")
+        check("a coin's page has the Coin Intelligence Report", "Coin Intelligence Report" in pane(a))
+        n0 = len(a.ctx._pc); click(a, {"cltab": "coinintel"}); wait(a, 400); t = pane(a)
+        check("the report: year + mint (1909-S), key date from the set facts, grade and authentication NOT verified", a.js("CL_TAB") == "coinintel" and "1909-S" in t and "Yes - Key date" in t
+              and "VF 30 - not verified" in t and "Not verified" in t and "Not found yet" in t, t[:700])
+        check("the PCGS cert check ran by itself on opening (no tap), sending only the cert", len(a.ctx._pc) == n0 + 1 and a.ctx._pc[-1].get("cert") == "12345678" and "Safe box" not in json.dumps(a.ctx._pc[-1]) and "900" not in json.dumps(a.ctx._pc[-1]))
+        click(a, {"clisec": "verify"})
+        check("before Scott's PCGS sign-up: 'switches on soon', and it isn't asked again", "switches on soon" in pane(a) and len(a.ctx._pc) == n0 + 1)
+        a.ctx._pcgs = {"found": True, "cert": "12345678", "pcgsNo": "2426", "name": "1909-S VDB 1C", "year": "1909", "mint": "S", "mintage": "484,000", "grade": "VF30", "designation": "BN", "variety": "", "link": "https://www.pcgs.com/coinfacts/coin/2426"}
+        click(a, {"clipcgs": "1"}); wait(a, 400); t = pane(a)
+        check("once PCGS answers: grade 'VF30 BN - verified by PCGS', authentication 'PCGS-certified', mintage from PCGS", "VF30 BN - verified by PCGS (cert #12345678)" in t and "PCGS-certified" in t
+              and "484,000" in t and a.js(f"S.cl.items['{cid}'].pcgs.found") is True, t[:900])
+        click(a, {"clisec": "sales"})
+        check("Recent Sales before research: it says research finds them", "Research the coin to find recent sales" in pane(a))
+        check("the research button says its cost first: 5 credits", "Research this coin · 5 credits" in pane(a))
+        n0 = len(asks(a, "cresearch")); click(a, {"cli": "cresearch"}); a.page.wait_for_function("CLI_BUSY === ''"); wait(a)
+        q = json.loads(asks(a, "cresearch")[n0]["input"])
+        check("research sends the coin's name, year, mint and grade - never the cost, where it's kept or the cert number", q == {"name": "1909-S VDB Lincoln Cent", "year": "1909", "mint": "S", "grade": "VF 30", "graded": True}, q)
+        t = pane(a); it = a.js(f"S.cl.items['{cid}']")
+        check("the answer is kept on the piece with its pages (a javascript: link dropped), 5 credits used", it["intel"]["kind"] == "coin" and [x["url"] for x in it["intel"]["sources"]] == ["https://www.usmint.gov/x", "https://coins.ha.com/lot/1"]
+              and a.js("clCred().left") == 95, it.get("intel"))
+        check("Recent Sales: the sale the AI found with its page; a $0 'sale' is left out", "$1,350.00" in t and "VF30 · 2026-10-02 · Heritage" in t and "nothing" not in t
+              and a.js("[...document.querySelectorAll('#clSheet .cli-sec a')].map(x => x.href).join()") == "https://coins.ha.com/lot/1", t[:900])
+        check("Pages the AI Read: cited first (★ + the quote), each a link", "Pages the AI Read" in t and "★" in t and "“484,000 struck”" in t, t[-900:])
+        check("From the Research: varieties with sources, fakes, grading", "VDB on the reverse" in t and "Added S mint marks" in t and "Wear on the cheek" in t)
+        click(a, {"clisec": "history"}); t = pane(a)
+        check("Price History: their values, the trend from the pages, the AI estimate for its grade (labeled)", "Up a little this year" in t and "AI estimate for VF30" in t and "$1,100 - $1,500" in t and "not sold-price evidence" in t, t[:800])
+        click(a, {"cliuse": "x"})
+        check("Add as AI estimate: saved as the AI's, never as theirs", a.js(f"clLast(S.cl.items['{cid}'])") == {"d": "2026-10-01", "lo": 1100, "hi": 1500, "src": "ai", "note": "AI research"})
+        click(a, {"clisec": "sets"})
+        check("Missing Sets: the set this coin fills, and a way to track it", "This coin fills 1909-S VDB Lincoln Cent in Lincoln Wheat Cents" in pane(a) and "Track Lincoln Wheat Cents" in pane(a))
+        hrefs = a.js("[...document.querySelectorAll('#clSheet a')].map(x => x.href)")
+        check("coin references: PCGS (its CoinFacts page), NGC, GreatCollections, Heritage, PriceCharting, USA Coin Book, U.S. Mint - never Numista",
+              "https://www.pcgs.com/coinfacts/coin/2426" in hrefs and any("ngccoin.com" in h for h in hrefs) and any("greatcollections.com" in h for h in hrefs) and any("usacoinbook.com" in h for h in hrefs)
+              and not any("numista" in h for h in hrefs), hrefs)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "1881-S Morgan Dollar", "cat": "coins", "year": "1881", "lo": "120", "hi": "150"}); mid2 = a.js("CL_CUR")
+        a.js(f"S.cl.items['{mid2}'].intel = {{ d: '2026-10-01', kind: 'coin', data: {{ range: {{ low: 200, high: 300 }} }}, sources: [] }}; save()"); click(a, {"cltab": "coinintel"}); click(a, {"clisec": "history"})
+        check("a value they set in the last 30 days stays: no 'Add as AI estimate', it says so", "Add as AI estimate" not in pane(a) and "Your own value from Oct 1, 2026 stays" in pane(a))
+        check("no cert number: Verify Grade asks for it (the check then runs by itself)", (click(a, {"clisec": "verify"}) or True) and "Add the cert number" in pane(a))
+        a.js("clCredSet(3, 100)"); click(a, {"clisec": "sales"})
+        check("3 credits left: the 5-credit research is greyed out and says why", "This uses 5 AI credits - you have 3 left this month." in pane(a) and a.js("document.querySelector('#clSheet [data-cli=cresearch]').disabled"))
+        a.js("clCredSet(90, 100)"); a.ctx._intelerr = "unknown task"; click(a, {"cli": "cresearch"}); a.page.wait_for_function("CLI_BUSY === ''"); wait(a)
+        check("before relay v30 is deployed: 'Research arrives with the next update.'", "Research arrives with the next update." in pane(a))
+        a.ctx._intelerr = ""
+
+        print("  - Antique Intelligence")
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Blue Willow Plate", "cat": "antiques", "cost": "20", "keep": "China cabinet"}, jpeg(color=(30, 60, 160)))
+        aid = a.js("CL_CUR"); click(a, {"cledit": aid}); a.page.set_input_files("#clSheet form[data-clsave] input[name=photo]", jpeg(color=(200, 200, 210))); submit(a, "#clSheet form[data-clsave]"); a.page.wait_for_function("CL_TAB === 'item'"); wait(a)
+        check("an antique's page has Antique Intelligence", "Antique Intelligence" in pane(a))
+        click(a, {"cltab": "antintel"}); wait(a, 300); t = pane(a)
+        check("it shows the piece's photos with what each shows (front, back), 2 to study, 6 credits shown first", a.js("document.querySelectorAll('#clSheet .cli-ph').length") == 2
+              and a.js("[...document.querySelectorAll('#clSheet [data-cliph]')].map(x => x.value).join()") == "front,back" and "2 photos will be studied" in t and "Run Antique Intelligence · 6 credits" in t, t[:600])
+        a.page.select_option("#clSheet select[data-cliph] >> nth=1", "mark"); wait(a)
+        n0 = len(asks(a, "cantique")); click(a, {"cli": "cantique"}); a.page.wait_for_function("CLI_BUSY === ''"); wait(a)
+        sent = asks(a, "cantique")[n0]; q = json.loads(sent["input"])
+        check("it sends the 2 photos (no 'data:' prefix) labeled front + maker's mark - never the cost or where it's kept", len(sent["images"]) == 2 and not sent["images"][0].startswith("data:")
+              and q["photos"] == ["photo 1: Front", "photo 2: Maker's mark"] and "China cabinet" not in sent["input"] and "20" not in json.dumps({k: v for k, v in q.items() if k != "photos"}), q)
+        t = pane(a)
+        check("the report: maker's mark detective, age + origin, warnings, rarity", "STAFFORDSHIRE ENGLAND" in t and "1890s-1910s" in t and "about 1900" in t and "England" in t and "Modern copies have a shiny" in t and "less common" in t, t[:900])
+        v = a.js("document.querySelector('#clSheet .cli-two').innerText.replace(/\\s+/g, ' ')")
+        check("the value report keeps AUCTION ($30 - $60) and RESALE ($50 - $90) apart, both labeled AI estimates, 6 credits used", "AUCTION $30 - $60" in v and "RESALE $50 - $90" in v and "AI estimates" in t
+              and a.js("clCred().left") == 89, (v, a.js("clCred().left")))
+        check("comparable sales found + the pages it read", "Similar plate" in t and "Kovels marks" in t and a.js("[...document.querySelectorAll('#clSheet .cli-value a')].some(x => x.href === 'https://www.liveauctioneers.com/item/1')"))
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Old Clock", "cat": "antiques"}); click(a, {"cltab": "antintel"})
+        check("no photos: it asks for 1-3 and offers no run", "Add 1-3 photos first" in pane(a) and not a.js("!!document.querySelector('#clSheet [data-cli=cantique]')"))
+        a.js(f"S.cl.items['{cid}'].intel = {{ d: 'x', kind: 'coin', data: {{}} }}; S.cl.items['{aid}'].intel = {{ d: '2026-10-01', kind: 'antique', data: {{ big: 'x'.repeat(13000) }} }}; S.cl.items['{mid2}'].pcgs = {{ d: '2026-10-01', found: true, name: 'n'.repeat(500), link: 'javascript:x', sales: 'no' }}; render()")
+        d = a.js(f"[S.cl.items['{cid}'].intel, S.cl.items['{aid}'].intel, S.cl.items['{mid2}'].pcgs]")
+        check("damaged intelligence data is cleaned: a bad date or a huge answer is dropped, PCGS fields trimmed, links http only", d[0] is None and d[1] is None and len(d[2]["name"]) == 120 and d[2]["link"] == "" and d[2]["sales"] == [], d[2])
+        a.close()
+        a = phone(b, base); relay(a)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Morgan Dollar", "cat": "coins", "year": "1921", "cert": "87654321"}); click(a, {"cltab": "coinintel"}); wait(a, 300)
+        check("a phone without the AI (a trial): the report still shows, no PCGS call, research says where the AI comes from", "not verified" in pane(a) and not a.ctx._pc and not a.js("!!document.querySelector('#clSheet [data-cli]')"))
+        a.close()
+
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)
         click(a, {"cladd": "1"}); save_item(a, MORGAN, jpeg())
@@ -971,7 +1073,7 @@ def main():
         for how in ({"cltab": "scan", "clroot": "1"}, {"cltab": "list", "clroot": "1"}, {"clitem": mid}, {"cledit": mid}, {"clgrade": mid}, {"clsell": mid},
                     {"cltab": "values", "clroot": "1"}, {"cltab": "refresh"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"},
                     {"cltab": "sets", "clroot": "1"}, {"clstrack": "morgan"}, {"cltab": "missing"}, {"cltab": "keys"}, {"cltab": "watch"}, {"cltab": "rarity"},
-                    {"cltab": "research", "clroot": "1"}, {"cltab": "sellpick", "clroot": "1"}, {"cltab": "notices"}, {"cltab": "learn"}, {"cltab": "radar"}, {"clslearn": "morgan"}, {"cltab": "deal"}, {"cltab": "vars"}, {"clvsoldform": mid}, {"clgrade": mid}, {"clvrange": "all"}):
+                    {"cltab": "research", "clroot": "1"}, {"cltab": "sellpick", "clroot": "1"}, {"cltab": "notices"}, {"cltab": "learn"}, {"cltab": "radar"}, {"clslearn": "morgan"}, {"cltab": "deal"}, {"cltab": "vars"}, {"clvsoldform": mid}, {"clgrade": mid}, {"clvrange": "all"}, {"clitem": mid}, {"cltab": "coinintel"}, {"clisec": "verify"}):
             click(a, how)
             if not no_sideways(a): bad.append(how)
         click(a, {"clclose": "1"})
