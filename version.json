@@ -1,6 +1,12 @@
 {
- "version": "1.83",
+ "version": "1.84",
  "notes": {
+  "1.84": [
+   "🪙 Collection Hub: an Investment Dashboard - what your collection is worth, what you put in, your estimated gain, and the profit from pieces you sold, kept apart. Mark a piece as sold with its price, fees and shipping, and add costs like grading to any piece.",
+   "🪙 Collection Hub: value history for 7 days, 30 days, 90 days, a year or all time, and Your Movers - the pieces of yours that rose or dropped the most.",
+   "🪙 Collection Hub: Should I Buy It? and Sell or Hold? compare a price with the sales you saved, your own values and an AI estimate, after fees. Save sold comparables on any piece, with the date, grade and a link.",
+   "🪙 Collection Hub: the grading calculator now shows possible grades and the risk of a lower one, a Variation Finder covers mint marks, varieties and printings in the built-in sets, and you can group pieces your own way and set a target price on wanted pieces."
+  ],
   "1.83": [
    "🪙 Collection Hub: a new Home - Set Completion rings for the sets you track, your Key Collectibles, Recently Added, Missing From Sets and your Watchlist, with one big Scan & Add button.",
    "🪙 Collection Hub: Sets & Progress - pick a set (Lincoln Wheat Cents, Morgan Dollars, a comic run and more), tick what you have, and see what's still missing and roughly what it costs. Prices are estimates, clearly marked.",
