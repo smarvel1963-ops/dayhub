@@ -912,8 +912,8 @@ function clMoreHtml() {
     <button class="cl-row" data-cltab="report">${clIco("shield")}<span class="grow"><b>Insurance Report</b><small>Print or save as PDF</small></span></button>
     <button class="cl-row" data-clcsv="1">${clIco("file")}<span class="grow"><b>Export Inventory</b><small>A spreadsheet file (CSV) of every piece</small></span></button>
     <button class="cl-row" data-clgrade="">${clIco("scale")}<span class="grow"><b>Should I Get It Graded?</b><small>Raw vs graded, after fees</small></span></button>
-    <button class="cl-row" data-clclose="1" data-ask="1">${clIco("spark")}<span class="grow"><b>Ask Collection Hub</b><small>Questions about your own collection</small></span></button>
-    <button class="cl-row" data-clclose="1" data-open="sheet">${clIco("menu")}<span class="grow"><b>Settings &amp; backup</b><small>Backup, your name, unlock</small></span></button>
+    <button class="cl-row" data-clask="1">${clIco("spark")}<span class="grow"><b>Ask Collection Hub</b><small>Questions about your own collection</small></span></button>
+    <button class="cl-row" data-clsettings="1">${clIco("menu")}<span class="grow"><b>Settings &amp; backup</b><small>Backup, your name, unlock</small></span></button>
     ${clPlanHtml()}
     <div class="cl-box"><h3>About values</h3><p class="cl-hint">Collection Hub labels every value: <b>your estimate</b>, a <b>real sale you found</b>, or the <b>AI helper's guess</b> from your photo (never sold-price evidence). Asking prices are never values. Research sold prices from any piece's page.</p></div></div>`;
 }
@@ -921,6 +921,8 @@ function clMoreHtml() {
 // ------------------------------------------------------------ clicks
 function clClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "collection") return false;
+  if (ds.clsettings) { hideCl(); if (typeof openSettings === "function") openSettings(); return true; }   // 11/30 fix: close this sheet, THEN Settings
+  if (ds.clask) { hideCl(); if (typeof showAsk === "function") showAsk(); return true; }                   // (data-open / data-ask were handled before clClick)
   if (ds.clclose && !ds.ask && !ds.open) { hideCl(); render(); return true; }
   if (ds.clclose) { hideCl(); return false; }           // Ask / ⚙ from More: close ours, let the engine open its own
   if (ds.clback) { clBack(); return true; }

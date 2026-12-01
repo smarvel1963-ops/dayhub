@@ -31,7 +31,8 @@ own-value rule) and Antique Intelligence (1-3 labeled photos, 6 credits, auction
 the Comic Intelligence Report (key issue from the set facts, grade estimate labeled, CGC = a link, Comic Key Radar, Compare Grades -> the
 grading calculator, Complete My Run, List on UseMart = the copy text); several pieces in one snap (up to 4 photos; separate -> each its
 own piece, a lot -> one); three prices (quick sale / typical / ambitious); the UseMart listing builder (not wired); eBay prices from the
-search results labeled "eBay - sold" / "eBay - asking" (relay v31), sold first.
+search results labeled "eBay - sold" / "eBay - asking" (relay v31), sold first. 11/30 fix: More -> Settings & backup (and Ask) close the More
+sheet first, with REAL taps: Settings is on top, and a backup made there loads back through the real file chooser.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -1147,6 +1148,36 @@ def main():
         d = a.js(f"(() => {{ const it = S.cl.items['{wid}']; it.notes = 'Call 501-555-1234 or see https://example.com/x'; it.t = 'W'.repeat(150); return clUseMartDraft(it); }})()")
         check("the UseMart listing builder (ready for when UseMart's sell link is live): title <= 120, links + phone numbers scrubbed, the typical price",
               len(d["title"]) <= 120 and "555" not in d["desc"] and "example.com" not in d["desc"] and d["price"] == 100, d)
+        a.close()
+
+        print("\n[17g. 11/30 fix: More -> Settings & backup / Ask open ON TOP (real taps), and a backup loads back]")
+        import tempfile
+        a = phone(b, base, cats=("comics",)); relay(a, credits=(100, 100)); member(a)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Amazing Spider-Man #300", "cat": "comics", "ed": "#300", "lo": "500", "hi": "700"}); click(a, {"clclose": "1"}); wait(a)
+        a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300)
+        a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+        hit = a.js("""(() => { const b = document.querySelector('#sheet [data-data="import"]'); if (!b) return 'no button'; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect();
+          const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && (e === b || b.contains(e)) ? 'button' : (e && (e.closest('[id]') || {}).id) || 'nothing'; })()""")
+        check("a REAL tap on More -> Settings & backup: the More sheet closes and Settings is on top ('Load a backup file' is what a finger hits)",
+              a.js("document.getElementById('clSheet').classList.contains('hidden')") and not a.js("document.getElementById('sheet').classList.contains('hidden')") and hit == "button", hit)
+        tmpd = tempfile.mkdtemp(); path = os.path.join(tmpd, "collection-backup.json")
+        with a.page.expect_download() as dl:
+            a.page.click('#sheet [data-data="export"]')
+        dl.value.save_as(path)
+        a.page.click('[data-close="sheet"]'); wait(a, 200)
+        a.js("(() => { S.cl.items = {}; save(); render(); })(); 0"); wait(a)
+        check("(the piece is gone before the restore)", a.js("Object.keys(S.cl.items).length") == 0)
+        a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+        with a.page.expect_file_chooser() as fc:
+            a.page.click('#sheet [data-data="import"]')
+        fc.value.set_files(path); wait(a, 600)
+        check("...and 'Load a backup file' through the real file chooser brings the collection back", [x["t"] for x in a.js("Object.values(S.cl.items)")] == ["Amazing Spider-Man #300"], a.js("Object.keys(S.cl.items)"))
+        a.page.click('[data-close="sheet"]'); wait(a, 200)
+        a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clask]"); wait(a, 400)
+        check("a REAL tap on More -> Ask Collection Hub: the More sheet closes and Ask opens", a.js("document.getElementById('clSheet').classList.contains('hidden')")
+              and a.js("!!document.getElementById('askSheet') && !document.getElementById('askSheet').classList.contains('hidden')"))
+        check("no More row relies on the engine's data-open / data-ask any more (they ran before Collection Hub's own click code)",
+              (click(a, {"cltab": "more", "clroot": "1"}) or True) and not a.js("!!document.querySelector('#clSheet [data-open], #clSheet [data-ask]')"))
         a.close()
 
         print("\n[18. no sideways scroll at 360 px]")
