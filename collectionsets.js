@@ -245,9 +245,10 @@ function clsWatchHtml() {
   return `<p class="cl-hint">Pieces you want. Watch them from your Missing list or Price Research.</p>
     ${R ? `<div class="cl-box">${R.busy ? `<b>${clsE(R.msg)}</b>` : `<b>${R.done ? `Priced ${clPl(R.done, "piece")}` : "No prices came back"}</b><p class="fine">AI estimates - not sold-price evidence.${R.err ? " " + clsE(R.err) : ""}</p>`}</div>` : ""}
     <div class="cls-list">${W.map(([id, w]) => { const v = (w.vals || []).slice(-1)[0];
-      return `<div class="cls-mrow"><span class="cl-thumb cl-cth"><i>${clsCatIco(w.cat)}</i></span><span class="grow"><b>${clsE(w.t)}</b>${w.note ? `<small>${clsE(w.note)}</small>` : ""}
+      return `<div class="cls-mrow"><span class="cl-thumb cl-cth"><i>${clsCatIco(w.cat)}</i></span><span class="grow"><button class="cls-wplink" data-clvwp="${clsE(id)}"><b>${clsE(w.t)}</b></button>${w.note ? `<small>${clsE(w.note)}</small>` : ""}
+          ${w.target ? `<small class="${typeof clvAtTarget === "function" && clvAtTarget(w) ? "up" : ""}">🎯 Target ${clMoney(w.target)}${typeof clvAtTarget === "function" && clvAtTarget(w) ? " - at or under it" : ""}</small>` : ""}
           <span class="cls-est">${v ? `<b>${clsTrend(w.vals)} ${clsE(clsMoneyR(v))}</b><small>${clsE(clsSrc(v))}${v.src === "ai" ? " - not sold-price evidence" : ""}</small>` : `<small>Not priced</small>`}</span></span>
-        <span class="cls-acts"><a class="cl-chip" href="${clsE(CLS_SOLD(w.t))}" target="_blank" rel="noopener">Sold prices</a><a class="cl-chip gold" href="${clsE(CLS_USEMART(w.t))}" target="_blank" rel="noopener">Search UseMart</a>
+        <span class="cls-acts"><button class="cl-chip" data-clvwp="${clsE(id)}">🎯 Target + sales</button><button class="cl-chip" data-clvdealfrom="${clsE(id)}">Check a price</button><a class="cl-chip" href="${clsE(CLS_SOLD(w.t))}" target="_blank" rel="noopener">Sold prices</a><a class="cl-chip gold" href="${clsE(CLS_USEMART(w.t))}" target="_blank" rel="noopener">Search UseMart</a>
           <button class="cl-chip" data-clswgot="${clsE(id)}">✓ Got it</button><button class="cl-chip" data-clsunwatch="${clsE(id)}">✕</button></span></div>`; }).join("") || `<p class="cl-hint">Nothing on your watchlist yet.</p>`}</div>
     ${ai && un && !clOut() ? `<button class="cl-ghost cls-wide" data-clsest="watch" ${R && R.busy ? "disabled" : ""}>${clIco("spark")} AI estimates for ${clPl(un, "piece")} · ${clPl(Math.ceil(un / 10), "credit")}</button>` : ""}
     <form class="cl-box cl-form" data-clswadd="1"><h3>Watch Something Else</h3><label class="field">What is it? <input name="t" maxlength="90" required placeholder="e.g. 1916-D Mercury Dime"></label>
@@ -257,7 +258,9 @@ function clsResearchHtml() {
   const q = CLS_RQ, ai = typeof aiOn === "function" && aiOn(), A = CLS_RAI;
   const links = q ? [["Sold listings (eBay)", CLS_SOLD(q)], ["PriceCharting", `https://www.pricecharting.com/search-products?q=${encodeURIComponent(q)}&type=prices`],
     ["Heritage auction archives", `https://www.ha.com/c/search-results.zx?N=0&Ntt=${encodeURIComponent(q)}`], ["Search UseMart", CLS_USEMART(q)]] : [];
-  return `<div class="cl-btns"><button class="cl-ghost" data-cltab="learn">📘 Learn</button><button class="cl-ghost" data-cltab="radar">📡 Collector Radar</button></div>
+  return `<div class="cl-btns"><button class="cl-ghost" data-cltab="learn">📘 Learn</button><button class="cl-ghost" data-cltab="radar">📡 Collector Radar</button>
+      <button class="cl-ghost" data-cltab="deal">${clIco("scale")} Should I Buy It?</button><button class="cl-ghost" data-cltab="vars">${clIco("layers")} Variation Finder</button>
+      <button class="cl-ghost" data-cltab="values">${clIco("chart")} Investment Dashboard</button><button class="cl-ghost" data-clgrade="">${clIco("scale")} Grading calculator</button></div>
     <form class="cl-box cl-form" data-clsrq="1"><h3>What Are You Pricing?</h3><label class="field">Piece <input name="q" maxlength="90" value="${clsE(q)}" required placeholder="e.g. 1909-S VDB Lincoln Cent VF"></label>
       <label class="field">Kind of item <select name="cat">${CL_CATS.map(([k, n, e]) => `<option value="${k}" ${CLS_RCAT === k ? "selected" : ""}>${e} ${clsE(n)}</option>`).join("")}</select></label><button class="cl-cta">${clIco("search")} Research</button></form>
     ${q ? `<div class="cl-box"><h3>Real Sold Prices</h3><p class="cl-hint">Look at what pieces like this actually SOLD for - not asking prices.</p><div class="cl-links">${links.map(([n, u]) => `<a class="cl-ghost" href="${clsE(u)}" target="_blank" rel="noopener">${clIco("link")} ${clsE(n)}</a>`).join("")}</div></div>
@@ -275,6 +278,8 @@ function clsNotes() {                          // the bell: what needs the perso
   const out = []; if (typeof clPulse === "function") clPulse((w, i, t) => out.push([i, t, "values"]));
   const mk = clsMissing().filter(m => m.key && m.watch).length;
   if (mk) out.push(["♛", `${clPl(mk, "key piece")} you're watching still missing`, "missing"]);
+  const tg = typeof clvAtTarget === "function" ? Object.values(cl().watch).filter(clvAtTarget).length : 0;
+  if (tg) out.push(["🎯", `${clPl(tg, "watched piece")} at or under your target price`, "watch"]);
   const A = cl().auto; if (A && A.on && A.ym === clYm() && A.n) out.push(["🔄", `${clPl(A.n, "value")} kept current this month (AI estimates, ${clPl(A.used, "credit")})`, "values"]);
   return out;
 }

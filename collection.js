@@ -34,6 +34,10 @@
  * Price Research; a bell for what needs the person. The pages live in collectionsets.js (fetched once, like hubai.js). Bottom bar since
  * 11/29: Collection, Inventory, Sets, Research, List on UseMart. Prices of missing pieces = the person's own or a labeled AI estimate only;
  * "recent sold" and 90-day changes wait for a real price source (Scott's call).
+ * MONEY + RESEARCH TOOLS (11/30, Scott's competitor study): Mark as sold (sold pieces leave the value, lists and sets; realized profit
+ * kept apart), each piece's costs (grading, shipping...), sold comparables they save, groups / tags, the Investment Dashboard (value
+ * history 7d-All, Your Movers from their own values), possible grades, Should I Buy It?, Sell or hold, Variation Finder, wanted-piece
+ * target prices - in collectionvalue.js (fetched with collectionsets.js). Their own data only; no market data until Scott picks a source.
  * Loaded after ships.js, before basics.js / ui.js (collection mode). Every top-level name is cl / CL.
  */
 "use strict";
@@ -48,22 +52,28 @@ const CL_CATS = [
   ["vinyl", "Vinyl & Music", "💿", "Artist", "Pressing / label", "e.g. VG+, NM"],
   ["antiques", "Antiques & More", "🏺", "Maker", "Model / period", "e.g. excellent, small chip"]];
 const CL_NAV = [["home", "home", "Collection"], ["list", "coins", "Inventory"], ["sets", "target", "Sets"], ["research", "chart", "Research"], ["sellpick", "store", "List on UseMart"]];   // 11/29 board
-const CL_TABS = { scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Values", refresh: "Refresh Values", grade: "Should I Get It Graded?",
+const CL_TABS = { scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Investment Dashboard", refresh: "Refresh Values", grade: "Should I Get It Graded?",
   sell: "Sell It Through UseMart", report: "Insurance Report", prefs: "What You Collect", more: "More",
   sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
-  sellpick: "List on UseMart", notices: "Notices", learn: "Learn", radar: "Collector Radar" };   // the last eleven: collectionsets.js (11/29)
+  sellpick: "List on UseMart", notices: "Notices", learn: "Learn", radar: "Collector Radar",
+  deal: "Should I Buy It?", vars: "Variation Finder", wpiece: "Wanted Piece" };   // the last three: collectionvalue.js (11/30)   // the last eleven: collectionsets.js (11/29)
 const CL_ASKS = ["What's my most valuable piece?", "Which items haven't I valued yet?", "How much have I spent on comics?", "What should I get graded first?"];
 const CL_REFRESH_BATCH = 10;        // a value refresh sends up to 10 pieces a request = 1 AI credit (the relay refuses more)
 const CL_FRESH_DAYS = 30;           // a refresh leaves alone a piece the person valued themselves (or found a sale for) in the last 30 days
 const CL_CREDIT_NOTE = "A photo scan uses 1 AI credit; a value refresh uses 1 for every 10 pieces. Typing a value yourself never uses credits.";
 const CL_USEMART = "https://usemart.net/";
 const CL_AUTO_CAPS = [1, 3, 5, 10];   // 11/29 Keep values current: the most AI credits a month it may use (10 pieces a credit)
+let CL_TAG = "";                    // 11/30 My Collections: a group / tag filter, or "__sold" for sold pieces
 let CL_OPEN = false, CL_TAB = "list", CL_STACK = [], CL_MSG = "", CL_CUR = "", CL_Q = "", CL_CAT = "all", CL_SORT = "new", CL_ARM = "", CL_DRAFT = null,
   CL_BUSY = false, CL_HSKIP = 0, CL_HPUSH = 0, CL_GRADE = null, CL_CRED_AT = 0, CL_RUN = null;
 const CL_IMG = {};                  // photo id -> data URL, once read from IndexedDB
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "collection") document.body.classList.add("clapp");
 
 // ------------------------------------------------------------ the data (S.cl) and small helpers
+const clObj = v => v && typeof v === "object" && !Array.isArray(v);
+const clComps = a => (Array.isArray(a) ? a : []).filter(x => clObj(x) && clNum(x.price)).map(x => ({ d: clIsD(x.d) ? x.d : "", price: clNum(x.price), grade: clTxt(x.grade, 40),
+  where: clTxt(x.where, 60), url: /^https?:\/\/[^\s"'<>]{3,290}$/i.test(String(x.url || "")) ? String(x.url) : "" })).slice(-30);   // sales they found (11/30) - a link only if it's http(s)
+const clTags = a => { const seen = new Set(); return (Array.isArray(a) ? a : []).map(t => clTxt(t, 30)).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 10); };   // groups / tags: the first spelling wins
 const clTxt = (v, n = 80) => String(v == null ? "" : v).trim().slice(0, n);
 const clNum = v => { const n = Number(String(v == null ? "" : v).replace(/[$,\s]/g, "")); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
 const clIsD = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -105,7 +115,8 @@ function cl() {
   for (const [k, w] of Object.entries(C.watch)) {
     if (!k || k.length > 70 || !o(w) || !clTxt(w.t)) { delete C.watch[k]; continue; }
     w.t = clTxt(w.t, 90); if (!CL_CATS.some(x => x[0] === w.cat)) w.cat = "antiques"; w.note = clTxt(w.note, 90); if (!Number.isFinite(w.at)) w.at = 0;
-    w.vals = (Array.isArray(w.vals) ? w.vals : []).map(val).filter(Boolean).slice(-12); only(w, ["t", "cat", "note", "at", "vals"]);
+    w.vals = (Array.isArray(w.vals) ? w.vals : []).map(val).filter(Boolean).slice(-12); w.comps = clComps(w.comps);
+    if (clNum(w.target)) w.target = clNum(w.target); else delete w.target; only(w, ["t", "cat", "note", "at", "vals", "comps", "target"]);
   }
   if (Object.keys(C.watch).length > 300) for (const k of Object.keys(C.watch).slice(300)) delete C.watch[k];
   // 11/29 Keep values current: on/off, the monthly credit cap they picked, and this month's run (month, pieces updated, credits used)
@@ -123,11 +134,22 @@ function cl() {
     it.vals = it.vals.filter(v => o(v) && clIsD(v.d) && (clNum(v.lo) || clNum(v.hi))).map(v => ({ d: v.d, lo: clNum(v.lo) || clNum(v.hi), hi: Math.max(clNum(v.hi), clNum(v.lo)),
       src: ["me", "ai", "sold"].includes(v.src) ? v.src : "me", note: clTxt(v.note, 120) })).slice(-40);
     if (!Number.isFinite(it.at)) it.at = 0;
+    // 11/30: sold (price, fees, shipping - realized profit), its costs, sales they saved, groups / tags
+    if (o(it.sold) && clIsD(it.sold.d) && clNum(it.sold.price)) it.sold = { d: it.sold.d, price: clNum(it.sold.price), fees: clNum(it.sold.fees), ship: clNum(it.sold.ship), to: clTxt(it.sold.to, 60) }; else delete it.sold;
+    it.exp = (Array.isArray(it.exp) ? it.exp : []).filter(x => o(x) && clNum(x.amt)).map(x => ({ d: clIsD(x.d) ? x.d : "", what: clTxt(x.what, 40) || "Other", amt: clNum(x.amt) })).slice(-30);
+    it.comps = clComps(it.comps);
+    it.tags = clTags(it.tags);
   }
+  if (!o(C.fees)) C.fees = {};                                     // the selling fees + shipping they last used (Sell or hold)
+  { const p = Number(C.fees.pct); C.fees.pct = Number.isFinite(p) && C.fees.pct !== null && C.fees.pct !== "" ? Math.min(50, Math.max(0, p)) : 13; C.fees.ship = clNum(C.fees.ship);
+    for (const k of Object.keys(C.fees)) if (!["pct", "ship"].includes(k)) delete C.fees[k]; }
   return C;
 }
 const clSet = () => !!(S.cl && S.cl.setup);
-const clItems = () => Object.values(cl().items);
+const clAllItems = () => Object.values(cl().items);
+const clItems = () => clAllItems().filter(it => !it.sold);        // the collection = what they still own (11/30: sold pieces leave it)
+const clSoldItems = () => clAllItems().filter(it => it.sold);
+const clInvested = it => (it.cost || 0) + (it.exp || []).reduce((s, x) => s + x.amt, 0);   // what they paid + its costs (grading, shipping...)
 const clItem = id => cl().items[id] || null;
 const clLast = it => (it.vals && it.vals.length ? it.vals[it.vals.length - 1] : null);
 const clMid = v => (v ? (v.lo + v.hi) / 2 : 0);
@@ -157,7 +179,7 @@ function clOutHtml() {                        // out of credits: says so, offers
 const clIsOutErr = e => /no AI credits left/i.test(String(e && e.message || e || ""));
 function clTotals(list) {
   let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0;
-  for (const it of list) { const v = clVal(it); value += v; invested += it.cost; if (v && it.cost) { vBoth += v; cBoth += it.cost; } if (!v) unvalued++; }
+  for (const it of list) { const v = clVal(it), inv = clInvested(it); value += v; invested += inv; if (v && inv) { vBoth += v; cBoth += inv; } if (!v) unvalued++; }
   const gain = vBoth - cBoth, pct = cBoth ? Math.round(gain / cBoth * 1000) / 10 : null;
   return { value, invested, gain, pct, unvalued, n: list.length };
 }
@@ -253,12 +275,14 @@ function clTrendSvg() {
 let CL_SETS_LOAD = null, CL_SETS_FAIL = 0;
 function clSetsLoad() {
   if (CL_SETS_LOAD || typeof document === "undefined" || typeof BASE_URL === "undefined" || Date.now() - CL_SETS_FAIL < 60000) return;
-  CL_SETS_LOAD = new Promise(ok => { const s = document.createElement("script"); s.src = new URL("collectionsets.js?v=" + (typeof VERSION !== "undefined" ? VERSION : ""), BASE_URL).href;
-    s.onload = s.onerror = () => ok(); document.head.appendChild(s); })
+  const add = f => new Promise(ok => { const s = document.createElement("script"); s.src = new URL(f + "?v=" + (typeof VERSION !== "undefined" ? VERSION : ""), BASE_URL).href;
+    s.onload = s.onerror = () => ok(); document.head.appendChild(s); });
+  CL_SETS_LOAD = Promise.all([add("collectionsets.js"), add("collectionvalue.js")])   // 11/30: the money + research tools ride along
     .then(() => { if (typeof clsClick !== "function") { CL_SETS_LOAD = null; CL_SETS_FAIL = Date.now(); return; }   // offline the first time: try again in a minute
       try { if (CL_OPEN) showCl(); if (typeof render === "function") render(); } catch (e) { /* the next draw shows them */ } });
 }
 const clSetsOn = () => typeof clsClick === "function";
+const clValOn = () => typeof clvClick === "function";
 
 // ------------------------------------------------------------ sheet + navigation (Job Hub's pattern)
 function clSheet() {
@@ -289,7 +313,7 @@ function clHeadHtml() {
     : roots.includes(CL_TAB) ? `<span class="cl-ib ghost" aria-hidden="true"></span>` : `<button class="cl-ib" data-clclose="1" aria-label="Back to Home">${clIco("back")}</button>`;
   return `<div class="cl-head">${left}<h2 class="cl-title">${esc(CL_TABS[CL_TAB] || "Collection Hub")}</h2><span class="cl-ib ghost" aria-hidden="true"></span></div>`;
 }
-const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity"], CL_RES_TABS = ["research", "values", "refresh", "report", "learn", "radar"];
+const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity", "wpiece"], CL_RES_TABS = ["research", "values", "refresh", "report", "learn", "radar", "deal", "vars"];
 const clNavFor = tab => ["list", "sets", "research", "sellpick"].includes(tab) ? tab : CL_SETS_TABS.includes(tab) ? "sets" : CL_RES_TABS.includes(tab) ? "research"
   : ["item", "edit", "grade", "sell"].includes(tab) ? (CL_STACK.includes("sellpick") ? "sellpick" : CL_STACK.some(x => CL_RES_TABS.includes(x)) ? "research"
     : CL_STACK.some(x => CL_SETS_TABS.includes(x)) ? "sets" : CL_STACK.includes("list") ? "list" : CL_STACK.length ? "home" : "list") : "home";
@@ -310,6 +334,7 @@ function clPane() {
     report: clReportHtml, prefs: clPrefsHtml, more: clMoreHtml };
   if (P[CL_TAB]) return P[CL_TAB]();
   if (typeof CLS_PANES !== "undefined" && CLS_PANES[CL_TAB]) return CLS_PANES[CL_TAB]();
+  if (typeof CLV_PANES !== "undefined" && CLV_PANES[CL_TAB]) return CLV_PANES[CL_TAB]();
   if (CL_TABS[CL_TAB]) { clSetsLoad(); return `<p class="cl-hint">Loading…</p>`; }   // collectionsets.js on its way (it redraws when it lands)
   return clListHtml();
 }
@@ -361,6 +386,7 @@ function clDashHtml() {
       ${recent.length ? `<div class="cl-cards cl-recent">${recent.map(clCardHtml).join("")}</div>` : `<p class="cl-hint">Nothing here yet. Tap <b>Scan &amp; Add Item</b> to snap your first piece, or add one by hand.</p>`}
       <div class="cl-btns"><button class="cl-ghost" data-cltab="scan">${clIco("camera")} Snap &amp; Value</button><button class="cl-ghost" data-cladd="1">${clIco("plus")} Add by hand</button></div></div>
     ${on ? clsHomeBottom() : ""}
+    ${clValOn() ? clvHomeMovers() : ""}
     <button class="cl-cta cl-scanbig" data-cltab="scan">${clIco("camera")} SCAN &amp; ADD ITEM</button>
   </section>`;
 }
@@ -372,7 +398,8 @@ function clCardHtml(it) {         // Home's 2-up cards (11/29 board): photo, nam
 function clRowHtml(it) {
   const v = clLast(it);
   return `<button class="cl-row" data-clitem="${esc(it.id)}">${clThumb(it)}<span class="grow"><b>${esc(it.t)}</b><small>${esc([clCat(it.cat)[1], it.grade].filter(Boolean).join(" · "))}</small></span>
-    <span class="cl-rv"><b>${v ? clMoney(clMid(v)) : "–"}</b><small>${v ? (v.src === "ai" ? "AI est." : v.src === "sold" ? "sold" : "your est.") : "not valued"}</small></span></button>`;
+    ${it.sold ? `<span class="cl-rv"><b>${clMoney(it.sold.price)}</b><small>sold ${esc(prettyD(it.sold.d))}</small></span>`
+      : `<span class="cl-rv"><b>${v ? clMoney(clMid(v)) : "–"}</b><small>${v ? (v.src === "ai" ? "AI est." : v.src === "sold" ? "sold" : "your est.") : "not valued"}</small></span>`}</button>`;
 }
 
 // ------------------------------------------------------------ SNAP & VALUE
@@ -415,7 +442,8 @@ function clAiFields(a, catHint) {       // the AI's reading, cleaned: never trus
 // ------------------------------------------------------------ MY COLLECTIONS (list)
 function clFiltered() {
   const q = CL_Q.toLowerCase();
-  let L = clItems().filter(it => (CL_CAT === "all" || it.cat === CL_CAT) && (!q || [it.t, it.year, it.maker, it.ed, it.grade, it.cert, it.notes].join(" ").toLowerCase().includes(q)));
+  let L = (CL_TAG === "__sold" ? clSoldItems() : clItems()).filter(it => (CL_CAT === "all" || it.cat === CL_CAT) && (!CL_TAG || CL_TAG === "__sold" || it.tags.some(t => t.toLowerCase() === CL_TAG.toLowerCase()))
+    && (!q || [it.t, it.year, it.maker, it.ed, it.grade, it.cert, it.notes, ...it.tags].join(" ").toLowerCase().includes(q)));
   L.sort(CL_SORT === "value" ? (a, b) => clVal(b) - clVal(a) : CL_SORT === "name" ? (a, b) => a.t.localeCompare(b.t) : (a, b) => b.at - a.at);
   return L;
 }
@@ -428,9 +456,19 @@ function clListHtml() {
     <div class="cl-ctiles">${tiles || `<p class="cl-hint">Pick what you collect under More → What You Collect.</p>`}</div>
     <div class="cl-chips"><button class="cl-chip ${CL_CAT === "all" ? "on" : ""}" data-clcat="all">All (${all.length})</button>${cats.map(c => `<button class="cl-chip ${CL_CAT === c[0] ? "on" : ""}" data-clcat="${c[0]}">${c[2]} ${all.filter(it => it.cat === c[0]).length}</button>`).join("")}
       <select class="cl-sort" data-clsortsel="1" aria-label="Sort"><option value="new" ${CL_SORT === "new" ? "selected" : ""}>Newest</option><option value="value" ${CL_SORT === "value" ? "selected" : ""}>Most valuable</option><option value="name" ${CL_SORT === "name" ? "selected" : ""}>A to Z</option></select></div>
-    <div class="cl-list">${L.length ? L.map(clRowHtml).join("") : `<p class="cl-hint">${all.length ? "Nothing matches that search." : "No pieces yet - snap your first one."}</p>`}</div>
+    ${clTagChips(all)}
+    <div class="cl-list">${L.length ? L.map(clRowHtml).join("") : `<p class="cl-hint">${CL_TAG === "__sold" ? "No sold pieces." : all.length ? "Nothing matches that search." : "No pieces yet - snap your first one."}</p>`}</div>
     <div class="cl-btns"><button class="cl-cta" data-cltab="scan">${clIco("camera")} Snap &amp; Value</button><button class="cl-ghost" data-cladd="1">${clIco("plus")} Add by hand</button></div>
     <div class="cl-btns three"><button class="cl-ghost" data-cltab="report">${clIco("shield")} Insurance Report</button><button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory</button><button class="cl-ghost" data-cltab="values" data-clroot="1">${clIco("chart")} Value Summary</button></div>`;
+}
+
+function clTagChips(all) {               // 11/30 groups / tags (player, year, subject - anything) + the sold pieces
+  const n = {}; for (const it of all) for (const t of it.tags) { const k = t.toLowerCase(); n[k] = n[k] || [t, 0]; n[k][1]++; }
+  const tags = Object.values(n).sort((a, b) => b[1] - a[1]).slice(0, 30), sold = clSoldItems().length;
+  if (!tags.length && !sold) return "";
+  return `<div class="cl-chips cl-tagchips">${CL_TAG ? `<button class="cl-chip" data-cltag="">✕ ${CL_TAG === "__sold" ? "Sold" : esc(CL_TAG)}</button>` : ""}
+    ${tags.filter(([t]) => t.toLowerCase() !== CL_TAG.toLowerCase()).map(([t, k]) => `<button class="cl-chip" data-cltag="${esc(t)}">🏷 ${esc(t)} (${k})</button>`).join("")}
+    ${sold && CL_TAG !== "__sold" ? `<button class="cl-chip" data-cltag="__sold">Sold (${sold})</button>` : ""}</div>`;
 }
 
 // ------------------------------------------------------------ ITEM DETAILS
@@ -443,8 +481,8 @@ function clItemHtml() {
   const it = clItem(CL_CUR); if (!it) return `<p class="cl-hint">That piece isn't here any more.</p>`;
   const c = clCat(it.cat), v = clLast(it), gain = v && it.cost ? clMid(v) - it.cost : null;
   const field = (l, x) => x ? `<div class="cl-kv"><small>${esc(l)}</small><b>${esc(x)}</b></div>` : "";
-  return `<div class="cl-itemtop"><div class="cl-photos">${it.ph.length ? it.ph.map(p => `<span class="cl-thumb big"><i>${c[2]}</i><img data-climg="${esc(p)}" alt="${esc(it.t)}"></span>`).join("") : `<span class="cl-thumb big"><i>${c[2]}</i></span>`}</div>
-      <div class="cl-itemhd"><h2>${esc(it.t)}</h2><small>${c[2]} ${esc(c[1])}</small>${it.grade ? `<span class="cl-pill">Grade: ${esc(it.grade)}</span>` : ""}${it.cost ? `<p>My cost: <b>${clMoney2(it.cost)}</b></p>` : ""}</div></div>
+  return `${clValOn() ? clvSoldBanner(it) : ""}<div class="cl-itemtop"><div class="cl-photos">${it.ph.length ? it.ph.map(p => `<span class="cl-thumb big"><i>${c[2]}</i><img data-climg="${esc(p)}" alt="${esc(it.t)}"></span>`).join("") : `<span class="cl-thumb big"><i>${c[2]}</i></span>`}</div>
+      <div class="cl-itemhd"><h2>${esc(it.t)}</h2><small>${c[2]} ${esc(c[1])}</small>${it.grade ? `<span class="cl-pill">Grade: ${esc(it.grade)}</span>` : ""}${it.tags.length ? `<span class="cl-tags">${it.tags.map(t => `<button class="cl-tag" data-cltag="${esc(t)}" data-cltab="list" data-clroot="1">🏷 ${esc(t)}</button>`).join("")}</span>` : ""}${it.cost ? `<p>My cost: <b>${clMoney2(it.cost)}</b></p>` : ""}</div></div>
     <div class="cl-est ${v && v.src === "ai" ? "ai" : ""}"><small>${v ? esc(clSrcWord(v.src)) : "Estimated value"}</small><b>${clRange(v)}</b>${v ? `<span>${esc(prettyD(v.d))}${gain != null ? ` · <em class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "+" : "−"}${clMoney(Math.abs(gain))} vs cost</em>` : ""}</span>` : ""}</div>
     ${v && v.src === "ai" ? `<p class="fine cl-warn">An AI helper's guess from your photo - check real sold prices before you buy, sell or insure.</p>` : ""}
     <div class="cl-box"><h3>Details</h3><div class="cl-kvs">${field("Year", it.year)}${field(c[3], it.maker)}${field(c[4], it.ed)}${field("Certification #", it.cert)}${field("Key", it.key)}${field("Rarity", it.rarity)}${field("Bought", it.bought ? prettyD(it.bought) : "")}${field("Bought from", it.where)}${field("Insured for", it.ins ? clMoney2(it.ins) : "")}${field("Kept at", it.keep)}</div>
@@ -452,6 +490,7 @@ function clItemHtml() {
     <div class="cl-box"><h3>Value History</h3>${it.vals.length ? `<div class="cl-hist">${it.vals.slice().reverse().map(x => `<div><span>${esc(prettyD(x.d))}</span><b>${clRange(x)}</b><small>${esc(x.src === "ai" ? "AI estimate" : x.src === "sold" ? "Sold" : "Your estimate")}${x.note ? " · " + esc(x.note) : ""}</small></div>`).join("")}</div>` : `<p class="cl-hint">No values yet.</p>`}
       <form class="cl-addval" data-claddval="${esc(it.id)}"><input name="lo" inputmode="decimal" placeholder="Low $" aria-label="Low value"><input name="hi" inputmode="decimal" placeholder="High $" aria-label="High value">
         <select name="src" aria-label="Where this value came from"><option value="me">My estimate</option><option value="sold">A real sale I found</option></select><button class="cl-ghost">Add</button></form></div>
+    ${clValOn() ? clvItemBoxes(it) : ""}
     ${clSetsOn() ? clsWhyHtml(it) : ""}
     <div class="cl-box"><h3>Research Sold Prices</h3><p class="cl-hint">Look at what pieces like this actually SOLD for (not asking prices), then add the value above.</p>
       <div class="cl-links">${clResearch(it).map(([n, u]) => `<a class="cl-ghost" href="${esc(u)}" target="_blank" rel="noopener">${clIco("link")} ${esc(n)}</a>`).join("")}</div></div>
@@ -479,6 +518,7 @@ function clEditHtml() {
     <div class="two">${inp("lo", "Value low $", v ? v.lo : ai && ai.lo ? ai.lo : "", 'inputmode="decimal"')}${inp("hi", "Value high $", v ? v.hi : ai && ai.hi ? ai.hi : "", 'inputmode="decimal"')}</div>
     <p class="fine">${ai && ai.lo ? "The value boxes hold the AI's guess - change them to your own if you know better." : "Leave the value empty if you don't know it yet."}</p>
     <div class="two">${inp("ins", "Insured for $", f.ins || "", 'inputmode="decimal"')}${inp("keep", "Kept at (stays on this phone)", f.keep, 'maxlength="60" placeholder="e.g. safe, binder 3"')}</div>
+    ${inp("tags", "Groups / tags (commas between)", (f.tags || []).join(", "), 'maxlength="200" placeholder="e.g. 1950s, gifts, birth-year coins"')}
     <label class="field">Notes <textarea name="notes" maxlength="600" rows="3">${esc(f.notes || "")}</textarea></label>
     <label class="cl-snap small"><input type="file" name="photo" accept="image/*" hidden><span class="cl-frame">${clIco("camera")}<b>${it && it.ph.length ? "Add another photo" : D.img ? "Use a different photo" : "Add a photo"}</b></span></label>
     <button class="cl-cta">${clIco("plus")} ${it ? "Save changes" : "Add to Collection"}</button></form>`;
@@ -490,13 +530,19 @@ function clValuesHtml() {
   const rows = CL_CATS.map(([k, n, e]) => { const its = L.filter(it => it.cat === k); if (!its.length) return ""; const t = clTotals(its);
     return `<div class="cl-vrow"><span>${e} ${esc(n)}</span><small>${clPl(its.length, "item")}</small><b>${clMoney(t.value)}</b></div>`; }).join("");
   const top = L.filter(it => clVal(it)).sort((a, b) => clVal(b) - clVal(a)).slice(0, 5);
+  const gm = {}; for (const it of L) for (const t of it.tags) { const k = t.toLowerCase(); gm[k] = gm[k] || { t, its: [] }; gm[k].its.push(it); }
+  const groups = Object.values(gm).sort((a, b) => clTotals(b.its).value - clTotals(a.its).value).slice(0, 12)
+    .map(g => `<button class="cl-vrow cl-grow" data-cltag="${esc(g.t)}" data-cltab="list" data-clroot="1"><span>🏷 ${esc(g.t)}</span><small>${clPl(g.its.length, "item")}</small><b>${clMoney(clTotals(g.its).value)}</b></button>`).join("");
   const ai = L.filter(it => (clLast(it) || {}).src === "ai").length;
   return `<div class="cl-total"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}</div>
     <div class="cl-stats"><span><b>${clMoney(T.invested)}</b><small>Invested</small></span><span><b class="${T.gain >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.gain >= 0 ? "+" : "−") + clMoney(Math.abs(T.gain))}</b><small>Gain / loss</small></span><span><b>${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>On pieces with a cost and a value</small></span></div>
     ${ai ? `<p class="fine cl-warn">${clPl(ai, "piece")} ${ai === 1 ? "is" : "are"} valued by the AI helper's guess only - research sold prices before relying on the total.</p>` : ""}
+    ${clValOn() ? clvRealizedHtml() : ""}
+    <div class="cl-box"><h3>Collection Value History</h3>${clValOn() ? clvChartHtml() : clTrendSvg()}</div>
+    ${clValOn() ? clvMoversHtml() : ""}
     ${L.length && (aiOnCl() || !(typeof STORE_MODE !== "undefined" && STORE_MODE)) ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
       <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button><p class="fine">${cl().auto.on ? "🔄 Keep values current is on - " + clPl(cl().auto.cap, "credit") + " a month at most." : "Or turn on Keep values current there - once a month, with a credit limit you pick."}</p></div>` : ""}
-    <div class="cl-box"><h3>Collection Value Trend</h3>${clTrendSvg()}</div>
+    ${groups ? `<div class="cl-box"><h3>By Group</h3>${groups}</div>` : ""}
     <div class="cl-box"><h3>By Collection</h3>${rows || `<p class="cl-hint">Nothing valued yet.</p>`}</div>
     <div class="cl-box"><h3>Most Valuable</h3>${top.length ? top.map(clRowHtml).join("") : `<p class="cl-hint">Add values to your pieces to see them here.</p>`}</div>
     <div class="cl-btns three"><button class="cl-ghost" data-cltab="report">${clIco("shield")} Insurance Report</button><button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory</button><button class="cl-ghost" data-clgrade="">${clIco("scale")} Grading calculator</button></div>`;
@@ -606,7 +652,8 @@ function clGradeHtml() {
     ${m.word ? `<div class="cl-verdict ${m.word === "Worth grading" ? "up" : m.word === "Not worth it" ? "down" : ""}"><b>${m.word}</b>
       <div class="cl-vrow"><span>Sell it raw - you keep</span><b>${clMoney2(m.netRaw)}</b></div><div class="cl-vrow"><span>Grade it, then sell - you keep</span><b>${clMoney2(m.netGraded)}</b></div>
       <div class="cl-vrow"><span>Difference</span><b class="${m.diff >= 0 ? "up" : "down"}">${m.diff >= 0 ? "+" : "−"}${clMoney2(Math.abs(m.diff))}</b></div></div>` : `<p class="cl-hint">Put in both values to see if grading pays. Use sold prices for each grade, not asking prices.</p>`}
-    <p class="fine">A grade isn't guaranteed - if it comes back lower, the graded value drops too.</p>`;
+    <p class="fine">A grade isn't guaranteed - if it comes back lower, the graded value drops too.</p>
+    ${clValOn() ? clvGradeHtml() : ""}`;
 }
 
 // ------------------------------------------------------------ SELL IT THROUGH USEMART
@@ -620,7 +667,7 @@ function clListing(it) {
 function clSellHtml() {
   const it = clItem(CL_CUR); if (!it) return `<p class="cl-hint">That piece isn't here any more.</p>`;
   const L = clListing(it), v = clLast(it);
-  return `<p class="cl-hint">Your listing, ready to paste into UseMart. Add the photos there from your phone's gallery.</p>
+  return `${clValOn() ? clvSellHoldHtml(it) : ""}<p class="cl-hint">Your listing, ready to paste into UseMart. Add the photos there from your phone's gallery.</p>
     <div class="cl-box"><h3>${esc(L.title)}</h3><pre class="cl-listing">${esc(L.text)}</pre>
       ${v ? `<p class="fine">Pricing idea: ${v.src === "sold" ? `you found a sale at ${clRange(v)}` : `your latest ${v.src === "ai" ? "AI estimate (not sold-price evidence)" : "estimate"} is ${clRange(v)}`} - check recent sold prices first.</p>` : `<p class="fine">Check recent sold prices before you set a price.</p>`}</div>
     <div class="cl-btns"><button class="cl-cta" data-clcopy="${esc(it.id)}">${clIco("copy")} Copy listing</button><a class="cl-ghost" href="${CL_USEMART}" target="_blank" rel="noopener">${clIco("link")} Open UseMart</a></div>
@@ -641,9 +688,10 @@ function clReportHtml() {
 function clCsv() {
   const q = s => { s = String(s == null ? "" : s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // a typed "=..." opens as text in a spreadsheet, never as a formula
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ["Item", "Category", "Year", "Maker / brand", "Edition / issue", "Grade / condition", "Certification #", "Cost", "Bought", "Bought from", "Value low", "Value high", "Value source", "Value date", "Insured for", "Kept at", "Notes"];
-  const rows = clItems().sort((a, b) => a.t.localeCompare(b.t)).map(it => { const v = clLast(it);
-    return [it.t, clCat(it.cat)[1], it.year, it.maker, it.ed, it.grade, it.cert, it.cost || "", it.bought, it.where, v ? v.lo : "", v ? v.hi : "", v ? (v.src === "ai" ? "AI estimate (not sold-price evidence)" : v.src === "sold" ? "Sale price found" : "Owner's estimate") : "", v ? v.d : "", it.ins || "", it.keep, it.notes].map(q).join(","); });
+  const head = ["Item", "Category", "Year", "Maker / brand", "Edition / issue", "Grade / condition", "Certification #", "Cost", "Other costs", "Bought", "Bought from", "Value low", "Value high", "Value source", "Value date", "Insured for", "Kept at", "Groups / tags", "Sold on", "Sold for", "Selling fees", "Shipping paid", "Notes"];
+  const rows = clAllItems().sort((a, b) => a.t.localeCompare(b.t)).map(it => { const v = clLast(it), ex = clInvested(it) - (it.cost || 0), S = it.sold || {};
+    return [it.t, clCat(it.cat)[1], it.year, it.maker, it.ed, it.grade, it.cert, it.cost || "", ex || "", it.bought, it.where, v ? v.lo : "", v ? v.hi : "", v ? (v.src === "ai" ? "AI estimate (not sold-price evidence)" : v.src === "sold" ? "Sale price found" : "Owner's estimate") : "", v ? v.d : "", it.ins || "", it.keep,
+      it.tags.join("; "), S.d || "", S.price || "", S.price ? S.fees : "", S.price ? S.ship : "", it.notes].map(q).join(","); });
   return [head.join(","), ...rows].join("\r\n") + "\r\n";
 }
 function clDownload(name, text, type) {
@@ -688,13 +736,13 @@ async function clCloud(path, opts = {}, again = true) {           // one request
 }
 const clBytes = d => Uint8Array.from(atob(String(d).split(",")[1] || ""), c => c.charCodeAt(0));
 const clHex = async (alg, b) => [...new Uint8Array(await crypto.subtle.digest(alg, b))].map(x => x.toString(16).padStart(2, "0")).join("");
-const clWaiting = () => { const M = cl().cloud.map; return clItems().reduce((n, it) => n + it.ph.filter(id => !M[id]).length, 0); };
+const clWaiting = () => { const M = cl().cloud.map; return clAllItems().reduce((n, it) => n + it.ph.filter(id => !M[id]).length, 0); };
 function clCloudSync(now) {                                       // back up the photos not in the cloud yet - a few at a time, never twice at once
   if (CL_SYNC || !clCloudOn() || cl().cloud.full) return CL_SYNC;
   if (!now && Date.now() - CL_SYNC_AT < 60000) return null;
   CL_SYNC_AT = Date.now();
   CL_SYNC = (async () => {
-    const C = cl(), want = clItems().flatMap(it => it.ph).filter((id, i, a) => !C.cloud.map[id] && a.indexOf(id) === i);
+    const C = cl(), want = clAllItems().flatMap(it => it.ph).filter((id, i, a) => !C.cloud.map[id] && a.indexOf(id) === i);
     let n = 0;
     for (const id of want.slice(0, CL_SYNC_MAX)) {
       const d = CL_IMG[id] || await clIdb("readonly", st => st.get(id)).catch(() => null); if (!d) continue;
@@ -779,7 +827,9 @@ function clPlanHtml() {
 function clMoreHtml() {
   return `<div class="cl-more">
     <button class="cl-row" data-cltab="scan">${clIco("camera")}<span class="grow"><b>Snap &amp; Value</b><small>Photo in, the AI helper's guess, you check it</small></span></button>
-    <button class="cl-row" data-cltab="values">${clIco("chart")}<span class="grow"><b>Values</b><small>Totals, by collection, most valuable, value trend</small></span></button>
+    <button class="cl-row" data-cltab="values">${clIco("chart")}<span class="grow"><b>Investment Dashboard</b><small>Value, invested, gains, sold profit, value history, your movers</small></span></button>
+    <button class="cl-row" data-cltab="deal">${clIco("scale")}<span class="grow"><b>Should I Buy It?</b><small>An asking price vs your saved sales and estimates</small></span></button>
+    <button class="cl-row" data-cltab="vars">${clIco("layers")}<span class="grow"><b>Variation Finder</b><small>Mint marks, varieties and printings</small></span></button>
     <button class="cl-row" data-cltab="watch">${clIco("star")}<span class="grow"><b>Watchlist</b><small>Pieces you want</small></span></button>
     <button class="cl-row" data-cltab="missing">${clIco("search")}<span class="grow"><b>Missing From My Collection</b><small>What your tracked sets still need</small></span></button>
     <button class="cl-row" data-cltab="learn">${clIco("file")}<span class="grow"><b>Learn</b><small>Guides for what you collect</small></span></button>
@@ -801,6 +851,8 @@ function clClick(ds) {
   if (ds.clclose) { hideCl(); return false; }           // Ask / ⚙ from More: close ours, let the engine open its own
   if (ds.clback) { clBack(); return true; }
   if (clSetsOn() && clsClick(ds)) { clNavEnsure(); return true; }
+  if (clValOn() && clvClick(ds)) { clNavEnsure(); return true; }
+  if (ds.cltag !== undefined) { CL_TAG = ds.cltag; if (ds.clcat) CL_CAT = ds.clcat; if (!ds.cltab) { showCl(); return true; } }
   if (ds.cltab) { if (ds.clroot) CL_STACK = []; clReset(); if (ds.cltab === "scan") CL_MSG = ""; showCl(ds.cltab, !ds.clroot); clNavEnsure(); return true; }
   if (ds.clitem) { CL_CUR = ds.clitem; clReset(); showCl("item"); clNavEnsure(); return true; }
   if (ds.clcatgo) { CL_CAT = ds.clcatgo; CL_STACK = []; showCl("list", false); clNavEnsure(); return true; }
@@ -849,6 +901,7 @@ function clSubmit(f, data) {
   }
   if (D.clsearch) { CL_Q = clTxt(data.q, 60); showCl(); return true; }
   if (clSetsOn() && clsSubmit(f, data)) return true;
+  if (clValOn() && clvSubmit(f, data)) return true;
   if (D.clsnap) {
     const file = data.photo && data.photo.size ? data.photo : null;
     if (!file) { CL_DRAFT = { img: "", f: { cat: CL_CATS.some(c => c[0] === data.cat) ? data.cat : "" }, ai: null }; CL_CUR = ""; showCl("edit"); return true; }
@@ -868,7 +921,9 @@ async function clSaveItem(f, data, id) {
   const it = id !== "new" && C.items[id] ? C.items[id] : { id: uid() + uid(), at: Date.now(), ph: [], vals: [] };
   Object.assign(it, { t, cat: CL_CATS.some(c => c[0] === data.cat) ? data.cat : "antiques", year: clTxt(data.year, 12), maker: clTxt(data.maker, 40), ed: clTxt(data.ed, 40),
     grade: clTxt(data.grade, 40), cert: clTxt(data.cert, 40), key: clTxt(data.key, 40), rarity: clTxt(data.rarity, 40), cost: clNum(data.cost), bought: clIsD(data.bought) ? data.bought : "", where: clTxt(data.where, 60),
-    ins: clNum(data.ins), keep: clTxt(data.keep, 60), notes: clTxt(data.notes, 600), up: Date.now() });
+    ins: clNum(data.ins), keep: clTxt(data.keep, 60), notes: clTxt(data.notes, 600), up: Date.now(),
+    tags: clTags(String(data.tags || "").split(",")) });
+  if (!Array.isArray(it.exp)) it.exp = []; if (!Array.isArray(it.comps)) it.comps = [];
   const lo = clNum(data.lo), hi = Math.max(clNum(data.hi), lo), last = clLast(it), ai = id === "new" && CL_DRAFT && CL_DRAFT.ai;
   if ((lo || hi) && (!last || last.lo !== (lo || hi) || last.hi !== (hi || lo)))
     it.vals.push({ d: today(), lo: lo || hi, hi: hi || lo, src: ai && ai.lo && (lo || hi) === ai.lo && (hi || lo) === ai.hi ? "ai" : "me", note: ai && ai.lo && (lo || hi) === ai.lo ? "from Snap & Value" : "" });
@@ -898,6 +953,7 @@ function clContext() {
     byCategory: CL_CATS.map(([k, n]) => { const its = L.filter(it => it.cat === k); return its.length ? { category: n, items: its.length, value: clMoney(clTotals(its).value) } : null; }).filter(Boolean),
     items: L.slice().sort((a, b) => clVal(b) - clVal(a)).slice(0, 40).map(it => { const v = clLast(it);
       return { name: it.t, category: clCat(it.cat)[1], year: it.year || undefined, grade: it.grade || undefined, certified: it.cert ? true : undefined, cost: it.cost ? clMoney(it.cost) : undefined,
-        value: v ? clRange(v) : "not valued", valueSource: v ? clSrcWord(v.src) : undefined, key: it.key || undefined }; }),
+        value: v ? clRange(v) : "not valued", valueSource: v ? clSrcWord(v.src) : undefined, key: it.key || undefined, groups: it.tags.length ? it.tags : undefined }; }),
+    sales: clValOn() ? clvContext() : undefined,
     sets: clSetsOn() ? clsContext() : undefined };
 }

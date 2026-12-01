@@ -20,7 +20,11 @@ price, labeled AI estimates for 1 credit per 10, the budget only from priced pie
 Rarity Guide (no prices); Price Research; List on UseMart; Notices; damaged sets data. 11/29 later: Learn (guides for the sets they track and
 the kinds they collect, no prices, Ask goes deeper), Why It's Collectible on a piece, the add toast, Collector Radar (keys, sets they fit,
 grading worth checking - never a graded piece), the condition a set's missing pieces are priced in, Keep values current (opt-in, oldest
-first, the monthly credit cap, once a month, never without the AI), damaged data.
+first, the monthly credit cap, once a month, never without the AI), damaged data. 11/30 (the competitor study, own data only): value history
+7d-All (like for like), Your Movers (their own pieces, not the market), costs, Mark as sold (leaves value, lists and sets; realized profit
+apart; undo), sold comparables (http links only, use as value), possible grades (expected value + the lower-grade risk, AI values),
+Should I Buy It? (saved sales by grade, own estimates, labeled AI estimate, watch with a target), wanted-piece target price + the bell,
+Sell or hold (fees + shipping, no forecast), Variation Finder (facts), groups / tags, the CSV, damaged data.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -207,7 +211,7 @@ def main():
         click(a, {"cltab": "values", "clroot": "1"})
         t = pane(a)
         check("Values: total, invested, gain, by collection, most valuable", "$150" in t and "$485" in t and "+$65" in t and "Coins & Currency" in t and "Most Valuable" in t, t[:500])
-        check("the value trend moved here from Home, and waits for real values (nothing made up)", "Collection Value Trend" in t and "fills in as you value pieces" in t)
+        check("the value history moved here from Home, and waits for real values (nothing made up)", "Collection Value History" in t and "fills in as you value pieces" in t)
         check("Values sits under Research in the bottom bar", a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.trim()") == "Research")
         check("no sideways scroll on Values", no_sideways(a))
 
@@ -232,7 +236,8 @@ def main():
         t = pane(a)
         check("the listing: title, facts, cert #, notes, a pricing idea from the sale found", "1881 1881-S Morgan Dollar S mint mark MS 64" in t and "Certification #: 12345678" in t and "Grandpa" in t
               and "you found a sale at $140 – $160" in t, t)
-        check("where it's kept, what was paid and where it was bought are never in the listing", "Safe" not in t and "County coin show" not in t and "$85" not in t)
+        lt = a.js("document.querySelector('#clSheet .cl-listing').innerText")   # 11/30: the page also has Sell or hold (the owner's own numbers); the LISTING is what's shared
+        check("where it's kept, what was paid and where it was bought are never in the listing", "Safe" not in lt and "County coin show" not in lt and "85" not in lt and "Grandpa" in lt, lt)
         check("Open UseMart is a plain link to usemart.net (new tab)", a.js("[...document.querySelectorAll('#clSheet a')].some(x => x.href === 'https://usemart.net/' && x.target === '_blank')"))
         click(a, {"clcopy": mid}); wait(a, 200)
         clip = a.js("navigator.clipboard.readText()")
@@ -250,7 +255,7 @@ def main():
         csv = open(d.path(), encoding="utf-8", newline="").read()      # keep the file's own \r\n line ends
         check("Export Inventory downloads a dated CSV", d.suggested_filename == "collection-hub-inventory-2026-10-01.csv", d.suggested_filename)
         lines = csv.strip().split("\r\n")
-        check("17 columns, one row per piece, A to Z", lines[0].startswith("Item,Category,Year") and lines[0].count(",") == 16 and len(lines) == 3 and lines[1].startswith("1881-S Morgan Dollar"), lines[:3])
+        check("23 columns (11/30: other costs, groups, the sale), one row per piece, A to Z", lines[0].startswith("Item,Category,Year") and lines[0].count(",") == 22 and len(lines) == 3 and lines[1].startswith("1881-S Morgan Dollar"), lines[:3])
         check("the row: the sale price found, its source, insured, kept at (the owner's own file), quotes escaped", "140,160,Sale price found,2026-10-01,200,\"Safe, top shelf\"" in lines[1], lines[1])
         a.js("(() => { const it = Object.values(S.cl.items).find(x => x.cat === 'comics'); it.notes = '=HYPERLINK(\"x\")'; })()")
         check("a cell typed like a formula opens as text in a spreadsheet", "\"'=HYPERLINK(\"\"x\"\")\"" in a.js("clCsv()"), a.js("clCsv()").split("\r\n")[1])
@@ -417,9 +422,9 @@ def main():
         check("and the page still draws", "TOTAL ESTIMATED VALUE" in cards(a) and "$30" in cards(a))
         a.js("""S.cl.items = { m: { t: 'Morgan', cat: 'coins', vals: [{ d: '2026-06-10', lo: 110, hi: 130 }, { d: '2026-09-20', lo: 140, hi: 160, src: 'sold' }] },
               s: { t: 'Spidey', cat: 'comics', vals: [{ d: '2026-07-01', lo: 900, hi: 1100 }] } }; cl(); save(); render()"""); wait(a)
-        click(a, {"cltab": "values", "clroot": "1"})          # 11/29: the trend lives on Values now
-        trend = a.js("(document.querySelector('#clSheet .cl-trendlab') || {}).innerText || ''")
-        click(a, {"clclose": "1"})
+        click(a, {"cltab": "values", "clroot": "1"}); click(a, {"clvrange": "all"})   # 11/30: the value history (7d-All) on the Investment Dashboard
+        trend = pane(a); trend = "+25% on pieces valued since Jun, $1,150" if "+$30 (+25%)" in trend and "$1,150" in trend and "Change since Jun 10" in trend else trend[:900]
+        click(a, {"clvrange": "30d"}); click(a, {"clclose": "1"})
         check("the trend's % is like for like - a piece added later is not a gain: Morgan $120 -> $150 = +25% since Jun, total $1,150", "+25% on pieces valued since Jun" in trend and "$1,150" in trend, trend)
         a.close()
 
@@ -830,6 +835,134 @@ def main():
         check("never on a phone without the AI (a trial): nothing asked", not asks(a, "crefresh") and a.js("S.cl.auto.ym") == "")
         a.close()
 
+        print("\n[17d. 11/30 money + research tools (their own data only)]")
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a)
+        a.js("""(() => { const C = cl();
+          C.items.a = { id: 'a', t: '1881-S Morgan Dollar', cat: 'coins', year: '1881', cost: 80, at: 1, ph: [], tags: ['Grandpa'],
+            vals: [{ d: '2026-01-10', lo: 90, hi: 110, src: 'me' }, { d: '2026-08-20', lo: 120, hi: 140, src: 'me' }, { d: '2026-09-25', lo: 140, hi: 160, src: 'me' }] };
+          C.items.b = { id: 'b', t: 'Captain Comet #4', cat: 'comics', cost: 400, at: 2, ph: [], tags: ['Silver Age', 'grandpa'],
+            vals: [{ d: '2026-02-01', lo: 900, hi: 1100, src: 'me' }, { d: '2026-09-20', lo: 700, hi: 800, src: 'ai' }] };
+          C.items.c = { id: 'c', t: 'Blue Moon LP', cat: 'vinyl', cost: 30, at: 3, ph: [], vals: [{ d: '2026-03-01', lo: 50, hi: 70, src: 'me' }] };
+          save(); render(); })(); 0""")
+        click(a, {"cltab": "values", "clroot": "1"}); t = pane(a)
+        check("the Investment Dashboard: value history with 7 days / 30 days / 90 days / 1 year / All", a.js("document.querySelector('#clSheet .cl-title').innerText") == "Investment Dashboard"
+              and a.js("[...document.querySelectorAll('#clSheet .clv-ranges .cl-chip')].map(x => x.innerText).join('|')") == "7 days|30 days|90 days|1 year|All" and "Collection Value History" in t)
+        check("30 days, like for like: Morgan $130 -> $150, the comic $1,000 -> $750 (its AI estimate), the LP unchanged = -$230 (-19.3%)", "Change since Sep 1" in t and "−$230 (-19.3%)" in t and "3 pieces you'd valued by then" in t, t[:900])
+        click(a, {"clvrange": "7d"}); t = pane(a)
+        check("7 days: only the Morgan moved since Sep 24 (+$20, +2.1%)", "Change since Sep 24" in t and "+$20 (+2.1%)" in t, t[:700])
+        click(a, {"clvrange": "all"}); t = pane(a)
+        check("All: only pieces valued at the very start count (the Morgan, +$50, +50%) - adding pieces is not a gain", "+$50 (+50%)" in t and "1 piece you'd valued by then" in t, t[:700])
+        click(a, {"clvrange": "30d"}); mv = a.js("document.querySelector('#clSheet .clv-movers').innerText")
+        check("Your Movers (30 days): their own pieces - the Morgan rising +$20, the comic dropping −$250 (AI est.) - labeled not the market",
+              "not the market" in mv and mv.index("1881-S Morgan Dollar") < mv.index("Dropping") < mv.index("Captain Comet #4") and "+$20" in mv and "−$250" in mv and "AI est." in mv, mv)
+        check("no market-wide claims anywhere on the dashboard (volume, market movers, pulse)", not any(w in pane(a).lower() for w in ("volume", "market movers", "market pulse", "trending")), pane(a)[:300])
+        click(a, {"clclose": "1"})
+        check("Home: Your Movers card - biggest riser and biggest drop over 30 days", "Biggest riser" in cards(a) and "Biggest drop" in cards(a) and "−$250" in cards(a))
+
+        print("  - costs, sold comparables, Mark as sold")
+        click(a, {"clitem": "a"}); fill(a, "#clSheet form[data-clvexp]", {"what": "Grading", "amt": "30"}); submit(a, "#clSheet form[data-clvexp]"); wait(a)
+        check("a cost (grading $30) adds to what you've put in: $110 on the piece, $540 invested in total", "What You've Put In $110.00" in pane(a).replace("\n", " ") and a.js("clTotals(clItems()).invested") == 540, pane(a)[:600])
+        for c in ({"price": "150", "d": "2026-09-01", "grade": "MS 63", "where": "Coin show", "url": ""}, {"price": "170", "d": "2026-09-15", "grade": "MS 64", "where": "Auction", "url": "https://example.com/sale/1"},
+                  {"price": "160", "d": "2026-08-01", "grade": "MS 64", "where": "", "url": "javascript:alert(1)"}):
+            fill(a, "#clSheet form[data-clvcomp]", c); submit(a, "#clSheet form[data-clvcomp]"); wait(a)
+        comps = a.js("S.cl.items.a.comps"); t = pane(a)
+        check("sold comparables: 3 saved, a link only if it's http(s) (a javascript: link is dropped)", len(comps) == 3 and comps[1]["url"] == "https://example.com/sale/1" and comps[2]["url"] == ""
+              and a.js("[...document.querySelectorAll('#clSheet .clv-comp a')].length") == 1 and a.js("document.querySelector('#clSheet .clv-comp a').rel").startswith("noopener"), comps)
+        check("newest first, median $160, range $150 - $170, labeled the only sales history shown", "Median of your newest 3" in t and "$160" in t and "$150 - $170" in t and "only sales history" in t
+              and t.index("$170.00") < t.index("$150.00") < t.index("$160.00"), t[:1200])
+        click(a, {"clvcompuse": "i:a"})
+        check("Use these sales as my value: $150 - $170 saved as a sale-based value", a.js("clLast(S.cl.items.a)") == {"d": "2026-10-01", "lo": 150, "hi": 170, "src": "sold", "note": "from 3 sales you saved"})
+        click(a, {"clitem": "c"}); click(a, {"clvsoldform": "c"})
+        fill(a, "#clSheet form[data-clvsold]", {"price": "90", "fees": "11.70", "ship": "5", "to": "A record fair"}); submit(a, "#clSheet form[data-clvsold]"); wait(a)
+        check("Mark as sold: price, fees, shipping saved; the toast says the profit (+$43 = $90 - $11.70 - $5 - $30)", a.js("S.cl.items.c.sold") == {"d": "2026-10-01", "price": 90, "fees": 11.7, "ship": 5, "to": "A record fair"}
+              and "profit +$43" in a.js("document.getElementById('toast').innerText"), a.js("document.getElementById('toast').innerText"))
+        t = pane(a)
+        check("the sold piece's page: sold for $90.00, kept $73.30 after fees + shipping, +$43 profit vs $30 put in", "Sold Oct 1, 2026 for $90.00 · A record fair" in t and "$73.30" in t and "Profit vs $30.00 put in" in t and "+$43" in t, t[:500])
+        check("it leaves the collection: not in the lists or the value ($910 now: the Morgan's $160 from its sales + the comic's $750)", "Blue Moon LP" not in [x["t"] for x in a.js("clItems()")] and a.js("clTotals(clItems()).value") == 910, a.js("clTotals(clItems()).value"))
+        click(a, {"cltab": "values", "clroot": "1"}); t = pane(a)
+        check("the dashboard keeps realized profit apart: +$43 profit, $73 net from sales, 1 sold piece", "Realized profit" in t and "+$43" in t and "$73" in t and "1 sold piece" in t, t[:900])
+        click(a, {"cltab": "list", "clroot": "1"}); click(a, {"cltag": "__sold"})
+        check("My Collections: the Sold chip lists it with its sale", a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row')].map(x => x.innerText.replace(/\\s+/g, ' '))") == ["💿 Blue Moon LP Vinyl & Music $90 sold Oct 1, 2026"],
+              a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row')].map(x => x.innerText.replace(/\\s+/g, ' '))"))
+        click(a, {"cltag": ""}); click(a, {"clitem": "c"}); click(a, {"clvunsold": "c"})
+        check("Undo sale asks twice", a.js("!!S.cl.items.c.sold")); click(a, {"clvunsold": "c"})
+        check("...then it's back in the collection", not a.js("!!S.cl.items.c.sold") and a.js("clTotals(clItems()).value") == 970)
+        a.js("(() => { const C = cl(); C.items.n = { id: 'n', t: 'Gift Card Lot', cat: 'cards', at: 9, ph: [], vals: [], sold: { d: '2026-09-30', price: 25, fees: 0, ship: 0 } }; save(); })(); 0")
+        click(a, {"cltab": "values", "clroot": "1"})
+        check("a sold piece with no cost recorded is left out of the profit, and says so", "1 piece had no cost recorded" in pane(a))
+        click(a, {"clstrack": "lincoln"}); click(a, {"cladd": "1"}); save_item(a, {"t": "1914-D Lincoln Cent", "cat": "coins", "year": "1914", "cost": "200"})
+        lid = a.js("CL_CUR"); n_before = a.js("clsProg(clsSet('lincoln')).have")
+        click(a, {"clvsoldform": lid}); fill(a, "#clSheet form[data-clvsold]", {"price": "260"}); submit(a, "#clSheet form[data-clvsold]"); wait(a)
+        check("a sold piece leaves its set too (1 -> 0 of 140)", n_before == 1 and a.js("clsProg(clsSet('lincoln')).have") == 0)
+
+        print("  - possible grades, Should I Buy It?, wanted piece, sell or hold")
+        click(a, {"clgrade": "a"}); fill(a, "#clSheet form[data-clgradecalc]", {"raw": "150", "graded": "300", "fee": "30", "ship": "20", "pct": "13"}); submit(a, "#clSheet form[data-clgradecalc]"); wait(a)
+        fill(a, "#clSheet form[data-clvgrades]", {"g0": "MS 64", "v0": "300", "c0": "60", "g1": "MS 63", "v1": "200", "c1": "30", "g2": "MS 62", "v2": "160", "c2": "10"}); submit(a, "#clSheet form[data-clvgrades]"); wait(a)
+        g = a.js("document.querySelector('#clSheet .clv-grades').innerText")
+        check("possible grades: expected sale $256 by their chances, keep $172.72 graded vs $130.50 raw = +$42", "$256" in g and "$172.72" in g and "$130.50" in g and "+$42" in g, g)
+        check("the risk of coming back lower: at MS 62 (10%) they'd keep $89.20 - less than selling raw", "If it comes back MS 62" in g and "(10% by your chances)" in g and "$89.20 - less than selling raw" in g, g)
+        n0 = len(asks(a, "crefresh")); click(a, {"clvgai": "1"}); a.page.wait_for_function("!CLV_GRAI"); wait(a)
+        it3 = json.loads(asks(a, "crefresh")[n0]["input"])["items"]
+        check("AI values for the grades: 1 request, one line per grade, labeled AI est.", len(asks(a, "crefresh")) == n0 + 1 and [x["grade"] for x in it3] == ["MS 64", "MS 63", "MS 62"]
+              and a.js("document.querySelectorAll('#clSheet .clv-ai').length") == 3, it3)
+        click(a, {"cltab": "deal", "clroot": "1"})
+        fill(a, "#clSheet form[data-clvdeal]", {"t": "1881-S Morgan Dollar", "cat": "coins", "grade": "MS 63", "ask": "140", "ship": "6", "pct": ""}); submit(a, "#clSheet form[data-clvdeal]"); wait(a)
+        t = pane(a)
+        check("Should I Buy It?: total $146 vs their saved sale at that grade ($150) - under the low end by $4; vs their own value too",
+              "Your total cost $146.00" in t.replace("\n", " ") and "1 sale (median $150)" in t and t.count("Under the low end by $4") == 2 and "Your piece: 1881-S Morgan Dollar (sold)" in t, t[:1200])
+        check("it never claims a 'deal' and says what it can't know", "deal" not in t.lower().replace("should i buy it", "") and "doesn't know this seller" in t)
+        n0 = len(asks(a, "crefresh")); click(a, {"clvdealai": "1"}); a.page.wait_for_function("CLV_DEALAI && !CLV_DEALAI.busy"); wait(a)
+        dq = json.loads(asks(a, "crefresh")[n0]["input"])["items"][0]; t = pane(a)
+        check("the AI estimate: 1 credit, asked for that grade, labeled not sold-price evidence", dq["name"] == "1881-S Morgan Dollar" and dq["grade"] == "MS 63"
+              and "AI estimate - not sold-price evidence" in t and "Over the high end by $126" in t, (dq, t[-700:]))
+        click(a, {"clvdealwatch": "1"})
+        wid, w = next(([k, v] for k, v in a.js("S.cl.watch").items() if v["t"] == "1881-S Morgan Dollar"), [None, None])
+        check("Watch it: on the watchlist with the asking price as its target", w and w["target"] == 140, w)
+        click(a, {"clvwp": wid}); t = pane(a)
+        check("the wanted-piece page: target $140, not at it yet (no price of theirs)", a.js("CL_TAB") == "wpiece" and "$140" in t and "not priced" in t, t[:400])
+        fill(a, "#clSheet form[data-clvwprice]", {"lo": "130", "hi": "135"}); submit(a, "#clSheet form[data-clvwprice]"); wait(a)
+        check("their own price at $130 - $135 is at or under the target: the page and the bell say so", "At or under your target" in pane(a)
+              and "1 watched piece at or under your target price" in a.js("clsNotes().map(x => x[1]).join('|')"))
+        fill(a, "#clSheet form[data-clvcomp]", {"price": "138", "d": "2026-09-28", "grade": "MS 63"}); submit(a, "#clSheet form[data-clvcomp]"); wait(a)
+        click(a, {"cltab": "watch", "clroot": "1"})
+        check("the watchlist row shows the target and that it's met", "🎯 Target $140 - at or under it" in pane(a), pane(a)[:600])
+        click(a, {"clvdealfrom": wid}); fill(a, "#clSheet form[data-clvdeal]", {"grade": "MS 63", "ask": "140", "ship": "6"}); submit(a, "#clSheet form[data-clvdeal]"); wait(a)
+        check("a sale saved on the wanted piece counts in the deal check too (2 sales at MS 63)", "2 sales (median $144)" in pane(a), pane(a)[:900])
+        click(a, {"clsell": "a"}); t = pane(a)
+        check("Sell or hold: their values over 90 days (+60%), a year (not enough history), their saved sales, what they'd keep at 13% fees", "Sell or Hold?" in t and "+60%" in t
+              and "not enough history" in t and "$131 - $148" in t and "not a forecast" in t, t[:900])
+        fill(a, "#clSheet form[data-clvfees]", {"pct": "10", "ship": "5"}); submit(a, "#clSheet form[data-clvfees]"); wait(a)
+        check("their fees + shipping are remembered: 10% + $5 -> keep $130 - $148", a.js("S.cl.fees") == {"pct": 10, "ship": 5} and "$130 - $148" in pane(a), pane(a)[:600])
+
+        print("  - Variation Finder, groups / tags, CSV, damaged data")
+        click(a, {"cltab": "vars", "clroot": "1"}); a.page.select_option("#clSheet select[data-clvvyear]", "1922"); wait(a); t = pane(a)
+        check("Variation Finder, Lincoln 1922: struck only at Denver, and the No D / Weak D variety", "1922 - struck at" in t and "Denver (D)" in t and "Philadelphia" not in t.split("Varieties for")[0].split("struck at")[1] and "1922 No D / Weak D" in t, t[:700])
+        a.page.select_option("#clSheet select[data-clvvyear]", "1943"); wait(a); t = pane(a)
+        check("1943: three mints, and the steel cents + 1943-D/D facts - no prices", t.count("1943") >= 4 and "San Francisco (S)" in t and "1943 steel cents" in t and "1943-D/D" in t and "$" not in t, t[:800])
+        a.page.select_option("#clSheet select[data-clvvset]", "asm"); wait(a)
+        check("the comic set lists printings and price variants (35¢ #169-#173, newsstand vs direct)", "35¢ price variants (#169-#173)" in pane(a) and "Newsstand vs direct-market" in pane(a))
+        click(a, {"cledit": "c"}); fill(a, "#clSheet form[data-clsave]", {"tags": "Grandpa, 1960s, grandpa"}); submit(a, "#clSheet form[data-clsave]"); a.page.wait_for_function("CL_TAB === 'item'"); wait(a)
+        check("groups / tags: saved, duplicates folded (case doesn't matter), shown on the piece", a.js("S.cl.items.c.tags") == ["Grandpa", "1960s"] and "🏷 1960s" in pane(a))
+        click(a, {"cltab": "list", "clroot": "1"})
+        check("My Collections: a chip per group with its count", "🏷 Grandpa (3)" in pane(a) and "🏷 1960s (1)" in pane(a), pane(a)[:700])
+        click(a, {"cltag": "Grandpa"})
+        check("a group chip keeps only that group", sorted(a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row .grow b')].map(x => x.innerText)")) == ["1881-S Morgan Dollar", "Blue Moon LP", "Captain Comet #4"])
+        click(a, {"cltag": ""}); a.page.fill("#clSheet form[data-clsearch] input", "1960s"); a.page.press("#clSheet form[data-clsearch] input", "Enter"); wait(a)
+        check("search finds a group name", a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row .grow b')].map(x => x.innerText)") == ["Blue Moon LP"])
+        a.page.fill("#clSheet form[data-clsearch] input", ""); a.page.press("#clSheet form[data-clsearch] input", "Enter"); wait(a)
+        click(a, {"cltab": "values", "clroot": "1"})
+        check("the dashboard totals each group", "By Group" in pane(a) and "🏷 Grandpa" in pane(a))
+        csv = a.js("clCsv()")
+        check("the CSV keeps every piece - sold ones with their sale - plus other costs and groups", "Other costs" in csv and "Sold for" in csv and "1914-D Lincoln Cent" in csv and ",260," in csv and "Grandpa; 1960s" in csv, csv[:400])
+        a.js("""(() => { const C = cl(); C.items.z = { t: 'Bad', cat: 'coins', ph: [], vals: [], sold: { d: 'x', price: 5 }, exp: [{ amt: 'lots' }, { amt: 12, what: '' }],
+          comps: [{ price: 9, url: 'javascript:x' }, { price: 0 }], tags: ['a'.repeat(40), 'A'.repeat(40), 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'] };
+          C.watch.zz = { t: 'W', cat: 'coins', target: 'abc', comps: 'x' }; C.fees = { pct: 99, ship: -4, x: 1 }; render(); })(); 0""")
+        z, zz, fees = a.js("[S.cl.items.z, S.cl.watch.zz, S.cl.fees]")
+        check("damaged money data is cleaned: no bad sale, costs and sales checked, links http only, tags capped, a bad target dropped, fees in range",
+              "sold" not in z and z["exp"] == [{"d": "", "what": "Other", "amt": 12}] and z["comps"] == [{"d": "", "price": 9, "grade": "", "where": "", "url": ""}] and len(z["tags"]) == 10
+              and "target" not in zz and zz["comps"] == [] and fees == {"pct": 50, "ship": 0}, (z, zz, fees))
+        a.close()
+
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)
         click(a, {"cladd": "1"}); save_item(a, MORGAN, jpeg())
@@ -838,7 +971,7 @@ def main():
         for how in ({"cltab": "scan", "clroot": "1"}, {"cltab": "list", "clroot": "1"}, {"clitem": mid}, {"cledit": mid}, {"clgrade": mid}, {"clsell": mid},
                     {"cltab": "values", "clroot": "1"}, {"cltab": "refresh"}, {"cltab": "report"}, {"cltab": "more", "clroot": "1"}, {"cltab": "prefs"},
                     {"cltab": "sets", "clroot": "1"}, {"clstrack": "morgan"}, {"cltab": "missing"}, {"cltab": "keys"}, {"cltab": "watch"}, {"cltab": "rarity"},
-                    {"cltab": "research", "clroot": "1"}, {"cltab": "sellpick", "clroot": "1"}, {"cltab": "notices"}, {"cltab": "learn"}, {"cltab": "radar"}, {"clslearn": "morgan"}):
+                    {"cltab": "research", "clroot": "1"}, {"cltab": "sellpick", "clroot": "1"}, {"cltab": "notices"}, {"cltab": "learn"}, {"cltab": "radar"}, {"clslearn": "morgan"}, {"cltab": "deal"}, {"cltab": "vars"}, {"clvsoldform": mid}, {"clgrade": mid}, {"clvrange": "all"}):
             click(a, how)
             if not no_sideways(a): bad.append(how)
         click(a, {"clclose": "1"})

@@ -272,3 +272,28 @@ button.cls-radarbox { display: block; width: 100%; text-align: left; color: inhe
 .cl-total .cl-asof { display: block; margin-top: 2px; font-size: 12px; color: var(--cl-soft); }
 .cl-autobox h3 .cl-chip { min-width: 52px; }
 .cls-gsel select { width: 100%; }
+/* ---- 11/30 money + research tools: groups / tags, sold, costs, sold comparables, value history ranges, movers, possible grades, deal check */
+.cl-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.cl-tag { border: 1px solid rgba(54, 214, 255, .45); background: rgba(10, 30, 70, .8); color: #cdeeff; border-radius: 99px; padding: 3px 9px; font: 600 12px "Inter", sans-serif; cursor: pointer; }
+button.cl-vrow.cl-grow { width: 100%; background: none; border: 0; border-bottom: 1px solid rgba(80, 170, 255, .14); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.clv-soldbox { border-color: rgba(57, 224, 122, .6); } .clv-soldbox > b { color: var(--cl-green); font: 800 15px "Inter", sans-serif; }
+.clv-x { border: 0; background: none; color: var(--cl-soft); cursor: pointer; font-size: 13px; padding: 2px 6px; }
+.clv-eform, .clv-cform { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.clv-eform .cl-ghost, .clv-cform .cl-ghost { min-height: 42px; padding: 8px 10px; } .clv-cform input[name=url] { grid-column: 1 / -1; }
+.clv-clist { margin: 6px 0; } .clv-comp { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(80, 170, 255, .12); font-size: 13.5px; }
+.clv-comp b { color: var(--cl-gold2); min-width: 70px; } .clv-comp span { flex: 1; color: var(--cl-soft); min-width: 0; overflow-wrap: anywhere; } .clv-comp a { color: var(--cl-teal); font-size: 12.5px; }
+.clv-ranges .cl-chip { padding: 6px 10px; }
+.clv-chart svg { width: 100%; height: 90px; display: block; } .clv-axis { display: flex; justify-content: space-between; color: var(--cl-soft); font-size: 11.5px; margin-bottom: 4px; }
+.clv-h4 { font: 800 13px "Inter", sans-serif; color: var(--cl-gold2); margin: 10px 0 2px; letter-spacing: .3px; }
+.clv-mrow .cl-rv small { font-weight: 700; }
+button.clv-homemovers { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.clv-hms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; } .clv-hm { display: grid; gap: 1px; min-width: 0; }
+.clv-hm small { color: var(--cl-soft); font-size: 11.5px; } .clv-hm b { font: 700 13.5px "Inter", sans-serif; color: #fff; overflow-wrap: break-word; } .clv-hm em { font-style: normal; font-weight: 800; }
+.clv-grow { display: grid; grid-template-columns: 1.2fr 1fr 56px auto; gap: 6px; align-items: center; margin: 6px 0; } .clv-grow span { color: var(--cl-soft); }
+.clv-grow .clv-ai { grid-column: 1 / -1; font-style: normal; font-size: 11.5px; color: var(--cl-teal); margin-top: -4px; }
+.clv-risk { margin: 8px 0; padding: 9px 10px; border-radius: 12px; background: rgba(255, 107, 107, .1); border: 1px solid rgba(255, 107, 107, .35); font-size: 13.5px; color: #ffd9d9; }
+.clv-total b { color: var(--cl-gold2); font-size: 20px; } .clv-ref { padding: 4px 0 6px; border-bottom: 1px solid rgba(80, 170, 255, .12); }
+.clv-vd { font: 800 14px "Inter", sans-serif; color: #dbe5ff; } .clv-vd.up { color: var(--cl-green); } .clv-vd.down { color: var(--cl-red); }
+.clv-fform, .clv-tform { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; } .clv-fform label, .clv-tform label { display: grid; gap: 3px; font-size: 12.5px; color: var(--cl-soft); flex: 1; min-width: 110px; }
+.clv-tform > input { flex: 1; min-width: 90px; } .clv-fform .cl-ghost, .clv-tform .cl-ghost { min-height: 42px; padding: 8px 12px; }
+.cls-wplink { border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
