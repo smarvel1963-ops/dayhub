@@ -1,6 +1,12 @@
 {
- "version": "1.84",
+ "version": "1.85",
  "notes": {
+  "1.85": [
+   "🪙 Collection Hub: a Coin Intelligence Report on every coin - year and mint mark, key date, mintage, and grade and authentication marked not verified until a PCGS certificate checks out. Recent Sales, Verify Grade, Price History and Missing Sets in one place.",
+   "🪙 Collection Hub: Antique Intelligence - from 1 to 3 photos it looks at the maker's mark, age and origin, reproduction warnings and rarity, with auction and resale ranges shown apart.",
+   "🪙 Collection Hub: a Comic Intelligence Report - the key issue and why, collector importance, a grade estimate from photos, Comic Key Radar, Complete My Run and variant covers.",
+   "🪙 Collection Hub: snap several pieces in one go, and every value report shows a quick-sale, typical and ambitious price. Research uses AI credits, always shows where each fact came from, and never changes a value you set."
+  ],
   "1.84": [
    "🪙 Collection Hub: an Investment Dashboard - what your collection is worth, what you put in, your estimated gain, and the profit from pieces you sold, kept apart. Mark a piece as sold with its price, fees and shipping, and add costs like grading to any piece.",
    "🪙 Collection Hub: value history for 7 days, 30 days, 90 days, a year or all time, and Your Movers - the pieces of yours that rose or dropped the most.",
