@@ -1,6 +1,9 @@
 {
- "version": "1.85",
+ "version": "1.86",
  "notes": {
+  "1.86": [
+   "🪙 Collection Hub: Settings & backup and Ask Collection Hub in the ☰ menu now open on top, so Load a backup file, backup and unlock are easy to reach."
+  ],
   "1.85": [
    "🪙 Collection Hub: a Coin Intelligence Report on every coin - year and mint mark, key date, mintage, and grade and authentication marked not verified until a PCGS certificate checks out. Recent Sales, Verify Grade, Price History and Missing Sets in one place.",
    "🪙 Collection Hub: Antique Intelligence - from 1 to 3 photos it looks at the maker's mark, age and origin, reproduction warnings and rarity, with auction and resale ranges shown apart.",
