@@ -306,7 +306,10 @@ claudeQueue.push({ stop_reason: "end_turn", content: [{ type: "text", text: '{"n
 r = research();
 const b0 = claudeBodies[0] || {}, tool = (b0.tools || [])[0] || {};
 check("coin research: the web search tool, at most 3 searches, only the coin sites Scott named (never Numista)", tool.type === "web_search_20250305" && tool.name === "web_search" && tool.max_uses === 3
-  && ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov"].every(d => tool.allowed_domains.includes(d)) && !tool.allowed_domains.some(d => /numista/.test(d)), tool);
+  && ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov", "ebay.com"].every(d => tool.allowed_domains.includes(d)) && !tool.allowed_domains.some(d => /numista/.test(d)), tool);
+check("v31 (Scott 11/30): eBay prices from the search results may count - each labeled sold or asking, sold weighing more - in all three research prompts",
+  ["cresearch", "cantique", "ccomic"].every(k => /"type": "sold" \(a completed sale\) or "asking"/.test(vm.runInContext("TASKS", ctx)[k].system) && /far more weight than asking prices/.test(vm.runInContext("TASKS", ctx)[k].system) && /"type":"sold"/.test(vm.runInContext("TASKS", ctx)[k].system))
+  && !/ebay/i.test(vm.runInContext("TASKS", ctx).cscan.system), Object.keys(vm.runInContext("TASKS", ctx)));
 check("a paused search turn is sent back unchanged to resume (2 Claude calls, the assistant's blocks as the 2nd message)", calls.claude === c1 + 2 && claudeBodies[1].messages.length === 2
   && claudeBodies[1].messages[1].role === "assistant" && claudeBodies[1].messages[1].content[2].type === "web_search_tool_result", claudeBodies.map(x => x.messages.length));
 check("the answer comes back whole, with its sources (cited first, each once) and 3 searches", r.text.includes('"mintage"') && r.text.includes('"keyDate"') && r.searches === 3

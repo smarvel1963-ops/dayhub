@@ -239,6 +239,10 @@
  *   cscan SEVERAL ITEMS IN ONE SNAP (UseMart's N193 pattern, Scott 11/30 "can this also help collectors app"): up to CL_SNAP_PHOTOS photos,
  *     each sent as "Photo n of N:"; the answer says kind "one" | "lot" | "separate" with count + items[] (up to 10, each with its photo
  *     numbers). Still 1 credit. A phone still on one photo sends req.image as before.
+ * v31 EBAY PRICES IN SEARCH RESULTS (Scott 11/30, via UseMart): an eBay price that shows up in Claude's WEB SEARCH RESULTS may be read and
+ *   counted, labeled "sold" (a completed sale) or "asking" (still for sale) - sold weighs far more; an asking price is never a sale. Still
+ *   never eBay's API for pricing, and the relay never fetches ebay.com itself. Coin research now also searches ebay.com (CL_COIN_SITES);
+ *   antique + comic research never blocked it. Each sale in the answer carries "type": "sold" | "asking" (CL_EBAY_RULE in the prompts).
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
@@ -271,7 +275,8 @@ const CL_METERED = Object.keys(CL_COST);
 const CL_RESEARCH_SEARCHES = 3, CL_ANTIQUE_SEARCHES = 4, CL_ANTIQUE_PHOTOS = 3, CL_RESEARCH_DAY_CAP = 150, RESEARCH_TURNS = 3;
 const CL_COMIC_SEARCHES = 4, CL_COMIC_PHOTOS = 3, CL_SNAP_PHOTOS = 4;
 const CL_COMIC_BLOCKED = ["keycollectorcomics.com", "gocollect.com", "cgccomics.com", "leagueofcomicgeeks.com", "comicvine.gamespot.com", "comicbookdb.com", "metron.cloud", "comics.org"];
-const CL_COIN_SITES = ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov"];
+const CL_COIN_SITES = ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov", "ebay.com"];   // v31: + eBay (search results only)
+const CL_EBAY_RULE = `eBay prices that appear in your web search results may be used: put "eBay" in "where" and mark each one "type": "sold" (a completed sale) or "asking" (a listing still for sale). Give sold prices far more weight than asking prices - an asking price is never a sale - and never invent an eBay price that the results don't show. Auction results are "sold".`;
 const PCGS_API = "https://api.pcgs.com/publicapi/coindetail/GetCoinFactsByCertNo/", PCGS_DAY_CAP = 90, PCGS_MEMBER_DAY = 10;
 const CL_PACK_STATUS = ["active", "trialing", "past_due", "canceling"];
 const CL_EMPTY = "no AI credits left this month";
@@ -346,10 +351,11 @@ Reply with ONLY this JSON: {"items":[{"id":"...","low":0,"high":0,"confidence":"
   // v30 (Collection Hub COIN INTELLIGENCE): research one coin on the coin sites (web search) -> facts + sales FOUND on the pages, each with its page.
   cresearch: { max: 1800, web: CL_RESEARCH_SEARCHES, sites: CL_COIN_SITES, system:
 `You research ONE coin for Collection Hub, an app where collectors keep track of what they own. Today is {today}. Below is the coin as JSON: name, year, mint mark, grade or condition (the owner's, not verified), whether it is professionally graded.
-Search the web (only reference and auction-record sites are available) and use ONLY what the pages you read say. Never invent a mintage, a sale, a price or a date.
+Search the web (only reference, auction-record and eBay results are available) and use ONLY what the pages you read say. Never invent a mintage, a sale, a price or a date.
 Find: the original mintage (with its source page); whether it is a key date for its series and why; well-known varieties for this date and mint; common fakes or alterations to watch for; what matters most for its grade; up to 5 recent SALES that a page actually lists (price, grade, date, where, the page url); a rough US dollar range for a coin like this in about this grade, from those pages; one sentence on how prices have moved, only if a page shows it.
 Every fact you give must come from a page you read: put that page's url beside it. Leave out anything you could not find.
-Reply with ONLY this JSON: {"name":"","year":"","mint":"","mintage":{"value":"","url":""},"keyDate":{"is":false,"why":"","url":""},"varieties":[{"name":"","why":"","url":""}],"fakes":"","grading":"","sales":[{"price":0,"grade":"","date":"","where":"","url":""}],"range":{"grade":"","low":0,"high":0,"basis":""},"trend":"","note":""}` },
+${CL_EBAY_RULE}
+Reply with ONLY this JSON: {"name":"","year":"","mint":"","mintage":{"value":"","url":""},"keyDate":{"is":false,"why":"","url":""},"varieties":[{"name":"","why":"","url":""}],"fakes":"","grading":"","sales":[{"price":0,"grade":"","date":"","where":"","url":"","type":"sold"}],"range":{"grade":"","low":0,"high":0,"basis":""},"trend":"","note":""}` },
 
   // v30 (Collection Hub ANTIQUE INTELLIGENCE): up to 3 photos of one antique (front / back / underside / maker's mark) + web search.
   cantique: { max: 2000, web: CL_ANTIQUE_SEARCHES, imgs: CL_ANTIQUE_PHOTOS, system:
@@ -357,7 +363,8 @@ Reply with ONLY this JSON: {"name":"","year":"","mint":"","mintage":{"value":"",
 First read the photos: describe any maker's mark, stamp, signature, label or pattern exactly as it looks - never guess letters you cannot read. Then search the web for that mark and pieces like this one and use ONLY what the photos show and the pages you read say. Never invent a maker, a date, a sale or a price.
 Give: the maker's mark (what it reads, the maker it matches, the years that mark was used - with the page url); an age estimate and the place it was likely made, with why; reproduction and authenticity warnings for pieces like this (what fakes look like, what to check); why it is or isn't rare; up to 5 comparable SALES a page actually lists (what, price, date, where, url); an AUCTION range (what pieces like this hammer for at auction) and a RESALE range (what a private seller or shop typically gets) as two separate US dollar ranges, each with its basis. If the photos are too unclear to tell, say so and keep ranges wide.
 Every fact from the web must carry the url of the page you read. Leave out anything you could not find. Never present a range as an appraisal.
-Reply with ONLY this JSON: {"what":"","mark":{"reads":"","maker":"","years":"","url":""},"age":{"estimate":"","why":""},"origin":{"estimate":"","why":""},"warnings":[""],"rarity":"","sales":[{"what":"","price":0,"date":"","where":"","url":""}],"auction":{"low":0,"high":0,"basis":""},"resale":{"low":0,"high":0,"basis":""},"photoNote":""}` },
+${CL_EBAY_RULE}
+Reply with ONLY this JSON: {"what":"","mark":{"reads":"","maker":"","years":"","url":""},"age":{"estimate":"","why":""},"origin":{"estimate":"","why":""},"warnings":[""],"rarity":"","sales":[{"what":"","price":0,"date":"","where":"","url":"","type":"sold"}],"auction":{"low":0,"high":0,"basis":""},"resale":{"low":0,"high":0,"basis":""},"photoNote":""}` },
 
   // v30 (Collection Hub COMIC INTELLIGENCE): one comic issue (+ up to 3 photos: front / back / barcode) researched on the web, every fact with its page.
   ccomic: { max: 2000, web: CL_COMIC_SEARCHES, imgs: CL_COMIC_PHOTOS, optImgs: true, blocked: CL_COMIC_BLOCKED, system:
@@ -366,7 +373,8 @@ From the photos (if any): read the title, issue number, cover price and any vari
 Then search the web and use ONLY what the photos show and the pages you read say. Never invent a first appearance, a sale, a price or a date.
 Give: whether it is a key issue and exactly why (e.g. first appearance of a character, a famous story or cover) with the page url; its importance to collectors in one plain sentence; known variant covers / printings / price variants for this issue; how scarce high grades are, only if a page says; up to 5 recent SALES a page actually lists (price, grade, date, where, url); typical values at 2-4 common grades (e.g. 4.0, 6.0, 8.0, 9.4); a rough range for about the owner's grade; whether professional grading is likely worth it and why.
 Every web fact must carry the url of the page you read. Leave out anything you could not find. Never present a value as an appraisal.
-Reply with ONLY this JSON: {"title":"","issue":"","year":"","publisher":"","keyIssue":{"is":false,"why":"","url":""},"importance":"","variants":[{"name":"","why":"","url":""}],"highGrade":"","gradeEstimate":{"grade":"","why":""},"sales":[{"price":0,"grade":"","date":"","where":"","url":""}],"gradeValues":[{"grade":"","low":0,"high":0}],"range":{"grade":"","low":0,"high":0,"basis":""},"worthGrading":"","photoNote":""}` },
+${CL_EBAY_RULE}
+Reply with ONLY this JSON: {"title":"","issue":"","year":"","publisher":"","keyIssue":{"is":false,"why":"","url":""},"importance":"","variants":[{"name":"","why":"","url":""}],"highGrade":"","gradeEstimate":{"grade":"","why":""},"sales":[{"price":0,"grade":"","date":"","where":"","url":"","type":"sold"}],"gradeValues":[{"grade":"","low":0,"high":0}],"range":{"grade":"","low":0,"high":0,"basis":""},"worthGrading":"","photoNote":""}` },
 
   // v25 ✨ PAGE HELPERS (hubai.js; Scott 11/27 "yup and just make pages use it in cool helpful way"). Fixed prompts; the phone sends only
   // the page's own data as JSON. Every answer is labeled on the phone as an AI suggestion to check. Never prices as facts, never invented facts.

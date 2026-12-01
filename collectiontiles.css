@@ -322,3 +322,8 @@ button.cli-entry { display: block; width: 100%; text-align: left; color: inherit
 /* ---- 11/30 Comic Intelligence Report + Comic Key Radar */
 .cli-radar { border-color: rgba(246, 194, 74, .55); } .cli-radar .cls-rg b { color: var(--cl-gold2); }
 .cli-gv .cl-vrow b { color: var(--cl-gold2); }
+
+/* ---- 11/30 eBay prices from search results: sold vs asking */
+.cli-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 99px; font: 800 11px "Inter", sans-serif; font-style: normal; white-space: nowrap; }
+.cli-tag.sold { background: rgba(57, 224, 122, .18); color: var(--cl-green); } .cli-tag.ask { background: rgba(255, 180, 80, .16); color: #ffcf8a; }
+.cli-askrow b { color: var(--cl-soft) !important; }

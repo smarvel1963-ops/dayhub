@@ -30,7 +30,8 @@ itself, research on one tap at 5 credits with every page cited, Recent Sales / V
 own-value rule) and Antique Intelligence (1-3 labeled photos, 6 credits, auction and resale apart), never without the AI, damaged data;
 the Comic Intelligence Report (key issue from the set facts, grade estimate labeled, CGC = a link, Comic Key Radar, Compare Grades -> the
 grading calculator, Complete My Run, List on UseMart = the copy text); several pieces in one snap (up to 4 photos; separate -> each its
-own piece, a lot -> one); three prices (quick sale / typical / ambitious); the UseMart listing builder (not wired).
+own piece, a lot -> one); three prices (quick sale / typical / ambitious); the UseMart listing builder (not wired); eBay prices from the
+search results labeled "eBay - sold" / "eBay - asking" (relay v31), sold first.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -1093,6 +1094,13 @@ def main():
         check("results: importance, the grade estimate from photos labeled, 6 credits used", "One of the most wanted Bronze Age keys." in t and "VG 4.0" in t and "AI estimate from your photos" in t and a.js("clCred().left") == 94, t[:1200])
         check("the radar now also flags the variant and high-grade scarcity", "🎨 1 variant" in t and "💎 High grades scarce" in t and "🔍 Grading worth a look" in t)
         check("Sales History: the sale the AI found, with its page", "$2,900.00" in t and "CGC 8.0 · 2026-09-20 · Heritage" in t)
+        a.js(f"""(() => {{ const it = S.cl.items['{cid}']; it.intel.data.sales = [{{ price: 3500, grade: 'raw', where: 'eBay', url: 'https://www.ebay.com/itm/1', type: 'asking' }},
+          {{ price: 2700, grade: 'CGC 7.5', where: 'eBay', url: 'https://www.ebay.com/itm/2', type: 'sold' }}, {{ price: 2900, grade: 'CGC 8.0', where: 'Heritage', url: 'https://comics.ha.com/lot/9' }}]; save(); }})(); 0""")
+        click(a, {"clisec": "list"}); click(a, {"clisec": "sales"})
+        rows = a.js("[...document.querySelectorAll('#clSheet .cli-sec .clv-comp')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+        check("eBay prices from the search results (relay v31): 'eBay - sold' / 'eBay - asking', sold first, asking marked as a listing - never a sale",
+              len(rows) == 3 and "eBay - sold" in rows[0] and "eBay - asking" in rows[2] and "eBay" not in rows[1].replace("Heritage", "") and "not a sale" in pane(a)
+              and a.js("document.querySelectorAll('#clSheet .cli-askrow').length") == 1, rows)
         check("Value Research: the range + three prices (quick sale / typical / ambitious), labeled", "$900 - $1,200" in t and "QUICK SALE" in t and "$1,050" in t and "AMBITIOUS" in t and "AI estimates" in t, t[-1600:])
         click(a, {"clisec": "grades"}); t = pane(a)
         check("Compare Grades: values at 4.0 / 6.0 / 8.0 from the pages + whether grading pays", "4.0" in t and "$1,500 - $2,000" in t and "$2,600 - $3,200" in t and "Yes at 6.0 and up" in t, t[:900])
