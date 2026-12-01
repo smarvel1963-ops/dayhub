@@ -311,3 +311,14 @@ button.cli-entry { display: block; width: 100%; text-align: left; color: inherit
 .cli-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cli-two > div { padding: 10px; border-radius: 14px; background: rgba(6, 16, 40, .7); border: 1px solid rgba(80, 170, 255, .25); }
 .cli-two small { color: var(--cl-soft); font-weight: 800; letter-spacing: .5px; font-size: 11.5px; } .cli-two b { display: block; color: var(--cl-gold2); font: 800 18px "Inter", sans-serif; margin: 2px 0; }
 .cli-busy b { color: var(--cl-teal); }
+
+/* ---- 11/30 three prices (quick sale / typical / ambitious) + several pieces in one snap */
+.cl-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 2px; }
+.cl-tiers span { display: grid; justify-items: center; gap: 1px; padding: 8px 4px; border-radius: 12px; background: rgba(6, 16, 40, .7); border: 1px solid rgba(80, 170, 255, .25); text-align: center; }
+.cl-tiers small { color: var(--cl-soft); font: 800 10.5px "Inter", sans-serif; letter-spacing: .4px; } .cl-tiers b { color: var(--cl-gold2); font: 800 16px "Inter", sans-serif; }
+.cl-tiers span:nth-child(2) { border-color: rgba(246, 194, 74, .6); }
+.cl-manyrow input { width: 20px; height: 20px; flex: none; accent-color: var(--cl-gold); } .cl-manyrow .cl-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---- 11/30 Comic Intelligence Report + Comic Key Radar */
+.cli-radar { border-color: rgba(246, 194, 74, .55); } .cli-radar .cls-rg b { color: var(--cl-gold2); }
+.cli-gv .cl-vrow b { color: var(--cl-gold2); }

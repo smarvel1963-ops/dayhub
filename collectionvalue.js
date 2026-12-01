@@ -139,6 +139,7 @@ function clvSellHoldHtml(it) {
       <div class="cl-vrow"><span>Your values, last 90 days</span><b class="${c90 == null ? "" : c90 >= 0 ? "up" : "down"}">${c90 == null ? "not enough history" : (c90 >= 0 ? "+" : "") + c90 + "%"}</b></div>
       <div class="cl-vrow"><span>Your values, last year</span><b class="${c365 == null ? "" : c365 >= 0 ? "up" : "down"}">${c365 == null ? "not enough history" : (c365 >= 0 ? "+" : "") + c365 + "%"}</b></div>
       ${comps.length ? `<div class="cl-vrow"><span>Your saved sales (median)</span><b>${clMoney(clvMedian(comps))}</b></div>` : ""}
+      ${clTiersHtml(v, "Three asking prices from your latest value - estimates, not a promise of what it sells for.")}
       <div class="cl-vrow"><span>Sell at that value - you'd keep</span><b>${clMoney(keep(v.lo))}${v.hi !== v.lo ? " - " + clMoney(keep(v.hi)) : ""}</b></div>
       ${inv ? `<div class="cl-vrow"><span>Vs ${clMoney2(inv)} you've put in</span><b class="${keep(clMid(v)) - inv >= 0 ? "up" : "down"}">${clvSign(keep(clMid(v)) - inv)}</b></div>` : ""}`
       : `<p class="cl-hint">Add a value first (yours, a sale you found, or an AI estimate) to see what selling would leave you.</p>`}

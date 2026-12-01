@@ -232,6 +232,13 @@
  *   with the PCGS Public API (GetCoinFactsByCertNo) - name, year, mint, mintage, grade, designation, variety, CoinFacts link. PCGS gives
  *   100 calls a day for the whole app: PCGS_DAY_CAP of them, PCGS_MEMBER_DAY per member a day, each answer cached 6 hours. PCGS PRICE data
  *   (price guide + auction prices realized) only once Script Property PCGS_PRICES_OK = yes - set after its End User Agreement is read.
+ *   ccomic (same build, Scott's third paste) - a comic: key issue + why, publisher, collector importance, variant covers, a GRADE ESTIMATE
+ *     from up to 3 photos (front / back / barcode - always an estimate), sales FOUND on pages, values by grade, whether grading pays. At most
+ *     CL_COMIC_SEARCHES searches; never the sites Scott ruled links-only or out (CL_COMIC_BLOCKED: Key Collector, GoCollect, CGC, League of
+ *     Comic Geeks, Comic Vine, Comic Book Database, Metron, GCD - Metron + GCD wait for their own terms). 6 credits.
+ *   cscan SEVERAL ITEMS IN ONE SNAP (UseMart's N193 pattern, Scott 11/30 "can this also help collectors app"): up to CL_SNAP_PHOTOS photos,
+ *     each sent as "Photo n of N:"; the answer says kind "one" | "lot" | "separate" with count + items[] (up to 10, each with its photo
+ *     numbers). Still 1 credit. A phone still on one photo sends req.image as before.
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
@@ -259,9 +266,11 @@ const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"
 const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];   // v25: every paid Hub plan (Scott 11/27 "Yes, include AI", "should be a staple of what we do better")
 // v25 Collection Hub AI credits (per member per month, counted here). Add-on statuses: a paid-up subscription only (not a one-time "completed").
 const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
-const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6 };   // v30: credits each request uses (research = web searches + the pages read)
+const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6, ccomic: 6 };   // v30: credits each request uses (research = web searches + the pages read)
 const CL_METERED = Object.keys(CL_COST);
 const CL_RESEARCH_SEARCHES = 3, CL_ANTIQUE_SEARCHES = 4, CL_ANTIQUE_PHOTOS = 3, CL_RESEARCH_DAY_CAP = 150, RESEARCH_TURNS = 3;
+const CL_COMIC_SEARCHES = 4, CL_COMIC_PHOTOS = 3, CL_SNAP_PHOTOS = 4;
+const CL_COMIC_BLOCKED = ["keycollectorcomics.com", "gocollect.com", "cgccomics.com", "leagueofcomicgeeks.com", "comicvine.gamespot.com", "comicbookdb.com", "metron.cloud", "comics.org"];
 const CL_COIN_SITES = ["pcgs.com", "ngccoin.com", "greatcollections.com", "ha.com", "pricecharting.com", "usacoinbook.com", "usmint.gov"];
 const PCGS_API = "https://api.pcgs.com/publicapi/coindetail/GetCoinFactsByCertNo/", PCGS_DAY_CAP = 90, PCGS_MEMBER_DAY = 10;
 const CL_PACK_STATUS = ["active", "trialing", "past_due", "canceling"];
@@ -317,13 +326,14 @@ Reply with ONLY this JSON (leave out what isn't there): {"kind":"...","merchant"
 
   // v24 (Collection Hub Snap & Value): ONE photo of a collectible -> what it probably is + a rough value range. The phone shows every field to check,
   // labels the range "AI estimate - not sold-price evidence" and links to real sold prices. Nothing is saved from this alone.
-  cscan: { max: 500, img: true, system:
-`You look at ONE photo for Collection Hub, an app where people keep track of what they collect. Today is {today}. The text below may say what kind of item the owner thinks it is, and lists the categories.
+  cscan: { max: 900, img: true, imgs: CL_SNAP_PHOTOS, system:
+`You look at photos for Collection Hub, an app where people keep track of what they collect. Today is {today}. Each photo is numbered ("Photo 1 of 3:"). The text below may say what kind of item the owner thinks it is, and lists the categories.
+Usually the photos all show ONE piece (front, back, a label, close-ups). First decide "kind": "one" = one piece (the normal case; count 1, items empty); "lot" = several things clearly meant to be kept or sold TOGETHER as one (a stack of comics, a roll of coins) - name starts "Lot of N" when you can count them, count = how many, low/high = the WHOLE lot, items empty; "separate" = clearly different pieces (a coin in one photo, a comic in another) - name / low / high describe the FIRST piece, count = how many, items = each piece (up to 10) with its own name, category, low, high (0 if you can't tell) and photos = the photo numbers that show it. When unsure, say "one".
 Say what the item most likely is from what is really visible: name (e.g. "1964 Kennedy Half Dollar", "Amazing Spider-Man #300"), year, maker (mint, publisher, brand, manufacturer or artist), edition (variety, issue number, set, model or pressing) and grade or condition as it looks in the photo (e.g. "VF-20 looking", "near mint", "worn"). Never guess a year, mark, serial or certification number you cannot read - leave it out.
 category = one of the category ids listed below the photo.
 low and high = a rough US dollar range a piece like this, in this apparent condition, has typically sold for (sold, not asking prices). Whole dollars. If you cannot tell, give a wide range and confidence "low". Never present it as an appraisal.
 confidence = "high", "medium" or "low" for how sure you are of what it is. note = what would change the value most (a key date, a variety, grading, damage), under 20 words. search = the words to search sold listings for, under 10 words.
-Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","low":0,"high":0,"confidence":"low","note":"","search":""}` },
+Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","low":0,"high":0,"confidence":"low","note":"","search":"","kind":"one","count":1,"items":[{"name":"","category":"","low":0,"high":0,"photos":[1]}]}` },
 
   // v25 (Collection Hub VALUE REFRESH): up to 10 of the owner's pieces as text (no photos) -> a fresh rough range for each. 1 credit.
   // The phone saves each one as "AI estimate - not sold-price evidence"; where pieces are kept, notes, cert numbers and costs are never sent.
@@ -348,6 +358,15 @@ First read the photos: describe any maker's mark, stamp, signature, label or pat
 Give: the maker's mark (what it reads, the maker it matches, the years that mark was used - with the page url); an age estimate and the place it was likely made, with why; reproduction and authenticity warnings for pieces like this (what fakes look like, what to check); why it is or isn't rare; up to 5 comparable SALES a page actually lists (what, price, date, where, url); an AUCTION range (what pieces like this hammer for at auction) and a RESALE range (what a private seller or shop typically gets) as two separate US dollar ranges, each with its basis. If the photos are too unclear to tell, say so and keep ranges wide.
 Every fact from the web must carry the url of the page you read. Leave out anything you could not find. Never present a range as an appraisal.
 Reply with ONLY this JSON: {"what":"","mark":{"reads":"","maker":"","years":"","url":""},"age":{"estimate":"","why":""},"origin":{"estimate":"","why":""},"warnings":[""],"rarity":"","sales":[{"what":"","price":0,"date":"","where":"","url":""}],"auction":{"low":0,"high":0,"basis":""},"resale":{"low":0,"high":0,"basis":""},"photoNote":""}` },
+
+  // v30 (Collection Hub COMIC INTELLIGENCE): one comic issue (+ up to 3 photos: front / back / barcode) researched on the web, every fact with its page.
+  ccomic: { max: 2000, web: CL_COMIC_SEARCHES, imgs: CL_COMIC_PHOTOS, optImgs: true, blocked: CL_COMIC_BLOCKED, system:
+`You research ONE comic book issue for Collection Hub, an app where collectors keep track of what they own. Today is {today}. You may get up to 3 numbered photos (the text says which is the front, back or barcode) and what the owner typed as JSON: title, issue, year, publisher, their grade (not verified).
+From the photos (if any): read the title, issue number, cover price and any variant markings exactly as shown - never guess what you cannot read - and estimate the grade from visible wear (spine stress, corners, creases, color, gloss). The grade is ALWAYS only an estimate from photos.
+Then search the web and use ONLY what the photos show and the pages you read say. Never invent a first appearance, a sale, a price or a date.
+Give: whether it is a key issue and exactly why (e.g. first appearance of a character, a famous story or cover) with the page url; its importance to collectors in one plain sentence; known variant covers / printings / price variants for this issue; how scarce high grades are, only if a page says; up to 5 recent SALES a page actually lists (price, grade, date, where, url); typical values at 2-4 common grades (e.g. 4.0, 6.0, 8.0, 9.4); a rough range for about the owner's grade; whether professional grading is likely worth it and why.
+Every web fact must carry the url of the page you read. Leave out anything you could not find. Never present a value as an appraisal.
+Reply with ONLY this JSON: {"title":"","issue":"","year":"","publisher":"","keyIssue":{"is":false,"why":"","url":""},"importance":"","variants":[{"name":"","why":"","url":""}],"highGrade":"","gradeEstimate":{"grade":"","why":""},"sales":[{"price":0,"grade":"","date":"","where":"","url":""}],"gradeValues":[{"grade":"","low":0,"high":0}],"range":{"grade":"","low":0,"high":0,"basis":""},"worthGrading":"","photoNote":""}` },
 
   // v25 ✨ PAGE HELPERS (hubai.js; Scott 11/27 "yup and just make pages use it in cool helpful way"). Fixed prompts; the phone sends only
   // the page's own data as JSON. Every answer is labeled on the phone as an AI suggestion to check. Never prices as facts, never invented facts.
@@ -489,7 +508,7 @@ function doPost(e) {
     if (image && (image.length > IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(image))) return out({ error: "that photo is too big - try again" });
     const images = t.imgs && Array.isArray(req.images) ? req.images.slice(0, t.imgs) : [];   // v30 Antique Intelligence: up to 3 photos
     for (let k = 0; k < images.length; k++) if (typeof images[k] !== "string" || images[k].length > IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(images[k])) return out({ error: "a photo is too big - try again" });
-    if (t.imgs && !images.length) return out({ error: "add a photo first" });
+    if (t.imgs && !t.optImgs && !t.img && !images.length) return out({ error: "add a photo first" });   // cantique needs a photo; cscan may send its one photo the old way; ccomic may send none
     if (t.web && String(req.app || "") !== "collectionhub" && !req.pass) return out({ error: "unknown task" });   // v30: research is Collection Hub's
     if (t.web && !req.pass && !clMeter) return out({ error: "Collection Hub's plan isn't active for this phone" });   // v30: paid in its credits only, never a 1-question Hub credit
     if (!input.trim() && !image && !images.length) return out({ error: "nothing to send" });   // v13: before it counts against the cap
@@ -533,12 +552,13 @@ function doPost(e) {
 
     const today = /^\d{4}-\d{2}-\d{2}$/.test(req.today || "") ? req.today : Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd");
     const system = t.system.split("{today}").join(today).split("{weekday}").join(String(req.weekday || "").slice(0, 10));
-    const content = images.length                                // v30: the photos (each after its label), then the words
-      ? images.map(function (d) { return { type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } }; }).concat([{ type: "text", text: input.trim() || "Study these photos." }])
+    const content = images.length                                // v30: each photo numbered ("Photo 2 of 3:"), then the words
+      ? images.reduce(function (a, d, n) { return a.concat([{ type: "text", text: "Photo " + (n + 1) + " of " + images.length + ":" }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } }]); }, [])
+          .concat([{ type: "text", text: input.trim() || "Study these photos." }])
       : image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: input.trim() || "Read this photo." }]   // v15: the photo first, then the words
       : input;
     const body = { model: MODEL, max_tokens: t.max, system: system, messages: [{ role: "user", content: content }] };
-    if (t.web) { const tool = { type: "web_search_20250305", name: "web_search", max_uses: t.web }; if (t.sites) tool.allowed_domains = t.sites; body.tools = [tool]; }
+    if (t.web) { const tool = { type: "web_search_20250305", name: "web_search", max_uses: t.web }; if (t.sites) tool.allowed_domains = t.sites; else if (t.blocked) tool.blocked_domains = t.blocked; body.tools = [tool]; }
     let j = null, texts = [], searches = 0, found = [];
     for (let turn = 0; turn < (t.web ? RESEARCH_TURNS : 1); turn++) {   // v30: a paused search turn is sent back unchanged to resume
       let r;

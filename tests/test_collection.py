@@ -27,7 +27,10 @@ Should I Buy It? (saved sales by grade, own estimates, labeled AI estimate, watc
 Sell or hold (fees + shipping, no forecast), Variation Finder (facts), groups / tags, the CSV, damaged data. 11/30 intelligence: the Coin
 Intelligence Report (year + mint, key date, mintage, grade / authentication "not verified" until a PCGS cert checks out - the check runs by
 itself, research on one tap at 5 credits with every page cited, Recent Sales / Verify Grade / Price History / Missing Sets, the
-own-value rule) and Antique Intelligence (1-3 labeled photos, 6 credits, auction and resale apart), never without the AI, damaged data.
+own-value rule) and Antique Intelligence (1-3 labeled photos, 6 credits, auction and resale apart), never without the AI, damaged data;
+the Comic Intelligence Report (key issue from the set facts, grade estimate labeled, CGC = a link, Comic Key Radar, Compare Grades -> the
+grading calculator, Complete My Run, List on UseMart = the copy text); several pieces in one snap (up to 4 photos; separate -> each its
+own piece, a lot -> one); three prices (quick sale / typical / ambitious); the UseMart listing builder (not wired).
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -94,7 +97,7 @@ def relay(a, answer=None, fail=False, credits=None):
             n = len([x for x in a.ctx._ai if x.get("task") == "clcloud"])
             return r.fulfill(json={"token": f"pass{n}." + "s" * 43, "exp": int(time.time()) + 12 * 3600, "gb": 10} if (body.get("buyer") or body.get("pass")) else {"valid": False})
         if t == "cpcgs": a.ctx._pc.append(body); return r.fulfill(json=a.ctx._pcgs)
-        if t in ("cresearch", "cantique"):                         # relay v30: 5 / 6 credits, the pages it read come back too
+        if t in ("cresearch", "cantique", "ccomic"):              # relay v30: 5 / 6 / 6 credits, the pages it read come back too
             if a.ctx._intelerr: return r.fulfill(json={"error": a.ctx._intelerr})
             cost = 5 if t == "cresearch" else 6
             if st["total"] is not None:
@@ -285,7 +288,7 @@ def main():
         a = phone(b, base); relay(a)
         click(a, {"cltab": "scan", "clroot": "1"})
         t = pane(a)
-        check("Scan Your Item: the camera frame, 'Add the details', and that the AI comes with the plan", "Tap to take a photo" in t and "Add the details" in t
+        check("Scan Your Item: the camera frame (up to 4 photos), 'Add the details', and that the AI comes with the plan", "Tap to take or choose photos" in t and "up to 4" in t and "Add the details" in t
               and "Snap & Value's AI comes with the Collection Hub plan (100 AI credits a month)" in t, t)
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
         a.page.select_option("#clSheet form[data-clsnap] select[name=cat]", "coins")
@@ -640,14 +643,14 @@ def main():
                   got[0] == app_id and got[1] and got[2] == on and (got[3] == f"buyer-{product}@example.com") == on and a.js("aiPlanName() === proName()"), got)
             a.close()
         gs = open(os.path.join(T.ROOT, "relay", "Code.gs"), encoding="utf-8").read()
-        task = re.search(r"cscan: \{ max: (\d+), img: true, system:\n`(.*?)` \}", gs, re.S)
-        check("relay v24: the cscan photo task (sold prices, never an appraisal, leave out what can't be read, JSON only)", task and int(task.group(1)) <= 600 and "sold, not asking" in task.group(2)
+        task = re.search(r"cscan: \{ max: (\d+), img: true, imgs: CL_SNAP_PHOTOS, system:\n`(.*?)` \}", gs, re.S)   # 11/30 v30: up to 4 photos, one / lot / separate
+        check("relay v24: the cscan photo task (sold prices, never an appraisal, leave out what can't be read, JSON only)", task and int(task.group(1)) <= 900 and "sold, not asking" in task.group(2)
               and "Never present it as an appraisal" in task.group(2) and "leave it out" in task.group(2) and '"low":0,"high":0' in task.group(2))
         check("relay v24/v25: every paid Hub plan includes its AI, its buyers get the emailed code", 'collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"]' in gs
               and 'const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];' in gs
               and '"jobhub", "collectionhub", "marvelmagic"' in gs and "AI_OWN_PLAN.indexOf(String(req.app" in gs)
         check("relay v25: 100 credits a month, +100 an add-on, 10 pieces a refresh, the crefresh task (text only)", "const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10" in gs
-              and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6 };' in gs and "const CL_METERED = Object.keys(CL_COST);" in gs)
+              and re.search(r"crefresh: \{ max: \d+, system:", gs) is not None and 'const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6, ccomic: 6 };' in gs and "const CL_METERED = Object.keys(CL_COST);" in gs)
         import subprocess
         rc = subprocess.run(["node", os.path.join(T.ROOT, "tests", "relay_check.js")], capture_output=True, text=True, encoding="utf-8")
         check("the relay's own code passes its credit checks (tests/relay_check.js)", rc.returncode == 0 and " 0 failed" in rc.stdout, rc.stdout[-600:] + rc.stderr[-300:])
@@ -1063,6 +1066,79 @@ def main():
         a = phone(b, base); relay(a)
         click(a, {"cladd": "1"}); save_item(a, {"t": "Morgan Dollar", "cat": "coins", "year": "1921", "cert": "87654321"}); click(a, {"cltab": "coinintel"}); wait(a, 300)
         check("a phone without the AI (a trial): the report still shows, no PCGS call, research says where the AI comes from", "not verified" in pane(a) and not a.ctx._pc and not a.js("!!document.querySelector('#clSheet [data-cli]')"))
+        a.close()
+
+        print("\n[17f. Comic Intelligence Report, several pieces in one snap, three prices]")
+        a = phone(b, base); relay(a, credits=(100, 100)); member(a)
+        a.ctx._intel = {"ccomic": {"data": {"title": "Amazing Spider-Man", "issue": "129", "year": "1974", "publisher": "Marvel", "keyIssue": {"is": True, "why": "first appearance of the Punisher", "url": "https://en.wikipedia.org/wiki/x"},
+            "importance": "One of the most wanted Bronze Age keys.", "variants": [{"name": "UK pence copy", "why": "printed for Britain", "url": "https://example.com/v"}], "highGrade": "9.6 and up are scarce",
+            "gradeEstimate": {"grade": "VG 4.0", "why": "spine stress and soft corners"}, "sales": [{"price": 2900, "grade": "CGC 8.0", "date": "2026-09-20", "where": "Heritage", "url": "https://comics.ha.com/lot/9"}],
+            "gradeValues": [{"grade": "4.0", "low": 900, "high": 1200}, {"grade": "6.0", "low": 1500, "high": 2000}, {"grade": "8.0", "low": 2600, "high": 3200}],
+            "range": {"grade": "4.0", "low": 900, "high": 1200, "basis": "recent sales"}, "worthGrading": "Yes at 6.0 and up - fees are small next to the value.", "photoNote": ""},
+            "sources": [{"url": "https://comics.ha.com/lot/9", "title": "Heritage lot", "cited": "sold for $2,900"}], "searches": 4}}
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Amazing Spider-Man #129", "cat": "comics", "year": "1974", "maker": "Marvel", "ed": "#129", "grade": "VG", "cert": "1234567001", "cost": "700", "keep": "Long box 2"}, jpeg(color=(200, 40, 40)))
+        cid = a.js("CL_CUR")
+        check("a comic's page has the Comic Intelligence Report", "Comic Intelligence Report" in pane(a))
+        click(a, {"cltab": "comicintel"}); wait(a, 300); t = pane(a)
+        check("the report: title #129, year, publisher, key issue from the set facts (the first Punisher), grade NOT verified", "Amazing Spider-Man #129" in t and "1974" in t and "Marvel" in t
+              and "Yes - The first Punisher." in t and "VG - not verified" in t, t[:800])
+        check("a CGC cert is a link to CGC's own verify page (no API)", a.js("[...document.querySelectorAll('#clSheet .cli-head a')].map(x => x.href).join()") == "https://www.cgccomics.com/certlookup/1234567001/")
+        check("Comic Key Radar flags the key issue, and grading worth a look", "Comic Key Radar" in t and "♛ Key issue" in t, t[:1200])
+        check("research says its cost first: 6 credits; photo ID labels front / back / barcode", "Research this issue · 6 credits" in t and a.js("[...document.querySelectorAll('#clSheet [data-cliph] option')].map(x => x.value).join()") == ",front,back,barcode")
+        n0 = len(asks(a, "ccomic")); click(a, {"cli": "ccomic"}); a.page.wait_for_function("CLI_BUSY === ''"); wait(a)
+        sent = asks(a, "ccomic")[n0]; q = json.loads(sent["input"])
+        check("it sends the title, issue, year, publisher, grade + the front photo - never the cost, where it's kept or the cert", q == {"title": "Amazing Spider-Man #129", "issue": "129", "year": "1974", "publisher": "Marvel", "grade": "VG", "photos": ["photo 1: Front"]}
+              and len(sent["images"]) == 1 and "Long box" not in sent["input"] and "1234567001" not in sent["input"], q)
+        t = pane(a)
+        check("results: importance, the grade estimate from photos labeled, 6 credits used", "One of the most wanted Bronze Age keys." in t and "VG 4.0" in t and "AI estimate from your photos" in t and a.js("clCred().left") == 94, t[:1200])
+        check("the radar now also flags the variant and high-grade scarcity", "🎨 1 variant" in t and "💎 High grades scarce" in t and "🔍 Grading worth a look" in t)
+        check("Sales History: the sale the AI found, with its page", "$2,900.00" in t and "CGC 8.0 · 2026-09-20 · Heritage" in t)
+        check("Value Research: the range + three prices (quick sale / typical / ambitious), labeled", "$900 - $1,200" in t and "QUICK SALE" in t and "$1,050" in t and "AMBITIOUS" in t and "AI estimates" in t, t[-1600:])
+        click(a, {"clisec": "grades"}); t = pane(a)
+        check("Compare Grades: values at 4.0 / 6.0 / 8.0 from the pages + whether grading pays", "4.0" in t and "$1,500 - $2,000" in t and "$2,600 - $3,200" in t and "Yes at 6.0 and up" in t, t[:900])
+        click(a, {"cligrades": "1"})
+        check("...into the grading calculator, filled in: raw = the typical price, the grades as possible outcomes (AI est.)", a.js("CL_TAB") == "grade" and a.js("CL_GRADE.raw") == 1050 and a.js("CL_GRADE.graded") == 3200
+              and a.js("CLV_GR.rows.map(r => r.g).join('|')") == "8.0|6.0|4.0" and a.js("document.querySelectorAll('#clSheet .clv-ai').length") == 3)
+        click(a, {"clitem": cid}); click(a, {"cltab": "comicintel"}); click(a, {"clisec": "run"})
+        check("Track Missing: this issue fills its place in Amazing Spider-Man (#1-#400) - track the run", "This issue fills Amazing Spider-Man #129 in Amazing Spider-Man" in pane(a) and "Track Amazing Spider-Man" in pane(a))
+        click(a, {"clisec": "list"})
+        check("List on UseMart: for now, the copy-listing button (direct listing later)", "direct listing from here arrives soon" in pane(a) and a.js("!!document.querySelector('#clSheet [data-clsell]')"))
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Wolverine #5", "cat": "comics", "maker": "Marvel"}); wid = a.js("CL_CUR")
+        click(a, {"cltab": "comicintel"}); click(a, {"clisec": "run"})
+        check("a comic outside the built-in sets: Complete my run (Wolverine #1-#10)", "Complete my run: Wolverine #1-#10" in pane(a))
+        click(a, {"clirun": "1"}); t = pane(a)
+        check("...makes the run and #5 already counts", a.js("CL_TAB") == "set" and "1 of 10" in t and a.js("[...document.querySelectorAll('#clSheet .cls-slot.have')].map(x => x.dataset.clsslot)") == ["#5"], t[:300])
+
+        print("  - several pieces in one snap, three prices, the UseMart listing")
+        relay(a, credits=(50, 100), answer={"category": "coins", "name": "1921 Morgan Dollar", "low": 30, "high": 45, "kind": "separate", "count": 3,
+              "items": [{"name": "1921 Morgan Dollar", "category": "coins", "low": 30, "high": 45, "photos": [1]}, {"name": "X-Men #94", "category": "comics", "low": 200, "high": 300, "photos": [2, 3]},
+                        {"name": "?", "photos": [9]}]})
+        click(a, {"cltab": "scan", "clroot": "1"})
+        a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", [jpeg(color=(10, 10, 10)), jpeg(color=(90, 20, 20)), jpeg(color=(20, 90, 20))])
+        n0 = len(a.js("Object.keys(S.cl.items)")); submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'snapmany'"); wait(a)
+        sc = asks(a, "cscan")[-1]
+        check("up to 4 photos go in one snap (each photo + the first the old way, for an older relay)", len(sc["images"]) == 3 and sc["image"] == sc["images"][0], [len(sc.get("images", []))])
+        rows = a.js("[...document.querySelectorAll('#clSheet .cl-manyrow .grow b')].map(x => x.innerText)")
+        check("separate pieces: listed one by one (a nameless one dropped), each with its photos and AI estimate", rows == ["1921 Morgan Dollar", "X-Men #94"] and "photo 2, 3" in pane(a) and "AI est." in pane(a), rows)
+        click(a, {"clmanyadd": "1"}); wait(a, 400)
+        new = [x for x in a.js("Object.values(S.cl.items)") if x["t"] in ("1921 Morgan Dollar", "X-Men #94")]
+        xm = next(x for x in new if x["t"] == "X-Men #94")
+        check("Add 2 pieces: each its own piece, its own photos, its AI estimate 'from Snap & Value'", len(new) == 2 and len(a.js("Object.keys(S.cl.items)")) == n0 + 2 and len(xm["ph"]) == 2 and xm["cat"] == "comics"
+              and xm["vals"][0]["src"] == "ai" and xm["vals"][0]["note"] == "from Snap & Value" and a.js("CL_TAB") == "list", new)
+        relay(a, credits=(50, 100), answer={"category": "comics", "name": "Lot of 5 X-Men comics", "low": 40, "high": 60, "kind": "lot", "count": 5})
+        click(a, {"cltab": "scan", "clroot": "1"}); a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", [jpeg(), jpeg(color=(1, 2, 3))])
+        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
+        check("a lot: one piece, valued together, and the snap's 2 photos come with it", "A lot of 5" in pane(a) and "+ 1 more photo from your snap" in pane(a))
+        submit(a, "#clSheet form[data-clsave]"); a.page.wait_for_function("CL_TAB === 'item'"); wait(a, 300)
+        check("...saved with both photos", len(a.js("S.cl.items[CL_CUR].ph")) == 2 and a.js("S.cl.items[CL_CUR].t") == "Lot of 5 X-Men comics")
+        click(a, {"clsell": wid}); t = pane(a)
+        check("no value yet: Sell or Hold shows no prices", "QUICK SALE" not in t)
+        a.js(f"S.cl.items['{wid}'].vals.push({{ d: '2026-10-01', lo: 100, hi: 100, src: 'me' }}); save()"); click(a, {"clsell": wid}); t = pane(a)
+        check("three prices from one number spread 20%: quick sale $80 / typical $100 / ambitious $120 (labeled estimates)", "QUICK SALE" in t and "$80" in t and "$120" in t and "estimates" in t, t[:700])
+        check("a range uses its ends", a.js("JSON.stringify(clTiers({ lo: 50, hi: 90 }))") == '{"quick":50,"typical":70,"ambitious":90}')
+        d = a.js(f"(() => {{ const it = S.cl.items['{wid}']; it.notes = 'Call 501-555-1234 or see https://example.com/x'; it.t = 'W'.repeat(150); return clUseMartDraft(it); }})()")
+        check("the UseMart listing builder (ready for when UseMart's sell link is live): title <= 120, links + phone numbers scrubbed, the typical price",
+              len(d["title"]) <= 120 and "555" not in d["desc"] and "example.com" not in d["desc"] and d["price"] == 100, d)
         a.close()
 
         print("\n[18. no sideways scroll at 360 px]")

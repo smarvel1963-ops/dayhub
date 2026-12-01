@@ -334,15 +334,26 @@ const IMGS = ["aaaa", "bbbb", "cccc", "dddd"].map(x => Buffer.from(x).toString("
 claudeBodies.length = 0; L0 = left();
 r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: '{"labels":["front","back","maker\'s mark"]}', images: IMGS });
 const ab = claudeBodies[0] || { messages: [{ content: [] }] }, ac = ab.messages[0].content;
-check("antique research: up to 3 photos then the words, 4 searches, any site", ac.length === 4 && ac.slice(0, 3).every((x, i) => x.type === "image" && x.source.data === IMGS[i]) && ac[3].type === "text"
-  && ab.tools[0].max_uses === 4 && !("allowed_domains" in ab.tools[0]), ac.map(x => x.type));
+check("antique research: up to 3 photos, each numbered ('Photo 1 of 3:'), then the words, 4 searches, any site", ac.length === 7 && [1, 3, 5].every((k, i) => ac[k].type === "image" && ac[k].source.data === IMGS[i])
+  && ac[0].text === "Photo 1 of 3:" && ac[4].text === "Photo 3 of 3:" && ac[6].type === "text" && ab.tools[0].max_uses === 4 && !("allowed_domains" in ab.tools[0]), ac.map(x => x.type));
 check("it costs 6 credits", r.cl_cost === 6 && left() === L0 - 6, r);
 r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "{}" });
 check("no photo: refused before anything is used", r.error === "add a photo first" && left() === L0 - 6, r);
 r = post({ task: "cantique", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "{}", images: ["not base64!"] });
 check("a bad photo is refused", /photo/.test(r.error || ""), r);
 claudeBodies.length = 0; scan("intel@example.com");
-check("other tasks send no tools (unchanged)", !("tools" in (claudeBodies[0] || {})));
+check("other tasks send no tools (unchanged), and a one-photo scan the old way still works", !("tools" in (claudeBodies[0] || {})) && claudeBodies[0].messages[0].content[0].source.data === IMG);
+claudeBodies.length = 0; L0 = left();
+r = post({ task: "cscan", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "Category hint: unknown.", image: IMGS[0], images: IMGS });
+const sc = claudeBodies[0].messages[0].content;
+check("several photos in one snap: up to 4, each numbered, the prompt asks one / lot / separate - still 1 credit", sc.filter(x => x.type === "image").length === 4 && sc[0].text === "Photo 1 of 4:"
+  && /"lot"/.test(claudeBodies[0].system) && /"separate"/.test(claudeBodies[0].system) && r.cl_cost === 1 && left() === L0 - 1, sc.map(x => x.type));
+claudeBodies.length = 0; L0 = left();
+r = post({ task: "ccomic", app: "collectionhub", buyer: "intel@example.com", device: DEV, input: '{"title":"Amazing Spider-Man","issue":"129"}' });
+const cb = claudeBodies[0] || { tools: [{}] };
+check("comic research: photos optional, 4 searches, the links-only / ruled-out sites blocked (Key Collector, GoCollect, CGC, LoCG, Comic Vine, CBDB, Metron, GCD), 6 credits",
+  cb.tools[0].max_uses === 4 && !("allowed_domains" in cb.tools[0]) && ["keycollectorcomics.com", "gocollect.com", "cgccomics.com", "leagueofcomicgeeks.com", "comicvine.gamespot.com", "comicbookdb.com", "metron.cloud", "comics.org"].every(d => cb.tools[0].blocked_domains.includes(d))
+  && r.cl_cost === 6 && left() === L0 - 6 && /ALWAYS only an estimate/.test(cb.system), cb.tools[0]);
 
 r = post({ task: "cpcgs", app: "collectionhub", buyer: "intel@example.com", device: DEV, cert: "12345678" });
 check("PCGS before Scott's token exists: 'not set up', PCGS never called", r.setup === false && pcgsCalls.length === 0, r);

@@ -10,11 +10,18 @@
  *  - ANTIQUE: up to 3 of the piece's photos, each marked front / back / underside / maker's mark -> relay v30 cantique: maker's mark
  *    detective, age + origin, reproduction / authenticity warnings, rarity, an AUCTION range and a RESALE range shown apart, comparable
  *    sales found - every value labeled an AI estimate, with the pages it read.
+ *  - COMIC (Scott's third paste): title #, year, key issue + why, publisher, collector importance, "grade not verified" (a CGC cert = a link
+ *    to CGC's own verify page - no API), a GRADE ESTIMATE from 1-3 photos (front / back / barcode - always labeled an estimate), sales
+ *    found, values by grade (Compare Grades -> the grading calculator), Complete My Run, variant covers. COMIC KEY RADAR (v1, one issue):
+ *    key, variant, high-grade scarcity, missing issues in the run, worth grading. Relay v30 ccomic = 6 credits; the sites Scott ruled
+ *    links-only (Key Collector, GoCollect, CGC, League of Comic Geeks) are never searched - links only; Comic Vine / CBDB never;
+ *    Metron + GCD wait for their own terms.
+ *  - THREE PRICES (quick sale / typical / ambitious, clTiers) on every value report, labeled estimates.
  *  - Values: a research range is never written by itself. "Add as AI estimate" adds one - not when the person valued the piece
  *    themselves in the last 30 days (the rule a value they set is never overwritten).
  */
 "use strict";
-const CLI_COST = { cresearch: 5, cantique: 6 };             // = relay v30 CL_COST (the relay is the one that counts)
+const CLI_COST = { cresearch: 5, cantique: 6, ccomic: 6 };  // = relay v30 CL_COST (the relay is the one that counts)
 const CLI_STALE_DAYS = 30;
 let CLI_BUSY = "", CLI_MSG = "", CLI_SEC = "", CLI_PCGS_TRIED = {}, CLI_PH = {};
 const cliUrl = u => /^https?:\/\/[^\s"'<>]{3,400}$/i.test(String(u || "")) ? String(u) : "";
@@ -23,6 +30,7 @@ const cliLink = (u, label) => cliUrl(u) ? `<a class="cli-src" href="${esc(cliUrl
 const cliRange = r => r && (clNum(r.low) || clNum(r.high)) ? { lo: clNum(r.low) || clNum(r.high), hi: Math.max(clNum(r.high), clNum(r.low)) } : null;
 const cliIsCoin = it => it && it.cat === "coins";
 const cliIsAntique = it => it && it.cat === "antiques";
+const cliIsComic = it => it && it.cat === "comics";
 const cliOwnRecent = it => { const v = clLast(it); return !!(v && v.src !== "ai" && v.d >= addDays(today(), -CL_FRESH_DAYS)); };
 const cliAiState = () => (typeof aiOn === "function" && aiOn()) ? (clOut() ? "out" : "on") : "off";
 
@@ -31,6 +39,9 @@ function cliItemBox(it) {
   if (cliIsCoin(it)) { const I = it.intel && it.intel.kind === "coin" ? it.intel : null;
     return `<button class="cl-box cli-entry" data-cltab="coinintel"><h3>🪙 Coin Intelligence Report <span class="cl-link">Open ›</span></h3>
       <small>Mintage, key date, grade check, recent sales, price history${I ? ` · researched ${esc(prettyD(I.d))}` : ""}${it.pcgs && it.pcgs.found ? " · PCGS cert checked" : ""}</small></button>`; }
+  if (cliIsComic(it)) { const I = it.intel && it.intel.kind === "comic" ? it.intel : null;
+    return `<button class="cl-box cli-entry" data-cltab="comicintel"><h3>📚 Comic Intelligence Report <span class="cl-link">Open ›</span></h3>
+      <small>Key issue, grade estimate, sales history, grades compared, your run${I ? ` · researched ${esc(prettyD(I.d))}` : ""}</small></button>`; }
   if (cliIsAntique(it)) { const I = it.intel && it.intel.kind === "antique" ? it.intel : null;
     return `<button class="cl-box cli-entry" data-cltab="antintel"><h3>🏺 Antique Intelligence <span class="cl-link">Open ›</span></h3>
       <small>Maker's mark, age + origin, fakes to watch for, auction and resale value${I ? ` · researched ${esc(prettyD(I.d))}` : ""}</small></button>`; }
@@ -57,33 +68,44 @@ function cliRunBtn(task, label, again) {
 function cliValueHtml(it, r, label) {
   if (!r) return "";
   return `<div class="cl-vrow"><span>${esc(label)}</span><b>${clMoney(r.lo)}${r.hi !== r.lo ? " - " + clMoney(r.hi) : ""}</b></div>
-    <p class="fine">AI estimate from the pages below - not sold-price evidence.</p>
+    ${typeof clTiersHtml === "function" ? clTiersHtml(r, "Quick sale / typical / ambitious - AI estimates from the pages below, not sold-price evidence.") : `<p class="fine">AI estimate from the pages below - not sold-price evidence.</p>`}
     ${cliOwnRecent(it) ? `<p class="fine">Your own value from ${esc(prettyD(clLast(it).d))} stays - an AI estimate never replaces a value you set in the last ${CL_FRESH_DAYS} days.</p>`
       : `<button class="cl-ghost cls-wide" data-cliuse="${esc(label)}">${clIco("trend")} Add as AI estimate</button>`}`;
 }
+async function cliImgs(pick) {                               // the picked photos as base64 (no "data:" prefix), from this phone or the cloud
+  const imgs = [];
+  for (const p of pick) { let d = CL_IMG[p.id]; try { if (!d) d = CL_IMG[p.id] = await clIdb("readonly", s => s.get(p.id)); if (!d) d = await clPull(p.id); } catch (e) { d = ""; }
+    if (d) imgs.push({ d: String(d).split(",")[1] || "", l: p.l }); }
+  return imgs;
+}
 async function cliRun(task) {
   const id = CL_CUR, it = clItem(id); if (!it || CLI_BUSY) return;
+  CLI_BUSY = task; CLI_MSG = ""; showCl();                      // busy at once (the photos are read first)
+  const stop = m => { CLI_BUSY = ""; CLI_MSG = m; showCl(); };
   let input = "", extra = {};
   if (task === "cresearch") {
     const r = typeof clsRead === "function" ? clsRead(it) : { y: it.year, m: "" };
     input = JSON.stringify({ name: it.t, year: it.year || r.y || undefined, mint: r.m || undefined, edition: it.ed || undefined, grade: it.grade || undefined, graded: it.cert ? true : undefined });   // never cost, where it's kept, notes or the cert number
+  } else if (task === "ccomic") {
+    const r = typeof clsRead === "function" ? clsRead(it) : { issue: "" };
+    const pick = cliPicked(it), imgs = await cliImgs(pick);
+    input = JSON.stringify({ title: it.t, issue: r.issue || it.ed || undefined, year: it.year || undefined, publisher: it.maker || undefined, grade: it.grade || undefined,
+      photos: imgs.length ? imgs.map((x, i) => `photo ${i + 1}: ${x.l}`) : undefined });   // never the cost, where it's kept, notes or the cert number
+    if (imgs.length) extra = { images: imgs.map(x => x.d) };
   } else {
-    const pick = cliPicked(it); if (!pick.length) { CLI_MSG = "Pick at least one photo"; showCl(); return; }
-    const imgs = [];
-    for (const p of pick) { let d = CL_IMG[p.id]; try { if (!d) d = CL_IMG[p.id] = await clIdb("readonly", s => s.get(p.id)); if (!d) d = await clPull(p.id); } catch (e) { d = ""; }
-      if (d) imgs.push({ d: String(d).split(",")[1] || "", l: p.l }); }
-    if (!imgs.length) { CLI_MSG = "Those photos aren't on this phone yet"; showCl(); return; }
+    const pick = cliPicked(it); if (!pick.length) return stop("Pick at least one photo");
+    const imgs = await cliImgs(pick);
+    if (!imgs.length) return stop("Those photos aren't on this phone yet");
     input = JSON.stringify({ name: it.t, maker: it.maker || undefined, year: it.year || undefined, details: it.ed || undefined, photos: imgs.map((x, i) => `photo ${i + 1}: ${x.l}`) });
     extra = { images: imgs.map(x => x.d) };
   }
-  CLI_BUSY = task; CLI_MSG = ""; showCl();
   try {
     const j = await aiCall(task, input, undefined, extra);
     clCredSet(j.cl_left, j.cl_total);
     const data = typeof aiJSON === "function" ? aiJSON(j.text) : null;
     const live = clItem(id);
     if (!data || typeof data !== "object") CLI_MSG = "The research came back empty - try again later (no credits are lost when nothing comes back).";
-    else if (live) { live.intel = { d: today(), kind: task === "cresearch" ? "coin" : "antique", data, sources: Array.isArray(j.sources) ? j.sources : [], searches: Number(j.searches) || 0 }; live.up = Date.now(); save(); toast("✨ Research done"); }
+    else if (live) { live.intel = { d: today(), kind: task === "cresearch" ? "coin" : task === "ccomic" ? "comic" : "antique", data, sources: Array.isArray(j.sources) ? j.sources : [], searches: Number(j.searches) || 0 }; live.up = Date.now(); save(); toast("✨ Research done"); }
   } catch (e) {
     const m = String(e && e.message || "");
     CLI_MSG = /unknown task/i.test(m) ? "Research arrives with the next update." : clIsOutErr(e) ? `This needs ${CLI_COST[task]} AI credits - not enough left this month.` : "The research stopped (" + (m || "try again") + ").";
@@ -157,21 +179,27 @@ function cliCoinHtml() {
 }
 
 // ------------------------------------------------------------ ANTIQUE INTELLIGENCE
-const CLI_LABELS = [["front", "Front"], ["back", "Back"], ["under", "Underside"], ["mark", "Maker's mark"]];
+const CLI_LABELSETS = { antique: [["front", "Front"], ["back", "Back"], ["under", "Underside"], ["mark", "Maker's mark"]], comic: [["front", "Front"], ["back", "Back"], ["barcode", "Barcode"]] };
+const CLI_LABELS = CLI_LABELSETS.antique;
+const cliKindOf = it => cliIsComic(it) ? "comic" : "antique";
+const cliDefLabel = (it, i) => i < 3 ? CLI_LABELSETS[cliKindOf(it)][Math.min(i, 2)][0] : "";
 function cliPicked(it) {                                      // [{id, l}] - at most 3, in the order of the piece's photos
-  const P = CLI_PH[it.id] || {}, out = [];
-  it.ph.forEach((id, i) => { const l = P[id] !== undefined ? P[id] : (i < 3 ? CLI_LABELS[Math.min(i, 2)][0] : ""); if (l && out.length < 3) out.push({ id, l: (CLI_LABELS.find(x => x[0] === l) || [l, l])[1] }); });
+  const P = CLI_PH[it.id] || {}, L = CLI_LABELSETS[cliKindOf(it)], out = [];
+  it.ph.forEach((id, i) => { const l = P[id] !== undefined ? P[id] : cliDefLabel(it, i); if (l && out.length < 3) out.push({ id, l: (L.find(x => x[0] === l) || [l, l])[1] }); });
   return out;
+}
+function cliPhotosHtml(it, hint) {
+  const P = CLI_PH[it.id] || {}, L = CLI_LABELSETS[cliKindOf(it)], pick = cliPicked(it);
+  setTimeout(() => clPaint(document.getElementById("clSheet")), 0);
+  return it.ph.length ? `<div class="cli-photos">${it.ph.map((id, i) => { const l = P[id] !== undefined ? P[id] : cliDefLabel(it, i);
+      return `<label class="cli-ph"><span class="cl-thumb"><i>${clCat(it.cat)[2]}</i><img data-climg="${esc(id)}" alt="Photo ${i + 1}"></span><select data-cliph="${esc(id)}" aria-label="What photo ${i + 1} shows"><option value="">Not used</option>${L.map(([k, n]) => `<option value="${k}" ${l === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}</div>
+      <p class="fine">${clPl(pick.length, "photo")} will be studied (3 at most). ${esc(hint)}</p>` : "";
 }
 function cliAntiqueHtml() {
   const it = clItem(CL_CUR); if (!it) return `<p class="cl-hint">That piece isn't here any more.</p>`;
   if (!cliIsAntique(it)) return `<p class="cl-hint">Antique Intelligence is for antiques.</p>`;
   const I = it.intel && it.intel.kind === "antique" ? it.intel : null, D = (I && I.data) || {}, P = CLI_PH[it.id] || {}, pick = cliPicked(it);
-  setTimeout(() => clPaint(document.getElementById("clSheet")), 0);
-  const photos = it.ph.length ? `<div class="cli-photos">${it.ph.map((id, i) => { const l = P[id] !== undefined ? P[id] : (i < 3 ? CLI_LABELS[Math.min(i, 2)][0] : "");
-      return `<label class="cli-ph"><span class="cl-thumb"><i>🏺</i><img data-climg="${esc(id)}" alt="Photo ${i + 1}"></span><select data-cliph="${esc(id)}" aria-label="What photo ${i + 1} shows"><option value="">Not used</option>${CLI_LABELS.map(([k, n]) => `<option value="${k}" ${l === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}</div>
-      <p class="fine">${clPl(pick.length, "photo")} will be studied (3 at most). The maker's mark close up helps the most.</p>`
-    : `<p class="cl-hint">Add 1-3 photos first: the front, the back or underside, and the maker's mark close up.</p>`;
+  const photos = it.ph.length ? cliPhotosHtml(it, "The maker's mark close up helps the most.") : `<p class="cl-hint">Add 1-3 photos first: the front, the back or underside, and the maker's mark close up.</p>`;
   const mark = D.mark && typeof D.mark === "object" ? D.mark : {}, age = D.age && typeof D.age === "object" ? D.age : {}, origin = D.origin && typeof D.origin === "object" ? D.origin : {};
   const warn = (Array.isArray(D.warnings) ? D.warnings : []).map(w => cliS(w, 240)).filter(Boolean).slice(0, 6), sales = (Array.isArray(D.sales) ? D.sales : []).filter(x => x && clNum(x.price)).slice(0, 5);
   const auction = cliRange(D.auction), resale = cliRange(D.resale);
@@ -197,22 +225,91 @@ function cliAntiqueHtml() {
       <a class="cl-ghost" href="https://www.kovels.com/" target="_blank" rel="noopener">${clIco("link")} Kovels</a><a class="cl-ghost" href="${esc("https://www.ha.com/c/search-results.zx?N=0&Ntt=" + encodeURIComponent(it.t))}" target="_blank" rel="noopener">${clIco("link")} Heritage auction archives</a></div></div>`;
 }
 
+// ------------------------------------------------------------ COMIC INTELLIGENCE REPORT + COMIC KEY RADAR (one issue)
+const cliSeries = it => String(it.t || "").replace(/\s*#\s*\d+.*$/, "").replace(/\s+(vol\.?|volume)\s*\d+$/i, "").trim();
+function cliComicRadar(it, D, k) {
+  const hit = k.hit, st = hit ? cl().sets[hit.s.id] : null, out = [];
+  const kd = D.keyIssue && typeof D.keyIssue === "object" ? D.keyIssue : null;
+  if (k.k || (kd && kd.is === true)) out.push(["♛", "Key issue", k.k ? k.k[1] : cliS(kd.why, 120)]);
+  const vars = (Array.isArray(D.variants) ? D.variants : []).filter(x => x && cliS(x.name));
+  if (vars.length) out.push(["🎨", clPl(vars.length, "variant") , vars.map(x => cliS(x.name, 50)).join(", ")]);
+  if (cliS(D.highGrade)) out.push(["💎", "High grades scarce", cliS(D.highGrade, 140)]);
+  if (hit && st && st.on && typeof clsProg === "function") { const p = clsProg(hit.s); if (p.total - p.have) out.push(["🧩", `${p.total - p.have} missing in your run`, hit.s.name]); }
+  const raw = !it.cert && !(typeof CLS_GRADED !== "undefined" && CLS_GRADED.test(it.grade)), val = clVal(it) || clMid(cliRange(D.range) ? { lo: cliRange(D.range).lo, hi: cliRange(D.range).hi } : null);
+  if (cliS(D.worthGrading) || (raw && val >= 100)) out.push(["🔍", "Grading worth a look", cliS(D.worthGrading, 160) || `Raw and valued around ${clMoney(val)}`]);
+  return out;
+}
+function cliComicHtml() {
+  const it = clItem(CL_CUR); if (!it) return `<p class="cl-hint">That piece isn't here any more.</p>`;
+  if (!cliIsComic(it)) return `<p class="cl-hint">The Comic Intelligence Report is for comics.</p>`;
+  const I = it.intel && it.intel.kind === "comic" ? it.intel : null, D = (I && I.data) || {}, k = cliKeyOf(it), rd = typeof clsRead === "function" ? clsRead(it) : { issue: "" };
+  const issue = rd.issue || cliS(D.issue, 10), kd = D.keyIssue && typeof D.keyIssue === "object" ? D.keyIssue : null, ge = D.gradeEstimate && typeof D.gradeEstimate === "object" ? D.gradeEstimate : null;
+  const keyLine = k.k ? `Yes - ${esc(k.k[1])}` : kd && kd.is === true ? `Yes - ${esc(cliS(kd.why, 160))} ${cliLink(kd.url, "source")}` : kd && kd.is === false ? `No${kd.why ? " - " + esc(cliS(kd.why, 160)) : ""}` : "Not known yet";
+  const radar = cliComicRadar(it, D, k), sec = ["sales", "grades", "run", "list"].includes(CLI_SEC) ? CLI_SEC : "sales";
+  const sales = (Array.isArray(D.sales) ? D.sales : []).filter(x => x && typeof x === "object" && clNum(x.price)).slice(0, 5);
+  const gv = (Array.isArray(D.gradeValues) ? D.gradeValues : []).filter(x => x && cliS(x.grade) && (clNum(x.low) || clNum(x.high))).slice(0, 6);
+  const series = cliSeries(it), runSet = (cl().custom || []).find(c => c.name.toLowerCase() === series.toLowerCase());
+  const body = sec === "sales" ? `${sales.length ? sales.map(x => `<div class="clv-comp"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.grade, 30), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))}</span>${cliLink(x.url, "page")}</div>`).join("")
+        + `<p class="fine">Sales the AI found listed on those pages - check each page.</p>` : `<p class="cl-hint">${I ? "The research found no sale listed for this issue." : "Research the issue to find recent sales."}</p>`}
+      ${(it.comps || []).length ? `<p class="fine">You've saved ${clPl(it.comps.length, "sale")} on this piece's page too.</p>` : ""}`
+    : sec === "grades" ? `${gv.length ? `<div class="cli-gv">${gv.map(x => { const r = cliRange(x); return `<div class="cl-vrow"><span>${esc(cliS(x.grade, 20))}</span><b>${clMoney(r.lo)}${r.hi !== r.lo ? " - " + clMoney(r.hi) : ""}</b></div>`; }).join("")}</div>
+        <p class="fine">Typical values by grade from the pages the AI read - estimates.</p><button class="cl-ghost cls-wide" data-cligrades="1">${clIco("scale")} Work it out in the grading calculator</button>`
+        : `<p class="cl-hint">${I ? "No values by grade were found." : "Research the issue to compare its value at different grades."}</p>`}
+      ${cliS(D.worthGrading) ? `<p>🔍 ${esc(cliS(D.worthGrading, 300))}</p>` : ""}`
+    : sec === "run" ? (k.hit && !k.hit.s.custom ? `<p>This issue fills <b>${esc(clsFull(k.hit.s, k.hit.slot))}</b> in ${esc(k.hit.s.name)} (${esc(k.hit.s.span)}).</p><button class="cl-ghost cls-wide" data-clsset="${esc(k.hit.s.id)}">${clIco("target")} ${(cl().sets[k.hit.s.id] || {}).on ? "Open the run" : "Track " + esc(k.hit.s.name)}</button>`
+        : runSet ? `<p>Your run of <b>${esc(runSet.name)}</b> is set up.</p><button class="cl-ghost cls-wide" data-clsset="${esc(runSet.id)}">${clIco("target")} Open my run</button>`
+        : series ? `<p class="cl-hint">Start a run of <b>${esc(series)}</b> and Collection Hub tracks which issues you have and which are missing.</p><button class="cl-cta" data-clirun="1">${clIco("target")} Complete my run: ${esc(series)} #1-#${Math.max(10, Number(issue) || 0)}</button>` : `<p class="cl-hint">Give the comic its series name to track a run.</p>`)
+    : `<p class="cl-hint">Copy a ready listing and paste it into UseMart - direct listing from here arrives soon.</p><button class="cl-cta" data-clsell="${esc(it.id)}">${clIco("tag")} List on UseMart (copy the listing)</button>`;
+  return `<div class="cl-box cli-head"><h3>${esc(it.t)}</h3>
+      <div class="cl-vrow"><span>Title #</span><b>${esc(series || it.t)}${issue ? " #" + esc(issue) : ""}</b></div>
+      <div class="cl-vrow"><span>Year</span><b>${esc(it.year || cliS(D.year, 12) || "Not known")}</b></div>
+      <div class="cl-vrow"><span>Publisher</span><b>${esc(it.maker || cliS(D.publisher, 60) || "Not known")}</b></div>
+      <div class="cli-row"><span>Key issue</span><b>${keyLine}</b></div>
+      ${cliS(D.importance) ? `<div class="cli-row"><span>To collectors</span><span>${esc(cliS(D.importance, 300))}</span></div>` : ""}
+      <div class="cli-row"><span>Grade</span><span>${esc(it.grade || "Not set")} - <em>not verified</em>${ge && cliS(ge.grade) ? `<br><b>${esc(cliS(ge.grade, 20))}</b> <small class="cli-by">AI estimate from your photos</small>${ge.why ? ` - ${esc(cliS(ge.why, 160))}` : ""}` : ""}</span></div>
+      ${it.cert ? `<div class="cli-row"><span>CGC cert</span><span>${cliLink("https://www.cgccomics.com/certlookup/" + encodeURIComponent(it.cert.replace(/[\s-]/g, "")) + "/", "Check #" + it.cert + " on CGC")}</span></div>` : ""}</div>
+    ${radar.length ? `<div class="cl-box cli-radar"><h3>📡 Comic Key Radar</h3>${radar.map(([ic, l, w]) => `<div class="cls-rg"><b>${ic} ${esc(l)}</b>${w ? `<small>${esc(w)}</small>` : ""}</div>`).join("")}</div>` : ""}
+    <div class="cli-tabs">${[["sales", "Sales History"], ["grades", "Compare Grades"], ["run", "Track Missing"], ["list", "List on UseMart"]].map(([kk, l]) => `<button class="cl-chip ${sec === kk ? "on" : ""}" data-clisec="${kk}">${l}</button>`).join("")}</div>
+    <div class="cl-box cli-sec">${body}</div>
+    ${(Array.isArray(D.variants) ? D.variants : []).filter(x => x && cliS(x.name)).length ? `<div class="cl-box"><h3>🎨 Variant Covers &amp; Printings</h3>${D.variants.filter(x => x && cliS(x.name)).slice(0, 8).map(x => `<div class="cls-rg"><b>${esc(cliS(x.name, 80))}</b><small>${esc(cliS(x.why, 200))} ${cliLink(x.url, "source")}</small></div>`).join("")}</div>` : ""}
+    ${I ? `<div class="cl-box"><h3>Value Research</h3>${cliValueHtml(it, cliRange(D.range), "AI estimate" + (cliS(D.range && D.range.grade, 30) ? " for " + cliS(D.range.grade, 30) : "")) || `<p class="cl-hint">No value range was found.</p>`}</div>` : ""}
+    <div class="cl-box"><h3>Photo ID <small>optional</small></h3>${it.ph.length ? cliPhotosHtml(it, "The AI reads the cover and estimates the grade - always an estimate.") : `<p class="cl-hint">Add 1-3 photos (front, back, barcode) and the AI also reads the cover and estimates the grade.</p>`}
+      <button class="cl-ghost cls-wide" data-cledit="${esc(it.id)}">${clIco("camera")} Add a photo</button></div>
+    ${CLI_MSG ? `<p class="fine cl-warn">${esc(CLI_MSG)}</p>` : ""}
+    ${cliRunBtn("ccomic", "Research this issue", !!I)}
+    ${cliSourcesHtml(I)}
+    <div class="cl-box"><h3>Comic References</h3><div class="cl-links">${[["Key Collector Comics", "https://www.keycollectorcomics.com/"], ["GoCollect", "https://gocollect.com/"], ["CGC", "https://www.cgccomics.com/"],
+      ["League of Comic Geeks", "https://leagueofcomicgeeks.com/"], ["Heritage auction archives", "https://www.ha.com/c/search-results.zx?N=0&Ntt=" + encodeURIComponent(it.t)]]
+      .map(([n, u]) => `<a class="cl-ghost" href="${esc(u)}" target="_blank" rel="noopener">${clIco("link")} ${esc(n)}</a>`).join("")}</div><p class="fine">Links only - those sites' data isn't copied into Collection Hub.</p></div>`;
+}
+
 // ------------------------------------------------------------ clicks
 function cliClick(ds) {
   if (ds.cli) { cliRun(ds.cli); return true; }
   if (ds.clisec) { CLI_SEC = ds.clisec; showCl(); return true; }
+  if (ds.cligrades) { const it = clItem(CL_CUR); if (!it || !it.intel) return true; const D = it.intel.data || {}, r = cliRange(D.range);   // Compare Grades -> the grading calculator, filled in
+    const gv = (Array.isArray(D.gradeValues) ? D.gradeValues : []).filter(x => x && cliS(x.grade) && cliRange(x)).slice(-3).reverse();
+    CL_GRADE = { raw: r ? (typeof clTiers === "function" ? clTiers(r).typical : r.lo) : clVal(it) || "", graded: gv[0] ? cliRange(gv[0]).hi : "", fee: "", ship: "", pct: 13 };
+    if (typeof CLV_GR !== "undefined") CLV_GR = { name: "", rows: [0, 1, 2].map(i => gv[i] ? { g: cliS(gv[i].grade, 30), v: Math.round((cliRange(gv[i]).lo + cliRange(gv[i]).hi) / 2), c: [60, 30, 10][i], src: "ai" } : { g: "", v: "", c: [60, 30, 10][i] }) };
+    showCl("grade"); return true; }
+  if (ds.clirun) { const it = clItem(CL_CUR); if (!it) return true; const name = cliSeries(it); if (!name) return true;
+    const C = cl(), rd = typeof clsRead === "function" ? clsRead(it) : { issue: "" }, n = Math.min(500, Math.max(10, Number(rd.issue) || 0));
+    if (C.custom.length >= 20) { toast("20 of your own sets at most"); return true; }
+    const id = "x" + uid(); C.custom.push({ id, name: clTxt(name, 60), cat: "comics", slots: Array.from({ length: n }, (_, i) => "#" + (i + 1)), find: clTxt(name, 60) });
+    if (typeof clsSt === "function") clsSt(id).on = true; else C.sets[id] = { on: true, have: {}, not: {}, est: {} };
+    save(); toast(`🎯 Tracking your run of ${name}`); if (typeof CLS_CUR !== "undefined") CLS_CUR = id; showCl("set"); render(); return true; }
   if (ds.clipcgs) { const it = clItem(CL_CUR); delete CLI_PCGS_TRIED[CL_CUR]; cliPcgsCheck(it, true); showCl(); return true; }
   if (ds.cliuse) { const it = clItem(CL_CUR); if (!it || !it.intel || cliOwnRecent(it)) return true; const D = it.intel.data || {};
-    const r = it.intel.kind === "coin" ? cliRange(D.range) : cliRange(D.resale); if (!r) return true;
-    it.vals.push({ d: today(), lo: r.lo, hi: r.hi, src: "ai", note: it.intel.kind === "coin" ? "AI research" : "AI research (resale)" }); it.up = Date.now(); save(); toast("Added as an AI estimate ✓"); showCl(); render(); return true; }
+    const r = it.intel.kind === "antique" ? cliRange(D.resale) : cliRange(D.range); if (!r) return true;
+    it.vals.push({ d: today(), lo: r.lo, hi: r.hi, src: "ai", note: it.intel.kind === "antique" ? "AI research (resale)" : "AI research" }); it.up = Date.now(); save(); toast("Added as an AI estimate ✓"); showCl(); render(); return true; }
   return false;
 }
 if (typeof document !== "undefined") document.addEventListener("change", e => {
   if (typeof MODE === "undefined" || MODE !== "collection" || !e.target || !e.target.dataset || !e.target.dataset.cliph) return;
   const id = CL_CUR, P = CLI_PH[id] = CLI_PH[id] || {}, it = clItem(id); if (!it) return;
-  it.ph.forEach((p, i) => { if (P[p] === undefined) P[p] = i < 3 ? CLI_LABELS[Math.min(i, 2)][0] : ""; });   // the defaults become real choices
+  it.ph.forEach((p, i) => { if (P[p] === undefined) P[p] = cliDefLabel(it, i); });   // the defaults become real choices
   P[e.target.dataset.cliph] = e.target.value;
   if (cliPicked(it).length > 3 || it.ph.filter(p => P[p]).length > 3) { P[e.target.dataset.cliph] = ""; toast("3 photos at most"); }
   showCl();
 });
-const CLI_PANES = { coinintel: cliCoinHtml, antintel: cliAntiqueHtml };
+const CLI_PANES = { coinintel: cliCoinHtml, antintel: cliAntiqueHtml, comicintel: cliComicHtml };
