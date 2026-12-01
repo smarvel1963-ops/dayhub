@@ -34,7 +34,10 @@ own piece, a lot -> one); three prices (quick sale / typical / ambitious); the U
 search results labeled "eBay - sold" / "eBay - asking" (relay v31), sold first. 11/30 fix: More -> Settings & backup (and Ask) close the More
 sheet first, with REAL taps: Settings is on top, and a backup made there loads back through the real file chooser. Paid vs worth (Scott
 11/30): By Group rows (a group = a run), a run's page and each piece show paid · worth · gain or loss - gain only where both a cost and a
-value exist, not-valued and no-cost counted, the values' sources named; list rows show the short form.
+value exist, not-valued and no-cost counted, the values' sources named. 12/01 Inventory layout (Scott, with his comics): the pills stay,
+each row = his cover photo (2:3), title #, condition, PAID + WORTH NOW (paid even before a value), gain / loss; "Issue # (1 ->)" sort by
+itself for a run pill or Comics (copies together); no photo = a cover tile with a big issue number + one tap to add; Snap covers in order;
+Scott's own 72-comic backup loads through the real file chooser and lists #1 up.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -1210,9 +1213,58 @@ def main():
         click(a, {"clitem": "n3"})
         check("a copy with no cost: says so (no gain without a cost)", "No cost recorded - add what you paid" in pane(a))
         click(a, {"cltab": "list", "clroot": "1"})
-        r = a.js("Object.fromEntries([...document.querySelectorAll('#clSheet .cl-list .cl-row')].map(x => [x.querySelector('.grow b').innerText, (x.querySelector('.cl-rpw') || {}).innerText || '']))")
-        check("list rows: the short form 'paid $10 · +$20' only where a copy has both", r.get("Nova #1") == "paid $10 · +$20" and r.get("Nova #2") == "" and r.get("Nova #3") == "" and r.get("Captain Marvel #1") == "paid $100 · −$40", r)
+        r = a.js("Object.fromEntries([...document.querySelectorAll('#clSheet .cl-list .cl-row')].map(x => [x.querySelector('.grow b').innerText, (x.querySelector('.cl-pw2') || {}).innerText.replace(/\\s+/g, ' ').trim()]))")
+        check("list rows (12/01 layout): PAID + WORTH NOW on every row, the gain or loss only where a copy has both", r.get("Nova #1") == "PAID $10.00 WORTH NOW $30 your est. +$20"
+              and r.get("Nova #2") == "PAID $20.00 WORTH NOW not valued yet" and r.get("Nova #3") == "PAID – WORTH NOW $50 AI est." and r.get("Captain Marvel #1") == "PAID $100.00 WORTH NOW $60 sold −$40", r)
         a.close()
+
+        print("\n[17i. 12/01 Inventory layout: covers, title #, condition, paid / worth, issue order, cover tiles, snap covers in order]")
+        a = phone(b, base, cats=("comics", "coins")); relay(a)
+        a.js("""(() => { const C = cl(), add = (id, o) => { C.items[id] = Object.assign({ id, cat: 'comics', at: Number(id.slice(1)), ph: [], vals: [], cost: 0, tags: ['Nova (1976)', "Dad's collection"] }, o); };
+          add('k3', { t: 'Nova (1976) #3', ed: '3', cost: 5.5, grade: 'VG' }); add('k1', { t: 'Nova (1976) #1', ed: '1', cost: 2.86, grade: 'FN-' });
+          add('k2', { t: 'Nova (1976) #1', ed: '1', cost: 10, grade: 'VF', vals: [{ d: '2026-09-01', lo: 30, hi: 30, src: 'me' }] }); add('k4', { t: 'Nova (1976) #12', ed: '12' });
+          add('k5', { t: 'Morgan Dollar', cat: 'coins', tags: [] }); save(); render(); })(); 0""")
+        click(a, {"cltab": "list", "clroot": "1"})
+        check("the pills stay at the top (All, the kinds, the run + owner pills)", "🏷 Nova (1976) (4)" in pane(a) and "🏷 Dad's collection (4)" in pane(a) and a.js("!!document.querySelector('#clSheet .cl-chips [data-clcat=all]')"))
+        click(a, {"cltag": "Nova (1976)"})
+        rows = a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row .grow b')].map(x => x.innerText)")
+        check("a run pill sorts by issue on its own: #1, #1 (copies together), #3, #12", a.js("CL_SORT") == "issue" and a.js("document.querySelector('#clSheet [data-clsortsel]').value") == "issue"
+              and rows == ["Nova (1976) #1", "Nova (1976) #1", "Nova (1976) #3", "Nova (1976) #12"], rows)
+        first = a.js("document.querySelector('#clSheet .cl-list .cl-invrow').innerText.replace(/\\s+/g, ' ').trim()")
+        check("each row: the title #, its CONDITION, the owner tag (not the run you picked), PAID even before a value - 'not valued yet'",
+              "Nova (1976) #1" in first and "Condition: FN-" in first and "Dad's collection" in first and "PAID $2.86" in first and "WORTH NOW not valued yet" in first, first)
+        check("no photo yet: a 2:3 cover tile with the series and a big #1, one tap to add the cover", a.js("(() => { const c = document.querySelector('#clSheet .cl-invrow .cl-cover.ph.tall'); const r = c.getBoundingClientRect(); return [c.querySelector('b').innerText, c.querySelector('small').innerText, Math.round(r.height / r.width * 10) / 10, !!c.querySelector('input[type=file][data-clcover]')]; })()") == ["#1", "Nova (1976)", 1.5, True])
+        a.page.set_input_files('#clSheet input[data-clcover="k1"]', jpeg(color=(200, 30, 30))); a.page.wait_for_function("S.cl.items.k1.ph.length === 1"); wait(a, 300)
+        check("...the photo goes on that book and its row shows HIS cover", a.js("!!document.querySelector('#clSheet .cl-invrow .cl-cover:not(.ph) img[src^=\"data:image\"]')"))
+        check("the Comics pill sorts by issue too; Issue # (1 →) is in the sort menu", (click(a, {"cltag": ""}) or click(a, {"clsortsel": ""}) or True) and (a.js("CL_SORT = 'new'; 0") == 0)
+              and (click(a, {"clcat": "comics"}) or True) and a.js("CL_SORT") == "issue" and "Issue # (1 →)" in a.js("document.querySelector('#clSheet [data-clsortsel]').innerText"))
+        click(a, {"clcat": "all"}); click(a, {"cltag": "Nova (1976)"})
+        check("Snap covers in order: offered for the run, counting the books without a cover", "Snap covers in order · 3 books without one" in pane(a))
+        click(a, {"clcovers": "1"}); t = pane(a)
+        check("it starts at the lowest issue: book 1 of 3 = #1 (the 2nd copy), a big placeholder, one button", a.js("CL_TAB") == "covers" and "Book 1 of 3" in t and "Take the cover of #1" in t, t[:300])
+        a.page.set_input_files('#clSheet input[data-clcover="k2"]', jpeg(color=(30, 30, 200))); a.page.wait_for_function("S.cl.items.k2.ph.length === 1"); wait(a, 300)
+        check("after the photo it moves to the next book by itself (#3)", "Book 2 of 3" in pane(a) and "Take the cover of #3" in pane(a), pane(a)[:300])
+        click(a, {"clcoverskip": "1"})
+        check("Skip goes to #12", "Book 3 of 3" in pane(a) and "Take the cover of #12" in pane(a))
+        a.page.set_input_files('#clSheet input[data-clcover="k4"]', jpeg(color=(30, 200, 30))); a.page.wait_for_function("S.cl.items.k4.ph.length === 1"); wait(a, 300)
+        check("the last one done: 'Every cover is in'", "Every cover is in" in pane(a))
+        check("covers are only his own photos - no image from another site anywhere in My Collections", (click(a, {"cltab": "list", "clroot": "1"}) or True)
+              and a.js("[...document.querySelectorAll('#clSheet img')].every(i => !i.src || i.src.startsWith('data:image'))"))
+        a.close()
+        BK = r"D:\MarvelBackups\collectionhub\collection-hub-backup-scott-comics-2026-11-30.json"
+        if os.path.exists(BK):
+            a = phone(b, base, cats=("comics",)); relay(a)
+            a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+            with a.page.expect_file_chooser() as fc:
+                a.page.click('#sheet [data-data="import"]')
+            fc.value.set_files(BK); wait(a, 800); a.page.click('[data-close="sheet"]'); wait(a, 200)
+            click(a, {"cltab": "list", "clroot": "1"}); click(a, {"cltag": "Captain Marvel (1968)"})
+            rows = a.js("[...document.querySelectorAll('#clSheet .cl-list .cl-row .grow b')].map(x => x.innerText)")
+            check("Scott's own backup (72 comics) loads through the real file chooser; Captain Marvel (1968) lists 52, #1 up, the two #3s together",
+                  a.js("Object.keys(S.cl.items).length") == 72 and len(rows) == 52 and rows[:4] == ["Captain Marvel (1968) #1", "Captain Marvel (1968) #2", "Captain Marvel (1968) #3", "Captain Marvel (1968) #3"]
+                  and "PAID $19.63" in " ".join(pane(a).split()), rows[:6])
+            a.close()
+        else: print("  (Scott's backup isn't on this machine - skipped)")
 
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)

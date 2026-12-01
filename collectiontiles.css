@@ -336,3 +336,20 @@ button.cl-grow2 { display: block; width: 100%; text-align: left; background: non
 .cl-g1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .cl-g1 b { font: 700 15px "Inter", sans-serif; } .cl-g1 small, .cl-g2 { color: var(--cl-soft); font-size: 12px; }
 .cl-g2 { display: block; margin-top: 2px; }
 .cl-rpw { color: var(--cl-soft); font-size: 12px; } .cl-rpw em { font-style: normal; font-weight: 800; }
+
+/* ---- 12/01 Inventory rows: his cover photo, title #, condition, paid / worth now; cover tiles; snap covers in order */
+.cl-invrow { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; cursor: default; }
+.cl-invrow > .grow { display: grid; gap: 2px; min-width: 0; text-align: left; background: none; border: 0; color: #fff; cursor: pointer; padding: 0; font: inherit; }
+.cl-invrow > .grow b { font: 700 15px "Inter", sans-serif; overflow-wrap: break-word; white-space: normal; } .cl-invrow > .grow small { color: var(--cl-soft); font-size: 12.5px; }
+.cl-invrow .cl-rtags { font-size: 11.5px !important; color: #9fc8e8 !important; }
+.cl-cover { position: relative; width: 56px; height: 56px; flex: none; border-radius: 8px; overflow: hidden; border: 1px solid var(--cl-line); background: #0a1a40; display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff; }
+.cl-cover.tall { width: 58px; height: 87px; } .cl-cover i { font-size: 24px; font-style: normal; } .cl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .cl-cover img:not([src]) { display: none; }
+.cl-cover.ph { background: linear-gradient(160deg, #1d3c7a, #0a1838); border-style: dashed; border-color: rgba(246, 194, 74, .55); align-content: center; gap: 1px; text-align: center; padding: 4px 3px; box-sizing: border-box; }
+.cl-cover.ph small { font: 700 8.5px/1.1 "Inter", sans-serif; color: #cfe0ff; max-height: 30px; overflow: hidden; } .cl-cover.ph b { font: 900 20px/1 "Inter", sans-serif; color: var(--cl-gold2); }
+.cl-cover.ph em { font: 700 9px "Inter", sans-serif; font-style: normal; color: var(--cl-teal); }
+.cl-cover.big { width: 120px; height: 180px; margin: 0 auto 8px; } .cl-cover.big small { font-size: 12px; max-height: none; } .cl-cover.big b { font-size: 44px; }
+.cl-pw2 { display: grid; justify-items: end; gap: 3px; background: none; border: 0; color: #fff; cursor: pointer; padding: 0; text-align: right; font: inherit; min-width: 84px; }
+.cl-pw2 span { display: grid; justify-items: end; line-height: 1.15; } .cl-pw2 small { color: var(--cl-soft); font: 800 9.5px "Inter", sans-serif; letter-spacing: .4px; }
+.cl-pw2 b { font: 800 14px "Inter", sans-serif; color: #fff; } .cl-pw2 b.nv { font: 600 11.5px "Inter", sans-serif; color: var(--cl-soft); } .cl-pw2 em { font-style: normal; font-size: 10.5px; color: var(--cl-soft); }
+.cl-pw2 > span.up, .cl-pw2 > span.down { font: 800 13px "Inter", sans-serif; }
+.cl-coverbtn { margin: 4px 0 8px; } .cl-coversnap { position: relative; cursor: pointer; }
