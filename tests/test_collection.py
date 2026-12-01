@@ -32,7 +32,9 @@ the Comic Intelligence Report (key issue from the set facts, grade estimate labe
 grading calculator, Complete My Run, List on UseMart = the copy text); several pieces in one snap (up to 4 photos; separate -> each its
 own piece, a lot -> one); three prices (quick sale / typical / ambitious); the UseMart listing builder (not wired); eBay prices from the
 search results labeled "eBay - sold" / "eBay - asking" (relay v31), sold first. 11/30 fix: More -> Settings & backup (and Ask) close the More
-sheet first, with REAL taps: Settings is on top, and a backup made there loads back through the real file chooser.
+sheet first, with REAL taps: Settings is on top, and a backup made there loads back through the real file chooser. Paid vs worth (Scott
+11/30): By Group rows (a group = a run), a run's page and each piece show paid · worth · gain or loss - gain only where both a cost and a
+value exist, not-valued and no-cost counted, the values' sources named; list rows show the short form.
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -1178,6 +1180,38 @@ def main():
               and a.js("!!document.getElementById('askSheet') && !document.getElementById('askSheet').classList.contains('hidden')"))
         check("no More row relies on the engine's data-open / data-ask any more (they ran before Collection Hub's own click code)",
               (click(a, {"cltab": "more", "clroot": "1"}) or True) and not a.js("!!document.querySelector('#clSheet [data-open], #clSheet [data-ask]')"))
+        a.close()
+
+        print("\n[17h. 11/30 paid vs worth: each run (group / set page), each copy, list rows]")
+        a = phone(b, base, cats=("comics",)); relay(a)
+        a.js("""(() => { const C = cl(), add = (id, o) => { C.items[id] = Object.assign({ id, cat: 'comics', at: Date.now(), ph: [], vals: [], cost: 0 }, o); };
+          add('n1', { t: 'Nova #1', tags: ['Nova (1976)', "Scott's collection"], cost: 10, vals: [{ d: '2026-09-01', lo: 25, hi: 35, src: 'me' }] });
+          add('n2', { t: 'Nova #2', tags: ['Nova (1976)'], cost: 20 });
+          add('n3', { t: 'Nova #3', tags: ['Nova (1976)'], vals: [{ d: '2026-09-02', lo: 50, hi: 50, src: 'ai' }] });
+          add('d1', { t: 'Captain Marvel #1', tags: ['Captain Marvel (1968)'], cost: 100, vals: [{ d: '2026-09-03', lo: 60, hi: 60, src: 'sold' }] });
+          save(); render(); })(); 0""")
+        click(a, {"cltab": "values", "clroot": "1"})
+        rows = a.js("[...document.querySelectorAll('#clSheet .cl-grow2')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+        nova = next((r for r in rows if r.startswith("🏷 Nova (1976)")), "")
+        check("By Group (a run): paid $30 · worth $80 · gain +$20 (+200%) - counted only on the copy with both a cost and a value",
+              "PAID $30" in nova and "WORTH $80" in nova and "GAIN +$20 (+200%)" in nova and "3 items" in nova, rows)
+        check("...and it says what the worth is made of: 1 your est. · 1 AI est. · 1 not valued yet · 1 with no cost recorded",
+              "1 your est. · 1 AI est. · 1 not valued yet · 1 with no cost recorded" in nova and "Gain counts the 1 with both a cost and a value" in nova, nova)
+        cm = next((r for r in rows if r.startswith("🏷 Captain Marvel (1968)")), "")
+        check("a run worth less than it cost shows a LOSS: −$40 (-40%), the value from a sale", "LOSS −$40 (-40%)" in cm and "1 from sales" in cm, cm)
+        click(a, {"cltab": "sets", "clroot": "1"})
+        fill(a, "#clSheet form[data-clsnew]", {"name": "Nova", "cat": "comics", "from": "1", "to": "25"}); submit(a, "#clSheet form[data-clsnew]"); wait(a)
+        t = pane(a).replace("\n", " ")
+        check("a run's own page (Sets -> the run): its 3 copies' paid $30 · worth $80 · +$20", "Your 3 pieces in this run" in t and "PAID $30" in t and "WORTH $80" in t and "+$20 (+200%)" in t, t[:700])
+        click(a, {"clitem": "n1"}); t = pane(a).replace("\n", " ")
+        check("each copy: Paid vs Worth - $10 -> $30, +$20 (+200%), worth labeled 'your est.'", "Paid vs Worth" in t and "PAID $10" in t and "WORTH $30" in t and "+$20 (+200%)" in t and "your est., Sep 1, 2026" in t, t[:900])
+        click(a, {"clitem": "n2"}); t = pane(a)
+        check("a copy with no value: 'Not valued yet' and no made-up gain", "Not valued yet - add a value" in t and "–" in a.js("document.querySelector('#clSheet .cl-pwbox').innerText"))
+        click(a, {"clitem": "n3"})
+        check("a copy with no cost: says so (no gain without a cost)", "No cost recorded - add what you paid" in pane(a))
+        click(a, {"cltab": "list", "clroot": "1"})
+        r = a.js("Object.fromEntries([...document.querySelectorAll('#clSheet .cl-list .cl-row')].map(x => [x.querySelector('.grow b').innerText, (x.querySelector('.cl-rpw') || {}).innerText || '']))")
+        check("list rows: the short form 'paid $10 · +$20' only where a copy has both", r.get("Nova #1") == "paid $10 · +$20" and r.get("Nova #2") == "" and r.get("Nova #3") == "" and r.get("Captain Marvel #1") == "paid $100 · −$40", r)
         a.close()
 
         print("\n[18. no sideways scroll at 360 px]")

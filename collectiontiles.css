@@ -327,3 +327,12 @@ button.cli-entry { display: block; width: 100%; text-align: left; color: inherit
 .cli-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 99px; font: 800 11px "Inter", sans-serif; font-style: normal; white-space: nowrap; }
 .cli-tag.sold { background: rgba(57, 224, 122, .18); color: var(--cl-green); } .cli-tag.ask { background: rgba(255, 180, 80, .16); color: #ffcf8a; }
 .cli-askrow b { color: var(--cl-soft) !important; }
+
+/* ---- 11/30 paid vs worth (groups / runs, each piece, list rows) */
+.cl-pwline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 2px; }
+.cl-pwline > span { display: grid; justify-items: center; gap: 1px; padding: 7px 4px; border-radius: 12px; background: rgba(6, 16, 40, .7); border: 1px solid rgba(80, 170, 255, .22); text-align: center; }
+.cl-pwline small { color: var(--cl-soft); font: 800 10.5px "Inter", sans-serif; letter-spacing: .4px; } .cl-pwline b { font: 800 15px "Inter", sans-serif; color: #fff; }
+button.cl-grow2 { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid rgba(80, 170, 255, .14); color: inherit; font: inherit; cursor: pointer; padding: 9px 0; }
+.cl-g1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .cl-g1 b { font: 700 15px "Inter", sans-serif; } .cl-g1 small, .cl-g2 { color: var(--cl-soft); font-size: 12px; }
+.cl-g2 { display: block; margin-top: 2px; }
+.cl-rpw { color: var(--cl-soft); font-size: 12px; } .cl-rpw em { font-style: normal; font-weight: 800; }

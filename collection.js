@@ -44,6 +44,9 @@
  * takes up to 4 photos; the AI says one piece / a lot / separate pieces, and "separate" adds each as its own piece. Any range shows as
  * quick sale / typical / ambitious (clTiers), labeled an estimate. clUseMartDraft = the listing for UseMart's sell link (N195) - NOT wired
  * until UseMart says it's live; the Copy listing button stays.
+ * PAID VS WORTH (Scott 11/30 "hope app tracks what was paid vs current worth" - each copy AND each run): By Group rows, a set / run's
+ * page and each piece show paid · worth · gain or loss (clPwHtml), gain counted only where a piece has both a cost and a value (as
+ * clTotals always has), "not valued yet" counted honestly, the values' sources named.
  * Loaded after ships.js, before basics.js / ui.js (collection mode). Every top-level name is cl / CL.
  */
 "use strict";
@@ -208,10 +211,22 @@ function clOutHtml() {                        // out of credits: says so, offers
 }
 const clIsOutErr = e => /no AI credits left/i.test(String(e && e.message || e || ""));
 function clTotals(list) {
-  let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0;
-  for (const it of list) { const v = clVal(it), inv = clInvested(it); value += v; invested += inv; if (v && inv) { vBoth += v; cBoth += inv; } if (!v) unvalued++; }
+  let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0, both = 0, noCost = 0;
+  for (const it of list) { const v = clVal(it), inv = clInvested(it); value += v; invested += inv; if (v && inv) { vBoth += v; cBoth += inv; both++; } if (!v) unvalued++; if (!inv) noCost++; }
   const gain = vBoth - cBoth, pct = cBoth ? Math.round(gain / cBoth * 1000) / 10 : null;
-  return { value, invested, gain, pct, unvalued, n: list.length };
+  return { value, invested, gain, pct, unvalued, n: list.length, both, noCost };
+}
+// 11/30 PAID VS WORTH (Scott: "hope app tracks what was paid vs current worth"): one line - paid · worth · gain/loss (gain only on pieces with both)
+function clPwHtml(T) {
+  const g = T.pct == null ? "–" : `${T.gain >= 0 ? "+" : "−"}${clMoney(Math.abs(T.gain))} (${T.pct >= 0 ? "+" : ""}${T.pct}%)`;
+  return `<span class="cl-pwline"><span><small>PAID</small><b>${clMoney(T.invested)}</b></span><span><small>WORTH</small><b>${clMoney(T.value)}</b></span>
+    <span><small>${T.pct == null ? "GAIN / LOSS" : T.gain >= 0 ? "GAIN" : "LOSS"}</small><b class="${T.pct == null ? "" : T.gain >= 0 ? "up" : "down"}">${g}</b></span></span>`;
+}
+// what the worth is made of: "2 your est. · 1 AI est. · 1 not valued yet" (values stay labeled)
+function clPwNote(list, T) {
+  const c = { me: 0, ai: 0, sold: 0 }; for (const it of list) { const v = clLast(it); if (v) c[v.src] = (c[v.src] || 0) + 1; }
+  const parts = [c.me ? `${c.me} your est.` : "", c.sold ? `${c.sold} from sales` : "", c.ai ? `${c.ai} AI est.` : "", T.unvalued ? `${T.unvalued} not valued yet` : "", T.noCost ? `${T.noCost} with no cost recorded` : ""].filter(Boolean);
+  return `${parts.length ? esc(parts.join(" · ")) + ". " : ""}${T.n > 1 && T.both < T.n ? `Gain counts the ${T.both} with both a cost and a value.` : ""}`;
 }
 
 // ------------------------------------------------------------ THE PRICE: 30 days free, then the monthly plan (once it exists)
@@ -428,8 +443,8 @@ function clCardHtml(it) {         // Home's 2-up cards (11/29 board): photo, nam
     <small class="cl-cv">${v ? `<em>${clRange(v)}</em> · ${clSrcShort(v.src)}` : "Not valued yet"}</small></span></button>`;
 }
 function clRowHtml(it) {
-  const v = clLast(it);
-  return `<button class="cl-row" data-clitem="${esc(it.id)}">${clThumb(it)}<span class="grow"><b>${esc(it.t)}</b><small>${esc([clCat(it.cat)[1], it.grade].filter(Boolean).join(" · "))}</small></span>
+  const v = clLast(it), inv = clInvested(it), gn = !it.sold && v && inv ? clMid(v) - inv : null;   // 11/30 paid -> gain, short
+  return `<button class="cl-row" data-clitem="${esc(it.id)}">${clThumb(it)}<span class="grow"><b>${esc(it.t)}</b><small>${esc([clCat(it.cat)[1], it.grade].filter(Boolean).join(" · "))}</small>${gn != null ? `<small class="cl-rpw">paid ${clMoney(inv)} · <em class="${gn >= 0 ? "up" : "down"}">${gn >= 0 ? "+" : "−"}${clMoney(Math.abs(gn))}</em></small>` : ""}</span>
     ${it.sold ? `<span class="cl-rv"><b>${clMoney(it.sold.price)}</b><small>sold ${esc(prettyD(it.sold.d))}</small></span>`
       : `<span class="cl-rv"><b>${v ? clMoney(clMid(v)) : "–"}</b><small>${v ? (v.src === "ai" ? "AI est." : v.src === "sold" ? "sold" : "your est.") : "not valued"}</small></span>`}</button>`;
 }
@@ -551,6 +566,8 @@ function clItemHtml() {
       <div class="cl-itemhd"><h2>${esc(it.t)}</h2><small>${c[2]} ${esc(c[1])}</small>${it.grade ? `<span class="cl-pill">Grade: ${esc(it.grade)}</span>` : ""}${it.tags.length ? `<span class="cl-tags">${it.tags.map(t => `<button class="cl-tag" data-cltag="${esc(t)}" data-cltab="list" data-clroot="1">🏷 ${esc(t)}</button>`).join("")}</span>` : ""}${it.cost ? `<p>My cost: <b>${clMoney2(it.cost)}</b></p>` : ""}</div></div>
     <div class="cl-est ${v && v.src === "ai" ? "ai" : ""}"><small>${v ? esc(clSrcWord(v.src)) : "Estimated value"}</small><b>${clRange(v)}</b>${v ? `<span>${esc(prettyD(v.d))}${gain != null ? ` · <em class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "+" : "−"}${clMoney(Math.abs(gain))} vs cost</em>` : ""}</span>` : ""}</div>
     ${v && v.src === "ai" ? `<p class="fine cl-warn">An AI helper's guess from your photo - check real sold prices before you buy, sell or insure.</p>` : ""}
+    ${!it.sold && (v || clInvested(it)) ? `<div class="cl-box cl-pwbox"><h3>Paid vs Worth</h3>${clPwHtml(clTotals([it]))}
+      <p class="fine">${!v ? "Not valued yet - add a value to see the gain or loss. " : `Worth = your latest value (${esc(clSrcShort(v.src))}, ${esc(prettyD(v.d))}). `}${!clInvested(it) ? "No cost recorded - add what you paid to see the gain or loss." : clInvested(it) > (it.cost || 0) ? "Paid includes its costs (grading, shipping...)." : ""}</p></div>` : ""}
     <div class="cl-box"><h3>Details</h3><div class="cl-kvs">${field("Year", it.year)}${field(c[3], it.maker)}${field(c[4], it.ed)}${field("Certification #", it.cert)}${field("Key", it.key)}${field("Rarity", it.rarity)}${field("Bought", it.bought ? prettyD(it.bought) : "")}${field("Bought from", it.where)}${field("Insured for", it.ins ? clMoney2(it.ins) : "")}${field("Kept at", it.keep)}</div>
       ${it.notes ? `<p class="cl-notes">${esc(it.notes)}</p>` : ""}</div>
     <div class="cl-box"><h3>Value History</h3>${it.vals.length ? `<div class="cl-hist">${it.vals.slice().reverse().map(x => `<div><span>${esc(prettyD(x.d))}</span><b>${clRange(x)}</b><small>${esc(x.src === "ai" ? "AI estimate" : x.src === "sold" ? "Sold" : "Your estimate")}${x.note ? " · " + esc(x.note) : ""}</small></div>`).join("")}</div>` : `<p class="cl-hint">No values yet.</p>`}
@@ -599,7 +616,8 @@ function clValuesHtml() {
   const top = L.filter(it => clVal(it)).sort((a, b) => clVal(b) - clVal(a)).slice(0, 5);
   const gm = {}; for (const it of L) for (const t of it.tags) { const k = t.toLowerCase(); gm[k] = gm[k] || { t, its: [] }; gm[k].its.push(it); }
   const groups = Object.values(gm).sort((a, b) => clTotals(b.its).value - clTotals(a.its).value).slice(0, 12)
-    .map(g => `<button class="cl-vrow cl-grow" data-cltag="${esc(g.t)}" data-cltab="list" data-clroot="1"><span>🏷 ${esc(g.t)}</span><small>${clPl(g.its.length, "item")}</small><b>${clMoney(clTotals(g.its).value)}</b></button>`).join("");
+    .map(g => { const T = clTotals(g.its); return `<button class="cl-grow2" data-cltag="${esc(g.t)}" data-cltab="list" data-clroot="1"><span class="cl-g1"><b>🏷 ${esc(g.t)}</b><small>${clPl(g.its.length, "item")}</small></span>
+      ${clPwHtml(T)}<small class="cl-g2">${clPwNote(g.its, T)}</small></button>`; }).join("");
   const ai = L.filter(it => (clLast(it) || {}).src === "ai").length;
   return `<div class="cl-total"><small>TOTAL ESTIMATED VALUE</small><b>${clMoney(T.value)}</b>${T.unvalued ? `<span>${clPl(T.unvalued, "piece")} not valued yet</span>` : ""}</div>
     <div class="cl-stats"><span><b>${clMoney(T.invested)}</b><small>Invested</small></span><span><b class="${T.gain >= 0 ? "up" : "down"}">${T.pct == null ? "–" : (T.gain >= 0 ? "+" : "−") + clMoney(Math.abs(T.gain))}</b><small>Gain / loss</small></span><span><b>${T.pct == null ? "–" : (T.pct >= 0 ? "+" : "") + T.pct + "%"}</b><small>On pieces with a cost and a value</small></span></div>

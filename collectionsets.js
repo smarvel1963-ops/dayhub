@@ -179,7 +179,9 @@ function clsSetsHtml() {
 function clsSetHtml() {
   const s = clsSet(CLS_CUR); if (!s) return `<p class="cl-hint">That set isn't here any more.</p>`;
   const p = clsProg(s), a = clsAuto(s), st = clsSt(s.id), show = s.slots.filter(x => CLS_SV === "have" ? p.h.has(x) : CLS_SV === "missing" ? !p.h.has(x) : true);
+  const mine = [...new Set(Object.entries(a).filter(([x]) => !st.not[x]).map(([, id]) => id))].map(id => cl().items[id]).filter(it => it && !it.sold), PT = clTotals(mine);   // 11/30 paid vs worth for the run
   return `<div class="cls-sethead">${clsRing(p.pct, 0, 84)}<span><b>${clsE(s.name)}</b><small>${clsE(s.span)}</small><span>${p.have} of ${p.total} · ${p.total - p.have} missing</span></span></div>
+    ${mine.length ? `<div class="cl-box cls-runpw"><h3>Your ${clPl(mine.length, "piece")} in this ${s.cat === "comics" ? "run" : "set"}</h3>${clPwHtml(PT)}<p class="fine">${clPwNote(mine, PT)} Ticks with no piece of yours behind them aren't counted.</p></div>` : ""}
     <div class="cl-chips">${[["all", "All"], ["missing", "Missing"], ["have", "Have"]].map(([k, l]) => `<button class="cl-chip ${CLS_SV === k ? "on" : ""}" data-clssv="${k}">${l}</button>`).join("")}</div>
     <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.</p>
     <div class="cls-grid">${show.map(x => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(clsLabel(s, x))}${p.h.has(x) ? " ✓" : ""}</button>`).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>
