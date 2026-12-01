@@ -37,7 +37,8 @@ sheet first, with REAL taps: Settings is on top, and a backup made there loads b
 value exist, not-valued and no-cost counted, the values' sources named. 12/01 Inventory layout (Scott, with his comics): the pills stay,
 each row = his cover photo (2:3), title #, condition, PAID + WORTH NOW (paid even before a value), gain / loss; "Issue # (1 ->)" sort by
 itself for a run pill or Comics (copies together); no photo = a cover tile with a big issue number + one tap to add; Snap covers in order;
-Scott's own 72-comic backup loads through the real file chooser and lists #1 up.
+Scott's own 72-comic backup loads through the real file chooser and lists #1 up. "See the auction photos" buttons open each found or
+saved sale's own listing (nothing copied or hot-linked).
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -891,7 +892,8 @@ def main():
             fill(a, "#clSheet form[data-clvcomp]", c); submit(a, "#clSheet form[data-clvcomp]"); wait(a)
         comps = a.js("S.cl.items.a.comps"); t = pane(a)
         check("sold comparables: 3 saved, a link only if it's http(s) (a javascript: link is dropped)", len(comps) == 3 and comps[1]["url"] == "https://example.com/sale/1" and comps[2]["url"] == ""
-              and a.js("[...document.querySelectorAll('#clSheet .clv-comp a')].length") == 1 and a.js("document.querySelector('#clSheet .clv-comp a').rel").startswith("noopener"), comps)
+              and a.js("[...document.querySelectorAll('#clSheet .clv-comp a')].length") == 1 and a.js("document.querySelector('#clSheet .clv-comp a').rel").startswith("noopener")
+              and a.js("document.querySelector('#clSheet .clv-comp a').innerText.trim()") == "📷 See the auction photos ›", comps)
         check("newest first, median $160, range $150 - $170, labeled the only sales history shown", "Median of your newest 3" in t and "$160" in t and "$150 - $170" in t and "only sales history" in t
               and t.index("$170.00") < t.index("$150.00") < t.index("$160.00"), t[:1200])
         click(a, {"clvcompuse": "i:a"})
@@ -1107,6 +1109,11 @@ def main():
         check("eBay prices from the search results (relay v31): 'eBay - sold' / 'eBay - asking', sold first, asking marked as a listing - never a sale",
               len(rows) == 3 and "eBay - sold" in rows[0] and "eBay - asking" in rows[2] and "eBay" not in rows[1].replace("Heritage", "") and "not a sale" in pane(a)
               and a.js("document.querySelectorAll('#clSheet .cli-askrow').length") == 1, rows)
+        btns = a.js("[...document.querySelectorAll('#clSheet .cli-sec .cl-photobtn')].map(x => [x.innerText.trim(), x.href, x.target, x.rel])")
+        check("12/01 every found sale with a link has a button to ITS listing's photos (auction / listing), opened in the browser - nothing copied or shown here",
+              [b[1] for b in btns] == ["https://www.ebay.com/itm/2", "https://comics.ha.com/lot/9", "https://www.ebay.com/itm/1"] and btns[0][0] == "📷 See the auction photos ›"
+              and btns[2][0] == "📷 See the listing photos ›" and all(b[2] == "_blank" and b[3].startswith("noopener") for b in btns)
+              and not a.js("[...document.querySelectorAll('#clSheet .cli-sec img')].length"), btns)
         check("Value Research: the range + three prices (quick sale / typical / ambitious), labeled", "$900 - $1,200" in t and "QUICK SALE" in t and "$1,050" in t and "AMBITIOUS" in t and "AI estimates" in t, t[-1600:])
         click(a, {"clisec": "grades"}); t = pane(a)
         check("Compare Grades: values at 4.0 / 6.0 / 8.0 from the pages + whether grading pays", "4.0" in t and "$1,500 - $2,000" in t and "$2,600 - $3,200" in t and "Yes at 6.0 and up" in t, t[:900])

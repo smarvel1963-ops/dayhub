@@ -353,3 +353,8 @@ button.cl-grow2 { display: block; width: 100%; text-align: left; background: non
 .cl-pw2 b { font: 800 14px "Inter", sans-serif; color: #fff; } .cl-pw2 b.nv { font: 600 11.5px "Inter", sans-serif; color: var(--cl-soft); } .cl-pw2 em { font-style: normal; font-size: 10.5px; color: var(--cl-soft); }
 .cl-pw2 > span.up, .cl-pw2 > span.down { font: 800 13px "Inter", sans-serif; }
 .cl-coverbtn { margin: 4px 0 8px; } .cl-coversnap { position: relative; cursor: pointer; }
+
+/* ---- 12/01 "See the auction photos" - opens the listing itself; no auction photo is copied or hot-linked */
+.clv-comp { flex-wrap: wrap; } .cl-photobtn { flex-basis: 100%; display: inline-block; margin: 2px 0 4px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(54, 214, 255, .45);
+  background: rgba(10, 30, 70, .8); color: #cdeeff; font: 700 12.5px "Inter", sans-serif; text-decoration: none; text-align: center; }
+.clv-comp > .cl-photobtn { order: 9; }   /* the button under the sale, after its remove x */

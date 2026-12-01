@@ -19,6 +19,9 @@
  *  - THREE PRICES (quick sale / typical / ambitious, clTiers) on every value report, labeled estimates.
  *  - EBAY (Scott 11/30, relay v31): an eBay price found in the web search results is shown "eBay - sold" or "eBay - asking"; sold rows
  *    first, asking rows marked as listings, never as sales. Collection Hub never calls eBay itself.
+ *  - AUCTION PHOTOS (Scott 12/01 "also can get pic for actual auctions"): their photos belong to the seller / auction house, so nothing is
+ *    copied or hot-linked - every found sale with a link gets a "📷 See the auction photos ›" button that opens THAT listing in the
+ *    browser (only from his tap). Saved sold comparables with a link get the same button (collectionvalue.js).
  *  - Values: a research range is never written by itself. "Add as AI estimate" adds one - not when the person valued the piece
  *    themselves in the last 30 days (the rule a value they set is never overwritten).
  */
@@ -28,6 +31,8 @@ const CLI_STALE_DAYS = 30;
 let CLI_BUSY = "", CLI_MSG = "", CLI_SEC = "", CLI_PCGS_TRIED = {}, CLI_PH = {};
 const cliUrl = u => /^https?:\/\/[^\s"'<>]{3,400}$/i.test(String(u || "")) ? String(u) : "";
 const cliS = (v, n = 300) => typeof v === "string" || typeof v === "number" ? String(v).slice(0, n) : "";
+// the listing's own page, where its pictures are (opened only by his tap; nothing is fetched or shown here)
+const cliPhotoBtn = (u, ask) => cliUrl(u) ? `<a class="cl-photobtn" href="${esc(cliUrl(u))}" target="_blank" rel="noopener noreferrer">📷 See the ${ask ? "listing" : "auction"} photos ›</a>` : "";
 const cliLink = (u, label) => cliUrl(u) ? `<a class="cli-src" href="${esc(cliUrl(u))}" target="_blank" rel="noopener noreferrer">${esc(label || "source")}</a>` : "";
 const cliRange = r => r && (clNum(r.low) || clNum(r.high)) ? { lo: clNum(r.low) || clNum(r.high), hi: Math.max(clNum(r.high), clNum(r.low)) } : null;
 const cliIsCoin = it => it && it.cat === "coins";
@@ -153,9 +158,9 @@ function cliCoinHtml() {
   const secs = [["sales", "Recent Sales"], ["verify", "Verify Grade"], ["history", "Price History"], ["sets", "Missing Sets"]];
   const sec = CLI_SEC || "sales";
   const sales = cliSalesSort((Array.isArray(D.sales) ? D.sales : []).filter(x => x && typeof x === "object" && clNum(x.price))).slice(0, 5), psales = P && Array.isArray(P.sales) ? P.sales.filter(x => clNum(x.price)) : [];
-  const body = sec === "sales" ? `${sales.length ? sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.grade, 30), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliLink(x.url, "page")}</div>`).join("")
+  const body = sec === "sales" ? `${sales.length ? sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.grade, 30), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliPhotoBtn(x.url, cliAsk(x))}</div>`).join("")
         + `<p class="fine">Sales the AI found listed on those pages - check each page.</p>${sales.some(cliAsk) ? CLI_ASK_NOTE : ""}` : `<p class="cl-hint">${I ? "The research found no sale listed for this coin." : "Research the coin to find recent sales listed on the coin sites."}</p>`}
-      ${psales.length ? `<h4 class="clv-h4">PCGS auction prices realized</h4>${psales.map(x => `<div class="clv-comp"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))}</span>${cliLink(x.url, "lot")}</div>`).join("")}<p class="fine">Data from PCGS.</p>` : ""}
+      ${psales.length ? `<h4 class="clv-h4">PCGS auction prices realized</h4>${psales.map(x => `<div class="clv-comp"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))}</span>${cliPhotoBtn(x.url)}</div>`).join("")}<p class="fine">Data from PCGS.</p>` : ""}
       ${(it.comps || []).length ? `<p class="fine">You've saved ${clPl(it.comps.length, "sale")} on this piece's page too.</p>` : ""}`
     : sec === "verify" ? (it.cert ? (P ? `<div class="cl-vrow"><span>PCGS says</span><b>${esc(P.name || it.t)}</b></div><div class="cl-vrow"><span>Grade</span><b class="up">${esc([P.grade, P.designation].filter(Boolean).join(" "))}</b></div>
           ${P.variety ? `<div class="cl-vrow"><span>Variety</span><b>${esc(P.variety)}</b></div>` : ""}${P.link ? `<p>${cliLink(P.link, "PCGS CoinFacts page")}</p>` : ""}<p class="fine">Checked ${esc(prettyD(it.pcgs.d))} with PCGS. Data from PCGS.</p>`
@@ -224,7 +229,7 @@ function cliAntiqueHtml() {
         <div><small>RESALE</small><b>${resale ? clMoney(resale.lo) + (resale.hi !== resale.lo ? " - " + clMoney(resale.hi) : "") : "-"}</b><p class="fine">${esc(cliS(D.resale && D.resale.basis, 200) || "What a shop or private seller typically gets.")}</p></div></div>
       <p class="fine">Both are AI estimates from the photos and the pages below - not an appraisal and not sold-price evidence.</p>
       ${resale ? cliValueHtml(it, resale, "Resale range") : ""}
-      ${sales.length ? `<h4 class="clv-h4">Comparable sales found</h4>${sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.what, 80), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliLink(x.url, "page")}</div>`).join("")}${sales.some(cliAsk) ? CLI_ASK_NOTE : ""}` : ""}</div>`;
+      ${sales.length ? `<h4 class="clv-h4">Comparable sales found</h4>${sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.what, 80), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliPhotoBtn(x.url, cliAsk(x))}</div>`).join("")}${sales.some(cliAsk) ? CLI_ASK_NOTE : ""}` : ""}</div>`;
   return `<div class="cl-box"><h3>${esc(it.t)}</h3>${photos}<button class="cl-ghost cls-wide" data-cledit="${esc(it.id)}">${clIco("camera")} Add a photo</button></div>
     ${CLI_MSG ? `<p class="fine cl-warn">${esc(CLI_MSG)}</p>` : ""}
     ${it.ph.length ? cliRunBtn("cantique", "Run Antique Intelligence", !!I && !CLI_BUSY) : ""}
@@ -257,7 +262,7 @@ function cliComicHtml() {
   const sales = cliSalesSort((Array.isArray(D.sales) ? D.sales : []).filter(x => x && typeof x === "object" && clNum(x.price))).slice(0, 5);
   const gv = (Array.isArray(D.gradeValues) ? D.gradeValues : []).filter(x => x && cliS(x.grade) && (clNum(x.low) || clNum(x.high))).slice(0, 6);
   const series = cliSeries(it), runSet = (cl().custom || []).find(c => c.name.toLowerCase() === series.toLowerCase());
-  const body = sec === "sales" ? `${sales.length ? sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.grade, 30), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliLink(x.url, "page")}</div>`).join("")
+  const body = sec === "sales" ? `${sales.length ? sales.map(x => `<div class="clv-comp ${cliAsk(x) ? "cli-askrow" : ""}"><b>${clMoney2(clNum(x.price))}</b><span>${esc([cliS(x.grade, 30), cliS(x.date, 30), cliS(x.where, 60)].filter(Boolean).join(" · "))} ${cliSaleTag(x)}</span>${cliPhotoBtn(x.url, cliAsk(x))}</div>`).join("")
         + `<p class="fine">Sales the AI found listed on those pages - check each page.</p>${sales.some(cliAsk) ? CLI_ASK_NOTE : ""}` : `<p class="cl-hint">${I ? "The research found no sale listed for this issue." : "Research the issue to find recent sales."}</p>`}
       ${(it.comps || []).length ? `<p class="fine">You've saved ${clPl(it.comps.length, "sale")} on this piece's page too.</p>` : ""}`
     : sec === "grades" ? `${gv.length ? `<div class="cli-gv">${gv.map(x => { const r = cliRange(x); return `<div class="cl-vrow"><span>${esc(cliS(x.grade, 20))}</span><b>${clMoney(r.lo)}${r.hi !== r.lo ? " - " + clMoney(r.hi) : ""}</b></div>`; }).join("")}</div>

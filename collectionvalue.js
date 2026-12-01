@@ -106,7 +106,7 @@ function clvCompsBox(key, comps, gradeHint) {
     <p class="fine">Sales you found for pieces like this - the only sales history Collection Hub shows. Sold prices, not asking prices.</p>
     ${L.length ? `<div class="cl-vrow"><span>Median of your newest ${Math.min(10, L.length)}</span><b>${clMoney(clvMedian(pr))}</b></div><div class="cl-vrow"><span>Range</span><b>${clMoney(Math.min(...pr))} - ${clMoney(Math.max(...pr))}</b></div>
       <div class="clv-clist">${L.map(c => { const i = comps.indexOf(c); return `<div class="clv-comp"><b>${clMoney2(c.price)}</b><span>${esc([c.grade, c.d ? prettyD(c.d) : "", c.where].filter(Boolean).join(" · ") || "-")}</span>
-        ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}<button class="clv-x" data-clvcompdel="${esc(key + "|" + i)}" aria-label="Remove this sale">✕</button></div>`; }).join("")}</div>
+        ${c.url ? `<a class="cl-photobtn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">📷 See the auction photos ›</a>` : ""}<button class="clv-x" data-clvcompdel="${esc(key + "|" + i)}" aria-label="Remove this sale">✕</button></div>`; }).join("")}</div>
       ${key.startsWith("i:") ? `<button class="cl-ghost cls-wide" data-clvcompuse="${esc(key)}">${clIco("trend")} Use these sales as my value</button>` : ""}` : ""}
     <form class="clv-cform" data-clvcomp="${esc(key)}"><input name="price" inputmode="decimal" placeholder="Sold for $" aria-label="Sold for" required><input name="d" type="date" value="${today()}" aria-label="Date sold">
       <input name="grade" maxlength="40" placeholder="Grade" aria-label="Grade" value="${esc(gradeHint || "")}"><input name="where" maxlength="60" placeholder="Where (e.g. auction)" aria-label="Where it sold">
@@ -218,7 +218,7 @@ function clvDealHtml() {
   const vrow = (lab, lo, hi, note) => { const [w, c] = clvVerdict(total, lo, hi); return `<div class="clv-ref"><div class="cl-vrow"><span>${esc(lab)}</span><b>${lo === hi ? clMoney(lo) : clMoney(lo) + " - " + clMoney(hi)}</b></div><div class="clv-vd ${c}">${esc(w)}</div>${note ? `<p class="fine">${note}</p>` : ""}</div>`; };
   return form + `<div class="cl-box clv-deal"><div class="cl-vrow clv-total"><span>Your total cost</span><b>${clMoney2(total)}</b></div>
       <h4 class="clv-h4">Your saved sales</h4>${pr.length ? vrow(`${clPl(pr.length, "sale")} (median ${clMoney(clvMedian(pr))})`, Math.min(...pr), Math.max(...pr), R.allGrades ? "No saved sale at that grade - this uses every grade you saved." : "")
-        + R.comps.map(c => `<div class="clv-comp"><b>${clMoney2(c.price)}</b><span>${esc([c.grade, c.d ? prettyD(c.d) : "", c.where].filter(Boolean).join(" · "))}</span></div>`).join("")
+        + R.comps.map(c => `<div class="clv-comp"><b>${clMoney2(c.price)}</b><span>${esc([c.grade, c.d ? prettyD(c.d) : "", c.where].filter(Boolean).join(" · "))}</span>${c.url ? `<a class="cl-photobtn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">📷 See the auction photos ›</a>` : ""}</div>`).join("")
         : `<p class="cl-hint">No saved sales match. Save sold prices on a piece or a watched piece and they show here.</p>`}
       <h4 class="clv-h4">Your own estimates</h4>${R.own.map(o => vrow(o.from + " (" + clSrcShort(o.v.src) + ")", o.v.lo, o.v.hi, "")).join("") || `<p class="cl-hint">None on file for this piece.</p>`}
       <h4 class="clv-h4">AI estimate</h4>${A && A.v ? vrow(`AI estimate${D.grade ? " for " + D.grade : ""}`, A.v.lo, A.v.hi, "AI estimate - not sold-price evidence." + (A.note ? " " + esc(A.note) : ""))
