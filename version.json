@@ -1,6 +1,9 @@
 {
- "version": "1.88",
+ "version": "1.89",
  "notes": {
+  "1.89": [
+   "🪙 Collection Hub: a run's paid and worth now count every copy you own, second copies included - open a run to see all your copies and what they cost."
+  ],
   "1.88": [
    "🪙 Collection Hub: found a missing comic or coin for sale? Tap Check a price on it in your Missing list (or in a run's Missing view), type the asking price and shipping, and Collection Hub says Good buy, Fair or High against your own saved sales and estimates.",
    "🪙 Collection Hub: a price check for #5 no longer picks up the sales you saved for #50."
