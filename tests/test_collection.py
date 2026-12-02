@@ -37,7 +37,8 @@ sheet first, with REAL taps: Settings is on top, and a backup made there loads b
 value exist, not-valued and no-cost counted, the values' sources named. 12/01 Inventory layout (Scott, with his comics): the pills stay,
 each row = his cover photo (2:3), title #, condition, PAID + WORTH NOW (paid even before a value), gain / loss; "Issue # (1 ->)" sort by
 itself for a run pill or Comics (copies together); no photo = a cover tile with a big issue number + one tap to add; Snap covers in order;
-Scott's own 72-comic backup loads through the real file chooser and lists #1 up. "See the auction photos" buttons open each found or
+Scott's own 72-comic backup loads through the real file chooser and lists #1 up. 12/01 "good buy?": Check a price on a missing piece
+(Missing list + a run's Missing view) opens Should I Buy It? filled in; plain-word answers; #5 never matches #50. "See the auction photos" buttons open each found or
 saved sale's own listing (nothing copied or hot-linked).
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
@@ -935,12 +936,12 @@ def main():
         fill(a, "#clSheet form[data-clvdeal]", {"t": "1881-S Morgan Dollar", "cat": "coins", "grade": "MS 63", "ask": "140", "ship": "6", "pct": ""}); submit(a, "#clSheet form[data-clvdeal]"); wait(a)
         t = pane(a)
         check("Should I Buy It?: total $146 vs their saved sale at that grade ($150) - under the low end by $4; vs their own value too",
-              "Your total cost $146.00" in t.replace("\n", " ") and "1 sale (median $150)" in t and t.count("Under the low end by $4") == 2 and "Your piece: 1881-S Morgan Dollar (sold)" in t, t[:1200])
+              "Your total cost $146.00" in t.replace("\n", " ") and "1 sale (median $150)" in t and t.count("Good buy - under the low end by $4") == 2 and "Your piece: 1881-S Morgan Dollar (sold)" in t, t[:1200])
         check("it never claims a 'deal' and says what it can't know", "deal" not in t.lower().replace("should i buy it", "") and "doesn't know this seller" in t)
         n0 = len(asks(a, "crefresh")); click(a, {"clvdealai": "1"}); a.page.wait_for_function("CLV_DEALAI && !CLV_DEALAI.busy"); wait(a)
         dq = json.loads(asks(a, "crefresh")[n0]["input"])["items"][0]; t = pane(a)
         check("the AI estimate: 1 credit, asked for that grade, labeled not sold-price evidence", dq["name"] == "1881-S Morgan Dollar" and dq["grade"] == "MS 63"
-              and "AI estimate - not sold-price evidence" in t and "Over the high end by $126" in t, (dq, t[-700:]))
+              and "AI estimate - not sold-price evidence" in t and "High - over the high end by $126" in t, (dq, t[-700:]))
         click(a, {"clvdealwatch": "1"})
         wid, w = next(([k, v] for k, v in a.js("S.cl.watch").items() if v["t"] == "1881-S Morgan Dollar"), [None, None])
         check("Watch it: on the watchlist with the asking price as its target", w and w["target"] == 140, w)
@@ -1272,6 +1273,94 @@ def main():
                   and "PAID $19.63" in " ".join(pane(a).split()), rows[:6])
             a.close()
         else: print("  (Scott's backup isn't on this machine - skipped)")
+
+        print("\n[17j. 12/01 'good buy?': Check a price on a missing piece - Missing list + a run's Missing view; plain-word answers]")
+        a = phone(b, base, cats=("comics",)); relay(a, credits=(100, 100)); member(a)
+        a.js("""(() => { const C = cl(), add = (id, o) => { C.items[id] = Object.assign({ id, cat: 'comics', at: Date.now(), ph: [], vals: [], cost: 0, tags: ['Captain Marvel (1968)'] }, o); };
+          ['1', '2', '3', '4', '10'].forEach(n => add('m' + n, { t: 'Captain Marvel (1968) #' + n, ed: n }));
+          add('m50', { t: 'Captain Marvel (1968) #50', ed: '50', vals: [{ d: '2026-09-01', lo: 300, hi: 300, src: 'me' }],
+            comps: [{ price: 500, d: '2026-09-01', grade: 'VF', where: 'eBay', url: 'https://www.ebay.com/itm/50' }] });
+          save(); render(); })(); 0""")
+        click(a, {"cltab": "sets", "clroot": "1"})
+        fill(a, "#clSheet form[data-clsnew]", {"name": "Captain Marvel (1968)", "cat": "comics", "from": "1", "to": "10"}); submit(a, "#clSheet form[data-clsnew]"); wait(a)
+        sid = a.js("CLS_CUR")
+        a.js("id => { clsSt(id).est['#5'] = { d: '2026-11-01', lo: 25, hi: 40, src: 'me' }; save(); }", sid)
+        a.page.select_option("#clSheet select[data-clsg]", "Very Good (4.0)"); wait(a, 250)
+        check("the run's 'Price missing pieces in' grade is set (Very Good (4.0))", a.js("id => clsSt(id).g", sid) == "Very Good (4.0)")
+        click(a, {"cltab": "missing", "clroot": "1"})
+        ids = a.js("[...document.querySelectorAll('#clSheet .cls-mrow [data-clvdealmiss]')].map(x => [x.dataset.clvdealmiss, x.innerText.trim()])")
+        check("every Missing-list row has a 'Check a price' chip (#5-#9), not just watched pieces",
+              [i[0] for i in ids] == [sid + "|#" + n for n in ("5", "6", "7", "8", "9")] and all(i[1] == "Check a price" for i in ids), ids)
+        a.page.click(f'#clSheet .cls-mrow [data-clvdealmiss="{sid}|#5"]'); wait(a, 300)
+        f = a.js("(() => { const f = document.querySelector('#clSheet form[data-clvdeal]'); return f ? Object.fromEntries(['t', 'cat', 'grade', 'ask', 'ship'].map(k => [k, f.elements[k].value])) : null; })()")
+        check("tapping it opens Should I Buy It? with the piece, its kind and the run's grade filled in; ask + shipping left for him",
+              a.js("CL_TAB") == "deal" and f == {"t": "Captain Marvel (1968) #5", "cat": "comics", "grade": "Very Good (4.0)", "ask": "", "ship": ""}, f)
+        def deal(ask, ship="4"):
+            fill(a, "#clSheet form[data-clvdeal]", {"ask": ask, "ship": ship}); submit(a, "#clSheet form[data-clvdeal]"); wait(a)
+            return a.js("[...document.querySelectorAll('#clSheet .clv-vd')].map(x => [x.innerText.trim(), x.className])")
+        v = deal("15")
+        check("$15 + $4 shipping vs his own estimate $25 - $40: 'Good buy - under the low end by $6', in the up color",
+              v == [["Good buy - under the low end by $6", "clv-vd up"]] and "Your missing list: Captain Marvel (1968) #5 (your est.)" in pane(a), (v, pane(a)[:900]))
+        check("#5 never picks up #50: its $500 sale and $300 value stay out ('No saved sales match')",
+              "No saved sales match" in pane(a) and "$500" not in pane(a) and "$300" not in pane(a) and "#50" not in pane(a), pane(a)[:900])
+        v = deal("30")
+        check("$34 total: 'Fair - inside the range' (no up / down color)", v == [["Fair - inside the range", "clv-vd "]], v)
+        v = deal("60")
+        check("$64 total: 'High - over the high end by $24', in the down color", v == [["High - over the high end by $24", "clv-vd down"]], v)
+        check("the AI estimate button is offered on the check (1 credit)", a.js("!!document.querySelector('#clSheet [data-clvdealai]')"))
+        if True:
+            click(a, {"clvdealai": "1"}); a.page.wait_for_function("CLV_DEALAI && !CLV_DEALAI.busy"); wait(a)
+            refs = a.js("[...document.querySelectorAll('#clSheet .clv-ref')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+            ai = next((r for r in refs if r.startswith("AI estimate")), "")
+            check("an AI estimate row keeps its label - 'AI estimate - not sold-price evidence' - under the plain answer",
+                  "AI estimate for Very Good (4.0)" in ai and "High - over the high end by $44" in ai and "AI estimate - not sold-price evidence" in ai, refs)
+        a.js("id => { const st = clsSt(id); st.g = ''; st.est['#6'] = { d: '2026-11-01', lo: 20, hi: 30, src: 'me', g: 'Fine (6.0)' }; save(); }", sid)
+        click(a, {"cltab": "missing", "clroot": "1"})
+        a.page.click(f'#clSheet .cls-mrow [data-clvdealmiss="{sid}|#6"]'); wait(a, 300)
+        g6 = a.js("document.querySelector('#clSheet form[data-clvdeal]').elements.grade.value")
+        click(a, {"cltab": "missing", "clroot": "1"})
+        a.page.click(f'#clSheet .cls-mrow [data-clvdealmiss="{sid}|#7"]'); wait(a, 300)
+        g7 = a.js("document.querySelector('#clSheet form[data-clvdeal]').elements.grade.value")
+        check("no run grade: the piece's own estimate grade (#6 -> Fine (6.0)), else blank (#7)", g6 == "Fine (6.0)" and g7 == "", (g6, g7))
+        click(a, {"clsset": sid})
+        check("inside the run, All view: no price row; a hint says to pick Missing", not a.js("!!document.querySelector('#clSheet .cls-check')")
+              and "Found a missing one for sale? Pick Missing to check its price." in pane(a))
+        a.page.click('#clSheet [data-clssv="missing"]'); wait(a, 250)
+        row = a.js("[...document.querySelectorAll('#clSheet .cls-check [data-clvdealmiss]')].map(x => [x.innerText.trim(), x.dataset.clvdealmiss])")
+        check("Missing view: a 'Check a price' row under the grid, one button per missing issue (#5 - #9)",
+              row == [["#" + n, sid + "|#" + n] for n in ("5", "6", "7", "8", "9")] and "Check a price" in pane(a), row)
+        a.page.click('#clSheet .cls-grid [data-clsslot="#9"]'); wait(a, 250)
+        check("tapping a SLOT still ticks it as his (no price page): #9 ticked, the row drops to #5 - #8",
+              a.js("CL_TAB") == "set" and a.js("id => clsSt(id).have['#9']", sid) == 1
+              and a.js("[...document.querySelectorAll('#clSheet .cls-check [data-clvdealmiss]')].map(x => x.innerText.trim())") == ["#5", "#6", "#7", "#8"])
+        a.js("id => { delete clsSt(id).have['#9']; save(); showCl(); }", sid); wait(a)
+        a.page.click(f'#clSheet .cls-check [data-clvdealmiss="{sid}|#6"]'); wait(a, 300)
+        f = a.js("(() => { const f = document.querySelector('#clSheet form[data-clvdeal]'); return Object.fromEntries(['t', 'cat', 'grade', 'ask'].map(k => [k, f.elements[k].value])); })()")
+        check("a button in that row opens Should I Buy It? for #6, filled in the same way", a.js("CL_TAB") == "deal" and f == {"t": "Captain Marvel (1968) #6", "cat": "comics", "grade": "Fine (6.0)", "ask": ""}, f)
+        a.page.click("#clSheet [data-clback]"); wait(a, 250)
+        check("Back goes to the run, still on Missing", a.js("CL_TAB") == "set" and a.js("CLS_SV") == "missing")
+        check("name matching takes whole words: #5 is not #50, '1881-S Morgan Dollar' still matches '... MS 63'",
+              a.js("[clvSame('Captain Marvel (1968) #5', 'Captain Marvel (1968) #50'), clvSame('1881-S Morgan Dollar', '1881-S Morgan Dollar MS 63'), clvSame('Nova (1976) #1', 'nova 1976 #1')]") == [False, True, True])
+        check("sell-through isn't claimed anywhere (no free, allowed source has it)", "sell-through" not in a.js("document.body.innerText").lower() and "sell through" not in a.js("document.body.innerText").lower())
+        a.close()
+        if os.path.exists(BK):
+            a = phone(b, base, cats=("comics",)); relay(a)
+            a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+            with a.page.expect_file_chooser() as fc:
+                a.page.click('#sheet [data-data="import"]')
+            fc.value.set_files(BK); wait(a, 800); a.page.click('[data-close="sheet"]'); wait(a, 200)
+            got = {}
+            for sid2, name in (("xv6rpvfhi", "Captain Marvel (1968)"), ("xvxpeuzum", "Nova (1976)")):
+                click(a, {"clsset": sid2}); a.page.click('#clSheet [data-clssv="missing"]'); wait(a, 250)
+                got[name] = a.js("[...document.querySelectorAll('#clSheet .cls-check [data-clvdealmiss]')].map(x => x.innerText.trim())")
+            cm = ["#" + str(n) for n in [5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 19, 21]]
+            nv = ["#" + str(n) for n in [1, 5, 6, 7, 8, 17, 19, 20, 24, 25]]
+            check("Scott's own backup: the price row lists exactly what's missing - Dad's Captain Marvel (1968) #5-9, 11, 13-19, 21; Nova (1976) #1, 5-8, 17, 19, 20, 24, 25",
+                  got.get("Captain Marvel (1968)") == cm and got.get("Nova (1976)") == nv, got)
+            a.page.click('#clSheet .cls-check [data-clvdealmiss="xvxpeuzum|#1"]'); wait(a, 300)
+            f = a.js("(() => { const f = document.querySelector('#clSheet form[data-clvdeal]'); return Object.fromEntries(['t', 'cat', 'grade', 'ask', 'ship'].map(k => [k, f.elements[k].value])); })()")
+            check("...and Nova #1 opens Should I Buy It? ready for the asking price", a.js("CL_TAB") == "deal" and f == {"t": "Nova (1976) #1", "cat": "comics", "grade": "", "ask": "", "ship": ""}, f)
+            a.close()
 
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)

@@ -14,6 +14,9 @@
  * of item doent have and running price of pieces they do"): LEARN (our own plain guides per set + per kind, Ask goes deeper), WHY IT'S
  * COLLECTIBLE on each piece, COLLECTOR RADAR (keys, sets they fit, grading worth checking), a target grade per set for the prices of
  * missing pieces; the running value of owned pieces lives in collection.js (Keep values current). No outside data copied: plain links.
+ * 12/01 (Scott: "Yes, build it" - a "good buy?" check for the issues he's missing, bought on eBay / Whatnot): "Check a price" on every
+ * Missing-list row and, in a run's Missing view, a row of buttons under the grid (tapping a grid slot still ticks it). Both open Should I
+ * Buy It? (collectionvalue.js, data-clvdealmiss) with the piece, its kind and the run's "Price missing pieces in" grade filled in.
  * Every top-level name is cls / CLS.
  */
 "use strict";
@@ -183,9 +186,13 @@ function clsSetHtml() {
   return `<div class="cls-sethead">${clsRing(p.pct, 0, 84)}<span><b>${clsE(s.name)}</b><small>${clsE(s.span)}</small><span>${p.have} of ${p.total} · ${p.total - p.have} missing</span></span></div>
     ${mine.length ? `<div class="cl-box cls-runpw"><h3>Your ${clPl(mine.length, "piece")} in this ${s.cat === "comics" ? "run" : "set"}</h3>${clPwHtml(PT)}<p class="fine">${clPwNote(mine, PT)} Ticks with no piece of yours behind them aren't counted.</p></div>` : ""}
     <div class="cl-chips">${[["all", "All"], ["missing", "Missing"], ["have", "Have"]].map(([k, l]) => `<button class="cl-chip ${CLS_SV === k ? "on" : ""}" data-clssv="${k}">${l}</button>`).join("")}</div>
-    <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.</p>
+    <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.${CLS_SV !== "missing" && p.have < p.total ? " Found a missing one for sale? Pick Missing to check its price." : ""}</p>
     <div class="cls-grid">${show.map(x => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(clsLabel(s, x))}${p.h.has(x) ? " ✓" : ""}</button>`).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>
     <label class="field cls-gsel">Price missing pieces in <select data-clsg="1" aria-label="Condition to price missing pieces in"><option value="">Any condition</option>${clsGrades(s).map(g => `<option ${st.g === g ? "selected" : ""}>${clsE(g)}</option>`).join("")}</select></label>
+    ${CLS_SV === "missing" && show.length ? `<div class="cl-box cls-check"><h3>Check a price</h3>
+      <p class="fine">Found one for sale (eBay, Whatnot, a show)? Tap its ${s.cat === "comics" ? "issue" : "piece"}, then type the asking price and shipping: Collection Hub says if it's a good buy${st.g ? ` in ${clsE(st.g)}` : ""} against your saved sales and estimates.</p>
+      <div class="cls-checkrow">${show.slice(0, 80).map(x => `<button class="cl-chip" data-clvdealmiss="${clsE(s.id + "|" + x)}" aria-label="Check a price for ${clsE(clsFull(s, x))}">${clsE(clsLabel(s, x))}</button>`).join("")}</div>
+      ${show.length > 80 ? `<p class="fine">Showing the first 80 - the Missing list has the rest.</p>` : ""}</div>` : ""}
     ${CLS_GUIDES[s.id] ? `<button class="cl-ghost cls-wide" data-clslearn="${clsE(s.id)}">📘 Learn about ${clsE(s.name)}</button>` : ""}
     <div class="cl-btns"><button class="cl-ghost" data-cltab="missing">${clIco("search")} Missing list</button><button class="cl-ghost danger" data-clsuntrack="${clsE(s.id)}">${CL_ARM === "untrack:" + s.id ? "Tap again to stop tracking" : "Stop tracking"}</button></div>
     ${s.custom ? `<button class="cl-link danger" data-clsdelset="${clsE(s.id)}">${CL_ARM === "delset:" + s.id ? "Tap again to delete this set" : "Delete this set"}</button>` : ""}`;
@@ -222,6 +229,7 @@ function clsMissRow(m) {
     <span class="cls-acts"><button class="cl-chip ${m.watch ? "on" : ""}" data-clswatch="${clsE(m.id)}" aria-pressed="${m.watch}">${m.watch ? "★ Watching" : "☆ Watch"}</button>
       <button class="cl-chip" data-clsgot="${clsE(m.id)}">✓ Have it</button>
       <button class="cl-chip" data-clsp="${clsE(m.id)}" aria-expanded="${CLS_PRICE === m.id}">$ ${m.est ? "Change price" : "My price"}</button>
+      <button class="cl-chip" data-clvdealmiss="${clsE(m.id)}">Check a price</button>
       <a class="cl-chip" href="${clsE(CLS_SOLD(m.name))}" target="_blank" rel="noopener">Sold prices</a>
       <a class="cl-chip gold" href="${clsE(CLS_USEMART(m.name))}" target="_blank" rel="noopener">Search UseMart</a></span>
     ${CLS_PRICE === m.id ? `<form class="cls-pform" data-clsprice="${clsE(m.id)}"><input name="lo" inputmode="decimal" placeholder="Low $" aria-label="Low price" value="${m.est ? m.est.lo : ""}">

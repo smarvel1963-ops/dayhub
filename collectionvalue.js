@@ -11,6 +11,12 @@
  *  - Sold comparables they save per piece (price, date, grade, where, link) - the ONLY sales history shown.
  *  - Sell or hold: their value history + selling fees + shipping. No demand claims, no forecast.
  *  - Variation Finder (built-in sets; mint marks, well-known varieties, printings) and the wanted-piece page (target price, comps).
+ *  - 12/01 (Scott: "Yes, build it"): a "good buy?" check for the pieces he's MISSING (he buys them on eBay / Whatnot) - "Check a
+ *    price" on each Missing-list row and under a run's grid (collectionsets.js) opens Should I Buy It? with the piece, its kind and the
+ *    run's "Price missing pieces in" grade filled in (data-clvdealmiss); the answer is in plain words - "Good buy - under the low end
+ *    by $X" / "Fair - inside the range" / "High - over the high end by $X" - and every row keeps its label (an AI estimate still says
+ *    "AI estimate - not sold-price evidence"). Matching a name now needs whole words, so #5 never picks up #50's sales or values.
+ *    Sell-through is NOT built: no free, allowed source has it.
  *  NOT BUILT (need licensed data - Scott's call): market-wide movers / pulse / volume, a deal finder scanning live listings,
  *  verified multi-marketplace sales, live price alerts. Nothing here may look like market data.
  */
@@ -188,7 +194,8 @@ async function clvGradeAi() {
 
 // ------------------------------------------------------------ SHOULD I BUY IT? (feature 5)
 const clvNorm = s => String(s || "").toLowerCase().replace(/[^a-z0-9#]+/g, " ").trim();
-const clvSame = (a, b) => { a = clvNorm(a); b = clvNorm(b); return a.length >= 6 && b.length >= 6 && (a === b || a.includes(b) || b.includes(a)); };
+const clvSame = (a, b) => { a = clvNorm(a); b = clvNorm(b); if (a.length < 6 || b.length < 6) return false; if (a === b) return true;   // whole words only (12/01: #5 is not #50)
+  const [sh, lg] = a.length < b.length ? [a, b] : [b, a]; return (" " + lg + " ").includes(" " + sh + " "); };
 function clvRefs(t, grade) {
   const comps = [], own = [];
   for (const it of clAllItems()) if (clvSame(it.t, t) || clvSame([it.year, it.t].join(" "), t)) {
@@ -199,9 +206,9 @@ function clvRefs(t, grade) {
   return { comps: (same.length ? same : comps).sort((a, b) => (b.d || "").localeCompare(a.d || "")).slice(0, 8), allGrades: !!g && !same.length && comps.length > 0, own };
 }
 function clvVerdict(total, lo, hi) {
-  if (total < lo) return [`Under the low end by ${clMoney(lo - total)}`, "up"];
-  if (total <= hi) return ["Inside the range", ""];
-  return [`Over the high end by ${clMoney(total - hi)}`, "down"];
+  if (total < lo) return [`Good buy - under the low end by ${clMoney(lo - total)}`, "up"];     // 12/01 plain words (Scott: "Yes, build it")
+  if (total <= hi) return ["Fair - inside the range", ""];
+  return [`High - over the high end by ${clMoney(total - hi)}`, "down"];
 }
 function clvDealHtml() {
   const D = CLV_DEAL || { t: "", cat: "coins", grade: "", ask: "", ship: "", pct: "" }, ai = typeof aiOn === "function" && aiOn();
@@ -313,6 +320,9 @@ function clvClick(ds) {
     if (hit) hit[1].target = clNum(D.ask); else W["w" + uid()] = { t: D.t, cat: D.cat, note: D.grade || "", at: Date.now(), vals: [], target: clNum(D.ask), comps: [] };
     save(); toast(`☆ Watching - target ${clMoney(clNum(D.ask))}`); render(); showCl(); return true; }
   if (ds.clvwp) { CLV_WP = ds.clvwp; showCl("wpiece"); return true; }
+  if (ds.clvdealmiss) { const id = ds.clvdealmiss, k = id.indexOf("|"), s = k > 0 && typeof clsSet === "function" ? clsSet(id.slice(0, k)) : null; if (!s) return true;   // 12/01 a missing piece
+    const x = id.slice(k + 1), st = cl().sets[s.id] || {}, e = (st.est || {})[x];
+    CLV_DEAL = { t: clsFull(s, x).slice(0, 90), cat: s.cat, grade: st.g || (e && e.g) || "", ask: "", ship: "", pct: "" }; CLV_DEALAI = null; showCl("deal"); return true; }
   if (ds.clvdealfrom) { const w = cl().watch[ds.clvdealfrom]; CLV_DEAL = w ? { t: w.t, cat: w.cat, grade: "", ask: "", ship: "", pct: "" } : null; CLV_DEALAI = null; showCl("deal"); return true; }
   return false;
 }
