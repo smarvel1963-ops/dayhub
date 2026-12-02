@@ -38,7 +38,8 @@ value exist, not-valued and no-cost counted, the values' sources named. 12/01 In
 each row = his cover photo (2:3), title #, condition, PAID + WORTH NOW (paid even before a value), gain / loss; "Issue # (1 ->)" sort by
 itself for a run pill or Comics (copies together); no photo = a cover tile with a big issue number + one tap to add; Snap covers in order;
 Scott's own 72-comic backup loads through the real file chooser and lists #1 up. 12/01 "good buy?": Check a price on a missing piece
-(Missing list + a run's Missing view) opens Should I Buy It? filled in; plain-word answers; #5 never matches #50. "See the auction photos" buttons open each found or
+(Missing list + a run's Missing view) opens Should I Buy It? filled in; plain-word answers; #5 never matches #50. 12/01 later: a run's
+paid / worth counts EVERY copy (Scott's backup: Nova (1976) 19 / $125.22, Captain Marvel (1968) 52 / $116.62); progress stays one per issue. "See the auction photos" buttons open each found or
 saved sale's own listing (nothing copied or hot-linked).
 
 RUN:   python tests/test_collection.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
@@ -1360,6 +1361,67 @@ def main():
             a.page.click('#clSheet .cls-check [data-clvdealmiss="xvxpeuzum|#1"]'); wait(a, 300)
             f = a.js("(() => { const f = document.querySelector('#clSheet form[data-clvdeal]'); return Object.fromEntries(['t', 'cat', 'grade', 'ask', 'ship'].map(k => [k, f.elements[k].value])); })()")
             check("...and Nova #1 opens Should I Buy It? ready for the asking price", a.js("CL_TAB") == "deal" and f == {"t": "Nova (1976) #1", "cat": "comics", "grade": "", "ask": "", "ship": ""}, f)
+            a.close()
+
+        print("\n[17k. 12/01 a run's paid / worth counts EVERY copy he owns (second copies too); progress stays one per issue]")
+        a = phone(b, base, cats=("comics",)); relay(a)
+        a.js("""(() => { const C = cl(), add = (id, o) => { C.items[id] = Object.assign({ id, cat: 'comics', at: Date.now(), ph: [], vals: [], cost: 0, tags: ['Nova (1976)'] }, o); };
+          add('v1', { t: 'Nova (1976) #1', ed: '1', cost: 10, vals: [{ d: '2026-09-01', lo: 20, hi: 20, src: 'me' }] });
+          add('v2', { t: 'Nova (1976) #2', ed: '2', cost: 5 });
+          add('v2b', { t: 'Nova (1976) #2', ed: '2', cost: 7.5, vals: [{ d: '2026-09-02', lo: 12, hi: 12, src: 'me' }] });
+          add('v9', { t: 'Nova (1976) #9', ed: '9', cost: 3 });
+          add('vs', { t: 'Nova (1976) #3', ed: '3', cost: 100, tags: [], sold: { d: '2026-10-01', price: 150 } });
+          save(); render(); })(); 0""")
+        click(a, {"cltab": "sets", "clroot": "1"})
+        fill(a, "#clSheet form[data-clsnew]", {"name": "Nova (1976)", "cat": "comics", "from": "1", "to": "5"}); submit(a, "#clSheet form[data-clsnew]"); wait(a)
+        sid = a.js("CLS_CUR")
+        box = lambda: a.js("(document.querySelector('#clSheet .cls-runpw') || {}).innerText || ''").replace("\n", " ")
+        money = lambda: a.js("id => { const T = clTotals(clsCopies(clsSet(id)).map(x => x.it)); return [T.n, Math.round(T.invested * 100) / 100, T.value]; }", sid)
+        t = box()
+        check("the run box counts BOTH copies of #2 (and #9, which the #1-#5 checklist doesn't have): 'Your 4 copies in this run (3 issues)', paid $25.50",
+              "Your 4 copies in this run (3 issues)" in t and money() == [4, 25.5, 32] and "Every copy counts, second copies too." in t, (t, money()))
+        check("...the copy outside the checklist is named, the sold copy isn't counted",
+              "Includes 1 piece named Nova (1976) that isn't on its checklist (#1-#5): #9." in t and "vs" not in [x for x in a.js("id => clsCopies(clsSet(id)).map(x => x.it.id)", sid)], t)
+        check("progress stays one per issue: 2 of 5 · 3 missing", "2 of 5 · 3 missing" in pane(a), pane(a)[:200])
+        pw = a.js("document.querySelector('#clSheet .cls-runpw .cl-pwline').innerText.replace(/\\s+/g, ' ')")
+        click(a, {"cltab": "values", "clroot": "1"})
+        grp = next((r for r in a.js("[...document.querySelectorAll('#clSheet .cl-grow2')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())") if r.startswith("🏷 Nova (1976)")), "")
+        check("Values 'By group' (his Nova (1976) tag, every copy) agrees with the run box: same 4 pieces, same paid / worth / gain", "4 items" in grp and pw in grp, (pw, grp))
+        click(a, {"clsset": sid}); a.page.click('#clSheet .cls-grid [data-clsslot="#2"]'); wait(a, 250)
+        check("#2 unticked by hand: both its copies leave the box (2 left, no 'copies' wording)", "Your 2 pieces in this run" in box() and money() == [2, 13, 20], (box(), money()))
+        a.page.click('#clSheet .cls-grid [data-clsslot="#2"]'); wait(a, 250)
+        check("ticked again: back to 4 copies", "Your 4 copies in this run (3 issues)" in box())
+        click(a, {"clitem": "v2b"})
+        check("the second copy's own page says it's part of the run too", "Part of Nova (1976)" in pane(a), pane(a)[:600])
+        a.close()
+        if os.path.exists(BK):
+            a = phone(b, base, cats=("comics",)); relay(a)
+            a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+            with a.page.expect_file_chooser() as fc:
+                a.page.click('#sheet [data-data="import"]')
+            fc.value.set_files(BK); wait(a, 800); a.page.click('[data-close="sheet"]'); wait(a, 200)
+            got, pws = {}, {}
+            for sid2, name in (("xvxpeuzum", "Nova (1976)"), ("xv6rpvfhi", "Captain Marvel (1968)")):
+                click(a, {"clsset": sid2})
+                tot = a.js("id => { const T = clTotals(clsCopies(clsSet(id)).map(x => x.it)); return [T.n, Math.round(T.invested * 100) / 100]; }", sid2)
+                got[name] = (tot, a.js("document.querySelector('#clSheet .cls-runpw').innerText.replace(/\\s+/g, ' ')"), a.js("document.querySelector('#clSheet .cls-sethead').innerText.replace(/\\s+/g, ' ')"))
+                pws[name] = a.js("document.querySelector('#clSheet .cls-runpw .cl-pwline').innerText.replace(/\\s+/g, ' ')")
+            nv, cm = got.get("Nova (1976)"), got.get("Captain Marvel (1968)")
+            check("Scott's backup: Nova (1976) run box = 19 copies (15 issues), paid $125.22 - it said 15 pieces / $109",
+                  nv[0] == [19, 125.22] and "Your 19 copies in this run (15 issues)" in nv[1] and "PAID $125" in nv[1], nv)
+            check("Scott's backup: Captain Marvel (1968) = 52 copies, paid $116.62 - incl. his #63 and #64, named (the run's checklist stops at #62)",
+                  cm[0] == [52, 116.62] and "Your 52 copies in this run (50 issues)" in cm[1] and "PAID $117" in cm[1]
+                  and "Includes 2 pieces named Captain Marvel (1968) that aren't on its checklist (#1-#62): #63, #64." in cm[1], cm)
+            check("...progress unchanged, one per issue: Nova 15 of 25 · 10 missing, Captain Marvel 48 of 62 · 14 missing",
+                  "15 of 25 · 10 missing" in nv[2] and "48 of 62 · 14 missing" in cm[2], (nv[2], cm[2]))
+            click(a, {"cltab": "values", "clroot": "1"})
+            rows = a.js("[...document.querySelectorAll('#clSheet .cl-grow2')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+            g = {n: next((r for r in rows if r.startswith("🏷 " + n)), "") for n in ("Nova (1976)", "Captain Marvel (1968)")}
+            check("Values 'By group' agrees on the same copies: Nova (1976) 19 items, Captain Marvel (1968) 52, same paid / worth / gain as each run box",
+                  "19 items" in g["Nova (1976)"] and pws["Nova (1976)"] in g["Nova (1976)"] and "52 items" in g["Captain Marvel (1968)"] and pws["Captain Marvel (1968)"] in g["Captain Marvel (1968)"], (pws, g))
+            click(a, {"cltab": "list", "clroot": "1"})
+            pills = a.js("[...document.querySelectorAll('#clSheet .cl-tagchips .cl-chip')].map(x => x.innerText.trim())")
+            check("the Inventory pills count every copy too: Nova (1976) (19), Captain Marvel (1968) (52)", "🏷 Nova (1976) (19)" in pills and "🏷 Captain Marvel (1968) (52)" in pills, pills)
             a.close()
 
         print("\n[18. no sideways scroll at 360 px]")

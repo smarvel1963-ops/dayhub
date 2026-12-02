@@ -17,6 +17,11 @@
  * 12/01 (Scott: "Yes, build it" - a "good buy?" check for the issues he's missing, bought on eBay / Whatnot): "Check a price" on every
  * Missing-list row and, in a run's Missing view, a row of buttons under the grid (tapping a grid slot still ticks it). Both open Should I
  * Buy It? (collectionvalue.js, data-clvdealmiss) with the piece, its kind and the run's "Price missing pieces in" grade filled in.
+ * 12/01 later (Scott: "Yes, fix it"): a run's paid / worth box counts EVERY copy he owns (clsCopies - the same match that puts a piece in
+ * a slot), not one per issue: "Your 19 copies in this run (15 issues)". A second copy also says it's part of the run and keeps its key
+ * badge. A piece named for his own run on a number its checklist doesn't have (Captain Marvel (1968) #63 in a #1-#62 run) is counted
+ * and named in the box's note. The set progress (have / total, rings, the Missing list) stays one per issue. The other run / group
+ * money totals - Values "By group" and the Inventory pills - go by his tags and already counted every copy.
  * Every top-level name is cls / CLS.
  */
 "use strict";
@@ -93,18 +98,32 @@ function clsRead(it) {
   if (m === "P") m = "";
   return { y, m, vdb: /\bVDB\b/i.test(txt), type: (txt.match(/type\s*([12])\b|\bT([12])\b/i) || []).slice(1).find(Boolean) || "", issue: (txt.match(/#\s*(\d{1,4})\b/) || String(it.ed).match(/^\s*(?:no\.?\s*)?(\d{1,4})\s*$/i) || [])[1] || "" };
 }
-function clsAuto(s) {                          // slot -> the piece that fills it (from the pieces' own details)
-  const out = {}, slots = new Set(s.slots), pats = s.custom ? s.slots.map(x => [x, new RegExp("(^|[^\\w#])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\w])", "i")]) : null;
-  for (const it of clItems()) {
-    if (it.cat !== s.cat) continue;
+function clsMatcher(s) {                       // piece -> the slot of set s it fills ("" if none), from the pieces' own details
+  const slots = new Set(s.slots), pats = s.custom ? s.slots.map(x => [x, new RegExp("(^|[^\\w#])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\w])", "i")]) : null;
+  return it => {
+    if (!it || it.cat !== s.cat) return "";
     const txt = [it.t, it.ed, it.maker].join(" ");
-    if (s.find && !s.find.test(txt)) continue;
+    if (s.find && !s.find.test(txt)) return "";
     let slot = "";
     if (s.custom) { const t2 = txt + " " + it.year, hit = pats.find(([, re]) => re.test(t2)); slot = hit ? hit[0] : ""; }
     else if (s.cat === "comics") { const r = clsRead(it); slot = r.issue ? "#" + Number(r.issue) : ""; }
-    else { const r = clsRead(it); if (!r.y) continue;
+    else { const r = clsRead(it); if (!r.y) return "";
       slot = r.y + (r.m ? "-" + r.m : "") + (r.vdb ? "-VDB" : "") + (s.id === "buffalo" && r.y === "1913" ? (r.type ? "-T" + r.type : "") : ""); }
-    if (slot && slots.has(slot) && !out[slot]) out[slot] = it.id;
+    return slot && slots.has(slot) ? slot : "";
+  };
+}
+function clsAuto(s) {                          // slot -> the FIRST piece that fills it (set progress is one per slot)
+  const out = {}, m = clsMatcher(s);
+  for (const it of clItems()) { const slot = m(it); if (slot && !out[slot]) out[slot] = it.id; }
+  return out;
+}
+function clsCopies(s) {                        // 12/01 money: EVERY unsold piece that fills a slot, second copies included - not slots unticked by hand
+  const m = clsMatcher(s), not = (cl().sets[s.id] || {}).not || {}, out = [];
+  for (const it of clItems()) { const slot = m(it);
+    if (slot) { if (!not[slot]) out.push({ it, slot }); continue; }
+    // his own run's name on a number its checklist doesn't have (e.g. #63 in a #1-#62 run): counted, and named in the box's note
+    if (s.custom && s.find && it.cat === s.cat && s.find.test([it.t, it.ed, it.maker].join(" "))) { const r = clsRead(it), n = r.issue ? "#" + Number(r.issue) : "";
+      if (n && s.slots.includes(n)) { if (!not[n]) out.push({ it, slot: n }); } else out.push({ it, slot: n || "~" + it.id, out: n || it.t }); }
   }
   return out;
 }
@@ -119,7 +138,7 @@ function clsMissing() {                        // every slot not filled in the t
 }
 function clsKeyItems() {                      // a piece's own key note, or the key date / issue of a set it fills (the set's facts)
   const fact = {};
-  for (const s of CLS_SETS) { const a = clsAuto(s); for (const slot in a) if (s.keys[slot] && !fact[a[slot]]) fact[a[slot]] = s.keys[slot]; }
+  for (const s of CLS_SETS) { const m = clsMatcher(s); for (const it of clItems()) { const slot = m(it); if (slot && s.keys[slot] && !fact[it.id]) fact[it.id] = s.keys[slot]; } }   // every copy of a key
   return clItems().map(it => ({ it, k: it.key ? [it.key, ""] : fact[it.id] || null })).filter(x => x.k).sort((a, b) => clVal(b.it) - clVal(a.it));
 }
 const clsMoneyR = v => v ? (v.lo === v.hi ? clMoney(v.lo) : `${clMoney(v.lo)} - ${clMoney(v.hi)}`) : "";
@@ -182,9 +201,11 @@ function clsSetsHtml() {
 function clsSetHtml() {
   const s = clsSet(CLS_CUR); if (!s) return `<p class="cl-hint">That set isn't here any more.</p>`;
   const p = clsProg(s), a = clsAuto(s), st = clsSt(s.id), show = s.slots.filter(x => CLS_SV === "have" ? p.h.has(x) : CLS_SV === "missing" ? !p.h.has(x) : true);
-  const mine = [...new Set(Object.entries(a).filter(([x]) => !st.not[x]).map(([, id]) => id))].map(id => cl().items[id]).filter(it => it && !it.sold), PT = clTotals(mine);   // 11/30 paid vs worth for the run
+  const cp = clsCopies(s), mine = cp.map(x => x.it), PT = clTotals(mine), nIss = new Set(cp.map(x => x.slot)).size;   // 11/30 paid vs worth for the run - 12/01 every copy
+  const outs = [...new Set(cp.filter(x => x.out).map(x => x.out))], rng = s.slots.every(x => /^#\d+$/.test(x)) ? ` (${s.slots[0]}-${s.slots[s.slots.length - 1]})` : "";
+  const outNote = outs.length ? ` Includes ${clPl(cp.filter(x => x.out).length, "piece")} named ${clsE(s.name)} that ${cp.filter(x => x.out).length === 1 ? "isn't" : "aren't"} on its checklist${rng}: ${clsE(outs.slice(0, 8).join(", "))}${outs.length > 8 ? "..." : ""}.` : "";
   return `<div class="cls-sethead">${clsRing(p.pct, 0, 84)}<span><b>${clsE(s.name)}</b><small>${clsE(s.span)}</small><span>${p.have} of ${p.total} · ${p.total - p.have} missing</span></span></div>
-    ${mine.length ? `<div class="cl-box cls-runpw"><h3>Your ${clPl(mine.length, "piece")} in this ${s.cat === "comics" ? "run" : "set"}</h3>${clPwHtml(PT)}<p class="fine">${clPwNote(mine, PT)} Ticks with no piece of yours behind them aren't counted.</p></div>` : ""}
+    ${mine.length ? `<div class="cl-box cls-runpw"><h3>${mine.length > nIss ? `Your ${mine.length} copies in this ${s.cat === "comics" ? `run (${clPl(nIss, "issue")})` : `set (${clPl(nIss, "spot")} filled)`}` : `Your ${clPl(mine.length, "piece")} in this ${s.cat === "comics" ? "run" : "set"}`}</h3>${clPwHtml(PT)}<p class="fine">${clPwNote(mine, PT)}${mine.length > nIss ? " Every copy counts, second copies too." : ""}${outNote} Ticks with no piece of yours behind them aren't counted.</p></div>` : ""}
     <div class="cl-chips">${[["all", "All"], ["missing", "Missing"], ["have", "Have"]].map(([k, l]) => `<button class="cl-chip ${CLS_SV === k ? "on" : ""}" data-clssv="${k}">${l}</button>`).join("")}</div>
     <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.${CLS_SV !== "missing" && p.have < p.total ? " Found a missing one for sale? Pick Missing to check its price." : ""}</p>
     <div class="cls-grid">${show.map(x => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(clsLabel(s, x))}${p.h.has(x) ? " ✓" : ""}</button>`).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>
@@ -358,7 +379,7 @@ function clsLearnHtml() {
       <div class="cls-rg"><b>Survival and high grades</b><small>A piece can be common worn but scarce in top condition - few survive untouched, and that's where prices jump.</small></div></div>`;
 }
 // "Why it's collectible" on a piece's page: the set facts it matches (our data), its own notes, and the AI helper on request
-function clsSlotOf(it) { for (const s of clsAll()) { const a = clsAuto(s); for (const slot in a) if (a[slot] === it.id) return { s, slot }; } return null; }
+function clsSlotOf(it) { if (!it || it.sold) return null; for (const s of clsAll()) { const slot = clsMatcher(s)(it); if (slot) return { s, slot }; } return null; }   // any copy (12/01)
 function clsWhyHtml(it) {
   const hit = clsSlotOf(it), k = hit && hit.s.keys[hit.slot], st = hit ? cl().sets[hit.s.id] : null;
   const lines = [];
