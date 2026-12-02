@@ -1,6 +1,10 @@
 {
- "version": "1.87",
+ "version": "1.88",
  "notes": {
+  "1.88": [
+   "🪙 Collection Hub: found a missing comic or coin for sale? Tap Check a price on it in your Missing list (or in a run's Missing view), type the asking price and shipping, and Collection Hub says Good buy, Fair or High against your own saved sales and estimates.",
+   "🪙 Collection Hub: a price check for #5 no longer picks up the sales you saved for #50."
+  ],
   "1.87": [
    "🪙 Collection Hub: My Collections lists comics by issue, #1 on up - tap a run and its books line up in order, each with its cover, condition, what you paid and what it's worth now.",
    "🪙 Collection Hub: no cover yet? Tap the cover tile to add your photo, or use Snap covers in order to photograph a whole run, one book after another.",
