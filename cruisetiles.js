@@ -23,6 +23,9 @@
  * Budget and Crisis Mode. Each still opens or uses what Cruise Hub already has. Art is fetched only on a phone with the new look on
  * (ctPreloadArt); the worker keeps what it fetches, so it works at sea and costs nobody else any data.
  * DEPLOY ORDER: push dayhub first and let Pages publish, then cruisehub (the art, and its worker caches these two files).
+ * 12/03 (Scott's 11/25 design, "Yes, build them"): Home gets his round CRUISE COUNTDOWN dial in the cruise card (before sailing only), who's going,
+ * My Itinerary at a Glance and My Cruise Planner under the tiles (ctItinHtml / ctPlannerHtml - only what the trip's own data can answer), and a
+ * Night look a phone can pick (ctNight: More, Settings -> Display, ?look=night; body.ctn in cruisetiles.css). The day look stays the default.
  */
 "use strict";
 
@@ -31,12 +34,15 @@ const CT_KEY = "cruisehub.look";
 (function ctFromLink() {             // ?look=tiles|classic sets this phone's look, then leaves the address as it was
   try {
     const u = new URL(location.href), v = u.searchParams.get("look");
-    if (v !== "tiles" && v !== "classic") return;
+    if (v !== "tiles" && v !== "classic" && v !== "night") return;
     localStorage.setItem(CT_KEY, v); u.searchParams.delete("look");
     history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
   } catch (e) { /* private mode: the link just doesn't stick */ }
 })();
 const ctPick = () => { try { return localStorage.getItem(CT_KEY); } catch (e) { return null; } };
+// 12/03 NIGHT LOOK (Scott's 11/25 design: dark navy, glowing blue borders, gold). The same new look in night colours, picked per phone like the
+// others: More -> Night Look / Day Look, Settings -> Display, or ?look=night. Kept in cruisehub.look = "night"; the bright day look stays the default.
+const ctNight = () => ctPick() === "night";
 // 11/04 (Scott: "can get it applied"): a link or a tile from outside the app can miss the copy he actually opens. The owner's phone holds Scott Hub or the
 // owner's OK, so it turns the new look on by itself, once. After that Classic Look and Simple Mode still stick. Customers have neither, so nothing changes for them.
 let CT_OWNER_CHECKED = false;
@@ -44,14 +50,14 @@ function ctOwnerOnce() {
   if (CT_OWNER_CHECKED) return; CT_OWNER_CHECKED = true;
   try {
     if (localStorage.getItem("cruisehub.ownerlook") || !(localStorage.getItem("scotthub.k") || localStorage.getItem("dayhub.ownerok") === "1")) return;
-    localStorage.setItem("cruisehub.ownerlook", "1"); localStorage.setItem(CT_KEY, "tiles");
+    localStorage.setItem("cruisehub.ownerlook", "1"); if (ctPick() !== "night") localStorage.setItem(CT_KEY, "tiles");   // a Night pick is the new look too: kept
     if (S.simple) { S.simple = false; saveLocal(); }
   } catch (e) { /* private mode */ }
 }
 function ctOn() {
   if (typeof MODE === "undefined" || MODE !== "cruise") return false;
   ctOwnerOnce();
-  return typeof shellOn === "function" && shellOn() && !S.simple && (CT_ON ? ctPick() !== "classic" : ctPick() === "tiles");
+  return typeof shellOn === "function" && shellOn() && !S.simple && (CT_ON ? ctPick() !== "classic" : ctPick() === "tiles" || ctPick() === "night");
 }
 
 // The five tabs (keys stay the shell's own: plan / explore / wallet / ai) - Scott: Home | My Cruise | Port Days | Money | More.
@@ -150,6 +156,24 @@ function ctNoticesHtml(tr) {
 }
 const ctDates = tr => tr.start ? prettyDate(tr.start) + (tr.end && tr.end !== tr.start ? ` – ${prettyDate(tr.end)}` : "") : "";
 const ctWho = tr => [tr.line, tr.ship].filter(Boolean).map(esc).join(" · ");
+// 12/03 (Scott's 11/25 design: "2 Travelers (Scott & Roxanne)"): who's going. Names are the trip's own Split the cost names (trip.js splitOf);
+// with none saved, the count he typed on the trip. Nothing saved = no line. Plain text - the caller escapes it.
+function ctTravelers(tr) {
+  const names = (tr.split && Array.isArray(tr.split.people) ? tr.split.people : []).map(x => String(x || "").trim()).filter(Boolean);
+  const n = Math.max(Number(tr.travelers) || 0, names.length);
+  if (!n) return "";
+  const list = names.length <= 1 ? names.join("") : names.length === 2 ? names.join(" & ") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  return ctPl(n, "traveler") + (list ? ` (${list}${n > names.length ? ` + ${n - names.length}` : ""})` : "");
+}
+const ctWhoLine = tr => { const t = ctTravelers(tr); return t ? `<span class="ct-who"><span class="ct-whoic" aria-hidden="true">${CT_ICONS.people}</span>${esc(t)}</span>` : ""; };
+// The big round countdown (his design's "CRUISE COUNTDOWN 283 DAYS" ring). Drawn only before sailing; the ring is a picture, the words are text.
+function ctDialHtml(n, cr) {
+  const lab = cr ? (n === 1 ? "Day to Sail" : "Days to Sail") : (n === 1 ? "Day to go" : "Days to go"), s = String(n);
+  return `<span class="ct-dial" role="img" aria-label="${esc(`${s} ${lab}`)}"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ctdialg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f7c948"/><stop offset=".55" stop-color="#ffe08a"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
+      <circle cx="50" cy="50" r="44" fill="rgba(4,18,52,.55)" stroke="rgba(255,255,255,.16)" stroke-width="7"/><circle class="ct-dialring" cx="50" cy="50" r="44" fill="none" stroke="url(#ctdialg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="248 28.5" transform="rotate(108 50 50)"/>
+      <path d="M50 86.700V96M45.500 89.500h9M43.500 94.500c2 2.400 4.200 3.500 6.500 3.500s4.500-1.100 6.500-3.500" stroke="#f7c948" stroke-width="2.600" fill="none" stroke-linecap="round"/><circle cx="50" cy="84.500" r="2.200" fill="none" stroke="#f7c948" stroke-width="2"/></svg>
+    <span class="ct-dialt"><small>${cr ? "Cruise countdown" : "Countdown"}</small><b class="${s.length > 3 ? "long" : ""}">${esc(s)}</b><small>${esc(lab)}</small></span></span>`;
+}
 
 // The card for the moment (Scott: "adapt to the stage of the trip") - port day = Return Guard, final night / last morning
 // = Get me home + the car, otherwise the countdown (days, readiness, the next thing) or "day n of N" on the trip.
@@ -160,18 +184,20 @@ function ctStageHtml(tr) {
   if (g) return `<div class="ct-stage ct-alert">${guardHtml(g)}</div>`;
   const st = typeof goHomeState === "function" && goHomeState(tr);
   if (st) return `<div class="ct-stage ct-alert">${goHomeHtml(tr, st)}${typeof carChip === "function" ? carChip(tr) : ""}</div>`;
-  const cr = trCruise(tr);
-  const head = `<span class="ct-head"><span class="ct-headic" aria-hidden="true">${CT_ICONS[cr ? "palm" : "suitcase"]}</span><span class="ct-headt"><span class="ct-k">${cr ? "My Cruise" : "My Trip"}</span><span class="ct-name">${esc(tr.name || tr.ship || (cr ? "My cruise" : "My trip"))}</span>
-    <span class="ct-sub">${[ctWho(tr), esc(ctDates(tr))].filter(Boolean).join(" · ")}</span></span>${CT_CHEV}</span>`;
+  const cr = trCruise(tr), name = esc(tr.name || tr.ship || (cr ? "My cruise" : "My trip"));
+  const head = `<span class="ct-head"><span class="ct-headic" aria-hidden="true">${CT_ICONS[cr ? "palm" : "suitcase"]}</span><span class="ct-headt"><span class="ct-k">${cr ? "My Cruise" : "My Trip"}</span><span class="ct-name">${name}</span>
+    <span class="ct-sub">${[ctWho(tr), esc(ctDates(tr))].filter(Boolean).join(" · ")}</span>${tr.start ? "" : ctWhoLine(tr)}</span>${CT_CHEV}</span>`;   // who's going: on the upcoming cards (here only while it has no dates); on the trip and after it the card is as it was
   if (!tr.start) return `<button class="ct-stage ct-card" data-tripedit="${esc(tr.id)}">${head}
       <span class="ct-row"><span class="ct-bigic" aria-hidden="true">${CT_CAL_W}</span><span class="ct-say"><b>Add your dates</b><small>Then the countdown, ports and reminders start</small></span></span></button>`;
   const R = readiness(tr), sd = daysUntil(tr.start), end = tr.end || tr.start, ed = daysUntil(end);
   if (ed < 0) return `<button class="ct-stage ct-card" data-shellgo="plan" ${cr ? 'data-triplistgo="after"' : 'data-planview="diary"'}>${head}
       <span class="ct-row"><span class="ct-bigic" aria-hidden="true">${CT_ICONS.house}</span><span class="ct-say"><b>Welcome home</b><small>The after-the-trip list is ready</small></span></span></button>`;
   const ready = `<span class="ct-ready"><b>${R.pct}%</b><small>${R.pct >= 50 ? "Ready to Go!" : "Ready"}</small><span class="ct-bar"><i style="width:${R.pct}%"></i></span></span>`;
+  // Before sailing (12/03, Scott's design): the big round countdown on the right; the line and ship, the dates, who's going and the Ready % on the left.
+  if (sd > 0) return `<button class="ct-stage ct-card ct-dialcard" data-ctgo="countdown"><span class="ct-dialleft"><span class="ct-k">${cr ? "My Cruise" : "My Trip"}</span><span class="ct-name">${name}</span>
+      ${ctWho(tr) ? `<span class="ct-line">${ctWho(tr)}</span>` : ""}<span class="ct-line">${esc(ctDates(tr))}</span>${ctWhoLine(tr)}${ready}</span>${ctDialHtml(sd, cr)}${CT_CHEV}</button>`;
   let big, lab;
-  if (sd > 0) { big = sd; lab = cr ? (sd === 1 ? "Day to Sail" : "Days to Sail") : (sd === 1 ? "Day to go" : "Days to go"); }
-  else if (sd === 0) { big = cr ? "⚓" : "✈️"; lab = cr ? "Sail day" : "Travel day"; }
+  if (sd === 0) { big = cr ? "⚓" : "✈️"; lab = cr ? "Sail day" : "Travel day"; }
   else { const n = -sd + 1, all = Math.round((parseDay(end) - parseDay(tr.start)) / 86400000) + 1, pt = cr ? portOn(tr, today()) : null;
     big = n; lab = `Day ${n} of ${all}` + (pt ? ` · ⚓ ${pt.name}` : today() === end ? " · going home" : cr ? " · 🌊 at sea" : ""); }
   return `<button class="ct-stage ct-card" data-ctgo="countdown">${head}
@@ -205,6 +231,55 @@ function ctTiles(tr) {
 }
 const ctTileHtml = t => `<button class="ct-tile${t[4] ? " " + t[4] : ""}" ${t[2]}><span class="ct-ic" aria-hidden="true">${CT_ICONS[t[0]] || t[0]}</span><b>${esc(t[1])}</b>${t[3] ? `<small>${esc(t[3])}</small>` : ""}</button>`;
 
+// 12/03 MY ITINERARY AT A GLANCE (Scott's 11/25 design, "Yes, build them"): each port day in order - "Tue – Nassau" - then the days at sea as one line.
+// A row opens that port's day on Port Days; "Full itinerary & times" opens Port Days. Only a cruise with ports has it. The weekday is the port's own date.
+function ctItinHtml(tr) {
+  if (!trCruise(tr)) return "";
+  const ports = (tr.ports || []).filter(p => ctYmd(p.day)).slice().sort((a, b) => a.day.localeCompare(b.day));
+  if (!ports.length) return "";
+  const wk = d => parseDay(d).toLocaleDateString([], { weekday: "short" }), pic = S.photo !== false;
+  const row = pt => { const g = typeof portGuide === "function" && portGuide(pt.name), nm = `${pt.name}${g && g.country && !String(pt.name).includes(g.country) ? `, ${g.country}` : ""}`;
+    return `<button class="ct-itrow" data-ctgo="itin:${esc(pt.day)}">${pic ? `<img src="art/${ctPortArt(pt)}.webp" alt="" loading="lazy" width="52" height="38">` : `<span class="ct-mic" aria-hidden="true">${CT_ICONS.pin}</span>`}<span class="grow"><b>${esc(wk(pt.day))} – ${esc(nm)}</b></span>${CT_CHEV}</button>`; };
+  // Days at sea: every night aboard that isn't a port day (cruise.js seaDays). Needs both dates, or it's left out.
+  const sea = []; if (ctYmd(tr.start) && ctYmd(tr.end)) for (let d = addDays(tr.start, 1), i = 0; d < tr.end && i < 400; d = addDays(d, 1), i++) if (!portOn(tr, d)) sea.push(d);
+  const seaRow = sea.length ? `<button class="ct-itrow ct-sea" data-ctgo="itin:${esc(sea[0])}"><span class="ct-mic ct-seaic" aria-hidden="true">${CT_ICONS.ship}</span><span class="grow"><b>Sea days</b><small>${esc(ctPl(sea.length, "day"))} at sea · ${esc(sea.map(wk).join(", "))}</small></span>${CT_CHEV}</button>` : "";
+  return `<section class="ct-glance ct-itin" aria-label="My Itinerary at a Glance"><h4><span class="ct-mic" aria-hidden="true">${CT_ICONS.pin}</span>My Itinerary at a Glance</h4>
+    ${ports.map(row).join("")}${seaRow}<button class="ct-glancebtn" data-shellgo="explore">Full itinerary &amp; times ${CT_CHEV}</button></section>`;
+}
+
+// 12/03 MY CRUISE PLANNER (his design's checklist): a row only where the trip's own data can answer it, and a tick only when that data says done.
+// Paid = the payments add up to the fare total. Excursions = every port has one, or "none". Check-in = the check-in item on Documents / Before you go.
+// Documents = every item on the Documents list (and no saved passport / ID running out before the trip). Packing = x of y packed.
+// Each row opens where it's fixed. Shown until sail day; on the trip and after it, Home has other jobs.
+const ctIsCheckin = t => /\bcheck[\s-]?in\b/i.test(t) && /\b(online|app|boarding pass)\b/i.test(t) && !/\b(luggage|tags?)\b/i.test(t);   // "Check in online…", "Cruise boarding pass / app check-in done" - not "Print luggage tags (from online check-in)"
+function ctPlannerRows(tr) {
+  ensureLists(tr);
+  const L = tr.lists || {}, cr = trCruise(tr), rows = [], listGo = k => `data-shellgo="plan" data-planview="packing" data-triplistgo="${k}"`;
+  if (Number(tr.total) > 0) { const left = tripLeft(tr) || 0;
+    rows.push({ k: "paid", label: cr ? "Cruise paid" : "Trip paid", done: left <= 0, sub: left > 0 ? `${ctMoney(left)} left of ${ctMoney(Number(tr.total))}` : "", act: 'data-shellgo="wallet"' }); }
+  const ports = cr ? (tr.ports || []) : [];
+  if (ports.length) { const open = ports.filter(p => !String(p.excursion || "").trim()), n = ports.length - open.length;
+    rows.push({ k: "excursions", label: "Excursions booked", done: !open.length, sub: open.length ? `${n} of ${ports.length} ports · next: ${open[0].name}` : "", act: open.length ? `data-portedit="${esc(open[0].id)}"` : 'data-shellgo="explore"' }); }
+  const ci = ["docs", "before"].flatMap(k => (L[k] || []).filter(i => ctIsCheckin(i.text)).map(i => ({ k, i })));
+  if (ci.length) { const done = ci.some(x => x.i.done), at = (ci.find(x => !x.i.done) || ci[0]).k;
+    rows.push({ k: "checkin", label: "Online check-in", done, sub: "", act: listGo(at) }); }
+  const D = L.docs || [];
+  if (D.length) { const d = D.filter(i => i.done).length, bad = typeof idDocs === "function" && typeof docCheck === "function" && tr.start ? idDocs().filter(x => x.exp && docCheck(tr, x).level === "bad") : [];
+    rows.push({ k: "docs", label: cr ? "Passports & documents" : "Documents ready", done: d === D.length && !bad.length,
+      sub: bad.length ? `Renew ${bad[0].who ? bad[0].who + "'s " : ""}${typeof docLabel === "function" ? docLabel(bad[0].kind).replace(/^\S+\s/, "").toLowerCase() : "document"}` : d < D.length ? `${d} of ${D.length} ready` : "",
+      act: bad.length ? 'data-help="docs"' : listGo("docs") }); }
+  const P = L.packing || [];
+  if (P.length) { const d = P.filter(i => i.done).length;
+    rows.push({ k: "packing", label: "Packing list", done: d === P.length, sub: d < P.length ? `${d} of ${P.length} packed${d ? " · in progress" : ""}` : "", act: listGo("packing") }); }
+  return rows;
+}
+function ctPlannerHtml(tr) {
+  if (tr.start && daysUntil(tr.start) < 0) return "";
+  const rows = ctPlannerRows(tr); if (!rows.length) return "";
+  return `<section class="ct-glance ct-plan" aria-label="${trCruise(tr) ? "My Cruise Planner" : "My Trip Planner"}"><h4><span class="ct-mic" aria-hidden="true">${CT_ICONS.checklist}</span>${trCruise(tr) ? "My Cruise Planner" : "My Trip Planner"}</h4>
+    ${rows.map(r => `<button class="ct-planrow${r.done ? " done" : ""}" data-plan="${r.k}" ${r.act}><span class="ct-box${r.done ? " on" : ""}" role="img" aria-label="${r.done ? "Done" : "Not done yet"}">${r.done ? "✓" : ""}</span><span class="grow"><b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span>${CT_CHEV}</button>`).join("")}</section>`;
+}
+
 function ctHomeHtml() {
   const tr = curTrip();
   const hero = body => `<section class="ct-hero">${ctTopHtml(true)}${body}</section>`;
@@ -221,7 +296,7 @@ function ctHomeHtml() {
   return hero(ctStageHtml(tr)) + ctNoticesHtml(tr)
     + (urgent ? big : "") + (phase ? `<div class="ct-phase">${phase}</div>` : "")
     + `<nav class="ct-grid ct-main" aria-label="${esc(APP_NAME)}">${ctTiles(tr).map(ctTileHtml).join("")}</nav>`
-    + `<div class="ct-below">${urgent ? "" : big}${needs}${typeof secretHtml === "function" && secretHtml(tr) ? `<div class="ct-phase">${secretHtml(tr)}</div>` : ""}</div>`;   // one cruise secret for right now, as on the old home
+    + `<div class="ct-below">${urgent ? "" : big}${needs}${ctItinHtml(tr)}${ctPlannerHtml(tr)}${typeof secretHtml === "function" && secretHtml(tr) ? `<div class="ct-phase">${secretHtml(tr)}</div>` : ""}</div>`;   // one cruise secret for right now, as on the old home; 12/03 his Itinerary at a Glance + Cruise Planner under the tiles
 }
 
 // MORE: everything that isn't one of the four, by when you need it. The trip-only tiles show only once there is a trip (no dead
@@ -242,7 +317,8 @@ function ctMoreHtml() {
     ["Coming home", [cr && ["moon", "Final Night", 'data-gohome="open"', ""], cr && ["receipt", "Final Bill Check", 'data-billcheck="1"', ""], tr && ["camera", "After the Trip", cr ? 'data-shellgo="plan" data-planview="packing" data-triplistgo="after"' : 'data-shellgo="plan" data-planview="diary"', ""]]],
     ["Tools", [["calendar", "Calendar", 'data-bx="cal"', "every date"], ["book", "Notes", 'data-bx="notes"', ""], ["calc", "Calculator", 'data-bx="calc"', ""]]],   // v1.73 basics.js
     ["This app", [["star", "Share the Magic", 'data-stm="1"', "show friends"], ["sparkle", "AI Helper", 'data-ask="open"', ""], ["bell", "Reminders", 'data-ctgo="reminders"', ""], ctPassOffered() && ["star", proName(), 'data-ctgo="pass"', hubProState().word], ["gear", "Settings", 'data-ctgo="settings"', ""],
-      ["glasses", "Simple Mode", 'data-ctgo="settings"', "big buttons"], ["palette", "Classic Look", 'data-ctgo="classic"', "the old screen"]]]];
+      ["glasses", "Simple Mode", 'data-ctgo="settings"', "big buttons"], ctNight() ? ["sun", "Day Look", 'data-ctgo="look:tiles"', "the bright beach day"] : ["moon", "Night Look", 'data-ctgo="look:night"', "navy + gold"],
+      ["palette", "Classic Look", 'data-ctgo="classic"', "the old screen"]]]];
   return groups.map(([h, T]) => { const t = T.filter(Boolean);
       return t.length ? `<h4 class="ct-more-h">${esc(h)}</h4><nav class="ct-grid ct-more" aria-label="${esc(h)}">${t.map(ctTileHtml).join("")}</nav>` : ""; }).join("")
     + (tr && typeof prefsCardHtml === "function" ? prefsCardHtml() : "")
@@ -406,6 +482,15 @@ function ctPassHtml() {
       <button class="ct-big ct-promanage" data-ctgo="passsettings">${pro ? "Manage on this phone" : st.buy ? "Already bought? Enter your email" : "Check on this phone"}</button></div></div>`;
 }
 
+// Settings -> Display (shell.js drawSimpleBox): the three looks side by side, Cruise Hub only. Works from Classic too, so a phone can always come back.
+function ctLookBoxHtml() {
+  if (typeof MODE === "undefined" || MODE !== "cruise") return "";
+  const cur = ctPick() === "classic" ? "classic" : ctNight() ? "night" : CT_ON || ctPick() === "tiles" ? "tiles" : "classic";
+  const chip = (k, l, go) => `<button class="chip${k === cur ? " on" : ""}" data-ctgo="${go}" aria-pressed="${k === cur}">${l}</button>`;
+  return `<div class="ct-lookpick"><b>Look</b><div class="scene-picks">${chip("tiles", "☀️ Day", "look:tiles")}${chip("night", "🌙 Night", "look:night")}${chip("classic", "🗂️ Classic", "classic")}</div>
+    <p class="fine" style="margin-top:4px">Day = the bright beach look. Night = dark navy with gold. Classic = the old screen. Kept on this phone.</p></div>`;
+}
+
 // Called by shell.js shellHtml() while the new look is on: the lifesaver header on every tab + the tab's content.
 function ctShellHtml(cardHtml) {
   ctPreloadArt();
@@ -473,9 +558,13 @@ document.addEventListener("click", e => {
   if (go === "addfocus") { const f = document.querySelector(".ct-add input"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "center" }); f.focus(); } return; }
   if (go === "reminders") { ctSettingsAt("remindBox"); return; }
   if (go === "passsettings") { ctSettingsAt("proBox"); return; }
+  if (go.startsWith("itin:")) { const d = go.slice(5); CT_SCREEN = null; CT_FROM = null; CT_TAB_FROM = null; shellGo("explore"); if (ctYmd(d)) showDay(d); return; }   // Itinerary at a Glance: that port's day, on Port Days
+  if (go.startsWith("look:")) { const v = go.slice(5) === "night" ? "night" : "tiles"; try { localStorage.setItem(CT_KEY, v); } catch (e2) { /* private mode */ }
+    CT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 });
+    toast(S.simple ? "Saved - it shows when Simple mode is off" : v === "night" ? "Night look on this phone" : "Day look on this phone"); return; }
   if (go.startsWith("day:")) { const [, d, what] = go.split(":"); ctDayAt(d, what); return; }
   if (go === "settings") { if (typeof openSettings === "function") openSettings(); return; }
-  if (go === "classic") { try { localStorage.setItem(CT_KEY, "classic"); } catch (e2) { /* private mode */ } CT_SCREEN = null; render(); window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
+  if (go === "classic") { try { localStorage.setItem(CT_KEY, "classic"); } catch (e2) { /* private mode */ } CT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
   if (go === "ship") { CT_OPEN.add("ship"); CT_TAB_FROM = { tab: TAB, screen: CT_SCREEN }; CT_SCREEN = null; CT_FROM = null; shellGo("explore"); setTimeout(() => { const el = document.querySelector("#cards .my-ship"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }
 });
 // Any other copy on his phone: five quick taps on the app's name at the bottom of Settings flip the look, whatever browser it lives in.

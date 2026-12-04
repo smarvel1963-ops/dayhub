@@ -5,6 +5,8 @@ CRUISE HUB NEW LOOK (cruisetiles.js / cruisetiles.css, Scott 11/01; section 12 =
 suite's own helpers (run_tests.py: fake network, frozen clock, App). Checks the switch is OFF by default, the ?look=tiles
 preview, the 12 tiles + where each one goes, the five renamed tabs, the lifesaver on every tab, the stage card (countdown,
 port day Return Guard, final night, after the trip), Simple mode, the Classic tile, and that Trip Hub / Day Hub never get it.
+12/03: Scott's 11/25 design on Home - the round countdown, who's going, Itinerary at a Glance, Cruise Planner (ticks = the data's own) and the
+Night look (kept per phone, every screen read for contrast by LOWC).
 
 RUN:   python tests/test_cruise_tiles.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -37,6 +39,37 @@ def cruise(b, base, at="2026-11-01T10:24:00", look="tiles", ports=True):
     return a
 
 
+# 12/03 Night look: every visible word on the screen against what is really behind it (each box's own colour or gradient, layered up to the
+# page's own background), WCAG contrast: 4.5 for normal text, 3 for big or bold-big text. Returns the words that fail.
+LOWC = r"""(() => {
+  const parse = s => { const m = String(s || "").match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const grads = s => (String(s || "").match(/rgba?\([^)]+\)/g) || []).map(parse);
+  const avg = L => L.length ? [0, 1, 2, 3].map(i => L.reduce((n, c) => n + c[i], 0) / L.length) : null;
+  const over = (t, u) => { const a = t[3]; return [t[0] * a + u[0] * (1 - a), t[1] * a + u[1] * (1 - a), t[2] * a + u[2] * (1 - a), 1]; };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (x, y) => { const a = lum(x), b = lum(y); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+  const paint = (cs, under) => { let r = under; const bc = parse(cs.backgroundColor); if (bc && bc[3] > 0) r = over(bc, r);
+    const g = avg(grads(cs.backgroundImage)); if (g && g[3] > 0) r = over(g, r); return r; };
+  let base = parse(getComputedStyle(document.documentElement).backgroundColor) || [255, 255, 255, 1];
+  if (base[3] < 1) base = over(base, [255, 255, 255, 1]);
+  base = paint(getComputedStyle(document.body, "::before"), base);
+  const out = [];
+  for (const el of document.body.querySelectorAll("*")) {
+    if (el.closest("svg, script, style, template, noscript, .ring, #toast")) continue;   // a .ring's number sits on its own centre disc (::before); the toast passes and goes
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize); if (!fs) continue;
+    const fg = parse(cs.color); if (!fg || fg[3] === 0) continue;
+    const chain = []; for (let e = el; e && e !== document.documentElement; e = e.parentElement) chain.unshift(e);
+    let bg = base; for (const e of chain) bg = paint(getComputedStyle(e), bg);
+    const f = fg[3] < 1 ? over(fg, bg) : fg, k = ratio(f, bg), big = fs >= 24 || (fs >= 18.5 && parseInt(cs.fontWeight) >= 700), need = big ? 3 : 4.5;
+    if (k < need) out.push(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${el.textContent.trim().slice(0, 34)}" ${k.toFixed(2)} fg=${f.slice(0, 3).map(Math.round)} bg=${bg.slice(0, 3).map(Math.round)}`);
+  }
+  return out;
+})()"""
+
+
 def tabs(a):
     return a.js("[...document.querySelectorAll('#tabbar button')].map(b => b.textContent.trim())")
 
@@ -61,6 +94,7 @@ def main():
         print("\n[1. on for everyone (Scott 11/10: \"Yes, all of them\"); Classic Look keeps Cruise Hub exactly as before]")
         a = cruise(b, base, look=None)
         check("a customer, nothing picked: the new look (the switch is ON)", a.js("CT_ON === true && ctOn()") and a.js("document.body.classList.contains('ct')") and a.js("localStorage.getItem('cruisehub.look')") is None)
+        check("...in the bright day look, not Night (12/03)", not a.js("document.body.classList.contains('ctn')"))
         a.close()
         a = cruise(b, base, look="classic")
         check("Classic Look picked: no new look", not a.js("document.body.classList.contains('ct')") and not a.js("!!document.querySelector('.ct-grid')"))
@@ -223,15 +257,22 @@ def main():
         a = cruise(b, base, at="2027-03-16T13:30:00")
         check("port day: Return Guard on top", a.js("!!document.querySelector('.ct-stage .rg')") and "ALL ABOARD" in a.page.inner_text(".ct-stage"), a.page.inner_text(".ct-stage"))
         check("port day: big button = BACK TO SHIP", "BACK TO SHIP" in a.page.inner_text(".ct-big"))
+        check("port day: no countdown dial (12/03)", not a.js("!!document.querySelector('.ct-dial')"))
         a.close()
         a = cruise(b, base, at="2027-03-20T19:00:00")
         check("final night: Get me home ready + the car", a.js("!!document.querySelector('.ct-stage .gohome')") and "Remember where you parked" in a.page.inner_text(".ct-stage"))
         a.close()
         a = cruise(b, base, at="2027-03-13T10:00:00")
         check("day before: 1 Day to Sail + Tomorrow you sail list", "Day to Sail" in a.page.inner_text(".ct-stage") and "Tomorrow you sail" in a.page.inner_text(".ct-phase"))
+        check("day before: the dial says 1 Day to Sail (12/03)", a.js("document.querySelector('.ct-dial b').textContent") == "1" and a.js("document.querySelector('.ct-dial').getAttribute('aria-label')") == "1 Day to Sail")
+        a.close()
+        a = cruise(b, base, at="2027-03-14T09:00:00")
+        check("sail day: the card as before (Sail day), no dial", "Sail day" in a.page.inner_text(".ct-stage") and not a.js("!!document.querySelector('.ct-dial')"), a.page.inner_text(".ct-stage"))
+        check("sail day: the Planner is still there, the Itinerary too", a.js("!!document.querySelector('.ct-plan') && !!document.querySelector('.ct-itin')"))
         a.close()
         a = cruise(b, base, at="2027-03-25T10:00:00")
         check("after the trip: Welcome home", "Welcome home" in a.page.inner_text(".ct-stage"))
+        check("after the trip: no dial, no Planner (12/03)", not a.js("!!document.querySelector('.ct-dial')") and not a.js("!!document.querySelector('.ct-plan')"))
         a.js("S.simple = true; render()")
         check("Simple mode always wins over the new look", not a.js("document.body.classList.contains('ct')") and a.js("!!document.querySelector('.simple-home')"))
         a.close()
@@ -259,6 +300,9 @@ def main():
         card = a.page.inner_text(".ct-stage")
         check("Other trip: trip words, no Sail Day / On Board tiles", "My Trip" in card and "Days to go" in card and "Sail" not in card
               and "Sail Day" not in names and "On Board" not in names and "My Trip" in names, [card, names])
+        check("Other trip: a plain Countdown dial, a Trip Planner with only its own rows, no Itinerary (12/03)", "Countdown" in a.page.inner_text(".ct-dial") and "Cruise" not in a.page.inner_text(".ct-dial")
+              and "My Trip Planner" in a.page.inner_text(".ct-plan") and a.js("[...document.querySelectorAll('.ct-planrow')].map(r => r.dataset.plan)") == ["docs", "packing"] and not a.js("!!document.querySelector('.ct-itin')"),
+              a.js("[...document.querySelectorAll('.ct-planrow')].map(r => r.dataset.plan)"))
         a.js("shellGo('ai')"); a.page.wait_for_timeout(150)
         more = a.js("[...document.querySelectorAll('.ct-more .ct-tile b')].map(x => x.textContent)")
         check("Other trip: More has no ship-only tiles", "Ship Guide" not in more and "Final Bill Check" not in more, more)
@@ -910,6 +954,161 @@ def main():
         a.js("shellGo('wallet')"); a.page.wait_for_timeout(150)
         check("a customer's Money has no title-bar +", not a.js("!!document.querySelector('.ct-title .ct-plus')"))
         check("a customer's floating + is exactly as it was", a.js("getComputedStyle(document.getElementById('fab')).display") == FAB_OLD, a.js("getComputedStyle(document.getElementById('fab')).display"))
+        a.close()
+        print("\n[12/03 Scott's 11/25 design on Home: the round countdown, who's going, Itinerary at a Glance, Cruise Planner, the Night look]")
+        import datetime
+        wk = lambda d: datetime.date(*map(int, d.split("-"))).strftime("%a")
+        a = cruise(b, base)
+        dial = a.js("(() => { const d = document.querySelector('.ct-stage .ct-dial'); if (!d) return null; const r = d.getBoundingClientRect(); return { n: d.querySelector('b').textContent, lab: d.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), txt: d.innerText }; })()")
+        days = a.js("daysUntil(curTrip().start)")
+        check("the dial: the days to sail, from the trip's own date", dial and days == 133 and dial["n"] == "133" and dial["lab"] == "133 Days to Sail", (dial, days))
+        check("...says Cruise countdown and Days to Sail, like his circle", dial and "Cruise countdown" in dial["txt"] and "Days to Sail" in dial["txt"], dial)
+        check("...round and big", dial and dial["w"] == dial["h"] and dial["w"] >= 96, dial)
+        pct = a.js("readiness(curTrip()).pct")
+        check("the Ready % stays in the card", a.page.inner_text(".ct-stage .ct-ready b") == f"{pct}%" and a.js("!!document.querySelector('.ct-stage .ct-ready .ct-bar')"), a.page.inner_text(".ct-stage"))
+        check("travelers: the count he typed", a.page.inner_text(".ct-stage .ct-who").strip() == "2 travelers", a.page.inner_text(".ct-stage"))
+        a.js("shellGo('wallet')"); a.page.wait_for_timeout(150)
+        a.js("(() => { const f = document.querySelector('form[data-splitppl]'); f.querySelector('[name=names]').value = 'Scott, Roxanne'; f.requestSubmit(); })()"); a.page.wait_for_timeout(150)
+        a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        check("...with names once Split the cost has them", a.page.inner_text(".ct-stage .ct-who").strip() == "2 travelers (Scott & Roxanne)", a.page.inner_text(".ct-stage .ct-who"))
+        a.js("curTrip().travelers = 4; save(); render()"); a.page.wait_for_timeout(100)
+        check("...four going, two named: says so", a.page.inner_text(".ct-stage .ct-who").strip() == "4 travelers (Scott & Roxanne + 2)", a.page.inner_text(".ct-stage .ct-who"))
+        a.js("curTrip().travelers = null; curTrip().split = null; save(); render()"); a.page.wait_for_timeout(100)
+        check("...nobody saved: no travelers line", not a.js("!!document.querySelector('.ct-stage .ct-who')"))
+        a.js("curTrip().travelers = 2; save(); render()"); a.page.wait_for_timeout(100)
+        tap(a, ".ct-stage .ct-dial"); check("tapping the dial opens Countdown", a.js("CT_SCREEN") == "countdown" and a.js("!!document.querySelector('.ct-digits')"))
+        a.js("CT_SCREEN = null; shellGo('home')"); a.page.wait_for_timeout(150)
+
+        print("  -- My Itinerary at a Glance")
+        rows = a.js("[...document.querySelectorAll('.ct-itin .ct-itrow b')].map(x => x.textContent)")
+        check("each port day in order, weekday from its date", len(rows) == 3 and rows[0].startswith(f"{wk('2027-03-16')} – Nassau") and rows[1].startswith(f"{wk('2027-03-18')} – Cozumel"), rows)
+        sea = a.js("document.querySelector('.ct-itin .ct-sea small').textContent")
+        check("the days at sea, one line", rows[2] == "Sea days" and sea.startswith(f"{a.js('seaDays(curTrip())')} days at sea") and a.js("seaDays(curTrip())") == 4, sea)
+        check("it sits below the tiles", a.js("document.querySelector('.ct-itin').getBoundingClientRect().top > document.querySelector('.ct-main').getBoundingClientRect().bottom"))
+        a.page.click(".ct-itin .ct-itrow:has(b:text-matches('Cozumel'))"); a.page.wait_for_timeout(300)
+        check("a row opens that port's day, on Port Days", a.js("TAB") == "explore" and a.js("document.body.dataset.ctscreen") == "ports" and visible(a, "#daySheet") and "Cozumel" in a.page.inner_text("#daySheet h2"))
+        a.page.go_back(); a.page.wait_for_timeout(300)
+        check("...back closes the day, Port Days stays", not visible(a, "#daySheet") and a.js("TAB") == "explore")
+        a.page.go_back(); a.page.wait_for_timeout(300)
+        check("...back again is Home", a.js("TAB") == "home" and a.js("!!document.querySelector('.ct-itin')"))
+        a.page.click(".ct-itin .ct-itrow:has(b:text-matches('Nassau'))"); a.page.wait_for_timeout(300)
+        check("Nassau's row opens Nassau", visible(a, "#daySheet") and "Nassau" in a.page.inner_text("#daySheet h2")); close_sheets(a); a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        tap(a, ".ct-itin .ct-glancebtn")
+        check("Full itinerary & times opens Port Days", a.js("TAB") == "explore" and not visible(a, "#daySheet") and a.js("document.querySelectorAll('.ct-port').length") == 2)
+        tap(a, ".ct-back"); check("...and its back arrow comes Home", a.js("TAB") == "home")
+        a.qa("tport", {"pname": "Key West", "pday": "2027-03-15", "arrive": "09:00", "allAboard": "17:00"}); a.js("closeQA(); shellGo('home')"); a.page.wait_for_timeout(200)
+        rows = a.js("[...document.querySelectorAll('.ct-itin .ct-itrow b')].map(x => x.textContent)")
+        check("a port added later lands in date order, one less sea day", rows[0].startswith(f"{wk('2027-03-15')} – Key West") and len(rows) == 4 and a.page.inner_text(".ct-itin .ct-sea small").startswith("3 days at sea"), rows)
+        a.js("(() => { const t = curTrip(); t.ports = t.ports.filter(p => p.name !== 'Key West'); save(); render(); })()"); a.page.wait_for_timeout(120)
+
+        print("  -- My Cruise Planner")
+        PLAN = "[...document.querySelectorAll('.ct-plan .ct-planrow')].map(r => [r.dataset.plan, r.querySelector('.ct-box').classList.contains('on'), r.querySelector('small') ? r.querySelector('small').textContent : ''])"
+        P = {k: (on, s) for k, on, s in a.js(PLAN)}
+        check("rows from his data: paid, excursions, check-in, documents, packing", list(P) == ["paid", "excursions", "checkin", "docs", "packing"], P)
+        check("nothing done yet: no ticks", not any(on for on, s in P.values()), P)
+        check("...and each says how far: $ left, ports, documents, packed", P["paid"][1] == "$1,280 left of $4,280" and P["excursions"][1].startswith("0 of 2 ports") and P["docs"][1] == f"0 of {a.js('curTrip().lists.docs.length')} ready"
+              and P["packing"][1] == f"0 of {a.js('curTrip().lists.packing.length')} packed", P)
+        tap(a, ".ct-planrow[data-plan=paid]"); check("Cruise paid opens Money", a.js("TAB") == "wallet"); a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        a.qa("tpay", {"amt": "1280", "date": "2026-11-01", "note": "Final"}); a.js("closeQA(); shellGo('home')"); a.page.wait_for_timeout(200)
+        P = {k: (on, s) for k, on, s in a.js(PLAN)}
+        check("the payments reach the total: Cruise paid ticks", P["paid"][0] and a.js("tripLeft(curTrip())") == 0, P["paid"])
+        tap(a, ".ct-planrow[data-plan=excursions]")
+        check("Excursions opens the first port with none, to add one", visible(a, "#qa") and a.js("PORT_EDIT") == a.js("curTrip().ports.find(p => p.name === 'Nassau').id"))
+        a.page.fill("#qaForm [name=excursion]", "Snorkel trip"); a.js("document.getElementById('qaForm').requestSubmit()"); a.page.wait_for_timeout(200); a.js("closeQA(); shellGo('home')"); a.page.wait_for_timeout(150)
+        P = {k: (on, s) for k, on, s in a.js(PLAN)}
+        check("...one of two: still no tick", not P["excursions"][0] and P["excursions"][1].startswith("1 of 2 ports"), P["excursions"])
+        tap(a, ".ct-planrow[data-plan=excursions]"); a.page.fill("#qaForm [name=excursion]", "none"); a.js("document.getElementById('qaForm').requestSubmit()"); a.page.wait_for_timeout(200); a.js("closeQA(); shellGo('home')"); a.page.wait_for_timeout(150)
+        check("...every port decided: ticks", {k: on for k, on, s in a.js(PLAN)}["excursions"])
+        tap(a, ".ct-planrow[data-plan=checkin]")
+        ci = a.js("(() => { const t = curTrip(), k = S.tripList; return { k, id: (t.lists[k] || []).find(i => ctIsCheckin(i.text)).id }; })()")
+        check("Online check-in opens the list that holds it", a.js("TAB") == "plan" and a.js("PLAN_VIEW") == "packing" and ci["k"] in ("docs", "before"), ci)
+        CI = "['docs', 'before'].flatMap(k => curTrip().lists[k].filter(i => ctIsCheckin(i.text)).map(i => i.text.slice(0, 18)))"
+        check("...the check-in items are the real ones, never the luggage-tag line", sorted(a.js(CI)) == ["Check in online as", "Cruise boarding pa"], a.js(CI))
+        a.page.click(f"[data-titem$=':{ci['k']}:{ci['id']}']"); a.page.wait_for_timeout(150); a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        check("...ticked there: ticked on Home", {k: on for k, on, s in a.js(PLAN)}["checkin"])
+        tap(a, ".ct-planrow[data-plan=docs]")
+        check("Passports & documents opens Documents", a.js("S.tripList") == "docs" and a.js("PLAN_VIEW") == "packing")
+        for _ in range(20):
+            if not a.js("!!document.querySelector('.ct-screen input.tick:not(:checked)')"): break
+            a.page.click(".ct-screen input.tick:not(:checked)"); a.page.wait_for_timeout(60)
+        a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        check("...every document ticked: ticks", {k: on for k, on, s in a.js(PLAN)}["docs"] and a.js("curTrip().lists.docs.every(i => i.done)"))
+        a.js("showHelp('docs')"); a.page.wait_for_timeout(150)
+        a.js("(() => { const f = document.querySelector('form[data-docadd]'); f.who.value = 'Scott'; f.kind.value = 'passport'; f.exp.value = '2027-02-01'; f.requestSubmit(); })()"); a.page.wait_for_timeout(150); close_sheets(a); a.js("render()"); a.page.wait_for_timeout(100)
+        P = {k: (on, s) for k, on, s in a.js(PLAN)}
+        check("a saved passport that runs out before the trip: no tick, says renew", not P["docs"][0] and P["docs"][1] == "Renew Scott's passport", P["docs"])
+        tap(a, ".ct-planrow[data-plan=docs]"); check("...and the row opens My Documents", visible(a, "#helpSheet")); close_sheets(a)
+        a.js("S.idDocs = []; save(); render()")
+        a.js("curTrip().lists.packing.slice(0, 3).forEach(i => i.done = true); save(); render()"); a.page.wait_for_timeout(100)
+        P = {k: (on, s) for k, on, s in a.js(PLAN)}; n = a.js("curTrip().lists.packing.length")
+        check("packing part done: x of y, in progress, no tick", not P["packing"][0] and P["packing"][1] == f"3 of {n} packed · in progress", P["packing"])
+        tap(a, ".ct-planrow[data-plan=packing]"); check("...opens the Packing List", a.js("document.body.dataset.ctscreen") == "packing")
+        a.js("curTrip().lists.packing.forEach(i => i.done = true); save(); PLAN_VIEW = 'trip'; shellGo('home')"); a.page.wait_for_timeout(150)
+        check("all packed: ticks", {k: on for k, on, s in a.js(PLAN)}["packing"])
+        check("every tick is the data's own", a.js("""(() => { const t = curTrip(), M = { paid: tripLeft(t) === 0, excursions: t.ports.every(p => !!p.excursion), docs: t.lists.docs.every(i => i.done), packing: t.lists.packing.every(i => i.done),
+              checkin: ['docs', 'before'].some(k => (t.lists[k] || []).some(i => i.done && ctIsCheckin(i.text))) };
+              return [...document.querySelectorAll('.ct-planrow')].every(r => r.querySelector('.ct-box').classList.contains('on') === M[r.dataset.plan]); })()"""))
+        for w in (390, 412, 430):
+            a.page.set_viewport_size({"width": w, "height": 900}); a.page.wait_for_timeout(120)
+            small = a.js("[...document.querySelectorAll('.ct-itrow, .ct-planrow, .ct-glancebtn, .ct-stage')].filter(e => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length")
+            cut = a.js("[...document.querySelectorAll('.ct-glance, .ct-stage')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length")
+            check(f"{w} wide: no sideways scroll, nothing cut off, every new tap 44px+", a.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not small and not cut, (small, cut))
+        a.page.set_viewport_size({"width": 390, "height": 844})
+        a.close()
+        a = cruise(b, base, ports=False)
+        check("no ports: no Itinerary box, no Excursions row", not a.js("!!document.querySelector('.ct-itin')") and "excursions" not in [r[0] for r in a.js(PLAN)])
+        a.js("curTrip().total = null; curTrip().lists.docs = []; save(); render()"); a.page.wait_for_timeout(100)
+        check("no fare saved, no documents list: those rows wait (never a fake tick)", [r[0] for r in a.js(PLAN)] == ["checkin", "packing"], a.js(PLAN))
+        a.close()
+
+        print("  -- the Night look")
+        a = cruise(b, base)
+        check("the day look is the default: no Night", not a.js("document.body.classList.contains('ctn')") and a.js("!ctNight()"))
+        a.js("shellGo('ai')"); a.page.wait_for_timeout(150)
+        more = a.js("[...document.querySelectorAll('.ct-more .ct-tile b')].map(x => x.textContent)")
+        check("More: Night Look sits beside Classic Look", "Night Look" in more and "Classic Look" in more and more.index("Night Look") + 1 == more.index("Classic Look"), more)
+        tap(a, ".ct-more .ct-tile:has(b:text-is('Night Look'))")
+        check("Night Look turns it on, kept on this phone", a.js("document.body.classList.contains('ct') && document.body.classList.contains('ctn')") and a.js("localStorage.getItem('cruisehub.look')") == "night")
+        check("...More now offers the Day Look back", "Day Look" in a.js("[...document.querySelectorAll('.ct-more .ct-tile b')].map(x => x.textContent)"))
+        a.js("shellGo('home')"); a.page.wait_for_timeout(150)
+        check("...the same 12 tiles and 5 tabs", len(a.js("[...document.querySelectorAll('.ct-main .ct-tile')]")) == 12 and tabs(a) == ["Home", "My Cruise", "Port Days", "Money", "More"], tabs(a))
+        check("...Crisis Mode, AI Helper and Needs you still there", a.js("!!document.querySelector('.ct-main [data-help=home]') && !!document.querySelector('.ct-main [data-ask=open]') && !!document.querySelector('.ct-needs')"))
+        check("...navy behind it, not the bright day", a.js("getComputedStyle(document.documentElement).backgroundColor") == "rgb(5, 13, 38)" and "rgba(3, 9, 30" in a.js("getComputedStyle(document.body, '::before').backgroundImage"))
+        check("...gold on the card, a glowing blue edge", a.js("getComputedStyle(document.querySelector('.ct-stage .ct-k')).color") == "rgb(247, 201, 72)" and "rgba(56, 152, 255" in a.js("getComputedStyle(document.querySelector('.ct-stage')).boxShadow"))
+        a.page.reload(); a.page.wait_for_function("typeof render === 'function' && document.querySelector('#cards')"); a.page.wait_for_timeout(300)
+        check("Night is still on after the app reopens", a.js("document.body.classList.contains('ctn')") and a.js("!!document.querySelector('.ct-dial')"))
+        a.page.set_viewport_size({"width": 430, "height": 932}); a.page.wait_for_timeout(150)
+        NIGHT = [("Home", "CT_SCREEN = null; shellGo('home')"), ("My Cruise", "PLAN_VIEW = 'trip'; shellGo('plan')"), ("My Day", "PLAN_VIEW = 'today'; render()"), ("Bookings", "PLAN_VIEW = 'reservations'; render()"),
+                 ("Diary", "PLAN_VIEW = 'diary'; render()"), ("Map", "PLAN_VIEW = 'map'; render()"), ("Packing", "PLAN_VIEW = 'packing'; S.tripList = 'packing'; render()"), ("Documents", "S.tripList = 'docs'; render()"),
+                 ("Port Days", "S.tripList = 'packing'; PLAN_VIEW = 'trip'; shellGo('explore')"), ("Money", "shellGo('wallet')"), ("More", "shellGo('ai')"), ("Countdown", "CT_SCREEN = 'countdown'; shellGo('home')"),
+                 ("On Board", "CT_SCREEN = 'onboard'; render()"), ("First 10 Minutes", "CT_SCREEN = 'first10'; render()"), ("Pass", "CT_SCREEN = 'pass'; render()"), ("Settings", "CT_SCREEN = null; shellGo('home'); openSettings()"),
+                 ("Crisis Mode", "closeSettings(); showHelp(null)"), ("My Documents", "showHelp('docs')"), ("a day", "document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); showDay('2027-03-16')"),
+                 ("the + sheet", "document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); TRIP_EDIT = curTrip().id; openQA('trip')"),
+                 ("Readiness", "closeQA(); CT_SCREEN = 'countdown'; render(); document.querySelector('.ct-cdcard').click()"),
+                 ("Get me home", "document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); CT_SCREEN = null; shellGo('home'); document.querySelector('[data-gohome=open]').click()"),
+                 ("Ask", "document.querySelectorAll('.sheet').forEach(s => s.classList.add('hidden')); document.querySelector('[data-ask=open]').click()")]
+        for nm, js in NIGHT:
+            a.js(js); a.page.wait_for_timeout(200)
+            bad = a.js(LOWC)
+            check(f"Night {nm}: every word readable (contrast)", not bad and a.js("document.body.classList.contains('ctn')"), bad[:4])
+            check(f"Night {nm}: no sideways scroll", a.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+        close_sheets(a); a.js("CT_SCREEN = null; shellGo('home')"); a.page.wait_for_timeout(120)
+        a.page.click(".ct-gear"); a.page.wait_for_timeout(250)
+        chips = a.js("[...document.querySelectorAll('#simpleBox .ct-lookpick .chip')].map(c => [c.textContent.trim(), c.classList.contains('on')])")
+        check("Settings -> Display: Day, Night and Classic side by side, Night picked", [c[0].split()[-1] for c in chips] == ["Day", "Night", "Classic"] and [c[1] for c in chips] == [False, True, False], chips)
+        check("...each a full-size tap", a.js("[...document.querySelectorAll('#simpleBox .ct-lookpick .chip')].every(c => c.getBoundingClientRect().height >= 44 && c.getBoundingClientRect().width >= 44)"))
+        a.page.click("#simpleBox .chip[data-ctgo='look:tiles']"); a.page.wait_for_timeout(200)
+        check("...Day: back to the bright look", a.js("document.body.classList.contains('ct') && !document.body.classList.contains('ctn')") and a.js("localStorage.getItem('cruisehub.look')") == "tiles"
+              and a.js("document.querySelector('#simpleBox .chip.on').dataset.ctgo") == "look:tiles")
+        a.page.click("#simpleBox .chip[data-ctgo='classic']"); a.page.wait_for_timeout(200)
+        check("...Classic: the old screen", not a.js("document.body.classList.contains('ct')") and a.js("localStorage.getItem('cruisehub.look')") == "classic")
+        a.page.click("#simpleBox .chip[data-ctgo='look:night']"); a.page.wait_for_timeout(200)
+        check("...and from Classic, Night comes straight back", a.js("document.body.classList.contains('ctn')") and a.js("localStorage.getItem('cruisehub.look')") == "night"); a.js("closeSettings()")
+        a.js("S.simple = true; save(); render()"); a.page.wait_for_timeout(100)
+        check("Simple mode still wins over Night", not a.js("document.body.classList.contains('ct')") and not a.js("document.body.classList.contains('ctn')"))
+        a.js("S.simple = false; save(); localStorage.setItem('cruisehub.look', 'classic')")
+        a.page.goto(base + T.CRUISE + "?look=night"); a.page.wait_for_function("typeof render === 'function' && document.querySelector('#cards')"); a.page.wait_for_timeout(300)
+        check("the link ?look=night picks Night on this phone", a.js("localStorage.getItem('cruisehub.look')") == "night" and a.js("document.body.classList.contains('ctn')") and "look=" not in a.js("location.search"))
         a.close()
         a = T.App(b, base); T.setup(a)
         check("Day Hub never loads it", a.js("typeof ctOn") == "undefined" and not a.js("document.body.classList.contains('ct')"))

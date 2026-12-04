@@ -199,14 +199,14 @@ function shellHtml(cardHtml) {
 }
 function paintTabs() {
   let nav = document.getElementById("tabbar");
-  if (!shellOn()) { if (nav) nav.remove(); document.body.classList.remove("shell", "ct", "dt", "at", "tt", "ht"); return; }
+  if (!shellOn()) { if (nav) nav.remove(); document.body.classList.remove("shell", "ct", "ctn", "dt", "at", "tt", "ht"); return; }
   if (!nav) { nav = document.createElement("nav"); nav.id = "tabbar"; nav.setAttribute("aria-label", "Main"); document.body.appendChild(nav); }
   const ct = typeof ctOn === "function" && ctOn(), dt = dtLook(), at = atLook(), tt = typeof ttOn === "function" && ttOn(), ht = htLook();   // the new looks: their own labels + icons
   if (dt && !DT_TABS.some(t => t[0] === TAB)) TAB = "home";               // Day Hub's tabs aren't Cruise Hub's
   if (at && !AT_TABS.some(t => t[0] === TAB)) TAB = "home";               // Auto Hub's tabs are its own
   if (ht && !HT_TABS.some(t => t[0] === TAB)) TAB = "home";               // so are Home Hub's
   document.body.classList.add("shell"); document.body.dataset.tab = TAB; document.body.classList.toggle("simple", !!S.simple);
-  document.body.classList.toggle("ct", ct); document.body.classList.toggle("dt", dt); document.body.classList.toggle("at", at); document.body.classList.toggle("tt", tt); document.body.classList.toggle("ht", ht);
+  document.body.classList.toggle("ct", ct); document.body.classList.toggle("ctn", ct && typeof ctNight === "function" && ctNight()); document.body.classList.toggle("dt", dt); document.body.classList.toggle("at", at); document.body.classList.toggle("tt", tt); document.body.classList.toggle("ht", ht);
   nav.innerHTML = (at ? AT_TABS : ht ? HT_TABS : ct ? CT_TABS : tt ? TT_TABS : dt ? DT_TABS : SHELL_TABS).map(([k, ic, l]) => `<button class="${k === TAB ? "on" : ""}" data-shellgo="${k}" aria-current="${k === TAB ? "page" : "false"}"><span>${ic}</span>${l}</button>`).join("");
 }
 // Clicks that move between tabs (data-shellgo), optionally landing on a trips-card tab or list.
@@ -347,7 +347,7 @@ function drawSimpleBox() {
   g.hidden = !SHELL_MODES.includes(MODE); if (g.hidden) { g.innerHTML = ""; return; }
   g.innerHTML = `<h3>👓 Display</h3><ul class="card-list"><li><span>Simple mode — big text, a few big buttons</span>
     <input type="checkbox" data-simple="1" ${S.simple ? "checked" : ""} aria-label="Simple mode"></li></ul>
-    <p class="fine" style="margin-top:6px">Home shows only today, what's next and four big buttons. Everything else is still one tap away.</p>`;
+    <p class="fine" style="margin-top:6px">Home shows only today, what's next and four big buttons. Everything else is still one tap away.</p>${typeof ctLookBoxHtml === "function" ? ctLookBoxHtml() : ""}`;
 }
 function simpleChange(ds, t) {
   if (!ds.simple) return false;
