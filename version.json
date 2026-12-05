@@ -1,6 +1,9 @@
 {
- "version": "1.90",
+ "version": "1.91",
  "notes": {
+  "1.91": [
+   "🚢 Cruise Hub: new picture tiles on Home - your next two ports, Onboard Dining, Shows & Entertainment, Relax & Wellness and Casino & Fun. Tap a port for its day, or a ship tile for that part of your ship's guide."
+  ],
   "1.90": [
    "🚢 Cruise Hub: Home now has a big countdown ring, who is going, your itinerary at a glance and a cruise checklist that ticks itself as you get ready.",
    "🚢 Cruise Hub: new Night look - tap More, then Night Look (or Settings > Display). Tap Day Look to go back."
