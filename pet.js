@@ -1021,7 +1021,7 @@ function ptBadgeSweep() {          // stamps badges as they are earned; the very
   ptLiving().forEach(p => { const got = ptObj(P.badges[p.id]) ? P.badges[p.id] : (P.badges[p.id] = {});
     ptBadges(p).forEach(x => { if (x.on && !ptIsD(got[x.B.id])) { got[x.B.id] = x.at; changed = true; if (!first) fresh.push([p, x.B]); } }); });
   P.tally.seen = 1;
-  if (changed) save();
+  if (changed) { if (typeof saveLocal === "function") saveLocal(); else save(); }   // badges stay on this phone: no Care Team push, no "newer copy" stamp for backup
   if (fresh.length && typeof toast === "function") {
     const msg = fresh.length === 1 ? `🏅 ${fresh[0][0].name} earned a badge: ${fresh[0][1].name}!` : `🏅 ${fresh.length} new badges! See Achievements`;
     const show = n => { const el = document.getElementById("toast");    // after a "Saved" toast, not on top of it
