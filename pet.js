@@ -16,6 +16,9 @@
  * 11/28 (Scott: "Yes, build it"), ON: the Family Care Team (petsync.js) - who fed, walked and gave medicine across the family's phones,
  * no doubles, riding on Family Hub's sharing. Each phone turns it on or off for itself (⚙ Settings, More → Care Team). While it's on,
  * a ✓ or a Given goes through ptsDone / ptsDose; the rows show "Done by Mom · 7:10 AM". Off (or no petsync.js): everything as before.
+ * 12/05 (Scott: "Yes, build it"), ON: My Pet's World - each pet's page opens on its own world (9 places) with a cartoon of the pet that
+ * moves, and a personality (8) that sets its face, how it moves and what it says. Drawn in code on the phone; kept on the pet as p.world;
+ * the Care Team carries it. More → My Pet's World (or ✏️ My World on the pet's page) to change it or share it as a picture.
  * Loaded after ships.js, before ui.js (pet mode). Every top-level name is pt / PT.
  */
 "use strict";
@@ -43,9 +46,38 @@ const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼�
   pass: "🛂 Pet Passport", bridge: "🌈 Rainbow Bridge", needs: "🔔 Needs you", all: "🐾 Our Happy Crew",
   tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio",   // 11/28 (Scott: "just work your way through them") - 3 new pages
   team: "👥 Care Team",
-  ach: "🏅 Achievements", badge: "🏅 Badge" };                    // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
+  ach: "🏅 Achievements", badge: "🏅 Badge", world: "🌍 My Pet's World" };                    // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
 const PT_ADV = "General information, not veterinary advice - ask your vet.";
 const PT_ASKS = ["When is each pet's next birthday?", "Which shots are due soon?", "What did the vet say last time?", "How has Biscuit's weight changed?"];
+// 12/05 MY PET'S WORLD (Scott's top 6 #1) - the choices; the drawing is further down ("MY PET'S WORLD"). Up here so pt() can check p.world while loading.
+const PT_SCENES = [["yard", "🌳", "Backyard"], ["home", "🛋️", "Cozy Home"], ["beach", "🏖️", "Beach"], ["forest", "🌲", "Forest"], ["meadow", "🌼", "Meadow"],
+  ["sky", "☁️", "Treetops"], ["sea", "🌊", "Under the Sea"], ["desert", "🌵", "Desert"], ["night", "🌙", "Starry Night"]];
+const PT_MOODS = [
+  ["playful", "🎾", "Playful", ["Let's play! 🎾", "Toy time? I'm ready!", "Did somebody say play?"]],
+  ["cuddly", "🥰", "Cuddly", ["Snuggles, please! 💛", "You're my favourite human.", "Lap time?"]],
+  ["brave", "🦸", "Brave", ["I'm guarding the house! 🛡️", "Nothing gets past me.", "Brave and bold, that's me."]],
+  ["curious", "🔍", "Curious", ["What's that noise? 👀", "Ooh, what's in the bag?", "I need to check that out."]],
+  ["sleepy", "😴", "Sleepy", ["Nap time is the best time. 😴", "Five more minutes...", "Just resting my eyes."]],
+  ["silly", "🤪", "Silly", ["Zoomies incoming! 🌀", "I did a silly thing. No regrets.", "Wheee!"]],
+  ["smart", "🧠", "Smart", ["I know where the treats are. 🧠", "I learned something new today.", "Too clever for my own good."]],
+  ["sassy", "💅", "Sassy", ["Treats were 3 minutes late. Noted. 💅", "I'll come when I feel like it.", "Excuse me, I'm fabulous."]]];
+const PT_FURS = [["#e0a458", "Golden"], ["#8b5a2b", "Brown"], ["#3b3b45", "Black"], ["#f5f1ea", "White"], ["#9aa0a8", "Grey"], ["#f08a3c", "Orange"],
+  ["#f3dcb0", "Cream"], ["#c0533a", "Red"], ["#6fbf73", "Green"], ["#4aa3df", "Blue"], ["#f7c948", "Yellow"], ["#b48ad8", "Purple"]];
+const PT_MARKS = [["none", "Plain"], ["spots", "Spots"], ["patch", "Eye patch"], ["stripes", "Stripes"]];
+const PT_ACCS = [["none", "✖️", "Nothing"], ["bandana", "🧣", "Bandana"], ["collar", "🏷️", "Collar & tag"], ["bow", "🎀", "Bow"], ["crown", "👑", "Crown"],
+  ["party", "🥳", "Party hat"], ["glasses", "👓", "Glasses"], ["flower", "🌸", "Flower"]];
+const PT_WDEF = { dog: ["yard", "playful", "#e0a458"], cat: ["home", "sassy", "#9aa0a8"], bird: ["sky", "silly", "#4aa3df"], rabbit: ["meadow", "cuddly", "#f5f1ea"],
+  horse: ["meadow", "brave", "#8b5a2b"], reptile: ["desert", "sleepy", "#6fbf73"], fish: ["sea", "curious", "#f08a3c"], other: ["meadow", "cuddly", "#f3dcb0"] };
+function ptWorldClean(w) {          // only known choices survive (a backup file or another phone is outside data)
+  if (!w || typeof w !== "object" || Array.isArray(w)) return undefined;
+  const o = {}, has = (L, v) => L.some(x => x[0] === v);
+  if (has(PT_SCENES, w.scene)) o.scene = w.scene;
+  if (has(PT_MOODS, w.mood)) o.mood = w.mood;
+  if (/^#[0-9a-f]{6}$/i.test(String(w.fur || ""))) o.fur = String(w.fur).toLowerCase();
+  if (has(PT_MARKS, w.mark)) o.mark = w.mark;
+  if (has(PT_ACCS, w.acc)) o.acc = w.acc;
+  return Object.keys(o).length ? o : undefined;
+}
 let PT_OPEN = false, PT_TAB = "pet", PT_MSG = "", PT_EDIT = null, PT_MONTH = 0, PT_PENDING = "", PT_MEMPIC = "", PT_MEMADD = false, PT_FORM = "", PT_STACK = [], PT_ARM = "", PT_BUSY = false, PT_MEMKIND = "";
 const PT_IMG = {};          // photo id -> data URL already read this visit (no flicker on redraw)
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "pet") document.body.classList.add("ptapp");   // hides the Day Hub ＋ and the hero
@@ -60,7 +92,8 @@ function pt() {
   const isT = v => typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v), int = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   P.pets.forEach((p, i) => { if (!p.id) p.id = uid(); if (!p.name) p.name = "Pet"; if (!PT_SPECIES.some(s => s[0] === p.species)) p.species = "other";
     if (!/^#[0-9a-f]{6}$/i.test(String(p.color || ""))) p.color = PT_TONES[i % PT_TONES.length];
-    if (p.lost != null && !o(p.lost)) delete p.lost; });   // 11/28 (Scott: "just work your way through them") - lost-pet tag choices: an object or nothing
+    if (p.lost != null && !o(p.lost)) delete p.lost;
+    if (p.world != null) { const w = ptWorldClean(p.world); if (!w) delete p.world; else if (JSON.stringify(w) !== JSON.stringify(p.world)) p.world = w; } });   // 12/05 My Pet's World: known choices only   // 11/28 (Scott: "just work your way through them") - lost-pet tag choices: an object or nothing
   P.care.forEach(c => { if (!Array.isArray(c.times)) c.times = c.time ? [c.time] : []; c.times = c.times.filter(isT); c.dow = int(c.dow, 0, 6, 0); c.dom = int(c.dom, 1, 31, 1); });
   P.meds.forEach(m => { if (!Array.isArray(m.times)) m.times = []; m.times = m.times.filter(isT); if (m.left !== "" && m.left != null) m.left = int(m.left, 0, 99999, 0); });
   P.weights = P.weights.filter(w => Number(w.lb) > 0 && Number(w.lb) < 5000); P.weights.forEach(w => { w.lb = Math.round(Number(w.lb) * 10) / 10; });
@@ -255,7 +288,7 @@ function ptNavEnsure() {
 function ptTheme() { if (typeof document === "undefined") return; const p = PT_OPEN ? ptCur() : null; document.body.style.setProperty("--pt-tone", p ? ptTone(p) : "#ff6b57"); }
 function ptPane() {
   const P = { pet: ptPetHtml, bday: ptBdayHtml, mem: ptMemHtml, more: ptMoreHtml, add: ptAddHtml, care: ptCareHtml, health: ptHealthHtml, pass: ptPassHtml, bridge: ptBridgeHtml, needs: ptNeedsHtml, all: ptAllHtml,
-    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml };   // 11/28 (Scott: "Yes, build it") - Care Team
+    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml, world: ptWorldHtml };   // 11/28 (Scott: "Yes, build it") - Care Team
   if (!ptPets().length && PT_TAB !== "add") return ptAddHtml();
   ptBadgeSweep();                                             // 12/05 - a badge earned by the tap that drew this page
   return (P[PT_TAB] || ptPetHtml)();
@@ -325,7 +358,7 @@ function ptDashHtml() {
 function ptPetCard(p) {
   const b = ptNextBday(p), sp = ptSp(p.species);
   return `<button class="pt-card" data-ptpick="${p.id}" data-ptgo="pet" style="--tone:${ptTone(p)}" aria-label="${esc(p.name)}, ${esc(p.breed || sp[2])}">
-    ${ptFace(p, "big")}<span class="pt-cardfoot"><span class="grow"><b>${esc(p.name)} <i aria-hidden="true">🐾</i></b><small>${esc(p.breed || sp[2])}${b && b.days <= 7 ? ` · 🎂 ${b.days ? "in " + ptPl(b.days, "day") : "today"}` : ""}</small></span><em aria-hidden="true">›</em></span></button>`;
+    ${p.photo || p.passed ? ptFace(p, "big") : `<span class="pt-pic big pw-card">${ptWorldSvg(p, 180)}</span>`}<span class="pt-cardfoot"><span class="grow"><b>${esc(p.name)} <i aria-hidden="true">🐾</i></b><small>${esc(p.breed || sp[2])}${b && b.days <= 7 ? ` · 🎂 ${b.days ? "in " + ptPl(b.days, "day") : "today"}` : ""}</small></span><em aria-hidden="true">›</em></span></button>`;
 }
 function ptTaskRow(x, day, showPet) {
   return `<div class="pt-row pt-task${x.done ? " done" : ""}"><button class="pt-check${x.done ? " on" : ""}" data-ptdone="${x.key}" data-ptday="${day}" aria-pressed="${x.done}" aria-label="${x.done ? "Done" : "Mark done"}: ${esc(x.c.title)}">${x.done ? "✓" : ""}</button>
@@ -348,7 +381,7 @@ function ptPetHtml() {
   const shot = ptShotsDue(p.id)[0], visit = ptVisitsNext(p.id)[0], w = ptOf(pt().weights, p.id).sort((a, c) => a.date.localeCompare(c.date)), lastW = w[w.length - 1];
   const mems = ptOf(pt().mems, p.id), sp = ptSp(p.species);
   return `${ptPicker("pet")}
-    <section class="pt-story" style="--tone:${ptTone(p)}">${ptFace(p, "hero")}
+    <section class="pt-story" style="--tone:${ptTone(p)}">${ptWorldCover(p)}
       <h3>${esc(p.name)}</h3><p>${sp[1]} ${esc(p.breed || sp[2])}${p.sex ? ` · ${p.sex === "f" ? "Girl" : "Boy"}` : ""}${st ? ` · ${st}` : ""}</p>
       <div class="pt-agebig">${p.bday ? `<b>${esc(ptAgeTxt(p, "long"))}</b><small>old${p.est ? " (estimated)" : ""}</small>` : `<button class="pt-link" data-ptedit="${p.id}">Add a birthday or an estimated age</button>`}</div>
       <div class="pt-counts">${b ? `<span><b>${b.days ? b.days : "🎂"}</b><small>${b.days ? `days to birthday #${b.turns}` : `${b.turns} today!`}</small></span>` : ""}
@@ -587,7 +620,7 @@ function ptMoreHtml() {
   const gone = ptPets().filter(p => p.passed).length;
   return tileNav([["✨", "Share Pet Hub", 'data-stm="1"'], ["＋", "Add a pet", 'data-ptnew="1"'], ["🦮", "Daily care", 'data-pttab="care"'], ["🩺", "Health & records", 'data-pttab="health"'], ["🛂", "Pet passport", 'data-pttab="pass"'],
     ["🖼️", "Memories", 'data-pttab="mem"'], ["🎂", "Birthdays", 'data-pttab="bday"'], ["🐾", "All my pets", 'data-pttab="all"'], ...(gone ? [["🌈", "Rainbow Bridge", 'data-pttab="bridge"']] : []),
-    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'],   // 11/28 (Scott: "just work your way through them")
+    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'], ["🌍", "My Pet's World", 'data-pttab="world"'],   // 11/28 (Scott: "just work your way through them")
     ...(typeof ptsTeamHtml === "function" ? [["👥", "Care Team", 'data-pttab="team"']] : []),   // 11/28 (Scott: "Yes, build it") - petsync.js
     ["📅", "Calendar", 'data-bx="cal"'], ["📝", "Notes", 'data-bx="notes"'], ["🧮", "Calculator", 'data-bx="calc"'],   // v1.73 basics.js
     ["💡", "Ask Pet Hub", 'data-ask="open" data-ptclose="1"'], ["⚙️", "Settings & backup", 'data-open="sheet" data-ptclose="1"']].map(([i, l, a]) => ({ icon: i, label: l, attrs: a })), 3, "pt-tiles")
@@ -1113,6 +1146,241 @@ async function ptBadgeSave() {
   toast("🏅 Badge saved to your phone");
 }
 
+// ------------------------------------------------------------ MY PET'S WORLD (12/05 - Scott's top 6 #1, "Yes, build it": "Every animal gets its own
+// personalized home screen, background, theme, photo, and animated pet avatar. Give dogs, cats, birds, reptiles, and other pets different themes and personalities.")
+// All drawn in code on the phone (no picture files, nothing online): a world behind each pet's page with the photo on top, a cartoon of the pet that
+// moves, and a personality that sets its face, how it moves and what it says. What it says comes from the pet's own day first (a birthday, a care task
+// still open, all care done), then its personality. Kept on the pet as p.world; the Care Team carries it to the family's phones (petsync.js).
+let PT_WN = 0;
+const PT_FURWORDS = [[/black|ebony/i, "#3b3b45"], [/white|snow/i, "#f5f1ea"], [/chocolate|brown|liver|bay|chestnut/i, "#8b5a2b"], [/gold|blond|tan|fawn|yellow lab/i, "#e0a458"],
+  [/gr[ae]y|silver|blue|smoke/i, "#9aa0a8"], [/orange|ginger/i, "#f08a3c"], [/cream|buff|beige/i, "#f3dcb0"], [/red|rust/i, "#c0533a"], [/green/i, "#6fbf73"], [/yellow/i, "#f7c948"]];
+const ptFurGuess = p => { const t = p && typeof p.look === "string" ? p.look : ""; const m = t && PT_FURWORDS.find(([rx]) => rx.test(t)); return m ? m[1] : ""; };
+function ptWorld(p) {               // the pet's world with the blanks filled: its own choices, then the colour words on its profile, then its species
+  const d = PT_WDEF[p && p.species] || PT_WDEF.other, w = ptWorldClean(p && p.world) || {};
+  return { scene: w.scene || d[0], mood: w.mood || d[1], fur: w.fur || ptFurGuess(p) || d[2], mark: w.mark || "none", acc: w.acc || "none" };
+}
+const ptMix = (hex, to, k) => { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), c = s => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
+  return "#" + [16, 8, 0].map(s => c(s).toString(16).padStart(2, "0")).join(""); };
+// Where things go on each animal (120 x 120): eyes, mouth (none = beak / its own), hat spot, neck, bow spot, spots, eye patch, stripes, feet line.
+const PT_AV = {
+  dog: { eyes: [[50, 44], [70, 44]], mouth: [60, 60.5], top: [60, 21, 1], neck: [60, 72, 32], side: [81, 27], sb: [[47, 90, 4.5], [73, 97, 3.6]], sh: [[69, 33, 4]], patch: [50, 43, 8.5],
+    stb: "M46 84 Q50 91 46 99 M74 84 Q70 91 74 99", sth: "M54 22 Q56 27 54 31 M60 21 V30 M66 22 Q64 27 66 31" },
+  cat: { eyes: [[51, 45], [69, 45]], mouth: [60, 58.5], top: [60, 22, .9], neck: [60, 69, 30], side: [79, 28], sb: [[48, 92, 4], [72, 99, 3.4]], sh: [[69, 34, 3.6]], patch: [51, 44, 8],
+    stb: "M46 88 Q50 95 46 102 M74 88 Q70 95 74 102", sth: "M54 24 Q56 29 54 33 M60 23 V32 M66 24 Q64 29 66 33" },
+  rabbit: { eyes: [[52, 50], [68, 50]], mouth: [60, 64.5], top: [60, 33, .85], neck: [60, 74, 28], side: [73, 35], sb: [[48, 94, 4], [71, 100, 3.4]], sh: [[67, 41, 3.6]], patch: [52, 49, 7.5],
+    stb: "M47 90 Q51 96 47 103 M73 90 Q69 96 73 103", sth: "M56 35 V41 M60 34 V41 M64 35 V41" },
+  bird: { eyes: [[49, 53], [71, 53]], mouth: null, top: [60, 36, .9], neck: [60, 77, 30], side: [80, 43], sb: [[44, 86, 3.5], [77, 92, 3]], sh: [[71, 43, 3.2]], patch: [49, 52, 8],
+    stb: "M48 96 Q60 100 72 96 M50 103 Q60 106 70 103", sth: "M52 43 Q60 40 68 43" },
+  fish: { eyes: [[38, 61]], round: true, mouth: null, top: [60, 45, .8], neck: null, side: [50, 49], sb: [[62, 58, 3.8], [73, 70, 3.2], [54, 72, 3]], sh: [], patch: [38, 61, 9],
+    stb: "M58 46 Q54 66 58 86 M71 49 Q67 66 71 83", sth: "" },
+  horse: { eyes: [[47, 44], [73, 44]], mouth: [60, 82], top: [60, 18, .9], neck: [60, 96, 38], side: [71, 23], sb: [[48, 108, 4], [72, 112, 3.5]], sh: [[51, 33, 3.4], [69, 57, 3]], patch: null,
+    stb: "M46 102 Q50 108 47 116 M74 102 Q70 108 73 116", sth: "" },
+  reptile: { eyes: [[89, 75]], round: true, mouth: null, top: [84, 67, .75], neck: null, side: [77, 70], sb: [[40, 90, 3.4], [52, 88, 3.8], [64, 90, 3.2]], sh: [[80, 75, 2.4]], patch: [89, 75, 7],
+    stb: "M40 84 Q42 94 40 104 M52 82 Q54 94 52 106 M64 84 Q66 94 64 104", sth: "" },
+  other: { eyes: [[50, 65], [70, 65]], mouth: [60, 78], top: [60, 49, .95], neck: [60, 91, 30], side: [81, 52], sb: [[44, 94, 4], [76, 99, 3.4]], sh: [[71, 56, 3.6]], patch: [50, 64, 8],
+    stb: "M44 88 Q48 94 44 101 M76 88 Q72 94 76 101", sth: "M54 50 Q56 55 54 59 M60 49 V58 M66 50 Q64 55 66 59" }
+};
+const ptAccOk = (sp, acc) => !((acc === "bandana" || acc === "collar") && !(PT_AV[sp] || PT_AV.other).neck);
+function ptAvatarSvg(p, W) {        // the cartoon, drawn from shapes; the moving parts carry pw-* classes (pettiles.css moves them; a shared picture stays still)
+  W = W || ptWorld(p);
+  const sp = PT_AV[p && p.species] ? p.species : "other", A = PT_AV[sp], F = W.fur, D = ptMix(F, "#1d1d2b", .3), L = ptMix(F, "#ffffff", .55), O = ptMix(F, "#1d1d2b", .5);
+  const ink = "#2b2d42", pink = "#ff9db5", st = `stroke="${O}" stroke-width="1.6"`, mood = W.mood;
+  const tail = (d, o, w = 8) => `<g class="pw-tail" style="transform-origin:${o}"><path d="${d}" stroke="${O}" stroke-width="${w + 3}" stroke-linecap="round" fill="none"/><path d="${d}" stroke="${F}" stroke-width="${w}" stroke-linecap="round" fill="none"/></g>`;
+  const dots = list => list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${D}"/>`).join("");
+  const stripe = d => d ? `<path d="${d}" stroke="${D}" stroke-width="3.2" stroke-linecap="round" fill="none"/>` : "";
+  const pb = W.mark === "spots" ? dots(A.sb) : W.mark === "stripes" ? stripe(A.stb) : "";
+  const ph = W.mark === "spots" ? dots(A.sh) : W.mark === "stripes" ? stripe(A.sth)
+    : W.mark === "patch" ? (sp === "horse" ? `<path d="M57 25 Q60 23 63 25 L62.5 64 Q60 66 57.5 64 Z" fill="#fff" opacity=".92"/>` : `<circle cx="${A.patch[0]}" cy="${A.patch[1]}" r="${A.patch[2]}" fill="${D}"/>`) : "";
+  // the face: eyes by mood (round eyes for fish and lizards), brows, cheeks, mouth
+  const open = (x, y) => A.round ? `<g class="pw-eye"><circle cx="${x}" cy="${y}" r="5.8" fill="#fff" stroke="${O}" stroke-width="1"/><circle cx="${x + 1}" cy="${y}" r="3.1" fill="${ink}"/><circle cx="${x + 2}" cy="${y - 1.4}" r="1.1" fill="#fff"/></g>`
+    : `<g class="pw-eye"><ellipse cx="${x}" cy="${y}" rx="3.6" ry="4.4" fill="${ink}"/><circle cx="${x + 1.3}" cy="${y - 1.6}" r="1.3" fill="#fff"/></g>`;
+  const happy = (x, y) => `<path d="M${x - 4.2} ${y + .8} Q${x} ${y - 4} ${x + 4.2} ${y + .8}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  const shut = (x, y) => `<path d="M${x - 4} ${y} Q${x} ${y + 3.2} ${x + 4} ${y}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  const lid = (x, y) => `${open(x, y)}<path d="M${x - 5.5} ${y - 5.5} H${x + 5.5} V${y - .3} H${x - 5.5} Z" fill="${F}"/><path d="M${x - 5} ${y - .3} H${x + 5}" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`;
+  const eyes = A.eyes.map(([x, y], i) => mood === "cuddly" ? happy(x, y) : mood === "sleepy" ? shut(x, y) : mood === "sassy" ? lid(x, y)
+    : mood === "silly" && i === 0 && A.eyes.length > 1 ? happy(x, y) : open(x, y)).join("");
+  const brow = (x, y, a, b) => `<path d="M${x - 4.5} ${y - 8 + a} L${x + 4.5} ${y - 8 + b}" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>`;
+  const brows = mood === "brave" ? A.eyes.map(([x, y], i) => i ? brow(x, y, 2.4, -1) : brow(x, y, -1, 2.4)).join("")
+    : mood === "curious" ? A.eyes.map(([x, y], i) => i === A.eyes.length - 1 ? brow(x, y, -1.8, -2.8) : "").join("")
+    : mood === "smart" ? A.eyes.map(([x, y]) => `<path d="M${x - 4} ${y - 7} Q${x} ${y - 10} ${x + 4} ${y - 7}" stroke="${ink}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`).join("") : "";
+  const cheeks = mood === "cuddly" || mood === "playful" ? A.eyes.filter(() => A.eyes.length > 1).map(([x, y], i) => `<circle cx="${x + (i ? 4 : -4)}" cy="${y + 9}" r="3.8" fill="${pink}" opacity=".55"/>`).join("") : "";
+  const m = A.mouth, mouth = !m ? "" : (([x, y]) => mood === "playful" ? `<path d="M${x - 6} ${y} Q${x} ${y + 9} ${x + 6} ${y} Z" fill="#8a2d3b"/><ellipse cx="${x}" cy="${y + 5}" rx="3.2" ry="2.4" fill="${pink}"/>`
+    : mood === "silly" ? `<path d="M${x - 5} ${y} Q${x} ${y + 5} ${x + 5} ${y}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M${x + .6} ${y + 2.6} q0 7 4 7 q4 0 3.4 -7 Z" fill="${pink}" stroke="#e46b8a" stroke-width=".8"/>`
+    : mood === "sleepy" ? `<ellipse cx="${x}" cy="${y + 2}" rx="2" ry="1.6" fill="#8a2d3b"/>`
+    : mood === "curious" ? `<ellipse cx="${x}" cy="${y + 2}" rx="2.3" ry="2.8" fill="#8a2d3b"/>`
+    : mood === "sassy" ? `<path d="M${x - 5} ${y + 2} Q${x + 1} ${y + 4.5} ${x + 6} ${y - 1}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`
+    : `<path d="M${x - (mood === "brave" ? 6.5 : 5)} ${y} Q${x} ${y + 6} ${x + (mood === "brave" ? 6.5 : 5)} ${y}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`)(m);
+  const zzz = mood === "sleepy" ? `<g class="pw-zzz" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M${A.top[0] + 18} ${A.top[1] - 2} h6 l-6 7 h6"/><path d="M${A.top[0] + 28} ${A.top[1] - 12} h4 l-4 5 h4"/></g>` : "";
+  // what it wears
+  const [tx, ty, ts] = A.top, n = A.neck, [bx, by] = A.side, acc = ptAccOk(sp, W.acc) ? W.acc : "none";
+  const hat = acc === "crown" ? `<g transform="translate(${tx} ${ty}) scale(${ts})"><path d="M-12 0 L-12 -11 L-6 -5 L0 -14 L6 -5 L12 -11 L12 0 Z" fill="#ffd166" stroke="#d9a400" stroke-width="1.3" stroke-linejoin="round"/><circle cx="0" cy="-4" r="2.1" fill="#ff5d8f"/></g>`
+    : acc === "party" ? `<g transform="translate(${tx} ${ty}) rotate(-12) scale(${ts})"><path d="M-10 0 L10 0 L0 -26 Z" fill="#7b5cff" stroke="#5a3fd6" stroke-width="1"/><path d="M-6.5 -8 L6.5 -8 M-3.4 -16 L3.4 -16" stroke="#ffd166" stroke-width="2.4"/><circle cx="0" cy="-27" r="3.5" fill="#ff5d8f"/></g>`
+    : acc === "bow" ? `<g transform="translate(${bx} ${by})"><path d="M0 0 L-9 -6 L-9 6 Z M0 0 L9 -6 L9 6 Z" fill="#ff5d8f" stroke="#d63c6f" stroke-width="1" stroke-linejoin="round"/><circle r="2.8" fill="#ff8fb1" stroke="#d63c6f" stroke-width="1"/></g>`
+    : acc === "flower" ? `<g transform="translate(${bx} ${by})">${[0, 72, 144, 216, 288].map(a => `<circle cx="${(4.2 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(4.2 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="3.6" fill="#ff8fab"/>`).join("")}<circle r="2.6" fill="#ffd166"/></g>`
+    : acc === "glasses" ? (A.eyes.length > 1 ? `<g fill="rgba(255,255,255,.28)" stroke="${ink}" stroke-width="1.8"><circle cx="${A.eyes[0][0]}" cy="${A.eyes[0][1]}" r="7"/><circle cx="${A.eyes[1][0]}" cy="${A.eyes[1][1]}" r="7"/><path d="M${A.eyes[0][0] + 7} ${A.eyes[0][1]} Q${(A.eyes[0][0] + A.eyes[1][0]) / 2} ${A.eyes[0][1] - 3} ${A.eyes[1][0] - 7} ${A.eyes[1][1]}" fill="none"/></g>`
+      : `<g fill="rgba(255,255,255,.28)" stroke="${ink}" stroke-width="1.8"><circle cx="${A.eyes[0][0]}" cy="${A.eyes[0][1]}" r="8"/><path d="M${A.eyes[0][0] + 5} ${A.eyes[0][1] + 6} q4 10 -2 16" fill="none" stroke="#d9a400" stroke-width="1.2"/></g>`) : "";
+  const neck = !n ? "" : acc === "bandana" ? `<path d="M${n[0] - n[2] / 2} ${n[1]} Q${n[0]} ${n[1] + 4} ${n[0] + n[2] / 2} ${n[1]} L${n[0]} ${n[1] + 15} Z" fill="#e63946" stroke="#b5202e" stroke-width="1" stroke-linejoin="round"/><circle cx="${n[0] - 3}" cy="${n[1] + 5}" r="1.2" fill="#fff"/><circle cx="${n[0] + 3}" cy="${n[1] + 7}" r="1.2" fill="#fff"/>`
+    : acc === "collar" ? `<rect x="${n[0] - n[2] / 2}" y="${n[1] - 2.5}" width="${n[2]}" height="5.5" rx="2.7" fill="#3a86ff" stroke="#2563c9" stroke-width=".8"/><circle cx="${n[0]}" cy="${n[1] + 6.5}" r="4" fill="#ffd166" stroke="#d9a400" stroke-width="1"/>` : "";
+  const face = ph + eyes + brows + cheeks + mouth;
+  let back = "", body = "", head = "";
+  if (sp === "dog") {
+    back = tail("M76 98 Q92 92 95 74", "0% 100%");
+    body = `<ellipse cx="60" cy="95" rx="25" ry="19" fill="${F}" ${st}/><ellipse cx="60" cy="99" rx="13" ry="12" fill="${L}"/>${pb}<ellipse cx="49" cy="112" rx="8" ry="5" fill="${L}" ${st}/><ellipse cx="71" cy="112" rx="8" ry="5" fill="${L}" ${st}/>`;
+    head = `<ellipse cx="34" cy="50" rx="9.5" ry="18" transform="rotate(22 34 50)" fill="${D}" ${st}/><ellipse cx="86" cy="50" rx="9.5" ry="18" transform="rotate(-22 86 50)" fill="${D}" ${st}/>
+      <circle cx="60" cy="47" r="27" fill="${F}" ${st}/><ellipse cx="60" cy="60" rx="15" ry="11" fill="${L}"/>${face}<ellipse cx="60" cy="54.5" rx="5.2" ry="3.8" fill="${ink}"/>`;
+  } else if (sp === "cat") {
+    back = tail("M78 104 C100 104 104 82 94 70", "0% 100%", 7);
+    body = `<ellipse cx="60" cy="96" rx="22" ry="18" fill="${F}" ${st}/><ellipse cx="60" cy="100" rx="12" ry="11" fill="${L}"/>${pb}<ellipse cx="51" cy="112" rx="7" ry="4.5" fill="${L}" ${st}/><ellipse cx="69" cy="112" rx="7" ry="4.5" fill="${L}" ${st}/>`;
+    head = `<path d="M38 40 L42 14 L58 28 Z" fill="${F}" ${st} stroke-linejoin="round"/><path d="M42.5 33 L44.5 20 L53 28 Z" fill="${pink}"/><path d="M82 40 L78 14 L62 28 Z" fill="${F}" ${st} stroke-linejoin="round"/><path d="M77.5 33 L75.5 20 L67 28 Z" fill="${pink}"/>
+      <circle cx="60" cy="46" r="25" fill="${F}" ${st}/><ellipse cx="55.5" cy="57" rx="6" ry="4.6" fill="${L}"/><ellipse cx="64.5" cy="57" rx="6" ry="4.6" fill="${L}"/>${face}<path d="M57 52 L63 52 L60 55.5 Z" fill="${pink}"/>
+      <path d="M47 56 L33 53 M47 59 L33 61 M73 56 L87 53 M73 59 L87 61" stroke="${ink}" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round"/>`;
+  } else if (sp === "rabbit") {
+    back = `<g class="pw-ears"><ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(-8 50 44)" fill="${F}" ${st}/><ellipse cx="50" cy="26" rx="3.6" ry="14" transform="rotate(-8 50 44)" fill="${pink}"/>
+      <ellipse cx="70" cy="24" rx="7.5" ry="20" transform="rotate(8 70 44)" fill="${F}" ${st}/><ellipse cx="70" cy="26" rx="3.6" ry="14" transform="rotate(8 70 44)" fill="${pink}"/></g>`;
+    body = `<ellipse cx="60" cy="97" rx="22" ry="17" fill="${F}" ${st}/><ellipse cx="60" cy="101" rx="12" ry="10" fill="${L}"/>${pb}<circle cx="81" cy="104" r="6.5" fill="#fff" ${st}/><ellipse cx="51" cy="112" rx="7" ry="4.5" fill="${L}" ${st}/><ellipse cx="69" cy="112" rx="7" ry="4.5" fill="${L}" ${st}/>`;
+    head = `<circle cx="60" cy="53" r="22" fill="${F}" ${st}/><ellipse cx="56" cy="62" rx="5.5" ry="4.2" fill="${L}"/><ellipse cx="64" cy="62" rx="5.5" ry="4.2" fill="${L}"/>${face}<ellipse cx="60" cy="58.5" rx="3" ry="2.2" fill="${pink}"/>
+      <rect x="57.4" y="66.2" width="2.4" height="3.4" rx=".6" fill="#fff" stroke="${O}" stroke-width=".6"/><rect x="60.2" y="66.2" width="2.4" height="3.4" rx=".6" fill="#fff" stroke="${O}" stroke-width=".6"/>`;
+  } else if (sp === "bird") {
+    back = `<path d="M53 103 v8 m0 0 l-3 3 m3 -3 l3 3 M67 103 v8 m0 0 l-3 3 m3 -3 l3 3" stroke="#f4a62a" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <path d="M56 40 Q52 24 58 27 Q60 18 63 27 Q69 24 64 40 Z" fill="${D}" ${st} stroke-linejoin="round"/>
+      <g class="pw-wing" style="transform-origin:80% 10%"><ellipse cx="32" cy="74" rx="9" ry="19" transform="rotate(14 32 74)" fill="${D}" ${st}/></g><g class="pw-wing r" style="transform-origin:20% 10%"><ellipse cx="88" cy="74" rx="9" ry="19" transform="rotate(-14 88 74)" fill="${D}" ${st}/></g>`;
+    body = "";
+    head = `<ellipse cx="60" cy="70" rx="29" ry="33" fill="${F}" ${st}/><ellipse cx="60" cy="83" rx="18" ry="18" fill="${L}"/>${pb}${face}<path d="M54 61 L66 61 L60 70 Z" fill="#ffb02e" stroke="#d9861a" stroke-width="1" stroke-linejoin="round"/>`;
+  } else if (sp === "fish") {
+    back = `<g class="pw-bub" fill="rgba(255,255,255,.35)" stroke="#fff" stroke-width="1.2"><circle cx="20" cy="44" r="4"/><circle cx="13" cy="30" r="2.6"/><circle cx="19" cy="19" r="1.8"/></g>`;
+    head = `<g class="pw-fin" style="transform-origin:0% 50%"><path d="M84 66 L108 48 Q102 66 108 84 Z" fill="${D}" ${st} stroke-linejoin="round"/></g><path d="M44 48 Q58 30 76 46 Z" fill="${D}" ${st}/><path d="M52 86 Q60 96 68 86 Z" fill="${D}" ${st}/>
+      <ellipse cx="58" cy="66" rx="31" ry="22" fill="${F}" ${st}/><ellipse cx="56" cy="75" rx="20" ry="8" fill="${L}" opacity=".8"/>${pb}<path d="M48 52 Q43 66 48 80" stroke="${D}" stroke-width="2" fill="none" stroke-linecap="round"/>${face}
+      <path d="M27 70 Q30 73.5 33.5 71" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  } else if (sp === "horse") {
+    back = `<path d="M42 78 Q40 104 36 120 L84 120 Q80 104 78 78 Z" fill="${F}" ${st}/>${pb}<path d="M74 28 Q92 52 85 100 L78 100 Q80 62 66 34 Z" fill="${D}" ${st} stroke-linejoin="round"/>`;
+    head = `<path d="M45 26 L47 6 L56 21 Z" fill="${F}" ${st} stroke-linejoin="round"/><path d="M75 26 L73 6 L64 21 Z" fill="${F}" ${st} stroke-linejoin="round"/><path d="M48 21 L49 11 L53 19 Z M72 21 L71 11 L67 19 Z" fill="${pink}"/>
+      <ellipse cx="60" cy="50" rx="21" ry="29" fill="${F}" ${st}/>${ph}<ellipse cx="60" cy="72" rx="16" ry="12" fill="${L}"/><path d="M52 22 Q57 34 60 29 Q63 35 68 22 Q60 15 52 22 Z" fill="${D}"/>
+      ${eyes}${brows}${cheeks}${mouth}<ellipse cx="54.5" cy="73" rx="2" ry="3" fill="${ink}"/><ellipse cx="65.5" cy="73" rx="2" ry="3" fill="${ink}"/>`;
+  } else if (sp === "reptile") {
+    back = tail("M34 100 Q10 100 12 84 Q13 76 20 76", "100% 100%", 9);
+    body = `<ellipse cx="38" cy="105" rx="6" ry="4" fill="${D}" ${st}/><ellipse cx="66" cy="106" rx="6" ry="4" fill="${D}" ${st}/><ellipse cx="52" cy="94" rx="26" ry="13" fill="${F}" ${st}/><ellipse cx="54" cy="100" rx="18" ry="5" fill="${L}"/>${pb}
+      <path d="M34 82 l3 -5 l3 5 M44 81 l3 -5 l3 5 M54 81 l3 -5 l3 5 M64 82 l3 -5 l3 5" fill="${D}" stroke="${D}" stroke-width="1" stroke-linejoin="round"/>`;
+    head = `<ellipse cx="84" cy="80" rx="19" ry="13" transform="rotate(-10 84 80)" fill="${F}" ${st}/>${face}<path d="M86 87 Q95 90 102 84" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <g class="pw-tongue" style="transform-origin:0% 50%"><path d="M102 84 L110 84 M110 84 l3 -2.5 M110 84 l3 2.5" stroke="#ff5d7a" stroke-width="1.8" stroke-linecap="round" fill="none"/></g>`;
+  } else {
+    head = `<circle cx="39" cy="50" r="9" fill="${D}" ${st}/><circle cx="39" cy="50" r="4.8" fill="${pink}"/><circle cx="81" cy="50" r="9" fill="${D}" ${st}/><circle cx="81" cy="50" r="4.8" fill="${pink}"/>
+      <ellipse cx="48" cy="109" rx="8" ry="4.5" fill="${L}" ${st}/><ellipse cx="72" cy="109" rx="8" ry="4.5" fill="${L}" ${st}/><ellipse cx="60" cy="80" rx="32" ry="30" fill="${F}" ${st}/><ellipse cx="60" cy="90" rx="20" ry="17" fill="${L}"/>${pb}
+      ${face}<ellipse cx="60" cy="73" rx="3" ry="2.2" fill="${pink}"/><ellipse cx="52" cy="92" rx="5" ry="4" fill="${L}" ${st}/><ellipse cx="68" cy="92" rx="5" ry="4" fill="${L}" ${st}/>`;
+  }
+  return `<g class="pw-av pw-m-${mood} pw-s-${sp}"><g class="pw-bob">${back}${body}${neck}<g class="pw-head">${head}${hat}</g>${zzz}</g></g>`;
+}
+// The worlds (360 x 180, ground from ~146). Gradients carry a number so many pictures on one page never share an id.
+function ptSceneSvg(scene) {
+  const n = ++PT_WN, g = (a, b) => `<defs><linearGradient id="pwg${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="360" height="180" fill="url(#pwg${n})"/>`;
+  const cloud = (x, y, s) => `<g fill="#fff" opacity=".92" transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="22" ry="9"/><ellipse cx="14" cy="-6" rx="14" ry="10"/><ellipse cx="-10" cy="-4" rx="11" ry="8"/></g>`;
+  const sun = (x, y, r, c = "#ffd95e") => `<circle cx="${x}" cy="${y}" r="${r + 10}" fill="${c}" opacity=".28"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  const flowers = (y, list) => list.map(([x, c], i) => `<g transform="translate(${x} ${y + (i % 3) * 5})"><path d="M0 0 v8" stroke="#4a9b45" stroke-width="1.6"/><circle r="3.2" fill="${c}"/><circle r="1.3" fill="#fff6c2"/></g>`).join("");
+  if (scene === "home") return `${g("#ffeedd", "#ffd9bd")}<rect x="0" y="146" width="360" height="34" fill="#c98f5e"/><path d="M0 158 H360 M0 170 H360 M70 146 V158 M190 158 V170 M290 146 V158 M120 170 V180" stroke="#b07a4c" stroke-width="1.5"/>
+    <rect x="36" y="28" width="96" height="78" rx="6" fill="#fff"/><rect x="42" y="34" width="84" height="66" rx="3" fill="#bfe6ff"/>${cloud(70, 60, .6)}<path d="M84 34 V100 M42 67 H126" stroke="#fff" stroke-width="4"/>
+    <path d="M30 24 Q40 70 28 112 L22 112 L22 24 Z M138 24 Q128 70 140 112 L146 112 L146 24 Z" fill="#ff9c8a"/><rect x="18" y="20" width="132" height="6" rx="3" fill="#b07a4c"/>
+    <rect x="232" y="34" width="62" height="46" rx="4" fill="#fff" stroke="#e0a458" stroke-width="4"/><path d="M263 66 c-10 -7 -14 -12 -9 -18 c4 -4 8 -2 9 2 c1 -4 5 -6 9 -2 c5 6 1 11 -9 18 Z" fill="#ff7d8a"/>
+    <ellipse cx="190" cy="166" rx="128" ry="11" fill="#ff8a7a" opacity=".55"/><path d="M314 146 L322 120 L338 120 L346 146 Z" fill="#d9774b"/><path d="M330 120 Q318 96 306 92 Q326 96 330 112 Q334 90 350 84 Q338 100 332 120 Z" fill="#4caf50"/>`;
+  if (scene === "beach") return `${g("#86d0ff", "#fff0d0")}${sun(302, 34, 20)}${cloud(80, 34, .9)}<rect x="0" y="108" width="360" height="40" fill="#3db5e6"/>
+    <path d="M0 114 Q15 110 30 114 T60 114 T90 114 T120 114 T150 114 T180 114 T210 114 T240 114 T270 114 T300 114 T330 114 T360 114 M10 128 Q25 124 40 128 T70 128 M200 132 Q215 128 230 132 T260 132" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>
+    <path d="M0 146 Q90 138 180 146 T360 144 V180 H0 Z" fill="#f6d79a"/><path d="M300 92 L300 150" stroke="#8a5a3c" stroke-width="3"/><path d="M262 94 Q300 56 338 94 Z" fill="#ff5d4f"/><path d="M290 94 Q296 62 300 61 Q304 62 310 94 Z" fill="#fff"/>
+    <path d="M64 162 l3 -7 l3 7 l7 1 l-5 5 l2 7 l-7 -4 l-7 4 l2 -7 l-5 -5 Z" fill="#ff9c6b"/><ellipse cx="236" cy="166" rx="7" ry="4" fill="#ffd0b8"/>`;
+  if (scene === "forest") return `${g("#c8ecd2", "#f0fbf2")}${sun(300, 32, 16, "#fff2a8")}<ellipse cx="90" cy="150" rx="150" ry="40" fill="#9ad6a6"/><ellipse cx="300" cy="152" rx="130" ry="34" fill="#8fd19e"/>
+    ${[[24, 150, 1.1, "#2f8f5b"], [62, 150, .8, "#3fa86b"], [272, 150, .9, "#3fa86b"], [322, 150, 1.25, "#2f8f5b"]].map(([x, y, s, c]) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-4" y="-14" width="8" height="14" fill="#8a5a3c"/><path d="M-26 -12 L0 -50 L26 -12 Z M-21 -32 L0 -68 L21 -32 Z M-15 -52 L0 -82 L15 -52 Z" fill="${c}"/></g>`).join("")}
+    <rect x="0" y="146" width="360" height="34" fill="#6dbb6a"/><path d="M0 146 Q60 140 120 146 T240 146 T360 146" fill="none" stroke="#86cf6a" stroke-width="4"/>
+    <g transform="translate(232 156)"><rect x="-3" y="-2" width="6" height="10" rx="2" fill="#fff4e0"/><path d="M-11 0 Q0 -16 11 0 Z" fill="#e63946"/><circle cx="-4" cy="-4" r="1.6" fill="#fff"/><circle cx="4" cy="-6" r="1.3" fill="#fff"/></g>`;
+  if (scene === "meadow") return `${g("#aee0ff", "#f4fbff")}${sun(306, 36, 18)}${cloud(90, 40, .85)}${cloud(220, 26, .6)}<path d="M0 128 Q90 100 180 126 T360 118 V180 H0 Z" fill="#a8e494"/>
+    <path d="M0 150 Q120 130 240 150 T360 146 V180 H0 Z" fill="#7fd26f"/>${flowers(150, [[20, "#ff8fab"], [44, "#ffd166"], [196, "#fff"], [230, "#ff8fab"], [262, "#ffd166"], [298, "#b48ad8"], [330, "#ff8fab"], [350, "#fff"]])}
+    <g transform="translate(298 96)"><g class="pw-fly"><path d="M0 -5 Q-3 -11 -6 -12 M0 -5 Q3 -11 6 -12" stroke="#5a3a2c" stroke-width="1" fill="none" stroke-linecap="round"/><ellipse cx="-6.5" cy="-3" rx="7" ry="5" transform="rotate(-28 -6.5 -3)" fill="#ff8fab"/><ellipse cx="6.5" cy="-3" rx="7" ry="5" transform="rotate(28 6.5 -3)" fill="#ff8fab"/><ellipse cx="-5" cy="5" rx="4.6" ry="3.6" fill="#ffc2d4"/><ellipse cx="5" cy="5" rx="4.6" ry="3.6" fill="#ffc2d4"/><circle cx="-7" cy="-4" r="1.6" fill="#fff" opacity=".8"/><circle cx="7" cy="-4" r="1.6" fill="#fff" opacity=".8"/><ellipse cx="0" cy="1" rx="1.4" ry="6.5" fill="#5a3a2c"/></g></g>`;
+  if (scene === "sky") return `${g("#9bd8ff", "#e6f7ff")}${sun(316, 30, 16)}${cloud(70, 40, 1.1)}${cloud(200, 70, .8)}${cloud(300, 104, .9)}
+    <path d="M0 150 Q120 140 250 152 L262 158 Q120 154 0 164 Z" fill="#8a5a3c"/><path d="M200 146 Q214 128 230 136 M120 146 Q110 128 96 132" stroke="#8a5a3c" stroke-width="3" fill="none"/>
+    ${[[96, 130], [230, 134], [150, 142], [40, 146], [260, 150]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="11" ry="6" transform="rotate(-20 ${x} ${y})" fill="#5cb85c"/>`).join("")}<circle cx="340" cy="176" r="34" fill="#5cb85c"/><circle cx="310" cy="184" r="26" fill="#4aa64d"/>`;
+  if (scene === "sea") return `${g("#4cc2ee", "#0b5d8f")}<path d="M60 0 L90 0 L40 180 L20 180 Z M200 0 L222 0 L190 180 L172 180 Z" fill="#fff" opacity=".08"/>
+    <path d="M0 162 Q90 152 180 162 T360 158 V180 H0 Z" fill="#f2d39b"/>${[[30, 1], [300, 1.2], [334, .8]].map(([x, s]) => `<g transform="translate(${x} 166) scale(${s})"><g class="pw-weed" style="transform-origin:50% 100%"><path d="M0 0 Q-10 -20 0 -40 Q10 -60 0 -80" stroke="#2fbf71" stroke-width="6" fill="none" stroke-linecap="round"/></g></g>`).join("")}
+    <path d="M250 164 Q248 140 252 130 M250 150 Q240 142 238 132 M251 146 Q262 138 264 128" stroke="#ff7b7b" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="200" cy="168" rx="8" ry="4" fill="#d8b77e"/>
+    <g fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="1"><circle cx="280" cy="60" r="4"/><circle cx="288" cy="40" r="2.6"/><circle cx="70" cy="90" r="3"/></g>`;
+  if (scene === "desert") return `${g("#ffd49a", "#fff2d8")}${sun(292, 44, 26, "#ffb347")}<path d="M0 132 Q100 112 200 134 T360 128 V180 H0 Z" fill="#f3c37a"/><path d="M0 154 Q140 136 260 154 T360 150 V180 H0 Z" fill="#e8b062"/>
+    <g transform="translate(306 150)" fill="#4caf50"><rect x="-7" y="-62" width="14" height="62" rx="7"/><rect x="-24" y="-44" width="11" height="26" rx="5.5"/><rect x="-24" y="-24" width="20" height="10" rx="5"/><rect x="13" y="-50" width="11" height="22" rx="5.5"/><rect x="4" y="-32" width="20" height="10" rx="5"/></g>
+    <ellipse cx="60" cy="152" rx="20" ry="9" fill="#c9a27a"/><ellipse cx="54" cy="148" rx="8" ry="4" fill="#dbb994"/>`;
+  if (scene === "night") return `${g("#1b2a5c", "#41539a")}<circle cx="300" cy="40" r="28" fill="#fff3c4" opacity=".15"/><circle cx="300" cy="40" r="18" fill="#fff3c4"/><circle cx="294" cy="36" r="3.5" fill="#f1e0a2"/><circle cx="305" cy="46" r="2.5" fill="#f1e0a2"/>
+    <g class="pw-twinkle" fill="#fff">${[[40, 30, 1.6], [90, 54, 1.2], [140, 22, 1.8], [190, 48, 1.1], [230, 18, 1.4], [256, 70, 1], [340, 86, 1.3], [20, 80, 1.1], [120, 90, 1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>
+    <path d="M0 132 Q100 110 200 134 T360 126 V180 H0 Z" fill="#2f5d50"/><path d="M0 152 Q140 136 260 154 T360 150 V180 H0 Z" fill="#264d43"/><g class="pw-twinkle b" fill="#ffe066"><circle cx="70" cy="128" r="2"/><circle cx="250" cy="120" r="1.8"/><circle cx="320" cy="140" r="2"/></g>`;
+  // the backyard (default for dogs)
+  return `${g("#8fd3ff", "#e8f7ff")}${sun(312, 36, 18)}${cloud(80, 34, .9)}${cloud(196, 22, .6)}<g fill="#fff6e8" stroke="#e8d3b5" stroke-width="1.2">${Array.from({ length: 17 }, (_, i) => `<path d="M${i * 22 + 2} 150 V112 L${i * 22 + 9} 104 L${i * 22 + 16} 112 V150 Z"/>`).join("")}<rect x="0" y="118" width="360" height="6"/><rect x="0" y="136" width="360" height="6"/></g>
+    <rect x="276" y="96" width="12" height="54" fill="#9c6b3f"/><circle cx="282" cy="84" r="28" fill="#5cb85c"/><circle cx="262" cy="96" r="18" fill="#4aa64d"/><circle cx="304" cy="98" r="18" fill="#4aa64d"/>
+    <rect x="0" y="146" width="360" height="34" fill="#86cf6a"/><path d="M0 146 Q60 141 120 146 T240 146 T360 146" fill="none" stroke="#9ad97c" stroke-width="4"/>${flowers(152, [[24, "#ff8fab"], [48, "#ffd166"], [200, "#fff"], [236, "#ff8fab"], [330, "#ffd166"]])}`;
+}
+// The whole picture: the world + the pet standing in it. at = where the pet stands (x of its middle); the cover leaves the middle for the photo.
+function ptWorldSvg(p, at, still) {  // still = a picture to share: fixed size, nothing moves
+  const W = ptWorld(p), sz = 132, x = Math.round(at - sz / 2), feet = W.scene === "sky" ? 156 : 172, y = Math.round(feet - sz * 112 / 120);
+  return `<svg class="pw-svg${still ? "" : " pw-live"}" xmlns="http://www.w3.org/2000/svg"${still ? ' width="1920" height="1200"' : ""} viewBox="0 0 360 180" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${esc(p.name)} in the ${esc((PT_SCENES.find(s => s[0] === W.scene) || PT_SCENES[0])[2])}">
+    ${ptSceneSvg(W.scene)}<svg x="${x}" y="${y}" width="${sz}" height="${sz}" viewBox="0 0 120 120" overflow="visible">${ptAvatarSvg(p, W)}</svg></svg>`;
+}
+const ptHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const ptPad = t => (t || "").padStart(5, "0");
+function ptWorldSay(p) {            // what the pet says today: its own day first, then its personality (one line a day, the same all day)
+  const W = ptWorld(p), t = today(), b = ptNextBday(p), g = ptNextGotcha(p);
+  if (b && b.days === 0) return "It's my birthday! 🎂";
+  if (g && g.days === 0 && g.years > 0) return "Happy Gotcha Day to me! 🏡";
+  if (b && b.days <= 7) return `My birthday is in ${ptPl(b.days, "day")}! 🎂`;
+  const tasks = ptCareDue(t, p.id), open = tasks.filter(x => !x.done), now = ptHHMM(), [h, mi] = now.split(":").map(Number), soon = `${String(Math.min(23, h + 1)).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+  const x = open.find(o => !o.time || ptPad(o.time) <= soon);
+  if (x) { const T = x.c.title, k = x.c.kind;
+    return k === "feed" ? `${T}? I'm ready! 🍖` : k === "walk" ? `${T}? I'll get my leash! 🦮` : k === "play" ? `${T}? Let's go! 🎾` : k === "water" ? "Fresh water, please! 💧"
+      : k === "groom" ? `${T}? Do I have to? 🛁` : k === "litter" ? "My space needs a clean-up! 🧹" : k === "habitat" ? "Time to tidy my home? 🏠" : k === "meds" ? `${T} - with a treat? 💊` : `Don't forget: ${T} ✨`; }
+  if (tasks.length && !open.length) return "All my care is done today. Thank you! 💛";
+  const L = (PT_MOODS.find(m => m[0] === W.mood) || PT_MOODS[0])[3], day = Math.floor(parseDay(t).getTime() / 864e5);
+  return L[((day % L.length) + L.length) % L.length];
+}
+function ptWorldCover(p) {          // the top of a pet's page: its world, the pet in it, what it says, and the photo on top
+  return `<div class="pw-cover"><div class="pw-stage">${ptWorldSvg(p, 56)}<p class="pw-say">${esc(ptWorldSay(p))}</p>
+    <button class="pw-edit" data-pttab="world" aria-label="Make ${esc(p.name)}'s world">✏️ My World</button></div>${ptFace(p, "hero")}</div>`;
+}
+function ptWorldHtml() {            // the page where you make it: world, personality, colour, markings, what it wears; share it as a picture
+  const p = ptCur(); if (!p || p.passed) return `${ptPicker("world")}<p class="pt-hint">${p ? `${esc(p.name)}'s story is kept on the Rainbow Bridge page. 🌈 ` : ""}Worlds are for the pets with you now.</p>`;
+  const W = ptWorld(p), sp = PT_AV[p.species] ? p.species : "other", chip = (k, v, on, inner, label) => `<button class="${on ? "on" : ""}" data-ptw="${k}|${v}" aria-pressed="${on}"${label ? ` aria-label="${esc(label)}"` : ""}>${inner}</button>`;
+  return `${ptPicker("world")}
+    <div class="pw-stage pw-big">${ptWorldSvg(p, 180)}<p class="pw-say">${esc(ptWorldSay(p))}</p></div>
+    <p class="pw-who"><b>${esc(p.name)}</b> · ${(PT_MOODS.find(m => m[0] === W.mood) || PT_MOODS[0]).slice(1, 3).join(" ")} · ${(PT_SCENES.find(s => s[0] === W.scene) || PT_SCENES[0]).slice(1, 3).join(" ")}</p>
+    <h3 class="pt-studioh">World</h3><div class="pw-chips">${PT_SCENES.map(([k, i, l]) => chip("scene", k, W.scene === k, `<span aria-hidden="true">${i}</span>${l}`)).join("")}</div>
+    <h3 class="pt-studioh">Personality</h3><div class="pw-chips">${PT_MOODS.map(([k, i, l]) => chip("mood", k, W.mood === k, `<span aria-hidden="true">${i}</span>${l}`)).join("")}</div>
+    <h3 class="pt-studioh">${["fish", "bird", "reptile"].includes(sp) ? "Colour" : "Fur colour"}</h3><div class="pw-furs">${PT_FURS.map(([c, l]) => chip("fur", c, W.fur === c, `<i style="background:${c}"></i>`, l)).join("")}</div>
+    <h3 class="pt-studioh">Markings</h3><div class="pw-chips">${PT_MARKS.map(([k, l]) => chip("mark", k, W.mark === k, sp === "horse" && k === "patch" ? "White blaze" : l)).join("")}</div>
+    <h3 class="pt-studioh">What ${esc(p.name)} wears</h3><div class="pw-chips">${PT_ACCS.filter(([k]) => ptAccOk(sp, k)).map(([k, i, l]) => chip("acc", k, W.acc === k, `<span aria-hidden="true">${i}</span>${l}`)).join("")}</div>
+    <button class="pt-cta" data-ptworldsave="1">📤 Share ${esc(p.name)}'s world</button>
+    <p class="fine pt-adv">Drawn on this phone - nothing is uploaded unless you share it.${typeof ptsOn === "function" && ptsOn() ? " The Care Team's phones see the same world." : ""}</p>`;
+}
+async function ptWorldDraw(p) {     // a 1080 x 1350 picture: the world on top, the name, the personality and what the pet says
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), tone = ptTone(p), navy = "#1f2b5e", coral = "#e2483c", Wd = ptWorld(p), mood = PT_MOODS.find(m => m[0] === Wd.mood) || PT_MOODS[0];
+  try { if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('700 80px "Fredoka"'), document.fonts.load('800 40px "Nunito"')]), new Promise(r => setTimeout(r, 700))]); } catch (e) { /* the phone's own font */ }
+  const F = (w, s, f = "Fredoka") => `${w} ${s}px "${f}", "Nunito", "Segoe UI", Arial, sans-serif`;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, ptMix(tone, "#ffffff", .35)); g.addColorStop(1, "#fff6ea"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const svg = ptWorldSvg(p, 180, true), url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+  x.save(); x.shadowColor = "rgba(31,43,94,.22)"; x.shadowBlur = 34; x.shadowOffsetY = 12; x.fillStyle = "#fff"; ptRR(x, 60, 70, 960, 600, 48); x.fill(); x.restore();
+  x.save(); ptRR(x, 60, 70, 960, 600, 48); x.clip(); if (im) x.drawImage(im, 60, 70, 960, 600); x.restore(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = navy; x.font = F(600, 56); x.fillText("Welcome to", 540, 790);
+  let s = 104; const name = `${p.name}'s World`; x.font = F(700, s); while (x.measureText(name).width > 940 && s > 52) { s -= 4; x.font = F(700, s); }
+  x.fillStyle = coral; x.fillText(name, 540, 790 + s + 6);
+  const chip = `${mood[2]} · ${(PT_SCENES.find(z => z[0] === Wd.scene) || PT_SCENES[0])[2]}`; x.font = F(800, 40, "Nunito"); const cw = Math.min(x.measureText(chip).width + 70, 960), cy = 790 + s + 40;
+  x.fillStyle = "rgba(255,255,255,.92)"; ptRR(x, 540 - cw / 2, cy, cw, 72, 36); x.fill(); x.fillStyle = navy; x.fillText(chip, 540, cy + 50, 900);
+  x.font = F("italic 700", 46, "Nunito"); const L = ptLines(x, `"${ptWorldSay(p)}"`, 880, 2);
+  x.fillStyle = navy; L.forEach((l, i) => x.fillText(l, 540, cy + 160 + i * 58));
+  x.globalAlpha = .7; x.font = F(800, 30, "Nunito"); x.fillText("Made with Pet Hub 🐾", 540, H - 40); x.globalAlpha = 1;
+  return c;
+}
+async function ptWorldSave() {
+  const p = ptCur(); if (!p || p.passed) return;
+  const c = await ptWorldDraw(p), blob = await new Promise(r => c.toBlob(r, "image/png")); if (!blob) { toast("Couldn't make the picture on this phone"); return; }
+  const name = `${p.name}-world.png`.replace(/[^\w.-]+/g, "-").replace(/-+/g, "-"), file = typeof File !== "undefined" ? new File([blob], name, { type: "image/png" }) : null;
+  if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: `${p.name}'s World` }); toast("🌍 Shared!"); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  toast("🌍 Saved to your phone");
+}
+
 // ------------------------------------------------------------ taps
 function ptClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
@@ -1125,6 +1393,10 @@ function ptClick(ds) {
   if (ds.ptsitshare) { ptSitShare(); return true; }
   if (ds.ptcardsave) { ptCardSave(); return true; }
   if (ds.ptbadgesave) { ptBadgeSave(); return true; }                 // 12/05 - Achievements & Adventures
+  if (ds.ptworldsave) { ptWorldSave(); return true; }                 // 12/05 - My Pet's World: a choice is saved on the pet (the Care Team carries it)
+  if (ds.ptw) { const p = ptCur(), [k, v] = String(ds.ptw).split("|");
+    if (p && !p.passed) { const w = ptWorldClean({ ...(ptWorldClean(p.world) || {}), [k]: v }); if (w) { p.world = w; save(); } showPt(); render(); }
+    return true; }
   if (ds.ptbadge) PT_BADGE = ds.ptbadge;                              // opening a badge to share: the tap goes on below
   if (ds.ptlook) { PT_CARD.look = ds.ptlook; showPt(); return true; }
   if (ds.ptcardkind && !ds.ptgo && !ds.pttab) { PT_CARD.kind = ds.ptcardkind; showPt(); return true; }

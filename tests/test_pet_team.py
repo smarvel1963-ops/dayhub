@@ -196,6 +196,18 @@ def test_team(b, base):
     B.page.wait_for_timeout(300)
     check("the new phone opens on Our Happy Crew with Biscuit", "Our Happy Crew" in B.page.inner_text("#cards") and B.page.locator("#cards .pt-card").count() == 1)
 
+    # ---- 12/05 My Pet's World travels with the pet; a phone that sends none (an older app) leaves it as it is
+    check("no world in the record until one is made (so older records stay the same)", "world" not in fake.r("pethub").get(f"pet~{pid}", {}))
+    A.js("showPt('world')"); tap(A, '#ptSheet [data-ptw="scene|beach"]'); tap(A, '#ptSheet [data-ptw="acc|crown"]'); A.js("hidePt()")
+    for _ in range(40):
+        if fake.r("pethub").get(f"pet~{pid}", {}).get("world") == {"scene": "beach", "acc": "crown"}: break
+        A.page.wait_for_timeout(200)
+    check("A makes Biscuit's world (Beach, a crown): it goes up with the pet", fake.r("pethub").get(f"pet~{pid}", {}).get("world") == {"scene": "beach", "acc": "crown"}, fake.r("pethub").get(f"pet~{pid}", {}).get("world"))
+    check("...and Dad's phone gets the same world", until(B, "JSON.stringify(S.pt.pets[0].world || null) === '{\"scene\":\"beach\",\"acc\":\"crown\"}'"), B.js("S.pt.pets[0].world"))
+    kept = A.js(f"(() => {{ const v = ptsPetRec(ptPet('{pid}'), pt()); delete v.world; ptsTakePet('{pid}', v); return JSON.stringify(ptPet('{pid}').world); }})()")
+    junk = A.js(f"(() => {{ const v = ptsPetRec(ptPet('{pid}'), pt()); v.world = {{ scene: 'mars', mood: '<b>', acc: 'crown' }}; ptsTakePet('{pid}', v); return JSON.stringify(ptPet('{pid}').world); }})()")
+    check("a pet record with no world keeps this phone's; a made-up one is cleaned to what's known", kept == '{"scene":"beach","acc":"crown"}' and junk == '{"acc":"crown"}', [kept, junk])
+
     # ---- no doubles: a tick on A shows on B, and B asks before doing it again
     tap(A, '#cards .pt-tasks .pt-check')
     bk = A.js("Object.keys(S.pt.done[today()])[0]")

@@ -15,6 +15,10 @@ as text, nothing online) and the Card Studio (birthday + Gotcha Day, 4 looks, th
 quiet on the first look and a toast after; the 7-day streak; lifetime counts kept past the 45-day trim and never counted twice; Add an
 adventure + the Adventure log; share a badge as a picture; a cat (no walk badges), an estimated age, junk from a backup, removing a pet,
 the Rainbow Bridge (only what was won); 360px.
+12/05 (Scott: "Yes, build it" - My Pet's World): each pet's page opens on its world with the photo on top; each animal's own world, personality
+and colour (from its profile words); make it (9 worlds, 8 personalities, 12 colours, markings, what it wears - a fish has no collar); what the
+pet says (an open care task, all done, its personality, its birthday); share it as a 1080 x 1350 picture; junk dropped; cards without a photo
+show the pet in its world; unique ids; Rainbow Bridge; 360px; reduce motion.
 
 RUN:   python tests/test_pet.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -604,13 +608,110 @@ def test_achievements(b, base):
     a.close()
 
 
+def test_world(b, base):
+    print("\n[My Pet's World (12/05): each pet's own world, a cartoon that moves, a personality that sets its face and what it says, make it, share it]")
+    a = start(b, base); first_pet(a)
+    tap(a, '#cards .pt-card')
+    s = sheet(a)
+    check("Biscuit's page opens on his world: a dog in the Backyard, Playful, the photo on top, what he says, ✏️ My World",
+          a.page.locator("#ptSheet .pt-story .pw-cover .pw-stage svg.pw-live .pw-av.pw-m-playful.pw-s-dog").count() == 1
+          and a.page.locator("#ptSheet .pw-cover > .pt-pic.hero img").count() == 1 and a.js("(document.querySelector('#ptSheet .pw-say') || {}).textContent || ''").strip() != ""
+          and "My World" in s and "Biscuit" in s)
+    check("each animal starts in its own world with its own personality",
+          a.js("['dog','cat','bird','rabbit','horse','reptile','fish','other'].map(k => { const w = ptWorld({ species: k }); return k + ':' + w.scene + '/' + w.mood; }).join(' ')")
+          == "dog:yard/playful cat:home/sassy bird:sky/silly rabbit:meadow/cuddly horse:meadow/brave reptile:desert/sleepy fish:sea/curious other:meadow/cuddly")
+    check("the colour words on a pet's profile set its fur ('black and white' -> black, 'golden' -> golden; nothing -> the species colour)",
+          a.js("[ptWorld({ species: 'dog', look: 'black and white' }).fur, ptWorld({ species: 'cat', look: 'Golden tabby' }).fur, ptWorld({ species: 'cat' }).fur].join(' ')") == "#3b3b45 #e0a458 #9aa0a8")
+    tap(a, '#ptSheet .pw-edit')
+    s = sheet(a)
+    check("✏️ My World opens 'My Pet's World': 9 worlds, 8 personalities, 12 colours, 4 markings, 8 things to wear, a share button",
+          a.js("PT_TAB") == "world" and "My Pet's World" in s and a.page.locator('#ptSheet [data-ptw^="scene|"]').count() == 9 and a.page.locator('#ptSheet [data-ptw^="mood|"]').count() == 8
+          and a.page.locator('#ptSheet [data-ptw^="fur|"]').count() == 12 and a.page.locator('#ptSheet [data-ptw^="mark|"]').count() == 4 and a.page.locator('#ptSheet [data-ptw^="acc|"]').count() == 8
+          and "Fur colour" in s and "What Biscuit wears" in s and a.page.locator('#ptSheet [data-ptworldsave]').count() == 1)
+    check("today's picks are lit: Backyard, Playful, Golden, Plain, Nothing",
+          [a.js(f"(document.querySelector('#ptSheet [data-ptw=\"{k}\"]') || {{}}).className") for k in ("scene|yard", "mood|playful", "fur|#e0a458", "mark|none", "acc|none")] == ["on"] * 5)
+    tap(a, '#ptSheet [data-ptw="scene|beach"]'); tap(a, '#ptSheet [data-ptw="mood|sleepy"]'); tap(a, '#ptSheet [data-ptw="fur|#3b3b45"]')
+    tap(a, '#ptSheet [data-ptw="mark|spots"]'); tap(a, '#ptSheet [data-ptw="acc|crown"]')
+    w = a.js("S.pt.pets[0].world")
+    check("taps save on the pet: Beach, Sleepy, Black, Spots, Crown", w == {"scene": "beach", "mood": "sleepy", "fur": "#3b3b45", "mark": "spots", "acc": "crown"}, w)
+    big = a.js("document.querySelector('#ptSheet .pw-big svg').outerHTML")
+    check("...and the picture changes with them: the beach, a sleeping face with Zzz, black fur, spots, a crown",
+          "#f6d79a" in big and "pw-m-sleepy" in big and "pw-zzz" in big and 'fill="#3b3b45"' in big and "#d9a400" in big and "Beach" in sheet(a) and "Sleepy" in sheet(a))
+    check("the page stays where you were while you choose (the preview stays on top)",
+          a.js("getComputedStyle(document.querySelector('#ptSheet .pw-big')).position") == "sticky")
+    saved = a.js("localStorage.getItem(STORE) || ''")
+    check("the world is kept with the pet on the phone", '"world":{"scene":"beach"' in saved)
+    # what the pet says: its own day first, then its personality
+    a.js("""(() => { const P = pt(), p = P.pets[0]; P.care = P.care.filter(c => c.pet !== p.id); P.care.push({ id: 'cw1', pet: p.id, kind: 'feed', title: 'Breakfast', every: 'daily', times: ['00:00'], dow: 0, dom: 1, from: '' }); save(); })()""")
+    say1 = a.js("ptWorldSay(S.pt.pets[0])")
+    a.js("""(() => { const P = pt(); P.done[today()] = { 'cw1|00:00': 1 }; save(); })()""")
+    say2 = a.js("ptWorldSay(S.pt.pets[0])")
+    a.js("""(() => { const P = pt(); P.care = []; save(); })()""")
+    say3 = a.js("ptWorldSay(S.pt.pets[0])")
+    a.js("""(() => { const p = S.pt.pets[0]; p.bday = (Number(today().slice(0, 4)) - 3) + today().slice(4); if (p.bday.endsWith('02-29')) p.bday = '2020-02-29'; save(); })()""")
+    say4 = a.js("ptWorldSay(S.pt.pets[0])")
+    check("what Biscuit says: a care task still open ('Breakfast? I'm ready! 🍖'), then all done, then his personality, and his birthday beats everything",
+          say1 == "Breakfast? I'm ready! 🍖" and say2 == "All my care is done today. Thank you! 💛" and say3 in a.js("PT_MOODS.find(m => m[0] === 'sleepy')[3]") and say4 == "It's my birthday! 🎂",
+          [say1, say2, say3, say4])
+    # share it as a picture (1080 x 1350, the world drawn in)
+    a.js("""window.__sh = null; navigator.canShare = () => true; navigator.share = d => { window.__sh = d; return Promise.resolve(); };""")
+    tap(a, '#ptSheet [data-ptworldsave]')
+    a.page.wait_for_function("window.__sh", timeout=8000)
+    sh = a.js("({ title: __sh.title, n: __sh.files.length, name: __sh.files[0].name, type: __sh.files[0].type, size: __sh.files[0].size })")
+    check("Share Biscuit's world: the phone's share sheet gets one picture 'Biscuit-world.png'", sh["n"] == 1 and sh["name"] == "Biscuit-world.png" and sh["type"] == "image/png"
+          and sh["title"] == "Biscuit's World" and sh["size"] > 30000, sh)
+    px = a.js("""(async () => { const c = await ptWorldDraw(S.pt.pets[0]), x = c.getContext('2d'), d = x.getImageData(273, 640, 1, 1).data, e = x.getImageData(540, 1250, 1, 1).data;
+        return { w: c.width, h: c.height, sand: [...d].slice(0, 3), bg: [...e].slice(0, 3) }; })()""")
+    check("the picture is 1080 x 1350 with the world drawn in (beach sand at the bottom of the picture, not the plain background)",
+          px["w"] == 1080 and px["h"] == 1350 and px["sand"] != px["bg"] and abs(px["sand"][0] - 246) < 25 and abs(px["sand"][1] - 215) < 25, px)
+    # junk from a backup or another phone never reaches the page
+    check("only known choices survive: a made-up world, a bad colour, a script are dropped",
+          a.js("JSON.stringify([ptWorldClean({ scene: 'mars', mood: '<img onerror=x>', fur: 'red', mark: 'spots', acc: 'crown' }), ptWorldClean('beach'), ptWorldClean([1]), ptWorldClean({ scene: 'x' })])")
+          == '[{"mark":"spots","acc":"crown"},null,null,null]')
+    a.js("""(() => { S.pt.pets[0].world = { scene: 'mars', fur: '#ABCDEF', extra: 1 }; pt(); })()""")
+    check("...and loading the data cleans a stored world the same way", a.js("JSON.stringify(S.pt.pets[0].world)") == '{"fur":"#abcdef"}')
+    a.js("""(() => { S.pt.pets[0].world = { scene: 'x' }; pt(); })()""")
+    check("...a world with nothing usable left is removed", a.js("'world' in S.pt.pets[0]") is False)
+    # other animals: a fish has no collar or bandana, says "Colour"; cards without a photo show the pet in its world
+    a.js("""(() => { const P = pt(); P.pets.push({ id: 'f1', name: 'Bubbles', species: 'fish', color: '#86bdf5', breed: '', look: 'orange', bday: '', photo: '' });
+        P.pets.push({ id: 'l1', name: 'Spike', species: 'reptile', color: '#93dd85', breed: '', look: '', bday: '', photo: '', world: { acc: 'bandana' } }); P.cur = 'f1'; save(); showPt('world'); })()""")
+    s = sheet(a)
+    check("a fish: 'Colour', nothing to wear around a neck it hasn't got (6 choices), under the sea, Curious, orange from its profile",
+          "Colour" in s and "Fur colour" not in s and a.page.locator('#ptSheet [data-ptw^="acc|"]').count() == 6 and a.page.locator('#ptSheet [data-ptw="acc|bandana"]').count() == 0
+          and a.page.locator('#ptSheet .pw-big .pw-s-fish.pw-m-curious').count() == 1 and "#4cc2ee" in a.js("document.querySelector('#ptSheet .pw-big svg').outerHTML")
+          and a.js("ptWorld(ptPet('f1')).fur") == "#f08a3c")
+    check("a lizard told to wear a bandana (from another phone) just doesn't draw one", "#e63946" not in a.js("ptAvatarSvg(ptPet('l1'))"))
+    a.js("showPt('all')"); a.page.wait_for_timeout(300)
+    check("All my pets: Bubbles and Spike (no photos) show in their worlds; Biscuit keeps his photo",
+          a.page.locator('#ptSheet .pt-card[data-ptpick="f1"] .pw-card > svg').count() == 1 and a.page.locator('#ptSheet .pt-card[data-ptpick="l1"] .pw-card > svg').count() == 1
+          and a.page.locator(f'#ptSheet .pt-card[data-ptpick="{a.js("S.pt.pets[0].id")}"] .pt-pic img').count() == 1)
+    check("every picture on a page has its own colour ids (no two the same)",
+          a.js("(() => { const ids = [...document.querySelectorAll('#ptSheet linearGradient')].map(g => g.id); return ids.length >= 2 && new Set(ids).size === ids.length; })()"))
+    a.js("showPt('more')")
+    check("More has My Pet's World", a.page.locator('#ptSheet [data-pttab="world"]').count() == 1 and "My Pet's World" in sheet(a))
+    a.js("""(() => { const p = ptPet('f1'); p.passed = '2026-11-01'; save(); showPt('world'); })()""")
+    check("a pet at the Rainbow Bridge has no world to make: a gentle note instead", a.page.locator('#ptSheet [data-ptw]').count() == 0 and "Rainbow Bridge" in sheet(a))
+    a.close()
+    a = start(b, base, width=360, height=740); first_pet(a)
+    a.js("""(() => { const P = pt(); P.pets[0].photo = ''; P.pets[0].world = { scene: 'night', mood: 'silly', acc: 'party' }; save(); showPt('pet'); })()""")
+    a.page.wait_for_timeout(300)
+    wide = []
+    if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append("pet")
+    a.js("showPt('world')"); a.page.wait_for_timeout(300)
+    if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append("world")
+    check("no sideways scrolling at 360px on the pet page and My Pet's World", not wide, wide)
+    a.page.emulate_media(reduced_motion="reduce")
+    check("phones set to reduce motion get a still picture", a.js("getComputedStyle(document.querySelector('#ptSheet .pw-big .pw-bob')).animationName") == "none")
+    a.close()
+
+
 def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
         before = len(T.ERRORS)
         for t in (test_first_run, test_pet_page_and_care, test_health, test_memories_birthdays_passport, test_bridge_remove_erase, test_review_fixes,
-                  test_found_page, test_lost_tag, test_sitter_sheet, test_card_studio, test_achievements):
+                  test_found_page, test_lost_tag, test_sitter_sheet, test_card_studio, test_achievements, test_world):
             t(b, base)
         errs = [e for e in T.ERRORS[before:] if "favicon" not in e and "Failed to fetch" not in e]
         check("no page errors anywhere", not errs, errs[:3])
