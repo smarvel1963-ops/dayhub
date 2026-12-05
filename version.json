@@ -1,6 +1,10 @@
 {
- "version": "1.91",
+ "version": "1.92",
  "notes": {
+  "1.92": [
+   "🐾 Pet Hub: new Achievements - each pet earns badges from what you already keep: walks and care ticked off, care streaks, memories, adventures, new tricks, vet visits, birthdays and Gotcha Days. Find them on your pet's page or in More, and tap a badge to share it as a picture.",
+   "🐾 Pet Hub: an Adventure log on the Achievements page - tap Add an adventure to save a beach day, hike or road trip."
+  ],
   "1.91": [
    "🚢 Cruise Hub: new picture tiles on Home - your next two ports, Onboard Dining, Shows & Entertainment, Relax & Wellness and Casino & Fun. Tap a port for its day, or a ship tile for that part of your ship's guide.",
    "🚢 Cruise Hub: fixed - two quick taps on the back arrow could sometimes throw you to Home."
