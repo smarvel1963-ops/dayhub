@@ -1269,12 +1269,16 @@ const SHIP_CATS = [["eat", "🍽️", "Eat"], ["drink", "🍹", "Drink"], ["fun"
 const siteName = u => { try { return new URL(u).hostname.replace(/^(www|gb-www|origin-www)\./, ""); } catch (e) { return "the cruise line"; } };
 const shipGuide = name => SHIP_GUIDES[String(name || "").toLowerCase().replace(/\s+/g, " ").trim()] || null;
 let SHIP_CAT = "eat";
+// 12/05 Cruise Hub's Home picture tiles "Shows & Entertainment" / "Casino & Fun" both open Shows & fun; each puts its own venues first. Tapping a kind clears it.
+let SHIP_FIRST = "";
+const SHIP_FIRST_RX = { show: /theat|show|stage|perform|comedy|cinema|movie|music|piano|jazz|cabaret|dance/i, casino: /casino|bingo|arcade/i };
 function shipGuideHtml(tr) {
   const G = tr && shipGuide(tr.ship);
   if (!tr || !tr.ship) return `<div class="today-line sub">Add your ship (Plan → your cruise → Edit) to see its guide.</div>`;
   if (!G) return `<div class="today-line"><b>${esc(tr.ship)}</b>${tr.line ? ` · ${esc(tr.line)}` : ""}</div>
     <div class="today-line sub">The ship guide for ${esc(tr.ship)} isn't in Cruise Hub yet — so far: ${Object.values(SHIP_GUIDES).map(g => g.name).join(", ")}; more ships are coming. Until then your cruise line's app has the venues.</div>`;
-  const f = G.facts, list = SHIP_CAT === "free" ? G.venues.filter(v => v.cost === "included") : G.venues.filter(v => v.cat === SHIP_CAT);
+  const f = G.facts, all = SHIP_CAT === "free" ? G.venues.filter(v => v.cost === "included") : G.venues.filter(v => v.cat === SHIP_CAT);
+  const fx = SHIP_CAT === "fun" && SHIP_FIRST_RX[SHIP_FIRST], hit = v => fx.test(`${v.name} ${v.note || ""}`), list = fx ? all.filter(hit).concat(all.filter(v => !hit(v))) : all;
   const pill = v => v.cost === "included" ? `<span class="pill">Included</span>` : v.cost === "extra" ? `<span class="pill soon">Extra cost</span>` : "";
   return `<div class="today-line"><b>${esc(G.name)}</b> · ${G.line}${tr.cabin ? ` · cabin ${esc(tr.cabin)}` : ""}</div>
     <div class="today-line sub">${[f.guests && `${f.guests.toLocaleString()} guests`, f.decks && `${f.decks} decks`, f.lengthFt && `${f.lengthFt} ft`, f.built && `built ${f.built}`].filter(Boolean).join(" · ")}</div>
@@ -1287,7 +1291,7 @@ function shipGuideHtml(tr) {
 }
 function shipClick(ds) {
   if (!ds.shipcat) return false;
-  SHIP_CAT = ds.shipcat; render(); return true;
+  SHIP_CAT = ds.shipcat; SHIP_FIRST = ""; render(); return true;
 }
 
 // ------------------------------------------------------------ port guides

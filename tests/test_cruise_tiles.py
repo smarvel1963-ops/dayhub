@@ -303,6 +303,7 @@ def main():
         check("Other trip: a plain Countdown dial, a Trip Planner with only its own rows, no Itinerary (12/03)", "Countdown" in a.page.inner_text(".ct-dial") and "Cruise" not in a.page.inner_text(".ct-dial")
               and "My Trip Planner" in a.page.inner_text(".ct-plan") and a.js("[...document.querySelectorAll('.ct-planrow')].map(r => r.dataset.plan)") == ["docs", "packing"] and not a.js("!!document.querySelector('.ct-itin')"),
               a.js("[...document.querySelectorAll('.ct-planrow')].map(r => r.dataset.plan)"))
+        check("Other trip: no picture tiles (they are a cruise's ports and ship, 12/05)", not a.js("!!document.querySelector('.ct-pics')"))
         a.js("shellGo('ai')"); a.page.wait_for_timeout(150)
         more = a.js("[...document.querySelectorAll('.ct-more .ct-tile b')].map(x => x.textContent)")
         check("Other trip: More has no ship-only tiles", "Ship Guide" not in more and "Final Bill Check" not in more, more)
@@ -1059,6 +1060,84 @@ def main():
         check("no ports: no Itinerary box, no Excursions row", not a.js("!!document.querySelector('.ct-itin')") and "excursions" not in [r[0] for r in a.js(PLAN)])
         a.js("curTrip().total = null; curTrip().lists.docs = []; save(); render()"); a.page.wait_for_timeout(100)
         check("no fare saved, no documents list: those rows wait (never a fake tick)", [r[0] for r in a.js(PLAN)] == ["checkin", "packing"], a.js(PLAN))
+        check("no ports: the picture tiles are the ship's four (12/05)", a.js("[...document.querySelectorAll('.ct-pic')].map(t => t.dataset.pic)") == ["tile_dining", "tile_shows", "tile_relax", "tile_casino"])
+        a.close()
+
+        print("  -- the picture tiles (12/05, his 11/25 design's row)")
+        PICS = "[...document.querySelectorAll('.ct-pics .ct-pic')].map(t => [t.dataset.pic, t.querySelector('b').textContent])"
+        SHIPROWS = "[...document.querySelectorAll('#cards .my-ship .row b')].map(x => x.textContent)"
+        def home_pics(a):
+            close_sheets(a); a.js("CT_SCREEN = null; shellGo('home')"); a.page.wait_for_timeout(150)
+        a = cruise(b, base)
+        P = a.js(PICS)
+        check("six tiles: the two ports, then the ship's four, his names", [p[1] for p in P] == ["Nassau Experiences", "Cozumel Adventures", "Onboard Dining", "Shows & Entertainment", "Relax & Wellness", "Casino & Fun"], P)
+        check("...each port's picture is its part of the world's (the same as Port Days)", [p[0] for p in P[:2]] == a.js("curTrip().ports.slice().sort((x, y) => x.day.localeCompare(y.day)).map(ctPortArt)"), P)
+        check("...between the Itinerary and the Planner, as on his design", a.js("""(() => { const i = document.querySelector('.ct-itin'), p = document.querySelector('.ct-pics'), c = document.querySelector('.ct-plan');
+              return i.compareDocumentPosition(p) & 4 && p.compareDocumentPosition(c) & 4; })()"""))
+        a.js("document.querySelector('.ct-pics').scrollIntoView({ block: 'center' })")
+        try:
+            a.page.wait_for_function("[...document.querySelectorAll('.ct-pic img')].every(i => i.complete && i.naturalWidth > 0)", timeout=5000); loaded = True
+        except Exception:
+            loaded = False
+        check("...every picture loads (the art is in cruisehub/art)", loaded and a.js("document.querySelectorAll('.ct-pic img').length") == 6,
+              a.js("[...document.querySelectorAll('.ct-pic img')].map(i => [i.getAttribute('src'), i.naturalWidth])"))
+        check("...each name sits in the picture, white on the dark fade", a.js("getComputedStyle(document.querySelector('.ct-pic b')).color") == "rgb(255, 255, 255)"
+              and "rgba(3, 12, 32, 0.85)" in a.js("getComputedStyle(document.querySelector('.ct-pic'), '::after').backgroundImage"))
+        tap(a, ".ct-pic[data-pic]:has(b:text-is('Nassau Experiences'))")
+        check("Nassau Experiences opens Nassau's day, on Port Days", a.js("TAB") == "explore" and visible(a, "#daySheet") and "Nassau" in a.page.inner_text("#daySheet h2")); home_pics(a)
+        tap(a, ".ct-pic:has(b:text-is('Cozumel Adventures'))")
+        check("Cozumel Adventures opens Cozumel's", visible(a, "#daySheet") and "Cozumel" in a.page.inner_text("#daySheet h2")); home_pics(a)
+        tap(a, ".ct-pic[data-pic=tile_dining]"); a.page.wait_for_timeout(200)
+        rows = a.js(SHIPROWS)
+        check("Onboard Dining opens My Ship at Eat (the ship has a guide)", a.js("TAB") == "explore" and a.js("document.querySelector('#cards .my-ship').open") and a.js("SHIP_CAT") == "eat"
+              and rows[:2] == ["Island Dining Room", "Coral Dining Room"], rows[:3])
+        tap(a, ".ct-back"); check("...its back arrow comes Home", a.js("TAB") == "home" and a.js("!!document.querySelector('.ct-pics')"))
+        tap(a, ".ct-pic[data-pic=tile_shows]"); a.page.wait_for_timeout(200)
+        rows = a.js(SHIPROWS)
+        check("Shows & Entertainment: Shows & fun, the theater and the shows first", a.js("SHIP_CAT") == "fun" and rows[0] == "Princess Theater"
+              and rows.index("Movies Under the Stars®") < rows.index("Grand Casino") and rows.index("The Piazza") < rows.index("Grand Casino"), rows)
+        home_pics(a); tap(a, ".ct-pic[data-pic=tile_casino]"); a.page.wait_for_timeout(200)
+        rows = a.js(SHIPROWS)
+        check("Casino & Fun: Shows & fun, the casino first", a.js("SHIP_CAT") == "fun" and rows[0] == "Grand Casino" and len(rows) == 6, rows)
+        a.page.click("#cards .my-ship [data-shipcat=fun]"); a.page.wait_for_timeout(150)
+        check("...tapping a kind in the guide is the guide's own order again", a.js(SHIPROWS)[:2] == ["Princess Theater", "Grand Casino"] and a.js("SHIP_FIRST") == "", a.js(SHIPROWS)[:3])
+        home_pics(a); tap(a, ".ct-pic[data-pic=tile_casino]"); a.page.wait_for_timeout(150)
+        a.js("CT_SCREEN = null; shellGo('home')"); a.page.wait_for_timeout(100)
+        a.js("CT_SCREEN = 'onboard'; render()"); a.page.wait_for_timeout(100); tap(a, ".ct-screen .ct-tile:has(b:text-is('Ship Guide'))"); a.page.wait_for_timeout(200)
+        check("...and the plain Ship Guide tile shows the guide's order, not the casino's", a.js("SHIP_FIRST") == "" and a.js(SHIPROWS)[:2] == ["Princess Theater", "Grand Casino"], a.js(SHIPROWS)[:3])
+        home_pics(a); tap(a, ".ct-pic[data-pic=tile_relax]"); a.page.wait_for_timeout(200)
+        rows = a.js(SHIPROWS)
+        check("Relax & Wellness opens Spa & fitness", a.js("SHIP_CAT") == "spa" and rows[0] == "Lotus Spa®", rows)
+        home_pics(a)
+        GO = "Object.fromEntries([...document.querySelectorAll('.ct-pic')].map(t => [t.dataset.pic, t.dataset.ctgo || (t.dataset.tlday ? 'day ' + t.dataset.tlday : '') || t.dataset.shellgo]))"
+        a.js("curTrip().ship = 'Mystery of the Seas'; save(); render()"); a.page.wait_for_timeout(100)
+        fun = a.js("ctFunDay(curTrip())"); G = a.js(GO)
+        check("a ship with no guide: never 'not in Cruise Hub yet' - each opens a tool the app has", G.get("tile_dining") == "onboard" and G.get("tile_shows") == f"day {fun}"
+              and G.get("tile_relax") == f"day:{fun}:free" and G.get("tile_casino") == f"day {fun}", G)
+        tap(a, ".ct-pic[data-pic=tile_dining]"); check("...Onboard Dining opens On Board", a.js("CT_SCREEN") == "onboard" and "Dining & Drinks" in a.page.inner_text(".ct-screen")); home_pics(a)
+        tap(a, ".ct-pic[data-pic=tile_shows]"); check("...Shows & Entertainment opens the Fun Finder's day", visible(a, "#daySheet")); home_pics(a)
+        tap(a, ".ct-pic[data-pic=tile_relax]"); check("...Relax & Wellness opens the Free Time Finder", visible(a, "#daySheet")); home_pics(a)
+        a.js("curTrip().ship = ''; save(); render()"); a.page.wait_for_timeout(100)
+        check("no ship saved: the same tools", a.js(GO).get("tile_dining") == "onboard", a.js(GO))
+        a.js("curTrip().ship = 'Caribbean Princess'; S.photo = false; save(); render()"); a.page.wait_for_timeout(100)
+        check("photos off: the same six tiles on plain blue, no pictures fetched", len(a.js(PICS)) == 6 and not a.js("document.querySelectorAll('.ct-pic img').length")
+              and a.js("[...document.querySelectorAll('.ct-pic')].every(t => t.classList.contains('noimg'))"))
+        a.js("S.photo = true; save(); render()"); a.page.wait_for_timeout(100)
+        a.qa("tport", {"pname": "Grand Cayman", "pday": "2027-03-15", "arrive": "08:00", "allAboard": "16:00"}); a.js("closeQA(); shellGo('home')"); a.page.wait_for_timeout(150)
+        check("a port added before the others: still the next two, in date order", [p[1] for p in a.js(PICS)[:2]] == ["Grand Cayman Experiences", "Nassau Adventures"], a.js(PICS))
+        for w in (340, 390, 412, 430):
+            a.page.set_viewport_size({"width": w, "height": 900}); a.page.wait_for_timeout(120)
+            bad = a.js("""[...document.querySelectorAll('.ct-pic')].filter(t => { const r = t.getBoundingClientRect(), b = t.querySelector('b');
+                  return r.width < 44 || r.height < 44 || r.right > innerWidth + .5 || b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map(t => t.innerText)""")
+            check(f"{w} wide: three across, every name whole, every tile 44px+, no sideways scroll", not bad and a.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+                  and len(set(a.js("[...document.querySelectorAll('.ct-pic')].slice(0, 3).map(t => Math.round(t.getBoundingClientRect().top))"))) == 1, bad)
+        a.page.set_viewport_size({"width": 390, "height": 844})
+        a.close()
+        a = cruise(b, base, at="2027-03-17T10:00:00")
+        check("on the trip: the ports still ahead only (Nassau is behind)", [p[1] for p in a.js(PICS)] == ["Cozumel Experiences", "Onboard Dining", "Shows & Entertainment", "Relax & Wellness", "Casino & Fun"], a.js(PICS))
+        a.close()
+        a = cruise(b, base, at="2027-03-24T10:00:00")
+        check("after the cruise: no picture tiles", not a.js("!!document.querySelector('.ct-pics')"))
         a.close()
 
         print("  -- the Night look")

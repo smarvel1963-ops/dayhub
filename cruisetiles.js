@@ -128,7 +128,8 @@ const CT_CHEV = `<span class="chev" aria-hidden="true">›</span>`;
 const CT_CAL_W = CT_ICONS.calendar.replace(/#0b2f63/g, "@").replace(/#fff/g, "#0b3a7a").replace(/@/g, "#fff");
 const ctMoney = n => Number.isInteger(n) ? `$${n.toLocaleString("en-US")}` : money(n);   // the board's whole dollars; cents only when there are cents
 // The art lives with Cruise Hub. Fetched only on a phone with the new look on; going through the worker keeps it for the ship.
-const CT_ART = ["home", "countdown", "crisis", "sky", "packing", "onboard", "money", "port_beach", "port_ruins", "port_pier", "port_island", "port_alaska", "port_europe"];
+const CT_ART = ["home", "countdown", "crisis", "sky", "packing", "onboard", "money", "port_beach", "port_ruins", "port_pier", "port_island", "port_alaska", "port_europe",
+  "tile_dining", "tile_shows", "tile_relax", "tile_casino"];   // 12/05 Home's picture tiles
 let CT_ART_ASKED = false;
 function ctPreloadArt() {
   if (CT_ART_ASKED || S.photo === false) return; CT_ART_ASKED = true;
@@ -247,6 +248,26 @@ function ctItinHtml(tr) {
     ${ports.map(row).join("")}${seaRow}<button class="ct-glancebtn" data-shellgo="explore">Full itinerary &amp; times ${CT_CHEV}</button></section>`;
 }
 
+// 12/05 PICTURE TILES (his 11/25 design's row: "Nassau Experiences", "Grand Turk Adventures", Onboard Dining, Shows & Entertainment, Relax & Wellness,
+// Casino & Fun; Scott 12/05 "Cruise picture tiles"). A cruise only, until it ends. The next two ports still ahead, each with its part of the world's
+// picture (ctPortArt), opening that port's day. Then the ship: with a ship guide, each opens My Ship at its own kind (Eat / Shows & fun with the shows or
+// the casino first / Spa & fitness); with no guide for the ship, each opens a tool the app already has (On Board, the Fun Finder, the Free Time Finder),
+// so no tile lands on "this ship isn't in Cruise Hub yet". Pictures: art/tile_*.webp (the deck bar and deck chairs cut from the existing art; the stage
+// and the roulette table drawn in code - no OpenArt). Photos off = the same tiles on a plain blue.
+function ctPicsHtml(tr) {
+  if (!trCruise(tr) || (tr.start && daysUntil(tr.end || tr.start) < 0)) return "";
+  const t = today(), pic = S.photo !== false, fun = tr.start ? ctFunDay(tr) : "", live = !tr.start || daysUntil(tr.end || tr.start) >= 0;
+  const G = typeof shipGuide === "function" && tr.ship ? shipGuide(tr.ship) : null, funGo = fun ? `data-tlday="${esc(fun)}"` : 'data-shellgo="explore"';
+  const ahead = (tr.ports || []).filter(p => ctYmd(p.day) && p.day >= t).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 2);
+  const T = ahead.map((pt, i) => [ctPortArt(pt), `${pt.name} ${i ? "Adventures" : "Experiences"}`, `data-ctgo="itin:${esc(pt.day)}"`]).concat([
+    ["tile_dining", "Onboard Dining", G ? 'data-ctgo="ship:eat"' : 'data-ctgo="onboard"'],
+    ["tile_shows", "Shows & Entertainment", G ? 'data-ctgo="ship:fun:show"' : funGo],
+    ["tile_relax", "Relax & Wellness", G ? 'data-ctgo="ship:spa"' : live && fun ? `data-ctgo="day:${esc(fun)}:free"` : 'data-ctgo="onboard"'],
+    ["tile_casino", "Casino & Fun", G ? 'data-ctgo="ship:fun:casino"' : funGo]]);
+  return `<nav class="ct-pics" aria-label="Ports and the ship">${T.map(([art, label, go]) => `<button class="ct-pic${pic ? "" : " noimg"}" data-pic="${esc(art)}" ${go}>${pic
+    ? `<img src="art/${esc(art)}.webp" alt="" loading="lazy" width="200" height="150">` : ""}<b>${esc(label)}</b></button>`).join("")}</nav>`;
+}
+
 // 12/03 MY CRUISE PLANNER (his design's checklist): a row only where the trip's own data can answer it, and a tick only when that data says done.
 // Paid = the payments add up to the fare total. Excursions = every port has one, or "none". Check-in = the check-in item on Documents / Before you go.
 // Documents = every item on the Documents list (and no saved passport / ID running out before the trip). Packing = x of y packed.
@@ -296,7 +317,7 @@ function ctHomeHtml() {
   return hero(ctStageHtml(tr)) + ctNoticesHtml(tr)
     + (urgent ? big : "") + (phase ? `<div class="ct-phase">${phase}</div>` : "")
     + `<nav class="ct-grid ct-main" aria-label="${esc(APP_NAME)}">${ctTiles(tr).map(ctTileHtml).join("")}</nav>`
-    + `<div class="ct-below">${urgent ? "" : big}${needs}${ctItinHtml(tr)}${ctPlannerHtml(tr)}${typeof secretHtml === "function" && secretHtml(tr) ? `<div class="ct-phase">${secretHtml(tr)}</div>` : ""}</div>`;   // one cruise secret for right now, as on the old home; 12/03 his Itinerary at a Glance + Cruise Planner under the tiles
+    + `<div class="ct-below">${urgent ? "" : big}${needs}${ctItinHtml(tr)}${ctPicsHtml(tr)}${ctPlannerHtml(tr)}${typeof secretHtml === "function" && secretHtml(tr) ? `<div class="ct-phase">${secretHtml(tr)}</div>` : ""}</div>`;   // one cruise secret for right now, as on the old home; 12/03 his Itinerary at a Glance + Cruise Planner under the tiles
 }
 
 // MORE: everything that isn't one of the four, by when you need it. The trip-only tiles show only once there is a trip (no dead
@@ -565,7 +586,10 @@ document.addEventListener("click", e => {
   if (go.startsWith("day:")) { const [, d, what] = go.split(":"); ctDayAt(d, what); return; }
   if (go === "settings") { if (typeof openSettings === "function") openSettings(); return; }
   if (go === "classic") { try { localStorage.setItem(CT_KEY, "classic"); } catch (e2) { /* private mode */ } CT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
-  if (go === "ship") { CT_OPEN.add("ship"); CT_TAB_FROM = { tab: TAB, screen: CT_SCREEN }; CT_SCREEN = null; CT_FROM = null; shellGo("explore"); setTimeout(() => { const el = document.querySelector("#cards .my-ship"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }
+  if (go === "ship" || go.startsWith("ship:")) { const [, cat, first] = go.split(":");   // 12/05 a picture tile: "ship:fun:casino" = My Ship at Shows & fun, the casino first
+    if (typeof SHIP_CAT !== "undefined" && cat && SHIP_CATS.some(c => c[0] === cat)) { SHIP_CAT = cat; SHIP_FIRST = first || ""; }
+    else if (typeof SHIP_FIRST !== "undefined") SHIP_FIRST = "";                        // the plain Ship Guide tile: the guide's own order
+    CT_OPEN.add("ship"); CT_TAB_FROM = { tab: TAB, screen: CT_SCREEN }; CT_SCREEN = null; CT_FROM = null; shellGo("explore"); setTimeout(() => { const el = document.querySelector("#cards .my-ship"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }
 });
 // Any other copy on his phone: five quick taps on the app's name at the bottom of Settings flip the look, whatever browser it lives in.
 let CT_NAME_TAPS = [];
