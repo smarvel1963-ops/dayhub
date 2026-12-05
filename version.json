@@ -1,6 +1,10 @@
 {
- "version": "1.92",
+ "version": "1.93",
  "notes": {
+  "1.93": [
+   "🐾 Pet Hub: new My Pet's World - each pet's page opens on its own world (a backyard, the beach, under the sea, a starry night and more) with a cartoon of your pet that moves and says something about its day.",
+   "🐾 Pet Hub: give each pet a personality - Playful, Cuddly, Brave, Curious, Sleepy, Silly, Smart or Sassy - plus its colour, markings and something to wear. Find it in More, and share your pet's world as a picture."
+  ],
   "1.92": [
    "🐾 Pet Hub: new Achievements - each pet earns badges from what you already keep: walks and care ticked off, care streaks, memories, adventures, new tricks, vet visits, birthdays and Gotcha Days. Find them on your pet's page or in More, and tap a badge to share it as a picture.",
    "🐾 Pet Hub: an Adventure log on the Achievements page - tap Add an adventure to save a beach day, hike or road trip."
