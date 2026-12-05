@@ -949,6 +949,16 @@ def main():
         a.page.click("#tabbar button[data-shellgo=ai]"); a.page.wait_for_timeout(200); a.page.click("#tabbar button[data-shellgo=plan]"); a.page.wait_for_timeout(250)
         check("tab to tab adds no steps", depth() == 1)
         a.page.click("#tabbar button[data-shellgo=home]"); a.page.wait_for_timeout(300); check("tapping Home takes the step away", depth() == 0)
+        # 12/05: a phone that takes 600 ms to walk a step back, two arrow taps 1.2 s apart. One timer per step let the first step's 1.5 s timer
+        # zero CT_SKIP while the second step was still on its way, so it read as a back press and jumped to Home (old code: 3 of 3).
+        a.page.click("#tabbar button[data-shellgo=ai]"); a.page.wait_for_timeout(250)
+        r = a.js("""(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s);
+              const g = history.go.bind(history); history.go = d => setTimeout(() => g(d), 600);
+              q(".ct-more .ct-tile[data-triplistgo=packing]").click(); await w(120); q("#cards .ct-back").click(); await w(1150);
+              q(".ct-more .ct-tile[data-triplistgo=docs]").click(); await w(60); q("#cards .ct-back").click(); await w(1100);
+              history.go = g; return { TAB, depth: CT_DEPTH, skip: CT_SKIP }; })()""")
+        check("a slow phone, two arrow taps 1.2 s apart: back on More, never thrown to Home (12/05)", r == {"TAB": "ai", "depth": 1, "skip": 0}, r)
+        a.page.click("#tabbar button[data-shellgo=home]"); a.page.wait_for_timeout(300)
         a.js("CT_SCREEN = null"); a.close()
         a = cruise(b, base, look="classic"); n0 = a.js("history.length"); a.js("shellGo('wallet')"); a.page.wait_for_timeout(150); FAB_OLD = a.js("getComputedStyle(document.getElementById('fab')).display"); check("(the old look's + on Money)", FAB_OLD in ("block", "grid", "flex", "inline-flex", "inline-block"), FAB_OLD); a.js("shellGo('home')"); a.page.wait_for_timeout(150); a.js("shellGo('wallet')"); a.page.wait_for_timeout(200); a.js("openSettings()"); a.page.wait_for_timeout(250); a.js("closeSettings()"); a.page.wait_for_timeout(200)
         check("a phone on Classic Look: no history steps at all", a.js("history.length") == n0 and a.js("CT_DEPTH") == 0 and a.js("history.state") is None, (n0, a.js("history.length"), a.js("history.state")))

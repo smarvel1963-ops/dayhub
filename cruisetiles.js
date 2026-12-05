@@ -608,7 +608,7 @@ document.addEventListener("toggle", e => { const d = e.target; if (!d || !d.data
 // The phone's own back button walks the same path as the arrow on screen. An open sheet closes first, a plain tab goes to Home, and only Home leaves the app.
 // One step of history per press it takes to reach Home, added at the tap that opened the screen: Chrome skips a step a page adds with no tap, so a back press never adds one.
 // Never on the old look, so customers are untouched.
-let CT_LEVELS = 0, CT_DEPTH = 0, CT_SKIP = 0, CT_SYNC_T = 0;
+let CT_LEVELS = 0, CT_DEPTH = 0, CT_SKIP = 0, CT_SYNC_T = 0, CT_SKIP_T = 0;
 function ctLevels(sc, packing, ports, money) {
   const up = t => t && t !== "home" ? 1 : 0;
   if (sc) return 1 + (CT_FROM ? 1 : 0) + up(TAB);
@@ -623,7 +623,9 @@ function ctSyncHistory() {
   try {
     if (want && "scrollRestoration" in history) history.scrollRestoration = "manual";   // closing a sheet leaves the screen where it was
     while (CT_DEPTH < want) history.pushState({ ct: ++CT_DEPTH }, "");
-    if (CT_DEPTH > want) { CT_SKIP++; setTimeout(() => { CT_SKIP = 0; }, 1500); history.go(want - CT_DEPTH); CT_DEPTH = want; }
+    // 12/05: ONE safety timer, restarted by each step taken away. One per step let an older step's timer zero CT_SKIP while a newer step's popstate was
+    // still on its way, so that popstate read as a back press and jumped to Home (two arrow taps ~1.5 s apart; seen in test_cruise_tiles 2 runs in 5).
+    if (CT_DEPTH > want) { CT_SKIP++; clearTimeout(CT_SKIP_T); CT_SKIP_T = setTimeout(() => { CT_SKIP = 0; CT_SKIP_T = 0; }, 1500); history.go(want - CT_DEPTH); CT_DEPTH = want; }
   } catch (e) { CT_DEPTH = want; /* some browsers limit this; the arrow still works */ }
 }
 function ctSyncSoon() { if (!CT_SYNC_T) CT_SYNC_T = setTimeout(ctSyncHistory, 0); }   // after every handler and redraw of this tap has run
