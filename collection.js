@@ -69,7 +69,7 @@ const CL_NAV = [["home", "home", "Collection"], ["list", "coins", "Inventory"], 
 const CL_SNAP_PHOTOS = 4;           // 11/30 photos in one snap (relay v30 numbers them; an older relay reads the first)
 const CL_TABS = { covers: "Snap Covers in Order", snapmany: "Several Pieces Found", scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Investment Dashboard", refresh: "Refresh Values", grade: "Should I Get It Graded?",
   sell: "Sell It Through UseMart", report: "Insurance Report", prefs: "What You Collect", more: "More",
-  sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
+  cattop: "Top Valued", sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
   sellpick: "List on UseMart", notices: "Notices", learn: "Learn", radar: "Collector Radar",
   deal: "Should I Buy It?", vars: "Variation Finder", wpiece: "Wanted Piece", coinintel: "Coin Intelligence Report", antintel: "Antique Intelligence", comicintel: "Comic Intelligence Report" };   // the last three: collectionvalue.js (11/30)   // the last eleven: collectionsets.js (11/29)
 const CL_ASKS = ["What's my most valuable piece?", "Which items haven't I valued yet?", "How much have I spent on comics?", "What should I get graded first?"];
@@ -78,6 +78,7 @@ const CL_FRESH_DAYS = 30;           // a refresh leaves alone a piece the person
 const CL_CREDIT_NOTE = "A photo scan uses 1 AI credit; a value refresh uses 1 for every 10 pieces. Typing a value yourself never uses credits.";
 const CL_USEMART = "https://usemart.net/";
 const CL_AUTO_CAPS = [1, 3, 5, 10];   // 11/29 Keep values current: the most AI credits a month it may use (10 pieces a credit)
+let CL_TOPCAT = "";                 // 12/05 the kind the Top Valued page shows (coins, comics...)
 let CL_TAG = "", CL_MANY = null, CL_COVERQ = null;   // CL_COVERQ = { ids, i } - snapping a run's covers in order    // CL_MANY = a snap that found separate pieces { imgs, items, cat }                    // 11/30 My Collections: a group / tag filter, or "__sold" for sold pieces
 let CL_OPEN = false, CL_TAB = "list", CL_STACK = [], CL_MSG = "", CL_CUR = "", CL_Q = "", CL_CAT = "all", CL_SORT = "new", CL_ARM = "", CL_DRAFT = null,
   CL_BUSY = false, CL_HSKIP = 0, CL_HPUSH = 0, CL_GRADE = null, CL_CRED_AT = 0, CL_RUN = null;
@@ -130,16 +131,18 @@ function cl() {
   const val = v => { if (!o(v) || !clIsD(v.d) || !(clNum(v.lo) || clNum(v.hi))) return null;
     const x = { d: v.d, lo: clNum(v.lo) || clNum(v.hi), hi: Math.max(clNum(v.hi), clNum(v.lo)), src: v.src === "ai" ? "ai" : "me" }; if (clTxt(v.g)) x.g = clTxt(v.g, 40); return x; };
   // Tidied IN PLACE (never swapped for new objects): a page holding a set or a watched piece while cl() runs again must not lose its change.
-  const clean = (m, keep) => { if (!o(m)) return {}; let n = 0; for (const k of Object.keys(m)) { const x = k.length <= 40 && ++n <= 600 ? keep(m[k]) : null; if (x) m[k] = x; else delete m[k]; } return m; };
+  const clean = (m, keep) => { if (!o(m)) return {}; let n = 0; for (const k of Object.keys(m)) { const x = k.length <= 40 && ++n <= 2000 ? keep(m[k]) : null; if (x) m[k] = x; else delete m[k]; } return m; };
   const flag = v => v ? 1 : 0, only = (x, keys) => { for (const k of Object.keys(x)) if (!keys.includes(k)) delete x[k]; };
   if (!Array.isArray(C.custom)) C.custom = [];
-  C.custom = C.custom.filter(c => o(c) && /^x[a-z0-9]{8,24}$/.test(c.id) && clTxt(c.name) && Array.isArray(c.slots)).slice(0, 20).map(c => ({ id: c.id, name: clTxt(c.name, 60),
-    cat: CL_CATS.some(x => x[0] === c.cat) ? c.cat : "antiques", slots: [...new Set(c.slots.map(x => clTxt(x, 40)).filter(Boolean))].slice(0, 500), find: clTxt(c.find, 60) })).filter(c => c.slots.length);
+  C.custom = C.custom.filter(c => o(c) && /^x[a-z0-9]{8,24}$/.test(c.id) && clTxt(c.name) && Array.isArray(c.slots)).slice(0, 20).map(c => { const run = clRun(c.run), x = { id: c.id, name: clTxt(c.name, 60),
+    cat: CL_CATS.some(x => x[0] === c.cat) ? c.cat : "antiques", slots: [...new Set(c.slots.map(x => clTxt(x, 40)).filter(Boolean))].slice(0, run ? 2000 : 500), find: clTxt(c.find, 60) };
+    if (run) x.run = run; return x; }).filter(c => c.slots.length);   // 12/05 a comic run's volumes (clRun) - only when it has some
   if (!o(C.sets)) C.sets = {};
   for (const [k, st] of Object.entries(C.sets)) {
     if (!/^[a-z0-9]{1,25}$/.test(k) || !o(st)) { delete C.sets[k]; continue; }
     st.on = st.on === true; st.have = clean(st.have, flag); st.not = clean(st.not, flag); st.est = clean(st.est, val); if (st.g !== undefined) st.g = clTxt(st.g, 40);
-    if (!st.g) delete st.g; only(st, ["on", "have", "not", "est", "g"]);
+    if (!st.g) delete st.g; if (st.run !== undefined) { st.run = clRun(st.run); if (!st.run) delete st.run; }   // 12/05 a standard comics set changed to match his run
+    only(st, ["on", "have", "not", "est", "g", "run"]);
   }
   if (!o(C.watch)) C.watch = {};
   for (const [k, w] of Object.entries(C.watch)) {
@@ -215,6 +218,25 @@ function clOutHtml() {                        // out of credits: says so, offers
     ${url ? `<a class="cl-cta" href="${esc(url)}" target="_blank" rel="noopener">${clIco("plus")} Add 100 AI credits - ${esc(PLAN.COLLECTION_CREDITS_MONTHLY)}</a>` : ""}</div>`;
 }
 const clIsOutErr = e => /no AI credits left/i.test(String(e && e.message || e || ""));
+// 12/05 COMIC RUNS (collectionsets.js): [{ v: volume 1-99, n: its own title, y / y2: years, iss: [[from, to], ...] (#0 allowed), a: annuals }].
+// Cleaned here: bad volumes out, a volume number used once, stretches joined, 2,000 issues + annuals at most. null when nothing usable is left.
+function clRun(r) {
+  if (!Array.isArray(r)) return null;
+  const out = [], seen = new Set(), yr = y => typeof y === "string" && /^(1[89]|20)\d\d$/.test(y); let total = 0;
+  for (const R of r.slice(0, 20)) {
+    if (!R || typeof R !== "object" || Array.isArray(R)) continue;
+    const v = R.v; if (!Number.isInteger(v) || v < 1 || v > 99 || seen.has(v)) continue;
+    const iss = (Array.isArray(R.iss) ? R.iss : []).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 0 && x[1] >= x[0] && x[1] <= 9999)
+      .map(x => [x[0], x[1]]).sort((p, q) => p[0] - q[0]).reduce((L, x) => { const p = L[L.length - 1]; if (p && x[0] <= p[1] + 1) p[1] = Math.max(p[1], x[1]); else L.push(x); return L; }, []).slice(0, 8);
+    const a = Number.isInteger(R.a) && R.a > 0 ? Math.min(R.a, 99) : 0, n = iss.reduce((m, [f, t]) => m + t - f + 1, 0);
+    if ((!n && !a) || total + n + a > 2000) continue;
+    total += n + a; seen.add(v);
+    const x = { v, iss, a }, nm = clTxt(R.n, 60); if (nm) x.n = nm;
+    if (yr(R.y)) { x.y = R.y; if (yr(R.y2) && R.y2 > R.y) x.y2 = R.y2; }
+    out.push(x);
+  }
+  return out.length ? out.sort((p, q) => p.v - q.v) : null;
+}
 function clTotals(list) {
   let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0, both = 0, noCost = 0;
   for (const it of list) { const v = clVal(it), inv = clInvested(it); value += v; invested += inv; if (v && inv) { vBoth += v; cBoth += inv; both++; } if (!v) unvalued++; if (!inv) noCost++; }
@@ -364,7 +386,7 @@ function clHeadHtml() {
     : roots.includes(CL_TAB) ? `<span class="cl-ib ghost" aria-hidden="true"></span>` : `<button class="cl-ib" data-clclose="1" aria-label="Back to Home">${clIco("back")}</button>`;
   return `<div class="cl-head">${left}<h2 class="cl-title">${esc(CL_TABS[CL_TAB] || "Collection Hub")}</h2><span class="cl-ib ghost" aria-hidden="true"></span></div>`;
 }
-const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity", "wpiece"], CL_RES_TABS = ["research", "values", "refresh", "report", "learn", "radar", "deal", "vars"];
+const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity", "wpiece"], CL_RES_TABS = ["research", "values", "cattop", "refresh", "report", "learn", "radar", "deal", "vars"];
 const clNavFor = tab => ["list", "sets", "research", "sellpick"].includes(tab) ? tab : CL_SETS_TABS.includes(tab) ? "sets" : CL_RES_TABS.includes(tab) ? "research"
   : tab === "covers" ? "list" : ["item", "edit", "grade", "sell", "coinintel", "antintel", "comicintel"].includes(tab) ? (CL_STACK.includes("sellpick") ? "sellpick" : CL_STACK.some(x => CL_RES_TABS.includes(x)) ? "research"
     : CL_STACK.some(x => CL_SETS_TABS.includes(x)) ? "sets" : CL_STACK.includes("list") ? "list" : CL_STACK.length ? "home" : "list") : "home";
@@ -381,7 +403,7 @@ function clNavEnsure() {
   n.innerHTML = clNavHtml(CL_OPEN ? CL_TAB : "home");
 }
 function clPane() {
-  const P = { covers: clCoversHtml, snapmany: clSnapManyHtml, scan: clScanHtml, list: clListHtml, item: clItemHtml, edit: clEditHtml, values: clValuesHtml, refresh: clRefreshHtml, grade: clGradeHtml, sell: clSellHtml,
+  const P = { covers: clCoversHtml, snapmany: clSnapManyHtml, scan: clScanHtml, list: clListHtml, item: clItemHtml, edit: clEditHtml, values: clValuesHtml, cattop: clTopCatHtml, refresh: clRefreshHtml, grade: clGradeHtml, sell: clSellHtml,
     report: clReportHtml, prefs: clPrefsHtml, more: clMoreHtml };
   if (P[CL_TAB]) return P[CL_TAB]();
   if (typeof CLS_PANES !== "undefined" && CLS_PANES[CL_TAB]) return CLS_PANES[CL_TAB]();
@@ -582,6 +604,7 @@ function clListHtml() {
     <div class="cl-ctiles">${tiles || `<p class="cl-hint">Pick what you collect under More → What You Collect.</p>`}</div>
     <div class="cl-chips"><button class="cl-chip ${CL_CAT === "all" ? "on" : ""}" data-clcat="all">All (${all.length})</button>${cats.map(c => `<button class="cl-chip ${CL_CAT === c[0] ? "on" : ""}" data-clcat="${c[0]}">${c[2]} ${all.filter(it => it.cat === c[0]).length}</button>`).join("")}
       <select class="cl-sort" data-clsortsel="1" aria-label="Sort"><option value="new" ${CL_SORT === "new" ? "selected" : ""}>Newest</option><option value="value" ${CL_SORT === "value" ? "selected" : ""}>Most valuable</option><option value="name" ${CL_SORT === "name" ? "selected" : ""}>A to Z</option><option value="issue" ${CL_SORT === "issue" ? "selected" : ""}>Issue # (1 →)</option></select></div>
+    ${CL_CAT !== "all" && all.some(it => it.cat === CL_CAT && clVal(it)) ? `<button class="cl-ghost cls-wide cl-topbtn" data-cltopcat="${esc(CL_CAT)}">🏆 Top valued ${esc(clCat(CL_CAT)[1])}</button>` : ""}
     ${clTagChips(all)}
     ${(() => { const need = L.filter(it => !it.sold && !it.ph.length && clIsCover(it)).length;          // 12/01 snap a run's covers #1, #2, ...
       return need >= 2 && (CL_TAG || CL_CAT === "comics") && CL_TAG !== "__sold" ? `<button class="cl-ghost cls-wide cl-coverbtn" data-clcovers="1">${clIco("camera")} Snap covers in order · ${clPl(need, "book")} without one</button>` : ""; })()}
@@ -659,7 +682,7 @@ function clEditHtml() {
 function clValuesHtml() {
   const L = clItems(), T = clTotals(L);
   const rows = CL_CATS.map(([k, n, e]) => { const its = L.filter(it => it.cat === k); if (!its.length) return ""; const t = clTotals(its);
-    return `<div class="cl-vrow"><span>${e} ${esc(n)}</span><small>${clPl(its.length, "item")}</small><b>${clMoney(t.value)}</b></div>`; }).join("");
+    return `<button class="cl-vrow cl-grow cl-topgo" data-cltopcat="${k}"><span>${e} ${esc(n)}</span><small>${clPl(its.length, "item")}</small><b>${clMoney(t.value)}</b><em>›</em></button>`; }).join("");
   const top = L.filter(it => clVal(it)).sort((a, b) => clVal(b) - clVal(a)).slice(0, 5);
   const gm = {}; for (const it of L) for (const t of it.tags) { const k = t.toLowerCase(); gm[k] = gm[k] || { t, its: [] }; gm[k].its.push(it); }
   const groups = Object.values(gm).sort((a, b) => clTotals(b.its).value - clTotals(a.its).value).slice(0, 12)
@@ -675,9 +698,32 @@ function clValuesHtml() {
     ${L.length && (aiOnCl() || !(typeof STORE_MODE !== "undefined" && STORE_MODE)) ? `<div class="cl-box cl-refreshbox"><h3>AI Value Refresh</h3><p class="cl-hint">A fresh look at what pieces like yours have been selling for - 1 AI credit for every 10 pieces.</p>
       <button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Refresh values with AI</button><p class="fine">${cl().auto.on ? "🔄 Keep values current is on - " + clPl(cl().auto.cap, "credit") + " a month at most." : "Or turn on Keep values current there - once a month, with a credit limit you pick."}</p></div>` : ""}
     ${groups ? `<div class="cl-box"><h3>By Group</h3>${groups}</div>` : ""}
-    <div class="cl-box"><h3>By Collection</h3>${rows || `<p class="cl-hint">Nothing valued yet.</p>`}</div>
+    <div class="cl-box"><h3>By Collection</h3>${rows ? `${rows}<p class="fine">Tap a kind to see its most valuable pieces.</p>` : `<p class="cl-hint">Nothing valued yet.</p>`}</div>
     <div class="cl-box"><h3>Most Valuable</h3>${top.length ? top.map(clRowHtml).join("") : `<p class="cl-hint">Add values to your pieces to see them here.</p>`}</div>
     <div class="cl-btns three"><button class="cl-ghost" data-cltab="report">${clIco("shield")} Insurance Report</button><button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory</button><button class="cl-ghost" data-clgrade="">${clIco("scale")} Grading calculator</button></div>`;
+}
+
+// ------------------------------------------------------------ 12/05 TOP VALUED, ONE PAGE PER KIND (Scott: "we should also have a page for each type of
+// collection of to valued items in that collection as well"). Coins, comics, cards...: what that kind is worth, paid vs worth, and its pieces ranked by
+// value (the same value the rest of the app shows - your estimate, a sale you found, or an AI estimate, labeled on each row). Sold pieces stay out.
+const CL_TOP_N = 25;
+function clTopCatHtml() {
+  const L = clItems(), kinds = CL_CATS.filter(c => L.some(it => it.cat === c[0]));
+  if (!kinds.length) return `<p class="cl-hint">Add pieces to your collection first.</p><button class="cl-cta" data-cltab="scan">${clIco("camera")} Snap &amp; Value</button>`;
+  const k = kinds.some(c => c[0] === CL_TOPCAT) ? CL_TOPCAT : kinds.map(c => c[0]).sort((a, b) => clTotals(L.filter(it => it.cat === b)).value - clTotals(L.filter(it => it.cat === a)).value)[0];
+  const C = clCat(k), its = L.filter(it => it.cat === k), T = clTotals(its), all = clTotals(L).value;
+  const ranked = its.filter(it => clVal(it)).sort((a, b) => clVal(b) - clVal(a)), top = ranked.slice(0, CL_TOP_N), share = all ? Math.round(T.value / all * 100) : 0;
+  const best = top[0] ? clVal(top[0]) : 0, top3 = top.slice(0, 3).reduce((n, it) => n + clVal(it), 0);
+  return `<div class="cl-chips cl-topchips">${kinds.map(([key, n, e]) => `<button class="cl-chip ${key === k ? "on" : ""}" data-cltopcat="${key}" aria-pressed="${key === k}">${e} ${esc(n)}</button>`).join("")}</div>
+    <div class="cl-total"><small>${esc(C[1].toUpperCase())} · TOTAL VALUE</small><b>${clMoney(T.value)}</b><span>${clPl(T.n, "piece")}${kinds.length > 1 && all ? ` · ${share}% of your collection` : ""}${T.unvalued ? ` · ${T.unvalued} not valued yet` : ""}</span></div>
+    <div class="cl-box"><h3>Paid vs Worth</h3>${clPwHtml(T)}<p class="fine">${clPwNote(its, T)}</p></div>
+    <div class="cl-box cl-topbox"><h3>${top.length ? `Top ${top.length === 1 ? "Piece" : top.length} · Most Valuable ${esc(C[1])}` : `Most Valuable ${esc(C[1])}`}</h3>
+      ${top.length ? `${top.length >= 3 && T.value ? `<p class="fine">Your top 3 are ${clMoney(top3)} - ${Math.round(top3 / T.value * 100)}% of what your ${esc(C[1].toLowerCase())} are worth.${best && top.length > 1 ? ` The best one alone is ${clMoney(best)}.` : ""}</p>` : ""}
+        <ol class="cl-toplist">${top.map((it, i) => `<li><span class="cl-rank ${i < 3 ? "m" + (i + 1) : ""}" aria-label="Number ${i + 1}">${i + 1}</span>${clRowHtml(it)}</li>`).join("")}</ol>
+        ${ranked.length > top.length ? `<p class="fine">Showing the top ${top.length} of ${ranked.length} valued.</p>` : ""}`
+      : `<p class="cl-hint">None of your ${esc(C[1].toLowerCase())} has a value yet. Add your own estimate on a piece, or let the AI helper take a look.</p>`}
+      ${T.unvalued ? `<p class="fine">${clPl(T.unvalued, "piece")} ${T.unvalued === 1 ? "isn't" : "aren't"} ranked - no value yet.</p>` : ""}</div>
+    <div class="cl-btns"><button class="cl-ghost" data-clcatgo="${k}">${clIco("coins")} See all ${esc(C[1])}</button>${T.unvalued && its.length ? `<button class="cl-ghost" data-cltab="refresh">${clIco("spark")} Value the rest</button>` : `<button class="cl-ghost" data-cltab="values">${clIco("chart")} Investment Dashboard</button>`}</div>`;
 }
 
 // ------------------------------------------------------------ AI VALUE REFRESH (relay task "crefresh": text only, 10 pieces = 1 credit)
@@ -994,6 +1040,7 @@ function clClick(ds) {
   if (clSetsOn() && clsClick(ds)) { clNavEnsure(); return true; }
   if (clValOn() && clvClick(ds)) { clNavEnsure(); return true; }
   if (clIntelOn() && cliClick(ds)) { clNavEnsure(); return true; }
+  if (ds.cltopcat) { CL_TOPCAT = CL_CATS.some(c => c[0] === ds.cltopcat) ? ds.cltopcat : ""; showCl("cattop"); clNavEnsure(); return true; }   // 12/05 Top Valued, one kind
   if (ds.cltag !== undefined) { CL_TAG = ds.cltag; if (ds.clcat) CL_CAT = ds.clcat; if (CL_TAG && CL_TAG !== "__sold") CL_SORT = "issue"; if (!ds.cltab) { showCl(); return true; } }   // 12/01 a run: #1 up
   if (ds.cltab) { if (ds.clroot) CL_STACK = []; clReset(); if (ds.cltab === "scan") CL_MSG = ""; showCl(ds.cltab, !ds.clroot); clNavEnsure(); return true; }
   if (ds.clitem) { CL_CUR = ds.clitem; clReset(); showCl("item"); clNavEnsure(); return true; }

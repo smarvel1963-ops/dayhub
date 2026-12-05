@@ -80,15 +80,131 @@ const CLS_USEMART = q => "https://usemart.net/#shop?q=" + encodeURIComponent(Str
 const CLS_SOLD = q => "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(String(q || "").slice(0, 90)) + "&LH_Sold=1&LH_Complete=1";
 const clsE = v => (typeof esc === "function" ? esc(v) : String(v == null ? "" : v));
 
+// ------------------------------------------------------------ 12/05 COMIC RUNS: volumes, issue numbers, annuals (Scott: "you need to be able to edit set
+// quantity and annuals and different volume for comic books", with New Warriors / Nova / Avengers as his examples). A run is a list of volumes
+// { v: volume number, n: its own title if it has one (Nova: Centurion), y / y2: years, iss: [[from, to], ...] (#0 allowed, and more than one
+// stretch: Avengers 2017 is #1-#11 then #672-#690), a: annuals }. Slot names: volume 1 keeps "#12" / "Annual #2" (what a piece says, and what
+// older sets used, so their ticks carry over); later volumes are "Vol. 2 #3" / "Vol. 2 Annual #1". collection.js (clRun) cleans what's saved.
+let CLS_ED = null;                             // the set being changed: { id, rows (what's typed, as text), open (the paste box) }
+const clsVPre = v => v > 1 ? `Vol. ${v} ` : "";
+const clsVSplit = slot => { const m = String(slot).match(/^Vol\. (\d+) (.+)$/); return m ? [Number(m[1]), m[2]] : [1, String(slot)]; };
+function clsRunSlots(run) {
+  const out = [];
+  for (const R of run) { const p = clsVPre(R.v); for (const [f, t] of R.iss) for (let n = f; n <= t; n++) out.push(`${p}#${n}`); for (let n = 1; n <= R.a; n++) out.push(`${p}Annual #${n}`); }
+  return [...new Set(out)];
+}
+const clsRunN = run => run.reduce((n, R) => n + R.iss.reduce((m, [f, t]) => m + t - f + 1, 0), 0);
+const clsRunA = run => run.reduce((n, R) => n + R.a, 0);
+const clsIssTxt = iss => iss.map(([f, t]) => f === t ? `#${f}` : `#${f}-#${t}`).join(", ");
+const clsYrs = R => R.y ? R.y + (R.y2 && R.y2 !== R.y ? "-" + R.y2 : "") : "";
+const clsVolTxt = R => [R.iss.length ? clsIssTxt(R.iss) : "", R.a ? clPl(R.a, "annual") : ""].filter(Boolean).join(" + ");
+function clsRunSpan(run) {
+  if (run.length === 1) return clsVolTxt(run[0]) + (run[0].y ? ` · ${clsYrs(run[0])}` : "");
+  const A = clsRunA(run); return `${run.length} volumes · ${clPl(clsRunN(run), "issue")}${A ? ` + ${clPl(A, "annual")}` : ""}`;
+}
+function clsRunOf(slots) {                     // a run saved before 12/05 as "#1".."#N" -> one volume (stretches kept); null if it isn't issue numbers
+  if (!slots.length || !slots.every(x => /^#\d+$/.test(x))) return null;
+  const iss = [];
+  for (const n of slots.map(x => Number(x.slice(1))).sort((a, b) => a - b)) { const L = iss[iss.length - 1]; if (L && n === L[1] + 1) L[1] = n; else if (!L || n > L[1]) iss.push([n, n]); }
+  return iss.length <= 8 ? [{ v: 1, iss, a: 0 }] : null;
+}
+function clsVolOf(s, it) {                     // piece -> its slot in the run ("" if none): the volume its own title, "Vol. 2" or year points to, else the first with that number
+  const txt = [it.t, it.ed, it.maker].join(" "), r = clsRead(it); if (r.issue === "") return "";
+  const run = s.run, n = Number(r.issue), low = txt.toLowerCase(), ann = /\bannual\b/i.test(txt) && !/\bannual\b/i.test(s.name);
+  const has = R => ann ? n >= 1 && n <= R.a : R.iss.some(([f, t]) => n >= f && n <= t), pick = L => L.find(has) || null, y = Number(r.y) || 0;
+  const name = R => `${clsVPre(R.v)}${ann ? "Annual #" : "#"}${n}`;
+  let R = pick(run.filter(V => V.n && low.includes(V.n.toLowerCase())).sort((a, b) => b.n.length - a.n.length));
+  if (R) return name(R);
+  const vm = txt.match(/\bvol(?:ume)?\.?\s*(\d{1,2})\b/i);
+  if (vm) { R = run.find(V => V.v === Number(vm[1]) && !V.n) || null; return R && has(R) ? name(R) : ""; }
+  if (y) R = pick(run.filter(V => V.y && y >= Number(V.y) && (!V.y2 || y <= Number(V.y2) + 1)).sort((a, b) => b.y - a.y))   // +1: cover dates run ahead
+    || pick(run.filter(V => V.y && Number(V.y) <= y).sort((a, b) => b.y - a.y));
+  R = R || pick(run.filter(V => !V.n));        // nothing says which: the first volume (without its own title) that has the number
+  return R ? name(R) : "";
+}
+// what's typed in the "Change" form, as text, so a tap on Add / Remove / Fill in never loses it
+const clsRowOf = R => ({ v: String(R.v), y: clsYrs(R), i: R.iss.map(([f, t]) => f === t ? String(f) : `${f}-${t}`).join(", "), a: R.a ? String(R.a) : "", n: R.n || "", o: String(R.v) });
+function clsRowsRead() {
+  const f = document.querySelector("#clSheet form[data-clsedsave]"); if (!f || !CLS_ED) return;
+  const d = Object.fromEntries(new FormData(f)); CLS_ED.name = d.name;
+  CLS_ED.rows = CLS_ED.rows.map((x, i) => ({ v: d["v" + i] ?? x.v, y: d["y" + i] ?? x.y, i: d["i" + i] ?? x.i, a: d["a" + i] ?? x.a, n: d["n" + i] ?? x.n, o: x.o }));
+  CLS_ED.paste = d.paste || "";
+}
+function clsIssParse(txt) {                    // "1-75", "0-10", "#0 and #1 to #84", "1-11, 672-690" -> [[from, to], ...] (joined where they meet)
+  const t = String(txt || "").replace(/#/g, " ").replace(/\b(to|thru|through)\b/gi, "-").replace(/[–—]/g, "-").replace(/\b(and|then|&|plus)\b/gi, ",");
+  const out = [];
+  for (const part of t.split(/[,;]+/)) { const m = part.match(/^\s*(\d{1,4})\s*(?:-\s*(\d{1,4}))?\s*$/); if (!m) continue;
+    const f = Number(m[1]), to = m[2] === undefined ? f : Number(m[2]); if (to >= f) out.push([f, to]); }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.reduce((L, x) => { const p = L[L.length - 1]; if (p && x[0] <= p[1] + 1) p[1] = Math.max(p[1], x[1]); else L.push(x.slice()); return L; }, []);
+}
+const clsY2 = (y, e) => { if (!e) return ""; if (e.length === 4) return e > y ? e : ""; let z = Number(y.slice(0, 2) + e); if (z < Number(y)) z += 100; return z > Number(y) && z < 2100 ? String(z) : ""; };   // "1963-96" -> 1996
+function clsYrParse(txt) { const m = String(txt || "").match(/(1[89]\d\d|20\d\d)(?:\s*(?:[-–—]|to)\s*(1[89]\d\d|20\d\d|\d\d)(?!\d))?/); return m ? [m[1], clsY2(m[1], m[2])] : ["", ""]; }
+// A pasted list of volumes (like the ones Scott pastes: "Vol. 2 (1999–2000): 11 issues (including #0–10)") -> rows to check before saving
+function clsPasteRows(txt, setName) {
+  const plain = String(txt || "").replace(/\[\[?\d+\]?\]?\([^)]*\)\]?/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, " ");
+  const lines = plain.split(/\r?\n/).map(l => l.replace(/^\s*[*•·\-–]\s+/, "").trim()).filter(l => /\d/.test(l));
+  const vols = lines.filter(l => /\bvol(?:ume)?\.?\s*\d/i.test(l)), use = (vols.length ? vols : lines.filter(l => /#\s*\d|\d+\s+(?:regular\s+)?issues?\b/i.test(l))).slice(0, 20);
+  const same = t => t.toLowerCase().replace(/^the\s+/, "").replace(/\s*\(\d{4}\)\s*$/, "").trim();
+  const rows = use.map(l => {
+    const vm = l.match(/\bvol(?:ume)?\.?\s*(\d{1,2})\b/i);
+    let title = (vm ? l.slice(0, vm.index) : l.split(/:\s|#|\(\d{4}|(?:1[89]|20)\d\d/)[0]).replace(/\b(since|from|starting)\b/gi, " ").replace(/[\s,:–—-]+$/, "").replace(/\s+/g, " ").trim();
+    if (!title || same(title) === same(setName)) title = "";
+    const ym = l.match(/\((1[89]\d\d|20\d\d)(?:\s*[–—-]\s*(1[89]\d\d|20\d\d|\d\d|present|now))?\)/i) || l.match(/(?<![#\d])(1[89]\d\d|20\d\d)(?:\s*[–—-]\s*(1[89]\d\d|20\d\d|\d\d))?(?![\d#])/);
+    const y2 = ym && /^\d+$/.test(ym[2] || "") ? clsY2(ym[1], ym[2]) : "";       // "1963-96" (Avengers) and "(1990–1996)" both work
+    const rest = ym ? l.replace(ym[0], " ") : l, ranges = [];
+    for (const m of rest.matchAll(/#\s*(\d{1,4})(?:\s*(?:[–—-]|to)\s*#?\s*(\d{1,4}))?/gi)) ranges.push(m[2] ? `${m[1]}-${m[2]}` : m[1]);
+    const cnt = rest.match(/(\d{1,4})\s+(?:regular\s+)?issues?\b/i) || (vm ? rest.match(/:\s*(\d{1,4})\b(?!\s*(?:annuals?\b|[-–—]))/i) : null), an = rest.match(/(\d{1,3})\s+annuals?\b/i);   // "Vol. 3 (2005-2006): 6" counts too
+    return { vm: vm ? Number(vm[1]) : 0, title, y: ym ? ym[1] + (y2 ? "-" + y2 : "") : "",
+      i: ranges.length ? ranges.join(", ") : cnt ? `1-${cnt[1]}` : "", a: an ? an[1] : "" };
+  }).filter(x => x.i || x.a);
+  const used = new Set();                      // volume numbers: what the line says, unless another volume has it (Nova: Centurion Vol. 1 -> the next free one)
+  rows.forEach(x => { if (x.vm && !x.title && !used.has(x.vm)) { x.v = x.vm; used.add(x.vm); } });
+  let next = 1; rows.forEach(x => { if (!x.v) { while (used.has(next)) next++; x.v = next; used.add(next); } });
+  return rows.map(x => ({ v: String(x.v), y: x.y, i: x.i, a: x.a, n: x.title, o: "" }));
+}
+function clsEdHtml(s) {                        // the "Change" form: comics -> volumes; your own list -> the list
+  const E = CLS_ED, nm = E.name ?? s.name;
+  const top = `<form class="cl-box cl-form cls-edform" data-clsedsave="${clsE(s.id)}"><h3>${s.cat === "comics" ? "Issues, annuals & volumes" : "Change this set"}</h3>
+    ${s.custom ? `<label class="field">Name <input name="name" maxlength="60" required value="${clsE(nm)}"></label>` : `<p class="cl-hint">${clsE(s.name)} starts from the standard checklist - change it to match your run.</p>`}`;
+  if (!E.rows) return `${top}<label class="field">The pieces (commas or one a line)<textarea name="list" rows="6" maxlength="4000">${clsE(s.slots.join(", "))}</textarea></label>
+    <div class="cl-btns"><button class="cl-cta">Save</button><button type="button" class="cl-ghost" data-clsedx="1">Cancel</button></div></form>`;
+  return `${top}<p class="fine">Each volume: its years, its issue numbers (1-75, or 0-10 for a #0, or 1-11, 672-690 when the numbers jump) and how many annuals. Volume 1 shows as #12; later volumes as Vol. 2 #3. Your pieces find their volume by its title, "Vol. 2" or the year.</p>
+    <div class="cls-vols">${E.rows.map((x, i) => `<fieldset class="cls-vol"><legend>${clsE(x.n || "Vol. " + (x.v || i + 1))}</legend>
+      <div class="two"><label class="field">Volume # <input name="v${i}" inputmode="numeric" maxlength="2" value="${clsE(x.v)}"></label><label class="field">Years <input name="y${i}" maxlength="20" placeholder="1990-1996" value="${clsE(x.y)}"></label></div>
+      <div class="two"><label class="field">Issues <input name="i${i}" maxlength="120" placeholder="1-75" value="${clsE(x.i)}"></label><label class="field">Annuals <input name="a${i}" inputmode="numeric" maxlength="2" placeholder="0" value="${clsE(x.a)}"></label></div>
+      <label class="field">Its own title (if it has one) <input name="n${i}" maxlength="60" placeholder="e.g. Nova: Centurion" value="${clsE(x.n)}"></label>
+      ${E.rows.length > 1 ? `<button type="button" class="cl-link danger" data-clsvdel="${i}">Remove this volume</button>` : ""}</fieldset>`).join("")}</div>
+    ${E.rows.length < 20 ? `<button type="button" class="cl-ghost cls-wide" data-clsvadd="1">${clIco("plus")} Add a volume</button>` : ""}
+    <details class="cls-paste"${E.open ? " open" : ""}><summary>Paste a list of volumes</summary><p class="fine">One volume a line, like "Vol. 2 (1999-2000): 11 issues (including #0-10)" or "Vol. 1 (1990-1996): 75 issues + 4 annuals". Check what it fills in, then Save.</p>
+      <textarea name="paste" rows="5" maxlength="6000">${clsE(E.paste || "")}</textarea><button type="button" class="cl-ghost" data-clsvpaste="1">Fill in from the list</button></details>
+    <div class="cl-btns"><button class="cl-cta">Save</button><button type="button" class="cl-ghost" data-clsedx="1">Cancel</button></div>
+    ${!s.custom && (cl().sets[s.id] || {}).run ? `<button type="button" class="cl-link" data-clsedreset="1">Back to the standard checklist</button>` : ""}</form>`;
+}
+function clsGridHtml(s, show, p, a, st) {      // the slots; a run with volumes or annuals gets a heading per volume
+  const btn = (x, lab) => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(lab)}${p.h.has(x) ? " ✓" : ""}</button>`;
+  const run = s.run;
+  if (!run || (run.length === 1 && !run[0].a)) return `<div class="cls-grid">${show.map(x => btn(x, clsLabel(s, x))).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>`;
+  const on = new Set(show);
+  return run.map(R => { const mine = clsRunSlots([R]), vis = mine.filter(x => on.has(x)); if (!vis.length) return "";
+    const pre = clsVPre(R.v), h = mine.filter(x => p.h.has(x)).length;
+    return `<h4 class="cls-volh"><span><b>${clsE(R.n || (run.length > 1 ? `Vol. ${R.v}` : s.name))}</b><small>${clsE([clsYrs(R), clsVolTxt(R)].filter(Boolean).join(" · "))}</small></span><em>${h} of ${mine.length}</em></h4>
+      <div class="cls-grid">${vis.map(x => btn(x, x.slice(pre.length))).join("")}</div>`; }).join("") || `<p class="cl-hint">Nothing here.</p>`;
+}
+
 // ------------------------------------------------------------ the person's sets (S.cl.sets / S.cl.custom / S.cl.watch, checked by cl())
-const clsCustom = () => (cl().custom || []).map(c => ({ id: c.id, name: c.name, span: c.slots.length + " pieces", cat: c.cat, noun: c.name, custom: true,
-  find: c.find ? new RegExp(c.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null, slots: c.slots, keys: {}, vars: [] }));
-const clsAll = () => [...CLS_SETS, ...clsCustom()];
+const clsCustom = () => (cl().custom || []).map(c => { const run = c.run || null;
+  return { id: c.id, name: c.name, span: run ? clsRunSpan(run) : c.slots.length + " pieces", cat: c.cat, noun: c.name, custom: true,
+    find: c.find ? new RegExp(c.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null, slots: run ? clsRunSlots(run) : c.slots, keys: {}, vars: [], run }; });
+// a standard comics set (Amazing Spider-Man) he changed to match his run: its volumes from S.cl.sets[id].run, its keys (volume 1) kept
+const clsBuilt = s => { const run = s.cat === "comics" && (cl().sets[s.id] || {}).run; return run ? { ...s, run, slots: clsRunSlots(run), span: clsRunSpan(run) } : s; };
+const clsAll = () => [...CLS_SETS.map(clsBuilt), ...clsCustom()];
 const clsSet = id => clsAll().find(s => s.id === id) || null;
 function clsSt(id) { const C = cl(); C.sets[id] = C.sets[id] || { on: false, have: {}, not: {}, est: {} }; return C.sets[id]; }
 const clsTracked = () => clsAll().filter(s => (cl().sets[s.id] || {}).on);
 const clsLabel = (s, slot) => s.cat === "comics" || s.custom ? slot : slot.replace(/-VDB$/, " VDB").replace(/-T([12])$/, " Type $1");
-const clsFull = (s, slot) => s.custom ? `${s.name} ${slot}` : s.cat === "comics" ? `${s.noun} ${slot}` : `${clsLabel(s, slot)} ${s.noun}`;
+const clsFull = (s, slot) => { if (s.run) { const [v, rest] = clsVSplit(slot), R = s.run.find(V => V.v === v); if (R && R.n) return `${R.n} ${rest}`; }   // 12/05 Nova: Centurion #3
+  return s.custom ? `${s.name} ${slot}` : s.cat === "comics" ? `${s.noun} ${slot}` : `${clsLabel(s, slot)} ${s.noun}`; };
 // what a piece says about itself: year, mint mark, VDB, Type 1/2, issue number
 const CLS_MINT = { "san francisco": "S", denver: "D", "new orleans": "O", "carson city": "CC", philadelphia: "" };
 function clsRead(it) {
@@ -99,13 +215,14 @@ function clsRead(it) {
   return { y, m, vdb: /\bVDB\b/i.test(txt), type: (txt.match(/type\s*([12])\b|\bT([12])\b/i) || []).slice(1).find(Boolean) || "", issue: (txt.match(/#\s*(\d{1,4})\b/) || String(it.ed).match(/^\s*(?:no\.?\s*)?(\d{1,4})\s*$/i) || [])[1] || "" };
 }
 function clsMatcher(s) {                       // piece -> the slot of set s it fills ("" if none), from the pieces' own details
-  const slots = new Set(s.slots), pats = s.custom ? s.slots.map(x => [x, new RegExp("(^|[^\\w#])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\w])", "i")]) : null;
+  const slots = new Set(s.slots), pats = s.custom && !s.run ? s.slots.map(x => [x, new RegExp("(^|[^\\w#])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\w])", "i")]) : null;
   return it => {
     if (!it || it.cat !== s.cat) return "";
     const txt = [it.t, it.ed, it.maker].join(" ");
     if (s.find && !s.find.test(txt)) return "";
     let slot = "";
-    if (s.custom) { const t2 = txt + " " + it.year, hit = pats.find(([, re]) => re.test(t2)); slot = hit ? hit[0] : ""; }
+    if (s.run) slot = clsVolOf(s, it);          // 12/05 volumes + annuals: the volume its title, "Vol. 2" or year points to
+    else if (s.custom) { const t2 = txt + " " + it.year, hit = pats.find(([, re]) => re.test(t2)); slot = hit ? hit[0] : ""; }
     else if (s.cat === "comics") { const r = clsRead(it); slot = r.issue ? "#" + Number(r.issue) : ""; }
     else { const r = clsRead(it); if (!r.y) return "";
       slot = r.y + (r.m ? "-" + r.m : "") + (r.vdb ? "-VDB" : "") + (s.id === "buffalo" && r.y === "1913" ? (r.type ? "-T" + r.type : "") : ""); }
@@ -122,7 +239,9 @@ function clsCopies(s) {                        // 12/01 money: EVERY unsold piec
   for (const it of clItems()) { const slot = m(it);
     if (slot) { if (!not[slot]) out.push({ it, slot }); continue; }
     // his own run's name on a number its checklist doesn't have (e.g. #63 in a #1-#62 run): counted, and named in the box's note
-    if (s.custom && s.find && it.cat === s.cat && s.find.test([it.t, it.ed, it.maker].join(" "))) { const r = clsRead(it), n = r.issue ? "#" + Number(r.issue) : "";
+    if ((s.custom || s.run) && s.find && it.cat === s.cat && s.find.test([it.t, it.ed, it.maker].join(" "))) { const r = clsRead(it); let n = r.issue ? "#" + Number(r.issue) : "";
+      if (n && s.run) { const t3 = [it.t, it.ed, it.maker].join(" "), vm = t3.match(/\bvol(?:ume)?\.?\s*(\d{1,2})\b/i);   // 12/05 "Vol. 9 #3" / "Annual #7"
+        n = (vm && Number(vm[1]) > 1 ? `Vol. ${Number(vm[1])} ` : "") + (/\bannual\b/i.test(t3) && !/\bannual\b/i.test(s.name) ? "Annual " : "") + n; }
       if (n && s.slots.includes(n)) { if (!not[n]) out.push({ it, slot: n }); } else out.push({ it, slot: n || "~" + it.id, out: n || it.t }); }
   }
   return out;
@@ -138,7 +257,7 @@ function clsMissing() {                        // every slot not filled in the t
 }
 function clsKeyItems() {                      // a piece's own key note, or the key date / issue of a set it fills (the set's facts)
   const fact = {};
-  for (const s of CLS_SETS) { const m = clsMatcher(s); for (const it of clItems()) { const slot = m(it); if (slot && s.keys[slot] && !fact[it.id]) fact[it.id] = s.keys[slot]; } }   // every copy of a key
+  for (const s of CLS_SETS.map(clsBuilt)) { const m = clsMatcher(s); for (const it of clItems()) { const slot = m(it); if (slot && s.keys[slot] && !fact[it.id]) fact[it.id] = s.keys[slot]; } }   // every copy of a key
   return clItems().map(it => ({ it, k: it.key ? [it.key, ""] : fact[it.id] || null })).filter(x => x.k).sort((a, b) => clVal(b.it) - clVal(a.it));
 }
 const clsMoneyR = v => v ? (v.lo === v.hi ? clMoney(v.lo) : `${clMoney(v.lo)} - ${clMoney(v.hi)}`) : "";
@@ -191,10 +310,11 @@ function clsSetsHtml() {
       <button class="cl-ghost cls-wide" data-cltab="missing">${clIco("search")} What I'm missing</button></div>` : `<p class="cl-hint">Pick the sets you collect. Your pieces count toward a set when their details match (like "1914-D Lincoln Cent" or "Amazing Spider-Man #129"), and you can tick any piece by hand.</p>`}
     <div class="cl-box"><h3>Sets to Track</h3>${rest.map(s => `<div class="cls-setrow"><span class="cl-thumb cl-cth"><i>${clsCatIco(s.cat)}</i></span><span class="grow"><b>${clsE(s.name)}</b><small>${clsE(s.span)}${s.custom ? " · your own" : ` · ${s.slots.length} pieces`}</small></span>
         <button class="cl-chip" data-clstrack="${clsE(s.id)}">Track</button></div>`).join("") || `<p class="cl-hint">You're tracking every set.</p>`}</div>
-    <form class="cl-box cl-form" data-clsnew="1"><h3>Your Own Set</h3><p class="cl-hint">A run of issues or cards (Wolverine #1-#100), or your own list.</p>
+    <form class="cl-box cl-form" data-clsnew="1"><h3>Your Own Set</h3><p class="cl-hint">A run of issues or cards (Wolverine #1-#100), or your own list. Comics with more than one volume: start with the first, then add the rest with ✏️ on the set's page.</p>
       <label class="field">Name <input name="name" maxlength="60" required placeholder="e.g. Wolverine"></label>
       <label class="field">Kind of item <select name="cat">${CL_CATS.map(([k, n, e]) => `<option value="${k}">${e} ${clsE(n)}</option>`).join("")}</select></label>
-      <div class="two"><label class="field">From # <input name="from" inputmode="numeric" placeholder="1"></label><label class="field">To # <input name="to" inputmode="numeric" placeholder="100"></label></div>
+      <div class="two"><label class="field">From # <input name="from" inputmode="numeric" placeholder="1 (or 0)"></label><label class="field">To # <input name="to" inputmode="numeric" placeholder="100"></label></div>
+      <div class="two"><label class="field">Annuals (comics) <input name="ann" inputmode="numeric" maxlength="2" placeholder="0"></label><label class="field">Years (comics) <input name="yrs" maxlength="20" placeholder="e.g. 1990-1996"></label></div>
       <label class="field">Or a list (commas between) <input name="list" maxlength="2000" placeholder="e.g. Rookie card, Gold parallel, Autograph"></label>
       <button class="cl-cta">${clIco("plus")} Track this set</button></form>`;
 }
@@ -202,13 +322,15 @@ function clsSetHtml() {
   const s = clsSet(CLS_CUR); if (!s) return `<p class="cl-hint">That set isn't here any more.</p>`;
   const p = clsProg(s), a = clsAuto(s), st = clsSt(s.id), show = s.slots.filter(x => CLS_SV === "have" ? p.h.has(x) : CLS_SV === "missing" ? !p.h.has(x) : true);
   const cp = clsCopies(s), mine = cp.map(x => x.it), PT = clTotals(mine), nIss = new Set(cp.map(x => x.slot)).size;   // 11/30 paid vs worth for the run - 12/01 every copy
-  const outs = [...new Set(cp.filter(x => x.out).map(x => x.out))], rng = s.slots.every(x => /^#\d+$/.test(x)) ? ` (${s.slots[0]}-${s.slots[s.slots.length - 1]})` : "";
+  const outs = [...new Set(cp.filter(x => x.out).map(x => x.out))], rng = s.run ? ` (${s.span})` : s.slots.every(x => /^#\d+$/.test(x)) ? ` (${s.slots[0]}-${s.slots[s.slots.length - 1]})` : "";
   const outNote = outs.length ? ` Includes ${clPl(cp.filter(x => x.out).length, "piece")} named ${clsE(s.name)} that ${cp.filter(x => x.out).length === 1 ? "isn't" : "aren't"} on its checklist${rng}: ${clsE(outs.slice(0, 8).join(", "))}${outs.length > 8 ? "..." : ""}.` : "";
+  const canEd = s.cat === "comics" || s.custom, ed = canEd && CLS_ED && CLS_ED.id === s.id;   // 12/05 change the issues, annuals, volumes
   return `<div class="cls-sethead">${clsRing(p.pct, 0, 84)}<span><b>${clsE(s.name)}</b><small>${clsE(s.span)}</small><span>${p.have} of ${p.total} · ${p.total - p.have} missing</span></span></div>
+    ${ed ? clsEdHtml(s) : canEd ? `<button class="cl-ghost cls-wide cls-edbtn" data-clsed="${clsE(s.id)}">✏️ ${s.cat === "comics" ? "Issues, annuals &amp; volumes" : "Change this set"}</button>` : ""}
     ${mine.length ? `<div class="cl-box cls-runpw"><h3>${mine.length > nIss ? `Your ${mine.length} copies in this ${s.cat === "comics" ? `run (${clPl(nIss, "issue")})` : `set (${clPl(nIss, "spot")} filled)`}` : `Your ${clPl(mine.length, "piece")} in this ${s.cat === "comics" ? "run" : "set"}`}</h3>${clPwHtml(PT)}<p class="fine">${clPwNote(mine, PT)}${mine.length > nIss ? " Every copy counts, second copies too." : ""}${outNote} Ticks with no piece of yours behind them aren't counted.</p></div>` : ""}
     <div class="cl-chips">${[["all", "All"], ["missing", "Missing"], ["have", "Have"]].map(([k, l]) => `<button class="cl-chip ${CLS_SV === k ? "on" : ""}" data-clssv="${k}">${l}</button>`).join("")}</div>
     <p class="fine">Tap a piece to tick it as yours (or untick it). ✓ = in your collection${Object.keys(s.keys).length ? " · ♛ = a key piece" : ""}.${CLS_SV !== "missing" && p.have < p.total ? " Found a missing one for sale? Pick Missing to check its price." : ""}</p>
-    <div class="cls-grid">${show.map(x => `<button class="cls-slot ${p.h.has(x) ? "have" : ""} ${s.keys[x] ? "key" : ""}" data-clsslot="${clsE(x)}" title="${clsE(clsFull(s, x))}${a[x] && !st.not[x] ? " - in your collection" : ""}">${s.keys[x] ? "♛ " : ""}${clsE(clsLabel(s, x))}${p.h.has(x) ? " ✓" : ""}</button>`).join("") || `<p class="cl-hint">Nothing here.</p>`}</div>
+    ${clsGridHtml(s, show, p, a, st)}
     <label class="field cls-gsel">Price missing pieces in <select data-clsg="1" aria-label="Condition to price missing pieces in"><option value="">Any condition</option>${clsGrades(s).map(g => `<option ${st.g === g ? "selected" : ""}>${clsE(g)}</option>`).join("")}</select></label>
     ${CLS_SV === "missing" && show.length ? `<div class="cl-box cls-check"><h3>Check a price</h3>
       <p class="fine">Found one for sale (eBay, Whatnot, a show)? Tap its ${s.cat === "comics" ? "issue" : "piece"}, then type the asking price and shipping: Collection Hub says if it's a good buy${st.g ? ` in ${clsE(st.g)}` : ""} against your saved sales and estimates.</p>
@@ -473,7 +595,21 @@ async function clsResearchAi() {
 
 // ------------------------------------------------------------ clicks + forms (collection.js asks these first)
 function clsClick(ds) {
-  if (ds.clsset) { CLS_CUR = ds.clsset; CLS_SV = "all"; CL_ARM = ""; showCl("set"); return true; }
+  if (ds.clsset) { CLS_CUR = ds.clsset; CLS_SV = "all"; CL_ARM = ""; CLS_ED = null; showCl("set"); return true; }
+  if (ds.clsed) { const s = clsSet(ds.clsed); if (!s || !(s.cat === "comics" || s.custom)) return true;             // 12/05 the Change form: comics -> volumes, your own list -> the list
+    const run = s.cat === "comics" ? s.run || clsRunOf(s.slots) || (s.custom ? null : [{ v: 1, iss: [], a: 0 }]) : null;
+    CLS_ED = { id: s.id, rows: run ? run.map(clsRowOf) : null, open: false, paste: "" }; showCl(); return true; }
+  if (ds.clsedx) { CLS_ED = null; showCl(); return true; }
+  if (ds.clsvadd) { if (!CLS_ED || !CLS_ED.rows) return true; clsRowsRead();
+    if (CLS_ED.rows.length < 20) { const used = new Set(CLS_ED.rows.map(x => Number(x.v))); let v = 1; while (used.has(v)) v++; CLS_ED.rows.push({ v: String(v), y: "", i: "", a: "", n: "", o: "" }); }
+    showCl(); return true; }
+  if (ds.clsvdel !== undefined) { if (!CLS_ED || !CLS_ED.rows) return true; clsRowsRead(); CLS_ED.rows.splice(Number(ds.clsvdel), 1); if (!CLS_ED.rows.length) CLS_ED.rows.push({ v: "1", y: "", i: "", a: "", n: "", o: "" }); showCl(); return true; }
+  if (ds.clsvpaste) { if (!CLS_ED || !CLS_ED.rows) return true; clsRowsRead(); const s = clsSet(CLS_ED.id); if (!s) return true;
+    const rows = clsPasteRows(CLS_ED.paste, CLS_ED.name || s.name);
+    if (!rows.length) { CLS_ED.open = true; showCl(); toast("No volumes found in that list - one volume a line, like Vol. 2 (1999-2000): 11 issues"); return true; }
+    CLS_ED.rows = rows; CLS_ED.open = false; CLS_ED.paste = ""; showCl(); toast(`Filled in ${clPl(rows.length, "volume")} - check them, then Save`); return true; }
+  if (ds.clsedreset) { const s = CLS_ED && clsSet(CLS_ED.id); if (!s || s.custom) return true;
+    delete clsSt(s.id).run; CLS_ED = null; save(); toast(`${s.name}: back to the standard checklist`); showCl(); render(); return true; }
   if (ds.clstrack) { const s = clsSet(ds.clstrack); if (s) { clsSt(s.id).on = true; save(); toast(`🎯 Tracking ${s.name}`); CLS_CUR = s.id; showCl("set"); render(); } return true; }
   if (ds.clsuntrack) { if (CL_ARM !== "untrack:" + ds.clsuntrack) { CL_ARM = "untrack:" + ds.clsuntrack; showCl(); return true; }
     clsSt(ds.clsuntrack).on = false; CL_ARM = ""; save(); CL_STACK = []; showCl("sets", false); render(); return true; }
@@ -518,14 +654,51 @@ function clsSubmit(f, data) {
   if (D.clswadd) { const t = clTxt(data.t, 90); if (!t) return true; cl().watch["w" + uid()] = { t, cat: CL_CATS.some(c => c[0] === data.cat) ? data.cat : "antiques", note: "", at: Date.now(), vals: [] }; save(); showCl(); render(); return true; }
   if (D.clsnew) {
     const C = cl(), name = clTxt(data.name, 60); if (!name) { toast("Give the set a name"); return true; }
-    const from = Math.max(0, Math.floor(Number(data.from) || 0)), to = Math.floor(Number(data.to) || 0);
-    let slots = String(data.list || "").split(",").map(x => clTxt(x, 40)).filter(Boolean);
-    if (!slots.length && from && to >= from) slots = Array.from({ length: Math.min(500, to - from + 1) }, (_, i) => "#" + (from + i));
-    slots = [...new Set(slots)].slice(0, 500);
+    const cat = CL_CATS.some(c => c[0] === data.cat) ? data.cat : "antiques", fromT = String(data.from ?? "").trim(), to = Math.floor(Number(data.to) || 0);
+    const from = fromT === "" ? 1 : Math.max(0, Math.floor(Number(fromT) || 0)), ann = cat === "comics" ? Math.min(99, Math.max(0, Math.floor(Number(data.ann) || 0))) : 0;   // 12/05 #0 allowed
+    let slots = String(data.list || "").split(",").map(x => clTxt(x, 40)).filter(Boolean), run = null;
+    if (!slots.length && cat === "comics" && ((to && to >= from) || ann)) {     // 12/05 a comic run: issues + annuals + years, more volumes from ✏️
+      const [y, y2] = clsYrParse(data.yrs); run = [{ v: 1, iss: to && to >= from ? [[from, Math.min(to, from + 1999 - ann)]] : [], a: ann }];
+      if (y) run[0].y = y; if (y2) run[0].y2 = y2; slots = clsRunSlots(run);
+    } else if (!slots.length && to && to >= from) slots = Array.from({ length: Math.min(500, to - from + 1) }, (_, i) => "#" + (from + i));
+    slots = [...new Set(slots)].slice(0, run ? 2000 : 500);
     if (!slots.length) { toast("Add a range of numbers or a list"); return true; }
     if (C.custom.length >= 20) { toast("20 of your own sets at most"); return true; }
-    const id = "x" + uid(); C.custom.push({ id, name, cat: CL_CATS.some(c => c[0] === data.cat) ? data.cat : "antiques", slots, find: name }); clsSt(id).on = true;
+    const id = "x" + uid(), rec = { id, name, cat, slots, find: name }; if (run) rec.run = run; C.custom.push(rec); clsSt(id).on = true;
     save(); toast(`🎯 Tracking ${name}`); CLS_CUR = id; showCl("set"); render(); return true;
+  }
+  if (D.clsedsave) { const s = clsSet(D.clsedsave); if (!s || !CLS_ED || CLS_ED.id !== s.id) return true;
+    clsRowsRead(); const C = cl(), c = s.custom ? C.custom.find(x => x.id === s.id) : null; if (s.custom && !c) return true;
+    const name = s.custom ? clTxt(data.name, 60) : s.name; if (!name) { toast("Give the set a name"); return true; }
+    const rename = () => { if (c) { if (!c.find || c.find === c.name) c.find = name; c.name = name; } };   // its pieces are found by its name - unless he set something else
+    if (!CLS_ED.rows) {                        // your own list
+      const slots = [...new Set(String(data.list || "").split(/[,\n]/).map(x => clTxt(x, 40)).filter(Boolean))].slice(0, 500);
+      if (!slots.length) { toast("Add at least one piece"); return true; }
+      rename(); c.slots = slots; delete c.run; CLS_ED = null; save(); toast("Saved ✓"); showCl(); render(); return true;
+    }
+    const run = [], seen = new Set(), moves = []; let bad = "";
+    for (const x of CLS_ED.rows) {
+      const v = Math.floor(Number(x.v)), iss = clsIssParse(x.i).slice(0, 8), a = Math.min(99, Math.max(0, Math.floor(Number(x.a)) || 0)), [y, y2] = clsYrParse(x.y), n = clTxt(x.n, 60);
+      if (!iss.length && !a) { if (String(x.i || "").trim()) { bad = `Vol. ${x.v || "?"}: write its issues like 1-75, or 0-10, or 1-11, 672-690`; break; } continue; }
+      if (!(v >= 1 && v <= 99)) { bad = "Each volume needs a number from 1 to 99"; break; }
+      if (seen.has(v)) { bad = `Two volumes are numbered ${v} - give each its own number`; break; }
+      seen.add(v); const R = { v, iss, a }; if (n && n.toLowerCase() !== name.toLowerCase()) R.n = n; if (y) R.y = y; if (y2) R.y2 = y2; run.push(R);
+      if (x.o && Number(x.o) !== v) moves.push([Number(x.o), v]);
+    }
+    if (!bad && !run.length) bad = "Add the issue numbers (like 1-75) or the annuals";
+    if (!bad && clsRunN(run) + clsRunA(run) > 2000) bad = "2,000 issues and annuals at most in one set";
+    if (bad) { toast(bad); return true; }
+    run.sort((p, q) => p.v - q.v);
+    if (moves.length) {                         // a volume renumbered: its ticks, prices and watched pieces move with it
+      const st = clsSt(s.id), mv = key => { const [kv, rest] = clsVSplit(key), m = moves.find(([o]) => o === kv); return m ? clsVPre(m[1]) + rest : null; };
+      for (const k of ["have", "not", "est"]) { const M = st[k], snap = Object.entries(M); for (const [key] of snap) if (mv(key) !== null) delete M[key]; for (const [key, val] of snap) { const nk = mv(key); if (nk !== null) M[nk] = val; } }
+      const W = C.watch, pre = s.id + "|", snapW = Object.entries(W).filter(([key]) => key.startsWith(pre));
+      for (const [key] of snapW) if (mv(key.slice(pre.length)) !== null) delete W[key];
+      for (const [key, w] of snapW) { const nk = mv(key.slice(pre.length)); if (nk !== null) { W[pre + nk] = w; w.t = clsFull({ ...s, run }, nk); } }
+    }
+    const cc = s.custom ? cl().custom.find(x => x.id === s.id) : null;     // cl() (clsSt above) rebuilds the list of his own sets - find it again
+    if (cc) { if (!cc.find || cc.find === cc.name) cc.find = name; cc.name = name; cc.run = run; cc.slots = clsRunSlots(run); } else if (!s.custom) clsSt(s.id).run = run;
+    CLS_ED = null; save(); toast(`Saved ✓ ${clsRunSpan(run)}`); showCl(); render(); return true;
   }
   return false;
 }

@@ -361,3 +361,28 @@ button.cl-grow2 { display: block; width: 100%; text-align: left; background: non
 
 /* ---- 12/01 "good buy?" - Check a price on a missing piece (Missing list + a run's Missing view) */
 .cls-checkrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; } .cls-checkrow .cl-chip { min-width: 52px; justify-content: center; }
+
+/* ---- 12/05 comic runs: volumes, #0, annuals (the set's grid by volume + the Change form) */
+.cls-edbtn { margin: 4px 0 8px; }
+.cls-volh { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 14px 2px 0; padding-bottom: 4px; border-bottom: 1px solid rgba(246, 194, 74, .35); }
+.cls-volh span { display: grid; min-width: 0; } .cls-volh b { font: 800 15px "Inter", sans-serif; color: #fff; } .cls-volh small { font-size: 12.5px; color: var(--cl-soft); }
+.cls-volh em { font-style: normal; font: 700 12.5px "Inter", sans-serif; color: var(--cl-gold2); white-space: nowrap; }
+.cls-edform h3 { margin-bottom: 4px; }
+.cls-vols { display: grid; gap: 10px; margin: 8px 0; }
+.cls-vol { border: 1px solid rgba(80, 170, 255, .3); border-radius: 14px; padding: 8px 10px 6px; margin: 0; min-width: 0; background: rgba(6, 16, 40, .5); }
+.cls-vol legend { padding: 0 6px; font: 800 13.5px "Inter", sans-serif; color: var(--cl-gold2); }
+.cls-vol .field { min-width: 0; } .cls-vol input { width: 100%; box-sizing: border-box; }
+.cls-paste { margin: 10px 0; border: 1px dashed rgba(80, 170, 255, .4); border-radius: 14px; padding: 8px 10px; }
+.cls-paste summary { cursor: pointer; font: 700 14px "Inter", sans-serif; color: #cdeeff; }
+.cls-paste textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
+
+/* ---- 12/05 Top Valued, one page per kind */
+.cl-topgo em { font-style: normal; color: var(--cl-soft); font-size: 18px; margin-left: 2px; }
+.cl-topbtn { margin: 4px 0 8px; }
+.cl-toplist { list-style: none; margin: 4px 0; padding: 0; }
+.cl-toplist li { display: flex; align-items: center; gap: 6px; }
+.cl-toplist li .cl-row { flex: 1; min-width: 0; }
+.cl-rank { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 800 13px "Inter", sans-serif; color: #cdeeff; background: rgba(18, 40, 90, .8); border: 1px solid rgba(80, 170, 255, .35); }
+.cl-rank.m1 { background: linear-gradient(180deg, #fff3c4, #f6c24a); color: #3a2600; border-color: #f6c24a; }
+.cl-rank.m2 { background: linear-gradient(180deg, #ffffff, #b9c6d8); color: #1d2635; border-color: #cfd8e6; }
+.cl-rank.m3 { background: linear-gradient(180deg, #ffd6a8, #c8823e); color: #2e1700; border-color: #d89a5a; }

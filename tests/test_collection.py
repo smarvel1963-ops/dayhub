@@ -135,6 +135,139 @@ def member(a, email="sam@example.com"):
 def asks(a, task): return [x for x in a.ctx._ai if x.get("task") == task]
 MORGAN = {"t": "1881-S Morgan Dollar", "cat": "coins", "year": "1881", "maker": "San Francisco", "ed": "S mint mark", "grade": "MS 64", "cert": "12345678",
           "cost": "85", "bought": "2026-09-12", "where": "County coin show", "lo": "120", "hi": "150", "ins": "200", "keep": "Safe, top shelf", "notes": "Nice luster, from Grandpa's set"}
+# Scott's own lists, as he pasted / showed them 12/05 (bullets, en dashes, a [[1](link)] at the end; the Avengers one has no "Vol.")
+NOVA_LIST = ("The issue count for a Nova comic set depends on which series volume or run you mean, with main solo volumes ranging from 6 to 36 issues. [[1](https://marvel.fandom.com/wiki/Nova_Comic_Books)]\n"
+             "Main Solo Series Volumes\n\n* Nova Vol. 1 (1976–1979): 25 issues\n* Nova Vol. 2 (1994–1995): 18 issues\n* Nova Vol. 3 (1999): 7 issues\n* Nova Vol. 4 (2007–2010): 36 issues\n"
+             "* Nova Vol. 5 (2013–2015): 31 issues\n* Nova Vol. 6 (2016): 11 issues\n* Nova Vol. 7 (2017): 7 issues\n* Nova: Centurion Vol. 1 (2026): 6 issues [[1](https://marvel.fandom.com/wiki/Nova_Comic_Books)]\n")
+NW_LIST = "* Vol. 1 (1990–1996): 75 issues + 4 annuals\n* Vol. 2 (1999–2000): 11 issues (including #0–10)\n* Vol. 3 (2005–2006): 6\n* Vol. 4 (2007–2009): 20 issues\n* Vol. 5 (2014–2015): 12 issues\n"
+AV_LIST = ("1963-96 #1-#402\nHeroes Reborn 1996-97 #1-#13\n1998-2004 #0 and #1-#84\n2004 #500-#503\n2010-13 #1-#34\n2013-15 #1-#44\n"
+           "All-New, All-Different 2015-16 #0, #1-#15\n2017-18 #1-#11 then #672-#690\n2018-23 #1-#66\nsince 2023 #1 to date")
+
+
+def runs_and_top(b, base):
+    """12/05 (Scott: "on you sets in collector hubs you need to be able to edit set quntity and annuals and different volume for comic books", his New Warriors /
+    Nova / Avengers lists; then "we should also have a page for each type of collection of to valued items in that collection as well")."""
+    print("\n[17z. 12/05 comic runs: volumes, #0, annuals, a pasted list + Top Valued, one page per kind]")
+    vols = "[...document.querySelectorAll('#clSheet .cls-vol')].map((f, i) => ['v', 'y', 'i', 'a', 'n'].map(k => f.querySelector(`[name=${k}${i}]`).value).join('|'))"
+    a = phone(b, base, cats=("coins", "comics"))
+    click(a, {"cltab": "sets", "clroot": "1"})
+    fill(a, "#clSheet form[data-clsnew]", {"name": "New Warriors", "cat": "comics", "from": "1", "to": "75", "ann": "4", "yrs": "1990-1996"})
+    submit(a, "#clSheet form[data-clsnew]"); wait(a, 300)
+    nw = a.js("CLS_CUR"); t = pane(a)
+    check("a new comic run: New Warriors #1-#75 + 4 annuals, 1990-1996 -> 79 to find, saved as one volume",
+          a.js("clsSet(CLS_CUR).slots.length") == 79 and "0 of 79" in t and "#1-#75 + 4 annuals · 1990-1996" in t
+          and a.js("S.cl.custom.find(c => c.id === CLS_CUR).run") == [{"v": 1, "iss": [[1, 75]], "a": 4, "y": "1990", "y2": "1996"}], t[:300])
+    check("...the grid ends with Annual #1-#4 under the run's heading", a.js("[...document.querySelectorAll('#clSheet .cls-slot')].slice(-4).map(x => x.dataset.clsslot)") == ["Annual #1", "Annual #2", "Annual #3", "Annual #4"]
+          and a.js("document.querySelectorAll('#clSheet .cls-volh').length") == 1)
+    click(a, {"clsed": nw})
+    check("✏️ Issues, annuals & volumes opens the form with volume 1 filled in", a.js(vols) == ["1|1990-1996|1-75|4|"], a.js(vols))
+    fill(a, "#clSheet form[data-clsedsave]", {"y0": "1990-1997"}); click(a, {"clsvadd": "1"})
+    check("Add a volume keeps what's typed (years 1990-1997) and adds Vol. 2", a.js(vols) == ["1|1990-1997|1-75|4|", "2||||"], a.js(vols))
+    fill(a, "#clSheet form[data-clsedsave]", {"y0": "1990-1996", "y1": "1999-2000", "i1": "0-10"})
+    submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    sp = a.js("(s => [s.slots.length, s.slots.includes('Vol. 2 #0'), s.span])(clsSet(CLS_CUR))")
+    check("Save: Vol. 2 #0-#10 (1999-2000) -> 90 to find, Vol. 2 #0 is one of them", sp == [90, True, "2 volumes · 86 issues + 4 annuals"], sp)
+    a.js("""Object.assign(S.cl.items, {
+      n1: { t: 'New Warriors #12', cat: 'comics', year: '1991', cost: 3, vals: [{ d: '2026-11-01', lo: 4, hi: 6 }] },
+      n2: { t: 'New Warriors Annual #2', cat: 'comics', year: '1992' },
+      n3: { t: 'New Warriors #0', cat: 'comics', year: '1999' },
+      n4: { t: 'New Warriors #5', cat: 'comics', year: '1999' },
+      n5: { t: 'New Warriors #5', cat: 'comics', year: '1990' },
+      n6: { t: 'New Warriors Vol. 2 #3', cat: 'comics' },
+      n7: { t: 'New Warriors #80', cat: 'comics' } }); cl(); save(); render()""")
+    click(a, {"clsset": nw})
+    have = a.js("[...clsHave(clsSet(CLS_CUR))]")
+    check("pieces find their volume: #12, Annual #2 and the 1990 #5 in Vol. 1; #0, the 1999 #5 and 'Vol. 2 #3' in Vol. 2 (an annual no longer fills issue #2)",
+          sorted(have) == sorted(["#12", "Annual #2", "#5", "Vol. 2 #0", "Vol. 2 #5", "Vol. 2 #3"]), have)
+    heads = a.js("[...document.querySelectorAll('#clSheet .cls-volh')].map(x => x.innerText.replace(/\\s+/g, ' ').trim())")
+    check("a heading per volume: its years, issues and how many you have", len(heads) == 2 and heads[0].startswith("Vol. 1 1990-1996 · #1-#75 + 4 annuals") and heads[0].endswith("3 of 79")
+          and heads[1].startswith("Vol. 2 1999-2000 · #0-#10") and heads[1].endswith("3 of 11"), heads)
+    t = pane(a)
+    check("a piece named for the run but not on its checklist is still counted and named: #80", "isn't on its checklist (2 volumes · 86 issues + 4 annuals): #80." in t, t[:900])
+    check("Vol. 2's slots read #0, #1... under their heading; the full name says Vol. 2", a.js("document.querySelector('#clSheet [data-clsslot=\"Vol. 2 #0\"]').innerText") == "#0 ✓"
+          and a.js("clsFull(clsSet(CLS_CUR), 'Vol. 2 #0')") == "New Warriors Vol. 2 #0")
+    click(a, {"clsslot": "Vol. 2 #4"}); click(a, {"clsed": nw})
+    fill(a, "#clSheet form[data-clsedsave]", {"v1": "3"}); submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    check("renumber a volume (2 -> 3): a hand tick moves with it (Vol. 2 #4 -> Vol. 3 #4) and the pieces follow by year",
+          a.js("Object.keys(clsSt(CLS_CUR).have)") == ["Vol. 3 #4"] and "Vol. 3 #0" in a.js("[...clsHave(clsSet(CLS_CUR))]"), a.js("Object.keys(clsSt(CLS_CUR).have)"))
+    click(a, {"clsed": nw}); fill(a, "#clSheet form[data-clsedsave]", {"v1": "1"}); submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    check("two volumes with the same number are refused, and the form stays open", a.js("CLS_ED && CLS_ED.id") == nw and "Two volumes are numbered 1" in a.js("document.body.innerText"))
+    fill(a, "#clSheet form[data-clsedsave]", {"paste": NW_LIST}); click(a, {"clsvpaste": "1"})
+    check("Fill in from his New Warriors list: 5 volumes, Vol. 2 = #0-10, a bare '6' read as 6 issues", a.js(vols) == ["1|1990-1996|1-75|4|", "2|1999-2000|0-10||", "3|2005-2006|1-6||", "4|2007-2009|1-20||", "5|2014-2015|1-12||"], a.js(vols))
+    submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    check("...Save: 5 volumes · 124 issues + 4 annuals", a.js("clsSet(CLS_CUR).span") == "5 volumes · 124 issues + 4 annuals", a.js("clsSet(CLS_CUR).span"))
+    # Scott's Nova list
+    click(a, {"cltab": "sets", "clroot": "1"})
+    fill(a, "#clSheet form[data-clsnew]", {"name": "Nova", "cat": "comics", "from": "1", "to": "25"}); submit(a, "#clSheet form[data-clsnew]"); wait(a, 300)
+    nv = a.js("CLS_CUR"); click(a, {"clsed": nv})
+    fill(a, "#clSheet form[data-clsedsave]", {"paste": NOVA_LIST}); click(a, {"clsvpaste": "1"})
+    rows = a.js(vols)
+    check("Fill in from his Nova list: 8 volumes with years + counts; Nova: Centurion keeps its title and becomes Vol. 8 (Vol. 1 is taken)",
+          rows == ["1|1976-1979|1-25||", "2|1994-1995|1-18||", "3|1999|1-7||", "4|2007-2010|1-36||", "5|2013-2015|1-31||", "6|2016|1-11||", "7|2017|1-7||", "8|2026|1-6||Nova: Centurion"], rows)
+    submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    check("...Save: 8 volumes · 141 issues", a.js("clsSet(CLS_CUR).span") == "8 volumes · 141 issues" and "0 of 141" in pane(a), a.js("clsSet(CLS_CUR).span"))
+    a.js("""Object.assign(S.cl.items, { v1: { t: 'Nova: Centurion #3', cat: 'comics', year: '2026' }, v2: { t: 'Nova #30', cat: 'comics', year: '2008' }, v3: { t: 'Nova #30', cat: 'comics' },
+      v4: { t: 'Nova #3', cat: 'comics', year: '1977' } }); cl(); save(); render()""")
+    click(a, {"clsset": nv})
+    hv = a.js("[...clsHave(clsSet(CLS_CUR))]")
+    check("Nova pieces: 'Nova: Centurion #3' -> its own volume (named Nova: Centurion #3), #30 (2008 or no year) -> Vol. 4, the 1977 #3 -> Vol. 1",
+          sorted(hv) == sorted(["Vol. 8 #3", "Vol. 4 #30", "#3"]) and a.js("clsFull(clsSet(CLS_CUR), 'Vol. 8 #3')") == "Nova: Centurion #3"
+          and "Nova: Centurion" in a.js("[...document.querySelectorAll('#clSheet .cls-volh b')].map(x => x.innerText).join('|')"), hv)
+    check("...and Nova's run box counts all 4 copies", "Your 4 copies in this run (3 issues)" in pane(a), pane(a)[:500])
+    # a standard set changed to match his run, then put back
+    click(a, {"cltab": "sets", "clroot": "1"}); click(a, {"clstrack": "asm"}); click(a, {"clsed": "asm"})
+    check("a standard set (Amazing Spider-Man) opens as one volume #1-#400", a.js(vols) == ["1||1-400||"], a.js(vols))
+    click(a, {"clsvadd": "1"}); fill(a, "#clSheet form[data-clsedsave]", {"i1": "1-58", "y1": "1999-2013"}); submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    ok1 = a.js("clsSet('asm').slots.length") == 458 and a.js("clsSet('asm').keys['#129'][0]") == "Key issue"
+    click(a, {"clsed": "asm"}); ok2 = "Back to the standard checklist" in pane(a)
+    click(a, {"clsedreset": "1"})
+    check("...changed to match his run (Vol. 2 #1-#58) -> 458 to find, keys kept; 'Back to the standard checklist' puts it back to 400",
+          ok1 and ok2 and a.js("clsSet('asm').slots.length") == 400 and a.js("S.cl.sets.asm.run === undefined"), [ok1, ok2])
+    # Avengers: his image's list (no "Vol." - years, #0, a second stretch, titled volumes)
+    click(a, {"cltab": "sets", "clroot": "1"})
+    fill(a, "#clSheet form[data-clsnew]", {"name": "Avengers", "cat": "comics", "from": "1", "to": "402", "yrs": "1963-96"}); submit(a, "#clSheet form[data-clsnew]"); wait(a, 300)
+    check("the create form reads 1963-96 as 1963-1996", a.js("clsSet(CLS_CUR).run[0].y2") == "1996")
+    av = a.js("CLS_CUR"); click(a, {"clsed": av})
+    fill(a, "#clSheet form[data-clsedsave]", {"paste": AV_LIST}); click(a, {"clsvpaste": "1"}); submit(a, "#clSheet form[data-clsedsave]"); wait(a, 300)
+    r = a.js("clsSet(CLS_CUR).run.map(R => [R.v, R.n || '', R.y + (R.y2 ? '-' + R.y2 : ''), R.iss.map(x => x.join('-')).join(',')].join('|'))")
+    check("his Avengers list -> 10 volumes: Heroes Reborn + All-New, All-Different keep their titles, #0 joins #1-#84, 2017-18 is #1-#11 and #672-#690",
+          r == ["1||1963-1996|1-402", "2|Heroes Reborn|1996-1997|1-13", "3||1998-2004|0-84", "4||2004|500-503", "5||2010-2013|1-34", "6||2013-2015|1-44",
+                "7|All-New, All-Different|2015-2016|0-15", "8||2017-2018|1-11,672-690", "9||2018-2023|1-66", "10||2023|1-1"], r)
+    a.js("""Object.assign(S.cl.items, { a1: { t: 'Avengers #680', cat: 'comics', year: '2018' }, a2: { t: 'Avengers #500', cat: 'comics', year: '2004' }, a3: { t: 'Avengers #4 Heroes Reborn', cat: 'comics' } }); cl(); save(); render()""")
+    hv = a.js("[...clsHave(clsSet(CLS_CUR))]")
+    check("Avengers #680 -> Vol. 8, #500 (2004) -> Vol. 4, a Heroes Reborn #4 -> its own volume", sorted(hv) == sorted(["Vol. 8 #680", "Vol. 4 #500", "Vol. 2 #4"]), hv)
+    a.js("S.cl.custom.push({ id: 'xbadrun0001', name: 'Bad', cat: 'comics', slots: ['#1'], run: [{ v: 0, iss: [[1, 2]], a: 0 }, { v: 2, iss: [[5, 3], [1, 'x']], a: -1 }, { v: 3, iss: [[1, 3], [2, 6]], a: 2.5, y: '19', y2: 'x' }] }); render()")
+    check("a damaged run is cleaned: bad volumes out, stretches joined, bad years / annuals out",
+          a.js("S.cl.custom.find(c => c.id === 'xbadrun0001').run") == [{"v": 3, "iss": [[1, 6]], "a": 0}], a.js("S.cl.custom.find(c => c.id === 'xbadrun0001')"))
+    # Top Valued, one page per kind
+    a.js("""Object.assign(S.cl.items, { c1: { t: '1909-S VDB Lincoln Cent', cat: 'coins', cost: 700, vals: [{ d: '2026-11-01', lo: 850, hi: 950 }] },
+      c2: { t: '1881-S Morgan Dollar', cat: 'coins', cost: 50, vals: [{ d: '2026-11-01', lo: 55, hi: 65 }] }, c3: { t: '1937 Buffalo Nickel', cat: 'coins', vals: [{ d: '2026-11-01', lo: 10, hi: 20, src: 'ai' }] },
+      c4: { t: 'Roosevelt Dime', cat: 'coins' } }); cl(); save(); render()""")
+    click(a, {"cltab": "values", "clroot": "1"})
+    kinds = a.js("[...document.querySelectorAll('#clSheet button.cl-topgo')].map(x => x.dataset.cltopcat)")
+    check("Values: each 'By Collection' row is a button to that kind's Top Valued page", sorted(kinds) == ["coins", "comics"], kinds)
+    click(a, {"cltopcat": "coins"}); t = pane(a)
+    ranks = a.js("[...document.querySelectorAll('#clSheet .cl-toplist li')].map(x => x.querySelector('.cl-rank').innerText + ' ' + x.querySelector('.cl-row b').innerText)")
+    check("Top Valued Coins: total $975, ranked by value, the unvalued dime left out and counted", a.js("CL_TAB") == "cattop" and "COINS & CURRENCY · TOTAL VALUE" in t and "$975" in t
+          and ranks == ["1 1909-S VDB Lincoln Cent", "2 1881-S Morgan Dollar", "3 1937 Buffalo Nickel"] and "1 piece isn't ranked - no value yet." in t, (ranks, t[:500]))
+    check("...paid vs worth for coins only, and each row says where its value came from", "PAID $750" in t.replace("\n", " ") and "AI est." in t and "your est." in t, t[:600])
+    check("the Research tab stays lit, and the back arrow returns to Values", a.js("document.querySelector('#clSheet .cl-tabs button.on').innerText.trim()") == "Research"
+          and (click(a, {"clback": "1"}) or a.js("CL_TAB")) == "values")
+    click(a, {"cltopcat": "comics"}); click(a, {"cltopcat": "coins"}); t = pane(a)
+    check("the kind chips switch the page (comics -> coins) without stacking up the back arrow", a.js("CL_STACK") == ["values"] and "COINS & CURRENCY" in t, a.js("CL_STACK"))
+    click(a, {"clcatgo": "coins"})
+    check("'See all' opens My Collections on that kind", a.js("CL_TAB") == "list" and a.js("CL_CAT") == "coins")
+    check("My Collections with a kind picked offers its Top Valued page", "Top valued Coins & Currency" in pane(a) and (click(a, {"cltopcat": "coins"}) or a.js("CL_TAB")) == "cattop")
+    a.close()
+    a = phone(b, base, width=360, cats=("coins",))
+    a.js("""S.cl.items = { c1: { t: '1909-S VDB Lincoln Cent', cat: 'coins', vals: [{ d: '2026-11-01', lo: 850, hi: 950 }] } }; S.cl.custom = [{ id: 'xnwtest0001', name: 'New Warriors', cat: 'comics', slots: ['#1'],
+      run: [{ v: 1, iss: [[1, 75]], a: 4, y: '1990', y2: '1996' }, { v: 2, iss: [[0, 10]], a: 0, n: 'New Warriors: The Next Volume Title' }] }]; S.cl.sets.xnwtest0001 = { on: true }; cl(); save(); render()""")
+    bad = []
+    for how in ({"cltopcat": "coins"}, {"clsset": "xnwtest0001"}, {"clsed": "xnwtest0001"}, {"clsvadd": "1"}):
+        click(a, how)
+        if not no_sideways(a): bad.append(how)
+    check("no sideways scroll at 360 px: Top Valued, a run with volumes, the volumes form", not bad, bad)
+    a.close()
 
 
 def main():
@@ -1423,6 +1556,8 @@ def main():
             pills = a.js("[...document.querySelectorAll('#clSheet .cl-tagchips .cl-chip')].map(x => x.innerText.trim())")
             check("the Inventory pills count every copy too: Nova (1976) (19), Captain Marvel (1968) (52)", "🏷 Nova (1976) (19)" in pills and "🏷 Captain Marvel (1968) (52)" in pills, pills)
             a.close()
+
+        runs_and_top(b, base)
 
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)
