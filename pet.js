@@ -42,10 +42,11 @@ const PT_NAV = [["home", "🐾", "My Pets"], ["bday", "🎂", "Birthdays"], ["me
 const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼️ Memory Moments", more: "••• More", add: "＋ Add Your Pet", care: "🦮 Daily Care", health: "🩺 Health & Records",
   pass: "🛂 Pet Passport", bridge: "🌈 Rainbow Bridge", needs: "🔔 Needs you", all: "🐾 Our Happy Crew",
   tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio",   // 11/28 (Scott: "just work your way through them") - 3 new pages
-  team: "👥 Care Team" };                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
+  team: "👥 Care Team",
+  ach: "🏅 Achievements", badge: "🏅 Badge" };                    // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
 const PT_ADV = "General information, not veterinary advice - ask your vet.";
 const PT_ASKS = ["When is each pet's next birthday?", "Which shots are due soon?", "What did the vet say last time?", "How has Biscuit's weight changed?"];
-let PT_OPEN = false, PT_TAB = "pet", PT_MSG = "", PT_EDIT = null, PT_MONTH = 0, PT_PENDING = "", PT_MEMPIC = "", PT_MEMADD = false, PT_FORM = "", PT_STACK = [], PT_ARM = "", PT_BUSY = false;
+let PT_OPEN = false, PT_TAB = "pet", PT_MSG = "", PT_EDIT = null, PT_MONTH = 0, PT_PENDING = "", PT_MEMPIC = "", PT_MEMADD = false, PT_FORM = "", PT_STACK = [], PT_ARM = "", PT_BUSY = false, PT_MEMKIND = "";
 const PT_IMG = {};          // photo id -> data URL already read this visit (no flicker on redraw)
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "pet") document.body.classList.add("ptapp");   // hides the Day Hub ＋ and the hero
 
@@ -54,7 +55,7 @@ function pt() {
   if (!S.pt || typeof S.pt !== "object" || Array.isArray(S.pt)) S.pt = {};
   const P = S.pt, o = v => v && typeof v === "object" && !Array.isArray(v);
   ["pets", "care", "meds", "shots", "visits", "weights", "mems", "papers"].forEach(k => { P[k] = Array.isArray(P[k]) ? P[k].filter(o) : []; });
-  ["done", "doses"].forEach(k => { P[k] = o(P[k]) ? P[k] : {}; });
+  ["done", "doses", "badges", "tally"].forEach(k => { P[k] = o(P[k]) ? P[k] : {}; }); if (!o(P.tally.by)) P.tally.by = {};   // 12/05 badges
   // A backup file or Drive copy is outside data: colours, times and numbers are checked before they reach the page.
   const isT = v => typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v), int = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   P.pets.forEach((p, i) => { if (!p.id) p.id = uid(); if (!p.name) p.name = "Pet"; if (!PT_SPECIES.some(s => s[0] === p.species)) p.species = "other";
@@ -141,6 +142,9 @@ const ptMileTxt = (p, ms) => /birthday/.test(ms.label) ? `It's ${p.name}'s ${ms.
 // ------------------------------------------------------------ daily care + medicine doses
 function ptCareOn(c, day) {
   if (c.off || !ptPet(c.pet) || ptPet(c.pet).passed) return false;
+  return ptSchedOn(c, day);
+}
+function ptSchedOn(c, day) {        // the schedule alone (12/05: the badge streak walks back day by day without re-reading every pet)
   if (ptIsD(c.from) && day < c.from) return false;
   const d = parseDay(day);
   return c.every === "weekly" ? d.getDay() === Number(c.dow || 0) : c.every === "monthly" ? d.getDate() === Math.min(Number(c.dom || 1), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) : true;
@@ -210,7 +214,7 @@ function ptSheet() {
   if (!el) { el = document.createElement("div"); el.id = "ptSheet"; el.className = "sheet hidden"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
   return el;
 }
-function ptReset() { PT_MSG = ""; PT_EDIT = null; PT_PENDING = ""; PT_MEMPIC = ""; PT_MEMADD = false; PT_FORM = ""; PT_ARM = ""; }
+function ptReset() { PT_MSG = ""; PT_EDIT = null; PT_PENDING = ""; PT_MEMPIC = ""; PT_MEMADD = false; PT_FORM = ""; PT_ARM = ""; PT_MEMKIND = ""; }
 // fromPop = the phone's back button already took our history step away; any other close takes it away itself, so the
 // next back press is never a dead one.
 function hidePt(fromPop) {
@@ -251,8 +255,9 @@ function ptNavEnsure() {
 function ptTheme() { if (typeof document === "undefined") return; const p = PT_OPEN ? ptCur() : null; document.body.style.setProperty("--pt-tone", p ? ptTone(p) : "#ff6b57"); }
 function ptPane() {
   const P = { pet: ptPetHtml, bday: ptBdayHtml, mem: ptMemHtml, more: ptMoreHtml, add: ptAddHtml, care: ptCareHtml, health: ptHealthHtml, pass: ptPassHtml, bridge: ptBridgeHtml, needs: ptNeedsHtml, all: ptAllHtml,
-    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "" };   // 11/28 (Scott: "Yes, build it") - Care Team
+    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml };   // 11/28 (Scott: "Yes, build it") - Care Team
   if (!ptPets().length && PT_TAB !== "add") return ptAddHtml();
+  ptBadgeSweep();                                             // 12/05 - a badge earned by the tap that drew this page
   return (P[PT_TAB] || ptPetHtml)();
 }
 function ptBack() { if (PT_STACK.length) { ptReset(); showPt(PT_STACK.pop(), false); } else hidePt(); }
@@ -290,6 +295,7 @@ function ptSetupHtml() {
 // ------------------------------------------------------------ HOME: Our Happy Crew (All My Pets)
 function ptDashHtml() {
   ptNavEnsure(); if (typeof document !== "undefined") document.body.classList.add("ptapp");
+  ptBadgeSweep();                                             // 12/05 - ticking care on Home can earn one
   const t = today(), pets = ptPets(), living = ptLiving(), gone = pets.filter(p => p.passed), tasks = ptCareDue(t), open = tasks.filter(x => !x.done);
   const bdays = living.map(p => ({ p, b: ptNextBday(p) })).filter(x => x.b && x.b.days <= 30).sort((a, b) => a.b.days - b.b.days);
   const gotchas = living.map(p => ({ p, g: ptNextGotcha(p) })).filter(x => x.g && x.g.days <= 30 && x.g.years > 0);
@@ -351,6 +357,7 @@ function ptPetHtml() {
       ${ms ? `<p class="pt-mile">⭐ ${ms.days ? `Next milestone: <b>${esc(ms.label)}</b> ${ptRel(ms.date)}` : `<b>${esc(ptMileTxt(p, ms))}</b>`}</p>` : ""}
       <button class="pt-cta pt-memories" data-pttab="mem">🖼️ Our Memories <small>${mems.length ? ptPl(mems.length, "moment") : "start the story"}</small></button>
     </section>
+    ${ptBadgeStrip(p)}
     <div class="pt-box"><div class="pt-boxhead"><h3>🦮 Today's care</h3><button class="pt-link" data-pttab="care">Edit</button></div>
       ${tasks.length ? tasks.map(x => ptTaskRow(x, t, false)).join("") : `<p class="pt-hint">Nothing set for today. <button class="pt-link" data-pttab="care">Add feeding, walks, grooming…</button></p>`}
       ${doses.map(d => ptDoseRow(d)).join("")}</div>
@@ -420,7 +427,8 @@ function ptMemHtml() {
 }
 function ptMemForm(p) {
   return `<form class="pt-form pt-box" data-ptmem="${p.id}"><h3>📸 New memory for ${esc(p.name)}</h3>
-    <div class="pt-memkinds">${PT_MEMK.map(([k, i, l], n) => `<label><input type="radio" name="kind" value="${k}" ${n === 0 && !ptOf(pt().mems, p.id).some(m => m.kind === "home") ? "checked" : k === "photo" && ptOf(pt().mems, p.id).some(m => m.kind === "home") ? "checked" : ""}><span>${i}<small>${l}</small></span></label>`).join("")}</div>
+    <div class="pt-memkinds">${(pick => PT_MEMK.map(([k, i, l]) => `<label><input type="radio" name="kind" value="${k}" ${k === pick ? "checked" : ""}><span>${i}<small>${l}</small></span></label>`).join(""))(
+      PT_MEMK.some(m => m[0] === PT_MEMKIND) ? PT_MEMKIND : ptOf(pt().mems, p.id).some(m => m.kind === "home") ? "photo" : "home")}</div>
     <label class="field">Title<input name="title" maxlength="60" placeholder="e.g. Beach Adventure"></label>
     <label class="field">Date<input name="date" type="date" value="${today()}" max="${today()}" required></label>
     <label class="field">The story (optional)<textarea name="note" rows="2" maxlength="400" placeholder="What happened, who was there, the funny part"></textarea></label>
@@ -579,7 +587,7 @@ function ptMoreHtml() {
   const gone = ptPets().filter(p => p.passed).length;
   return tileNav([["✨", "Share Pet Hub", 'data-stm="1"'], ["＋", "Add a pet", 'data-ptnew="1"'], ["🦮", "Daily care", 'data-pttab="care"'], ["🩺", "Health & records", 'data-pttab="health"'], ["🛂", "Pet passport", 'data-pttab="pass"'],
     ["🖼️", "Memories", 'data-pttab="mem"'], ["🎂", "Birthdays", 'data-pttab="bday"'], ["🐾", "All my pets", 'data-pttab="all"'], ...(gone ? [["🌈", "Rainbow Bridge", 'data-pttab="bridge"']] : []),
-    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'],   // 11/28 (Scott: "just work your way through them")
+    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'],   // 11/28 (Scott: "just work your way through them")
     ...(typeof ptsTeamHtml === "function" ? [["👥", "Care Team", 'data-pttab="team"']] : []),   // 11/28 (Scott: "Yes, build it") - petsync.js
     ["📅", "Calendar", 'data-bx="cal"'], ["📝", "Notes", 'data-bx="notes"'], ["🧮", "Calculator", 'data-bx="calc"'],   // v1.73 basics.js
     ["💡", "Ask Pet Hub", 'data-ask="open" data-ptclose="1"'], ["⚙️", "Settings & backup", 'data-open="sheet" data-ptclose="1"']].map(([i, l, a]) => ({ icon: i, label: l, attrs: a })), 3, "pt-tiles")
@@ -927,6 +935,184 @@ async function ptCardSave() {
   toast("🎨 Card saved to your phone");
 }
 
+// ------------------------------------------------------------ ACHIEVEMENTS & ADVENTURES (12/05 - Scott's 11/28 top 6: "Achievements & Adventures (shareable badges)")
+// Every badge comes from what this phone already keeps for the pet: care ticked off, medicine given, memories, weigh-ins, vet visits,
+// shots, papers, the microchip, birthdays and Gotcha Day. Nothing is made up and nothing goes online.
+// Care history is kept 45 days (ptTrim), so the days it clears are counted into S.pt.tally first (ptFold) and lifetime counts keep
+// growing; a badge, once earned, keeps its date in S.pt.badges even after the days behind it are cleared (a 30-day streak stays won).
+// [id, icon, name, what it takes, group, need, what it counts]
+const PT_BADGES = [
+  ["home", "🏡", "Welcome Home", "Gotcha Day saved", "mile", 1, "home"], ["year1", "💞", "1 Year Together", "1 year since Gotcha Day", "mile", 1, "together"],
+  ["year5", "💖", "5 Years Together", "5 years since Gotcha Day", "mile", 5, "together"], ["bday1", "🎂", "First Birthday", "Turned 1", "mile", 1, "age"],
+  ["bday5", "🎈", "Five Years Young", "Turned 5", "mile", 5, "age"], ["bday10", "👑", "Ten Years Young", "Turned 10", "mile", 10, "age"],
+  ["mem1", "📸", "First Memory", "1 memory saved", "mem", 1, "mem"], ["mem10", "📚", "Storyteller", "10 memories saved", "mem", 10, "mem"],
+  ["mem25", "🌟", "Scrapbook Star", "25 memories saved", "mem", 25, "mem"], ["adv1", "🏖️", "First Adventure", "1 adventure saved", "mem", 1, "adv"],
+  ["adv5", "🧭", "Explorer", "5 adventures saved", "mem", 5, "adv"], ["adv15", "🗺️", "Globetrotter", "15 adventures saved", "mem", 15, "adv"],
+  ["trick1", "🎓", "Smarty Paws", "1 new trick saved", "mem", 1, "trick"], ["trick5", "🏆", "Trick Master", "5 new tricks saved", "mem", 5, "trick"],
+  ["care50", "🧡", "Well Loved", "50 care tasks ticked off", "care", 50, "care"], ["care250", "💛", "Spoiled Rotten", "250 care tasks ticked off", "care", 250, "care"],
+  ["care1000", "💎", "Care Legend", "1,000 care tasks ticked off", "care", 1000, "care"], ["walk10", "🦮", "Out and About", "10 walks", "care", 10, "walk"],
+  ["walk100", "🐾", "Century Walker", "100 walks", "care", 100, "walk"], ["walk500", "🥇", "Walk Legend", "500 walks", "care", 500, "walk"],
+  ["streak7", "🔥", "7-Day Streak", "Every care task done 7 days running", "care", 7, "streak"], ["streak30", "🏅", "30-Day Streak", "Every care task done 30 days running", "care", 30, "streak"],
+  ["vet1", "🩺", "Checkup Champ", "1 vet visit saved", "health", 1, "vet"], ["shot1", "💉", "Shot Tracker", "1 shot record saved", "health", 1, "shots"],
+  ["weigh5", "⚖️", "Weigh-In Pro", "5 weigh-ins saved", "health", 5, "weigh"], ["dose30", "💊", "Brave Patient", "30 medicine doses given", "health", 30, "dose"],
+  ["chip", "🛂", "Chipped & Safe", "Microchip number in the passport", "health", 1, "chip"], ["papers", "📜", "Papers in Order", "1 paper kept in the passport", "health", 1, "papers"]
+].map(([id, ic, name, how, grp, need, key]) => ({ id, ic, name, how, grp, need, key }));
+const PT_BGRP = [["mile", "🎉", "Milestones"], ["mem", "🏖️", "Adventures & memories"], ["care", "🦮", "Care"], ["health", "🩺", "Health & safety"]];
+let PT_BADGE = "", PT_BADGET = 0, PT_BADGEN = 0;
+const ptObj = v => v && typeof v === "object" && !Array.isArray(v);
+const ptDays = P => [...new Set([...Object.keys(P.done), ...Object.keys(P.doses)])].filter(ptIsD);
+function ptTicks(P, days) {        // per pet: care tasks ticked (c), walks (w), medicine doses given (d) on those days
+  const care = {}, meds = {}, out = {}, at = id => out[id] || (out[id] = { c: 0, w: 0, d: 0 });
+  P.care.forEach(c => { care[c.id] = c; }); P.meds.forEach(m => { meds[m.id] = m; });
+  days.forEach(d => {
+    Object.keys(P.done[d] || {}).forEach(k => { const c = care[k.split("|")[0]]; if (c && P.done[d][k]) { const o = at(c.pet); o.c++; if (c.kind === "walk") o.w++; } });
+    Object.entries(P.doses[d] || {}).forEach(([k, st]) => { const m = meds[k.split("|")[0]]; if (m && st === "taken") at(m.pet).d++; });
+  });
+  return out;
+}
+function ptFold(P, cut) {          // before ptTrim clears old days: count them once into the lifetime tally (a day that comes back later is not counted twice)
+  const T = P.tally, thru = ptIsD(T.thru) ? T.thru : "", days = ptDays(P).filter(d => d < cut && d > thru).sort();
+  if (!days.length) return;
+  Object.entries(ptTicks(P, days)).forEach(([id, v]) => { const o = T.by[id] = ptObj(T.by[id]) ? T.by[id] : {};
+    ["c", "w", "d"].forEach(k => { o[k] = Math.max(0, Math.floor(Number(o[k]) || 0)) + v[k]; }); });
+  T.thru = days[days.length - 1];
+}
+function ptCounts(P, id) {         // lifetime: the tally of cleared days + the days still kept
+  const T = P.tally, thru = ptIsD(T.thru) ? T.thru : "", live = ptTicks(P, ptDays(P).filter(d => d > thru))[id] || { c: 0, w: 0, d: 0 }, old = ptObj(T.by[id]) ? T.by[id] : {};
+  const n = k => Math.max(0, Math.floor(Number(old[k]) || 0)) + live[k];
+  return { c: n("c"), w: n("w"), d: n("d") };
+}
+function ptStreak(P, p) {          // care days in a row with every task for this pet ticked; today counts once it's all done, a day with nothing due is skipped
+  const items = P.care.filter(c => c.pet === p.id && !c.off), t = today(); let n = 0;
+  if (!items.length) return 0;
+  for (let i = 0; i < 46; i++) {
+    const d = addDays(t, -i), due = items.filter(c => ptSchedOn(c, d)); if (!due.length) continue;
+    const done = P.done[d] || {};
+    if (due.every(c => (c.times.length ? c.times : [""]).every(tm => done[`${c.id}|${tm}`]))) n++; else if (i) break;
+  }
+  return n;
+}
+function ptBadgeFacts(p) {
+  const P = pt(), t = today(), mine = k => ptOf(P[k], p.id), dated = a => a.filter(x => ptIsD(x.date) && x.date <= t).map(x => x.date).sort();
+  const yrs = iso => { if (!ptIsD(iso) || iso > t) return null; const a = ptAge(iso, t); return a ? a.y : null; };
+  const ann = (iso, n) => ptIso(ptAddMonths(parseDay(iso), 12 * n)), C = ptCounts(P, p.id), mems = mine("mems");
+  return { p, ann, home: ptIsD(p.gotcha) && p.gotcha <= t, together: yrs(p.gotcha), age: yrs(p.bday), mem: dated(mems), adv: dated(mems.filter(m => m.kind === "adv")),
+    trick: dated(mems.filter(m => m.kind === "trick")), vet: dated(mine("visits")), weigh: dated(mine("weights")), shots: mine("shots").length, papers: mine("papers").length,
+    chip: !!ptTxt(p.chip), care: C.c, walk: C.w, dose: C.d, walks: C.w > 0 || P.care.some(c => c.pet === p.id && c.kind === "walk"), streak: ptStreak(P, p) };
+}
+function ptBadgeHave(B, F) {       // how far along: n, and the day it was reached when the records say so
+  const v = F[B.key];
+  if (B.key === "home") return { n: F.home ? 1 : 0, at: F.home ? F.p.gotcha : "" };
+  if (B.key === "together" || B.key === "age") { const iso = B.key === "age" ? F.p.bday : F.p.gotcha;
+    return { n: v || 0, at: v >= B.need && !(B.key === "age" && F.p.est) ? F.ann(iso, B.need) : "" }; }   // an estimated age: no birthday to date it, so the day it's noticed
+  if (Array.isArray(v)) return { n: v.length, at: v.length >= B.need ? v[B.need - 1] : "" };
+  return { n: typeof v === "boolean" ? (v ? 1 : 0) : Number(v) || 0, at: "" };
+}
+function ptBadges(p) {             // every badge for one pet: won (with its day) or how far along
+  const P = pt(), F = ptBadgeFacts(p), got = ptObj(P.badges[p.id]) ? P.badges[p.id] : {};
+  return PT_BADGES.filter(B => B.key !== "walk" || F.walks || ptIsD(got[B.id])).map(B => {
+    const h = ptBadgeHave(B, F), was = ptIsD(got[B.id]) ? got[B.id] : "", on = !!was || (!p.passed && h.n >= B.need);   // after the Rainbow Bridge: only what was won
+    return { B, on, at: was || (on ? h.at || today() : ""), have: Math.min(h.n, B.need), need: B.need };
+  });
+}
+function ptBadgeSweep() {          // stamps badges as they are earned; the very first look stamps quietly, later ones get a toast
+  if (!ptSet()) return;
+  const P = pt(), first = !P.tally.seen, fresh = []; let changed = first;
+  ptLiving().forEach(p => { const got = ptObj(P.badges[p.id]) ? P.badges[p.id] : (P.badges[p.id] = {});
+    ptBadges(p).forEach(x => { if (x.on && !ptIsD(got[x.B.id])) { got[x.B.id] = x.at; changed = true; if (!first) fresh.push([p, x.B]); } }); });
+  P.tally.seen = 1;
+  if (changed) save();
+  if (fresh.length && typeof toast === "function") {
+    const msg = fresh.length === 1 ? `🏅 ${fresh[0][0].name} earned a badge: ${fresh[0][1].name}!` : `🏅 ${fresh.length} new badges! See Achievements`;
+    const show = n => { const el = document.getElementById("toast");    // after a "Saved" toast, not on top of it
+      if (n < 4 && el && el.classList.contains("show")) { PT_BADGET = setTimeout(() => show(n + 1), 1200); return; } toast(msg); };
+    clearTimeout(PT_BADGET); PT_BADGET = setTimeout(() => show(0), 400);
+  }
+}
+const ptBadgeTile = x => x.on
+  ? `<button class="pt-badge on" data-pttab="badge" data-ptbadge="${x.B.id}" aria-label="${esc(x.B.name)} - earned${x.at ? " " + ptDate(x.at) : ""}. Share it"><span class="pt-medal" aria-hidden="true">${x.B.ic}</span><b>${esc(x.B.name)}</b><small>${x.at ? ptDate(x.at) : "Earned"}</small></button>`
+  : `<div class="pt-badge off" aria-label="${esc(x.B.name)} - not yet: ${esc(x.B.how)}, ${x.have} of ${x.need}"><span class="pt-medal" aria-hidden="true">${x.B.ic}</span><b>${esc(x.B.name)}</b><small>${esc(x.B.how)}</small>${x.need > 1 ? `<span class="pt-bar" aria-hidden="true"><i style="width:${Math.round(100 * x.have / x.need)}%"></i></span>` : ""}</div>`;
+function ptBadgeStrip(p) {         // the line on a pet's page
+  const L = ptBadges(p), won = L.filter(x => x.on).sort((a, b) => String(b.at).localeCompare(String(a.at))), next = L.filter(x => !x.on && x.need > 1).sort((a, b) => b.have / b.need - a.have / a.need)[0];
+  return `<button class="pt-badgestrip" data-pttab="ach"><span class="pt-medals" aria-hidden="true">${won.slice(0, 4).map(x => `<i>${x.B.ic}</i>`).join("") || "<i>🏅</i>"}</span>
+    <span class="grow"><b>${won.length ? `${ptPl(won.length, "badge")} earned` : "Achievements"}</b><small>${next ? `Next: ${esc(next.B.name)} · ${next.have} of ${next.need}` : won.length === L.length ? "Every badge - amazing!" : "Badges from care, memories and adventures"}</small></span><em aria-hidden="true">›</em></button>`;
+}
+function ptAchHtml() {
+  const p = ptCur(); if (!p) return ptAddHtml();
+  const L = ptBadges(p).filter(x => x.on || !p.passed), won = L.filter(x => x.on), next = p.passed ? [] : L.filter(x => !x.on && x.need > 1 && x.have).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 3);
+  const advs = ptOf(pt().mems, p.id).filter(m => m.kind === "adv" && ptIsD(m.date)).sort((a, b) => b.date.localeCompare(a.date));
+  ptPaintSoon();
+  return `${ptPicker("ach")}
+    <section class="pt-achhead" style="--tone:${ptTone(p)}">${ptFace(p, "sm")}<span class="grow"><b>${p.passed ? `Badges ${esc(p.name)} earned: ${won.length}` : `${esc(p.name)} has ${won.length} of ${L.length} badges`}</b>
+      ${p.passed ? "" : `<span class="pt-bar" aria-hidden="true"><i style="width:${L.length ? Math.round(100 * won.length / L.length) : 0}%"></i></span>`}</span></section>
+    ${next.length ? `<div class="pt-box pt-next"><h3>🎯 Almost there</h3>${next.map(x => `<div class="pt-row"><span class="pt-careic">${x.B.ic}</span><span class="grow"><b>${esc(x.B.name)}</b><small>${esc(x.B.how)} · ${x.have} of ${x.need}</small><span class="pt-bar" aria-hidden="true"><i style="width:${Math.round(100 * x.have / x.need)}%"></i></span></span></div>`).join("")}</div>` : ""}
+    ${PT_BGRP.map(([g, i, l]) => { const xs = L.filter(x => x.B.grp === g); return xs.length ? `<div class="pt-box"><h3>${i} ${l}</h3><div class="pt-badges">${xs.map(ptBadgeTile).join("")}</div></div>` : ""; }).join("")}
+    <div class="pt-box pt-advlog"><div class="pt-boxhead"><h3>🏖️ Adventure log</h3><span>${advs.length ? ptPl(advs.length, "adventure") : ""}</span></div>
+      ${advs.length ? advs.slice(0, 8).map(m => `<div class="pt-row">${ptMemPic(m)}<span class="grow"><b>${esc(m.title || "Adventure")}</b><small>${ptDate(m.date)}</small>${m.note ? `<span class="pt-note">${esc(m.note)}</span>` : ""}</span></div>`).join("")
+        + (advs.length > 8 ? `<button class="pt-more" data-pttab="mem">+${advs.length - 8} more in Memories</button>` : "")
+        : `<p class="pt-hint">Beach days, hikes, road trips - save them as Adventure memories and they show up here.</p>`}
+      ${p.passed ? "" : `<button class="pt-cta" data-pttab="mem" data-ptmemnew="1" data-ptmemkind="adv">🏖️ Add an adventure</button>`}</div>
+    <p class="fine pt-adv">Badges come from what you keep in Pet Hub: care ticked off, medicine given, memories, weigh-ins, vet visits and birthdays. Tap a badge you've earned to share it.</p>`;
+}
+const ptBadgeOpts = () => { const p = ptCur(), x = p && ptBadges(p).find(y => y.B.id === PT_BADGE && y.on); return x ? { p, x } : null; };
+function ptBadgeHtml() {
+  const o = ptBadgeOpts(); if (!o) { PT_TAB = "ach"; return ptAchHtml(); }
+  setTimeout(ptBadgePaint, 0);
+  return `<div class="pt-cardwrap"><img id="ptBadgeImg" alt="${esc(o.p.name)} earned ${esc(o.x.B.name)}"><span class="pt-hint" id="ptBadgeWait">Drawing the badge…</span></div>
+    <p class="pt-badgewhy"><b>${o.x.B.ic} ${esc(o.x.B.name)}</b><small>${esc(o.x.B.how)}${o.x.at ? ` · earned ${ptDate(o.x.at)}` : ""}</small></p>
+    <button class="pt-cta" data-ptbadgesave="1">📤 Save or share the badge</button>
+    <p class="fine pt-adv">Drawn on this phone - nothing is uploaded unless you share it.</p>`;
+}
+async function ptBadgeDraw(o) {
+  const { p, x: X } = o, B = X.B, W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), tone = ptTone(p), navy = "#1f2b5e", coral = "#e2483c", gold = "#f4b630", rnd = i => (Math.sin(i * 12.9898 + 7.3) * 43758.5453) % 1;
+  try { if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('700 80px "Fredoka"'), document.fonts.load('800 40px "Nunito"')]), new Promise(r => setTimeout(r, 700))]); } catch (e) { /* the phone's own font */ }
+  const F = (w, s, f = "Fredoka") => `${w} ${s}px "${f}", "Nunito", "Segoe UI", Arial, sans-serif`, EMO = s => `${s}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+  const img = await ptCardPhoto(p), cx = 540, cy = 340, r = 210, my = 600, mr = 138, ty = 965;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, tone); g.addColorStop(.62, "#fff6ea"); g.addColorStop(1, "#ffe9d2"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.save(); x.globalAlpha = .16; x.fillStyle = "#ffffff";           // sun rays behind the medal
+  for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9; x.beginPath(); x.moveTo(cx, my); x.arc(cx, my, 900, a, a + Math.PI / 22); x.closePath(); x.fill(); } x.restore();
+  const cols = ["#ff5d4f", "#ffd166", "#6fd3c1", "#86bdf5", "#c3a8f5", gold];
+  for (let i = 0; i < 46; i++) { const px = Math.abs(rnd(i)) * W, py = Math.abs(rnd(i + 99)) * H * .55, s = 9 + Math.abs(rnd(i + 7)) * 12;
+    x.save(); x.globalAlpha = .7; x.fillStyle = cols[i % cols.length]; x.translate(px, py); x.rotate(rnd(i + 3) * 3); x.fillRect(-s / 2, -s / 4, s, s / 2); x.restore(); }
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.clip();   // the photo (or the species face on the pet's own colour)
+  if (img) { const k = Math.max(2 * r / img.width, 2 * r / img.height), w = img.width * k, h = img.height * k; x.drawImage(img, cx - w / 2, cy - h / 2, w, h); }
+  else { const rg = x.createRadialGradient(cx - r * .3, cy - r * .4, 10, cx, cy, r); rg.addColorStop(0, "#ffffff"); rg.addColorStop(1, tone); x.fillStyle = rg; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    x.font = EMO(200); x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(ptSp(p.species)[1], cx, cy + 10); }
+  x.restore(); x.lineWidth = 16; x.strokeStyle = "#ffffff"; x.beginPath(); x.arc(cx, cy, r + 8, 0, Math.PI * 2); x.stroke();
+  [[-1, coral], [1, "#ff8a5c"]].forEach(([s, col]) => { x.fillStyle = col; x.beginPath(); x.moveTo(cx + s * 30, my + 60); x.lineTo(cx + s * 120, my + 250); x.lineTo(cx + s * 70, my + 225);
+    x.lineTo(cx + s * 52, my + 290); x.lineTo(cx - s * 30, my + 90); x.closePath(); x.fill(); });   // the ribbon tails
+  x.save(); x.shadowColor = "rgba(31,43,94,.3)"; x.shadowBlur = 30; x.shadowOffsetY = 10;
+  const mg = x.createRadialGradient(cx - 40, my - 50, 10, cx, my, mr); mg.addColorStop(0, "#fff3c4"); mg.addColorStop(.6, gold); mg.addColorStop(1, "#d98b12");
+  x.fillStyle = mg; x.beginPath(); x.arc(cx, my, mr, 0, Math.PI * 2); x.fill(); x.restore();
+  x.lineWidth = 10; x.strokeStyle = "#fff8de"; x.beginPath(); x.arc(cx, my, mr - 18, 0, Math.PI * 2); x.stroke();
+  x.font = EMO(130); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = navy; x.fillText(B.ic, cx, my + 8);
+  x.textBaseline = "alphabetic"; x.fillStyle = navy; x.font = F(600, 60); x.fillText(`${p.name} earned`, cx, ty, W - 160);
+  let s = 112; x.font = F(700, s); while (x.measureText(B.name).width > 900 && s > 56) { s -= 4; x.font = F(700, s); }
+  x.fillStyle = coral; x.fillText(B.name, cx, ty + s + 8);
+  x.font = F(800, 40, "Nunito"); const chip = B.how, cw = Math.min(x.measureText(chip).width + 70, W - 160), chipY = ty + s + 44;
+  x.fillStyle = "rgba(255,255,255,.9)"; ptRR(x, cx - cw / 2, chipY, cw, 72, 36); x.fill(); x.fillStyle = navy; x.fillText(chip, cx, chipY + 50, W - 200);
+  if (X.at) { x.font = F("italic 700", 38, "Nunito"); x.fillStyle = navy; x.globalAlpha = .8; x.fillText(`Earned ${ptDate(X.at)}`, cx, chipY + 118); x.globalAlpha = 1; }
+  x.globalAlpha = .7; x.fillStyle = navy; x.font = F(800, 30, "Nunito"); x.fillText("Made with Pet Hub 🐾", cx, H - 34); x.globalAlpha = 1;
+  return c;
+}
+async function ptBadgePaint() {
+  const im = document.getElementById("ptBadgeImg"), o = ptBadgeOpts(); if (!im || !o) return;
+  const n = ++PT_BADGEN, c = await ptBadgeDraw(o); if (n !== PT_BADGEN || !im.isConnected) return;
+  im.src = c.toDataURL("image/jpeg", .9); const w = document.getElementById("ptBadgeWait"); if (w) w.remove();
+}
+async function ptBadgeSave() {
+  const o = ptBadgeOpts(); if (!o) return;
+  const c = await ptBadgeDraw(o), blob = await new Promise(r => c.toBlob(r, "image/png")); if (!blob) { toast("Couldn't make the picture on this phone"); return; }
+  const name = `${o.p.name}-${o.x.B.name}-badge.png`.replace(/[^\w.-]+/g, "-").replace(/-+/g, "-"), file = typeof File !== "undefined" ? new File([blob], name, { type: "image/png" }) : null;
+  if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: `${o.p.name} earned ${o.x.B.name}` }); toast("🏅 Badge shared!"); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  toast("🏅 Badge saved to your phone");
+}
+
 // ------------------------------------------------------------ taps
 function ptClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
@@ -938,6 +1124,8 @@ function ptClick(ds) {
   if (ds.ptsitprint) { ptSitPrint(); return true; }
   if (ds.ptsitshare) { ptSitShare(); return true; }
   if (ds.ptcardsave) { ptCardSave(); return true; }
+  if (ds.ptbadgesave) { ptBadgeSave(); return true; }                 // 12/05 - Achievements & Adventures
+  if (ds.ptbadge) PT_BADGE = ds.ptbadge;                              // opening a badge to share: the tap goes on below
   if (ds.ptlook) { PT_CARD.look = ds.ptlook; showPt(); return true; }
   if (ds.ptcardkind && !ds.ptgo && !ds.pttab) { PT_CARD.kind = ds.ptcardkind; showPt(); return true; }
   if (ds.ptcardkind) { PT_CARD.kind = ds.ptcardkind; PT_CARD.look = ""; }      // opening the studio on that card: the tap goes on below
@@ -948,10 +1136,12 @@ function ptClick(ds) {
     if (PT_OPEN) showPt(go); else { PT_STACK = []; showPt(go); } ptNavEnsure(); return true; }
   if (ds.ptnew) { ptReset(); PT_EDIT = null; showPt("add"); return true; }
   if (ds.ptedit) { ptReset(); PT_EDIT = ds.ptedit; pt().cur = ds.ptedit; showPt("add"); return true; }
-  if (ds.pttab) { if (ds.ptroot) PT_STACK = []; const f = ds.ptform || ""; ptReset(); PT_FORM = f; showPt(ds.pttab, !ds.ptroot); ptNavEnsure(); return true; }
+  if (ds.pttab) { if (ds.ptroot) PT_STACK = []; const f = ds.ptform || ""; ptReset(); PT_FORM = f;
+    if (ds.ptmemnew === "1") { PT_MEMADD = true; PT_MEMKIND = ds.ptmemkind || ""; }   // 12/05 - "Add an adventure" opens the memory form on Adventure
+    showPt(ds.pttab, !ds.ptroot); ptNavEnsure(); return true; }
   if (ds.ptform !== undefined) { PT_FORM = ds.ptform; showPt(); return true; }
   if (ds.ptmonth) { PT_MONTH += Number(ds.ptmonth) || 0; showPt(); return true; }
-  if (ds.ptmemnew !== undefined) { PT_MEMADD = ds.ptmemnew === "1"; PT_MEMPIC = ""; showPt(); return true; }
+  if (ds.ptmemnew !== undefined) { PT_MEMADD = ds.ptmemnew === "1"; PT_MEMPIC = ""; PT_MEMKIND = ds.ptmemkind || ""; showPt(); return true; }
   if (ds.ptdone) { const P = pt(), day = ds.ptday || today(), k = ds.ptdone;
     if (typeof ptsDone === "function" && ptsDone(k, day)) return true;   // 11/28 (Scott: "Yes, build it") - Care Team on: shared, no doubles
     P.done[day] = P.done[day] || {};
@@ -979,6 +1169,7 @@ function ptClick(ds) {
     if (PT_ARM !== "rm:" + p.id) { PT_ARM = "rm:" + p.id; showPt(); return true; }
     const P = pt(); [p.photo, ...["mems", "papers"].flatMap(k => P[k].filter(x => x.pet === p.id).map(x => x.photo))].forEach(ptPhotoDel);
     ["care", "meds", "shots", "visits", "weights", "mems", "papers"].forEach(k => { P[k] = P[k].filter(x => x.pet !== p.id); });
+    delete P.badges[p.id]; delete P.tally.by[p.id];                   // 12/05 - its badges go with it
     P.pets = P.pets.filter(x => x.id !== p.id); P.cur = ""; ptReset(); save();
     if (!P.pets.length) { P.setup = false; hidePt(); render(); } else { PT_STACK = []; hidePt(); render(); }
     toast(`${p.name} removed`); return true; }
@@ -990,7 +1181,7 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
   const b = e.target.closest("[data-ptclose]"); if (b && (b.dataset.ask || b.dataset.open) && PT_OPEN) hidePt();
 }, true);
 // Keep only the last 45 days of ticks and doses (the history the screens show).
-function ptTrim() { const P = pt(), cut = addDays(today(), -45); ["done", "doses"].forEach(k => Object.keys(P[k]).forEach(d => { if (d < cut) delete P[k][d]; })); }
+function ptTrim() { const P = pt(), cut = addDays(today(), -45); ptFold(P, cut); ["done", "doses"].forEach(k => Object.keys(P[k]).forEach(d => { if (d < cut) delete P[k][d]; })); }
 
 // ------------------------------------------------------------ forms
 function ptSubmit(f, data) {

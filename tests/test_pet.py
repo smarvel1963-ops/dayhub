@@ -11,6 +11,10 @@ Rainbow Bridge; removing a pet; Erase knows the photo store; the phone's back bu
 11/28 (Scott: "just work your way through them"): the QR lost-pet tag (what a finder sees, the link round-trips, Print tag, offline),
 pethub/found.html (a made-up hash, plain text only, a broken hash), the sitter sheet (pets ticked, vets / insurance off, Print, Share
 as text, nothing online) and the Card Studio (birthday + Gotcha Day, 4 looks, the photo, your line, share sheet or download).
+12/05 (Scott's top 6, "Achievements & Adventures (shareable badges)"): badges stamped from the pet's own records with their real days,
+quiet on the first look and a toast after; the 7-day streak; lifetime counts kept past the 45-day trim and never counted twice; Add an
+adventure + the Adventure log; share a badge as a picture; a cat (no walk badges), an estimated age, junk from a backup, removing a pet,
+the Rainbow Bridge (only what was won); 360px.
 
 RUN:   python tests/test_pet.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -482,13 +486,131 @@ def test_card_studio(b, base):
     a.close()
 
 
+def test_achievements(b, base):
+    print("\n[Achievements & Adventures (12/05): badges from the pet's own records, lifetime counts past the 45-day trim, adventures, share a badge]")
+    a = start(b, base); first_pet(a)
+    pid = a.js("S.pt.pets[0].id")
+    got = a.js(f"S.pt.badges['{pid}'] || {{}}")
+    check("the first look stamps what Biscuit already has, with the real days: Welcome Home, 1 Year Together, First Birthday, First Memory",
+          got == {"home": "2022-01-15", "year1": "2023-01-15", "bday1": "2022-11-20", "mem1": "2022-01-15"} and a.js("S.pt.tally.seen") == 1, got)
+    a.page.wait_for_timeout(700)
+    check("...quietly (no badge toast on the very first look)", "🏅" not in a.page.inner_text("#toast"))
+    tap(a, '#cards .pt-card')
+    s = sheet(a)
+    check("Biscuit's page: the badge line - 4 badges earned, the next one with how far along", a.page.locator("#ptSheet .pt-badgestrip").count() == 1
+          and "4 badges earned" in s and a.page.locator("#ptSheet .pt-badgestrip .pt-medals i").count() == 4)
+    tap(a, '#ptSheet .pt-badgestrip')
+    s = sheet(a)
+    check("Achievements: 4 of 28 badges (a dog with walks gets the walk badges)", a.js("PT_TAB") == "ach" and "Achievements" in s and "Adventure log" in s and "Biscuit has 4 of 28 badges" in s)
+    check("four groups: Milestones, Adventures & memories, Care, Health & safety", all(g in s for g in ("Milestones", "Adventures & memories", "Care", "Health & safety")))
+    check("earned badges are buttons with their day; the rest are greyed with what it takes",
+          a.page.locator("#ptSheet .pt-badge.on").count() == 4 and a.page.locator("#ptSheet .pt-badge.off").count() == 24
+          and "Jan 15, 2022" in a.page.inner_text('#ptSheet .pt-badge.on[data-ptbadge=home]') and "5 adventures saved" in s)
+    check("the Adventure log asks for the first one", "save them as Adventure memories" in s and a.page.locator('#ptSheet .pt-advlog [data-ptmemkind=adv]').count() == 1)
+    tap(a, '#ptSheet [data-ptclose]')
+    # six days of every task done, then today's ticks by hand -> 7-day streak; 12 walks already -> Out and About
+    a.js("""(() => { const P = pt(); P.care.forEach(c => { c.from = addDays(today(), -10); }); for (let i = 1; i <= 6; i++) { const d = addDays(today(), -i); P.done[d] = {};
+        P.care.filter(c => c.pet === S.pt.pets[0].id).forEach(c => (c.times.length ? c.times : ['']).forEach(t => { P.done[d][c.id + '|' + t] = 1; })); }
+      save(); render(); })()""")
+    a.page.wait_for_function("document.getElementById('toast').textContent.includes('🏅')", timeout=4000)
+    check("a badge earned later gets a toast: 'Biscuit earned a badge: Out and About!' (12 walks)", "Biscuit earned a badge: Out and About!" in a.page.inner_text("#toast"))
+    check("lifetime counts: 24 care tasks, 12 walks, no doses yet", a.js(f"ptCounts(pt(), '{pid}')") == {"c": 24, "w": 12, "d": 0})
+    check("the streak counts 6 days (today not done yet doesn't break it)", a.js("ptStreak(pt(), S.pt.pets[0])") == 6)
+    for i in range(4):
+        a.page.click('#cards .pt-tasks .pt-check:not(.on)'); a.page.wait_for_timeout(150)
+    check("ticking today's 4: 'Everyone's taken care of today!' shows first", "Everyone's taken care of today!" in a.page.inner_text("#toast"))
+    a.page.wait_for_function("document.getElementById('toast').textContent.includes('7-Day Streak')", timeout=7000)
+    check("...then 'Biscuit earned a badge: 7-Day Streak!' (not on top of it)", "Biscuit earned a badge: 7-Day Streak!" in a.page.inner_text("#toast")
+          and a.js(f"S.pt.badges['{pid}'].streak7") == "2026-11-12")
+    # medicine given counts
+    a.js(f"""(() => {{ pt().meds.push({{ id: 'm1', pet: '{pid}', name: 'Heartworm chew', dose: '1 chew', times: ['08:00'], left: 10, per: 1 }}); save(); render(); }})()""")
+    tap(a, '#cards .pt-dose [data-ptdose]')
+    check("a dose marked Given counts toward Brave Patient", a.js(f"ptCounts(pt(), '{pid}').d") == 1)
+    # the 45-day trim: the days it clears are counted first, never twice
+    before = a.js(f"ptCounts(pt(), '{pid}')")
+    a.js("""(() => { const P = pt(), cut = '2026-11-10'; ptFold(P, cut); ['done', 'doses'].forEach(k => Object.keys(P[k]).forEach(d => { if (d < cut) delete P[k][d]; })); save(); })()""")
+    check("days cleared by the trim still count (care 28, walks 14, dose 1)", a.js(f"ptCounts(pt(), '{pid}')") == before == {"c": 28, "w": 14, "d": 1}
+          and a.js("S.pt.tally.thru") == "2026-11-09" and not a.js("Object.keys(S.pt.done).some(d => d < '2026-11-10')"), [before, a.js(f"ptCounts(pt(), '{pid}')")])
+    a.js("""(() => { const P = pt(); P.done['2026-11-07'] = { [P.care[0].id + '|' + P.care[0].times[0]]: 1 }; ptFold(P, '2026-11-10'); })()""")
+    check("a cleared day that comes back (Care Team) is not counted twice", a.js(f"ptCounts(pt(), '{pid}')") == before and a.js("S.pt.tally.thru") == "2026-11-09")
+    a.js("ptTrim(); save()")
+    check("ptTrim on the real date folds nothing new (all kept days are within 45)", a.js(f"ptCounts(pt(), '{pid}')") == before)
+    check("the streak badge stays won after its days are cleared (streak now 3)", a.js("ptStreak(pt(), S.pt.pets[0])") == 3
+          and a.js("ptBadges(S.pt.pets[0]).find(x => x.B.id === 'streak7').on") is True)
+    # Add an adventure -> the memory form on Adventure -> First Adventure + the log
+    a.js("showPt('ach', true)")
+    tap(a, '#ptSheet .pt-advlog [data-ptmemkind=adv]')
+    check("'Add an adventure' opens Memories with the form on Adventure", a.js("PT_TAB") == "mem" and a.page.locator('#ptSheet form[data-ptmem] input[name=kind][value=adv]:checked').count() == 1)
+    a.page.fill('#ptSheet form[data-ptmem] [name=title]', "Beach day at Lake Fun"); a.page.fill('#ptSheet form[data-ptmem] [name=date]', "2026-10-03")
+    tap(a, '#ptSheet form[data-ptmem] button.pt-cta')
+    check("saved as an Adventure memory", a.js("S.pt.mems.some(m => m.kind === 'adv' && m.title === 'Beach day at Lake Fun')"))
+    a.page.wait_for_function("document.getElementById('toast').textContent.includes('First Adventure')", timeout=7000)
+    check("'Memory saved' first, then 'Biscuit earned a badge: First Adventure!' dated the adventure's day", a.js(f"S.pt.badges['{pid}'].adv1") == "2026-10-03")
+    tap(a, '#ptSheet [data-ptmemnew="1"]')
+    check("the plain Add Memory button starts on Photo again (not Adventure)", a.page.locator('#ptSheet form[data-ptmem] input[name=kind][value=photo]:checked').count() == 1)
+    a.js("showPt('ach', true)")
+    s = sheet(a)
+    check("the Adventure log lists it, Explorer is 1 of 5; Almost there leads with 4 of 5 years", "Beach day at Lake Fun" in s and "1 adventure" in s
+          and a.js("ptBadges(S.pt.pets[0]).find(x => x.B.id === 'adv5').have") == 1 and "4 of 5" in a.page.inner_text("#ptSheet .pt-next"))
+    # share a badge
+    reqs = []; a.page.on("request", lambda r: reqs.append(r.url))
+    tap(a, '#ptSheet .pt-badge.on[data-ptbadge=home]')
+    a.page.wait_for_function("(document.getElementById('ptBadgeImg') || {}).src && document.getElementById('ptBadgeImg').src.startsWith('data:image/jpeg')", timeout=8000)
+    check("tapping an earned badge draws its picture: Welcome Home, earned Jan 15, 2022", a.js("PT_TAB") == "badge" and "Welcome Home" in sheet(a) and "earned Jan 15, 2022" in sheet(a))
+    a.js("window.__shared = null; navigator.canShare = () => true; navigator.share = d => { window.__shared = { n: d.files.length, type: d.files[0].type, name: d.files[0].name, size: d.files[0].size, title: d.title }; return Promise.resolve(); }; 0")
+    tap(a, '#ptSheet [data-ptbadgesave]'); a.page.wait_for_function("window.__shared", timeout=8000)
+    sh = a.js("window.__shared")
+    check("Save or share: a PNG through the share sheet", sh["n"] == 1 and sh["type"] == "image/png" and sh["name"] == "Biscuit-Welcome-Home-badge.png" and sh["size"] > 20000
+          and sh["title"] == "Biscuit earned Welcome Home", sh)
+    a.js("navigator.share = undefined")
+    with a.page.expect_download() as dl: tap(a, '#ptSheet [data-ptbadgesave]')
+    check("no share sheet: the badge downloads as a picture", dl.value.suggested_filename == "Biscuit-Welcome-Home-badge.png")
+    check("drawn on the phone - nothing from the internet", not local_only(reqs, base), local_only(reqs, base)[:3])
+    tap(a, '#ptSheet [data-ptback]')
+    check("back from the badge returns to Achievements", a.js("PT_TAB") == "ach")
+    a.js("PT_BADGE = 'mem25'; showPt('badge')")
+    check("a badge not earned yet can't be opened to share (Achievements instead)", a.js("PT_TAB") == "ach" and a.page.locator("#ptBadgeImg").count() == 0)
+    # a cat with no walks; an estimated age; More; removing a pet
+    a.js("""(() => { const P = pt(); P.pets.push({ id: 'mo', name: 'Mochi', species: 'cat', bday: '2024-07-01', est: true, color: '#c3a8f5', photo: '' }); save(); showPt('ach'); })()""")
+    tap(a, '#ptSheet .pt-picker [data-ptpick="mo"]')
+    s = sheet(a)
+    check("a cat with no walks: no walk badges (25 in all)", "Mochi has" in s and "of 25 badges" in s and "Century Walker" not in s, s[:200])
+    check("an estimated age still earns First Birthday", a.js("ptBadges(S.pt.pets[1]).find(x => x.B.id === 'bday1').on") is True)
+    tap(a, '#ptSheet [data-pttab=more]')
+    check("More has Achievements", "Achievements" in sheet(a) and a.page.locator('#ptSheet [data-pttab=ach]').count() >= 1)
+    # junk in a backup file: the page still opens
+    a.js("""(() => { S.pt.badges = 'x'; S.pt.tally = [1]; pt(); S.pt.badges.mo = { home: '<img src=x onerror=alert(1)>' }; showPt('ach'); })()""")
+    check("junk badges / tally from a backup are reset, a bad date is ignored", a.js("typeof S.pt.badges === 'object' && !Array.isArray(S.pt.tally) && typeof S.pt.tally.by === 'object'")
+          and a.page.locator("#ptSheet img[src=x]").count() == 0)
+    a.js("PT_ARM = 'rm:mo'; ptClick({ ptremove: 'mo' })")
+    check("removing a pet takes its badges with it", "mo" not in a.js("Object.keys(S.pt.badges)") and a.js("S.pt.pets.length") == 1)
+    a.close()
+    # after the Rainbow Bridge: only what was won, nothing new
+    a = start(b, base); first_pet(a)
+    a.js("""(() => { const p = S.pt.pets[0]; p.passed = '2026-11-01'; save(); showPt('ach'); })()""")
+    s = sheet(a)
+    check("a pet at the Rainbow Bridge: 'Badges Biscuit earned: 4', no Almost there, no Add an adventure",
+          "Badges Biscuit earned: 4" in s and a.page.locator("#ptSheet .pt-badge.off").count() == 0 and a.page.locator("#ptSheet [data-ptmemkind]").count() == 0 and "Almost there" not in s)
+    a.close()
+    a = start(b, base, width=360, height=740); first_pet(a)
+    wide = []
+    a.js("showPt('pet')"); a.page.wait_for_timeout(300)
+    if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append("pet")
+    a.js("showPt('ach')"); a.page.wait_for_timeout(300)
+    if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append("ach")
+    a.js("PT_BADGE = 'home'; showPt('badge')"); a.page.wait_for_timeout(600)
+    if a.js("[...document.querySelectorAll('#ptSheet .sheet-body')].some(b => b.scrollWidth > b.clientWidth + 1)"): wide.append("badge")
+    check("no sideways scrolling at 360px on the pet page, Achievements and a badge", not wide, wide)
+    a.close()
+
+
 def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
         before = len(T.ERRORS)
         for t in (test_first_run, test_pet_page_and_care, test_health, test_memories_birthdays_passport, test_bridge_remove_erase, test_review_fixes,
-                  test_found_page, test_lost_tag, test_sitter_sheet, test_card_studio):
+                  test_found_page, test_lost_tag, test_sitter_sheet, test_card_studio, test_achievements):
             t(b, base)
         errs = [e for e in T.ERRORS[before:] if "favicon" not in e and "Failed to fetch" not in e]
         check("no page errors anywhere", not errs, errs[:3])
