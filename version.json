@@ -1,6 +1,11 @@
 {
- "version": "1.93",
+ "version": "1.94",
  "notes": {
+  "1.94": [
+   "🪙 Collection Hub: comic sets now have volumes, #0 issues and annuals. Tap ✏️ Issues, annuals & volumes on a set to add each volume with its years and issue numbers - or paste a list of volumes and it fills them in for you.",
+   "🪙 Collection Hub: your comics find their own volume by title, \"Vol. 2\" or year, and an annual no longer counts as a regular issue. Each volume gets its own row of issues with how many you have.",
+   "🪙 Collection Hub: new Top Valued page for each kind you collect - coins, comics, cards and more - with what that kind is worth, paid vs worth, and your pieces ranked by value. Tap a kind under Values → By Collection."
+  ],
   "1.93": [
    "🐾 Pet Hub: new My Pet's World - each pet's page opens on its own world (a backyard, the beach, under the sea, a starry night and more) with a cartoon of your pet that moves and says something about its day.",
    "🐾 Pet Hub: give each pet a personality - Playful, Cuddly, Brave, Curious, Sleepy, Silly, Smart or Sassy - plus its colour, markings and something to wear. Find it in More, and share your pet's world as a picture."
