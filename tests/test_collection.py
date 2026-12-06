@@ -143,6 +143,67 @@ NW_LIST = "* Vol. 1 (1990–1996): 75 issues + 4 annuals\n* Vol. 2 (1999–2000)
 AV_LIST = ("1963-96 #1-#402\nHeroes Reborn 1996-97 #1-#13\n1998-2004 #0 and #1-#84\n2004 #500-#503\n2010-13 #1-#34\n2013-15 #1-#44\n"
            "All-New, All-Different 2015-16 #0, #1-#15\n2017-18 #1-#11 then #672-#690\n2018-23 #1-#66\nsince 2023 #1 to date")
 
+# the same volumes as runs (what the 12/05 volumes link carries - Scott's New Warriors + Nova)
+NW_RUN = [{"v": 1, "iss": [[1, 75]], "a": 4, "y": "1990", "y2": "1996"}, {"v": 2, "iss": [[0, 10]], "a": 0, "y": "1999", "y2": "2000"}, {"v": 3, "iss": [[1, 6]], "a": 0, "y": "2005", "y2": "2006"},
+          {"v": 4, "iss": [[1, 20]], "a": 0, "y": "2007", "y2": "2009"}, {"v": 5, "iss": [[1, 12]], "a": 0, "y": "2014", "y2": "2015"}]
+NOVA_RUN = [{"v": 1, "iss": [[1, 25]], "a": 0, "y": "1976", "y2": "1979"}, {"v": 2, "iss": [[1, 18]], "a": 0, "y": "1994", "y2": "1995"}, {"v": 3, "iss": [[1, 7]], "a": 0, "y": "1999"},
+            {"v": 4, "iss": [[1, 36]], "a": 0, "y": "2007", "y2": "2010"}, {"v": 5, "iss": [[1, 31]], "a": 0, "y": "2013", "y2": "2015"}, {"v": 6, "iss": [[1, 11]], "a": 0, "y": "2016"},
+            {"v": 7, "iss": [[1, 7]], "a": 0, "y": "2017"}, {"v": 8, "iss": [[1, 6]], "a": 0, "y": "2026", "n": "Nova: Centurion"}]
+SCOTT_BK = r"D:\MarvelBackups\collectionhub\collection-hub-backup-scott-comics-2026-11-30.json"
+
+
+def runs_link(name_runs):
+    import base64
+    return "#clruns=" + base64.urlsafe_b64encode(json.dumps(name_runs).encode("utf-8")).decode().rstrip("=")
+
+
+def runlink_test(b, base):
+    """12/05 later (Scott: "set up my new warriors and nova volumes" - his sets live only on his phone): a link carrying the volumes shows a card;
+    nothing changes until he taps Set them up; his pieces, hand ticks and prices stay."""
+    print("\n[17z2. 12/05 later: a volumes link - a card first, nothing changes until Set them up]")
+    tail = runs_link([{"name": "New Warriors", "run": NW_RUN}, {"name": "Nova", "run": NOVA_RUN}])
+    a = phone(b, base, cats=("comics",))
+    a.js("""S.cl.custom = [{ id: 'xvxpeuzum1', name: 'Nova (1976)', cat: 'comics', slots: Array.from({ length: 25 }, (_, i) => '#' + (i + 1)), find: 'Nova (1976)' }];
+      S.cl.sets.xvxpeuzum1 = { on: true, have: { '#7': 1 }, est: { '#24': { d: '2026-11-20', lo: 8, hi: 12 } } };
+      S.cl.items = { p1: { t: 'Nova (1976) #10', cat: 'comics', ed: '10', maker: 'Marvel' }, p2: { t: 'Nova (1994) #1', cat: 'comics', year: '1994', ed: '1' }, p3: { t: 'New Warriors (1990) #1', cat: 'comics' } };
+      cl(); save(); render()""")
+    a.js("t => { history.replaceState(history.state, '', t); clRunLinkRead(); render(); }", tail); wait(a, 500)
+    t = pane(a).replace("\n", " ")
+    check("the link opens 'Set Up Comic Volumes': New Warriors (5 volumes, a new set) + Nova (8 volumes, changes his Nova (1976))", a.js("CL_TAB") == "runlink"
+          and "New Warriors 5 volumes · 124 issues + 4 annuals Adds it as a new set" in t and "Nova 8 volumes · 141 issues Changes your set Nova (1976) - renamed Nova" in t, t[:600])
+    check("...the link's tail is off the address, and nothing has changed yet", a.js("location.hash") == "" and a.js("S.cl.custom.length") == 1 and a.js("S.cl.custom[0].name") == "Nova (1976)")
+    click(a, {"clsrunlink": "1"})
+    nova = a.js("(s => ({ name: s.name, find: S.cl.custom.find(c => c.id === s.id).find, vols: s.run.length, have: [...clsHave(s)].sort(), est: clsSt(s.id).est['#24'] ? 1 : 0 }))(clsSet('xvxpeuzum1'))")
+    check("Set them up: Nova (1976) becomes Nova with 8 volumes - #10 in Vol. 1, the 1994 #1 in Vol. 2, his hand tick #7 and his #24 price kept",
+          nova == {"name": "Nova", "find": "Nova", "vols": 8, "have": ["#10", "#7", "Vol. 2 #1"], "est": 1}, nova)
+    nw = a.js("(s => s && [s.on, s.run.length, [...clsHave(s)]])((() => { const s = clsAll().find(x => x.name === 'New Warriors'); return s ? Object.assign(s, { on: clsSt(s.id).on }) : null; })())")
+    check("...New Warriors is a new tracked set with its 5 volumes, and New Warriors (1990) #1 already counts", nw == [True, 5, ["#1"]], nw)
+    check("...it opens his first set, and the pieces themselves are untouched", a.js("CL_TAB") == "set" and a.js("Object.keys(S.cl.items).length") == 3
+          and a.js("S.cl.items.p2.t") == "Nova (1994) #1" and a.js("CL_RUNLINK") is None)
+    a.js("t => { history.replaceState(history.state, '', t); clRunLinkRead(); render(); }", runs_link([{"name": "Avengers", "run": [{"v": 1, "iss": [[1, 402]], "a": 0}]}])); wait(a, 400)
+    click(a, {"clsrunlinkx": "1"})
+    check("'Not now' changes nothing", a.js("S.cl.custom.length") == 2 and a.js("CL_RUNLINK") is None and a.js("CL_TAB") == "sets")
+    a.js("history.replaceState(history.state, '', '#clruns=%%%not-a-link'); clRunLinkRead(); render()"); wait(a, 300)
+    check("a broken link shows nothing and leaves the address clean", a.js("CL_RUNLINK") is None and a.js("location.hash") == "")
+    a.close()
+    if os.path.exists(SCOTT_BK):
+        a = phone(b, base, cats=("comics",)); relay(a)
+        a.page.click(".cl-home .cl-top [data-cltab=more]"); wait(a, 300); a.page.click("#clSheet [data-clsettings]"); wait(a, 400)
+        with a.page.expect_file_chooser() as fc:
+            a.page.click('#sheet [data-data="import"]')
+        fc.value.set_files(SCOTT_BK); wait(a, 800); a.page.click('[data-close="sheet"]'); wait(a, 200)
+        a.js("t => { history.replaceState(history.state, '', t); clRunLinkRead(); render(); }", tail); wait(a, 500)
+        t = pane(a).replace("\n", " ")
+        check("Scott's backup + his link: the card changes his Nova (1976) and adds New Warriors (no New Warriors set on 11/30)",
+              "Changes your set Nova (1976) - renamed Nova" in t and "Adds it as a new set" in t, t[:500])
+        click(a, {"clsrunlink": "1"}); click(a, {"clsset": "xvxpeuzum"})
+        box = a.js("document.querySelector('#clSheet .cls-runpw').innerText.replace(/\\s+/g, ' ')"); head = a.js("document.querySelector('#clSheet .cls-sethead').innerText.replace(/\\s+/g, ' ')")
+        check("...his Nova: 20 copies over 16 issues now (Nova (1994) #1 joins as Vol. 2 #1), 16 of 141",
+              "Your 20 copies in this run (16 issues)" in box and "16 of 141" in head and "Vol. 2 #1" in a.js("[...clsHave(clsSet('xvxpeuzum'))]"), (box, head))
+        click(a, {"clsset": "xv6rpvfhi"})
+        check("...his Captain Marvel (1968) is untouched: 48 of 62", "48 of 62 · 14 missing" in a.js("document.querySelector('#clSheet .cls-sethead').innerText.replace(/\\s+/g, ' ')"))
+        a.close()
+
 
 def runs_and_top(b, base):
     """12/05 (Scott: "on you sets in collector hubs you need to be able to edit set quntity and annuals and different volume for comic books", his New Warriors /
@@ -1558,6 +1619,7 @@ def main():
             a.close()
 
         runs_and_top(b, base)
+        runlink_test(b, base)
 
         print("\n[18. no sideways scroll at 360 px]")
         a = phone(b, base, width=360)

@@ -69,7 +69,7 @@ const CL_NAV = [["home", "home", "Collection"], ["list", "coins", "Inventory"], 
 const CL_SNAP_PHOTOS = 4;           // 11/30 photos in one snap (relay v30 numbers them; an older relay reads the first)
 const CL_TABS = { covers: "Snap Covers in Order", snapmany: "Several Pieces Found", scan: "Snap & Value", list: "My Collections", item: "Item Details", edit: "Edit Item", values: "Investment Dashboard", refresh: "Refresh Values", grade: "Should I Get It Graded?",
   sell: "Sell It Through UseMart", report: "Insurance Report", prefs: "What You Collect", more: "More",
-  cattop: "Top Valued", sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
+  cattop: "Top Valued", runlink: "Set Up Comic Volumes", sets: "Sets & Progress", set: "Set", missing: "Missing From My Collection", keys: "Key Finds", rarity: "Rarity Guide", research: "Price Research", watch: "Watchlist",
   sellpick: "List on UseMart", notices: "Notices", learn: "Learn", radar: "Collector Radar",
   deal: "Should I Buy It?", vars: "Variation Finder", wpiece: "Wanted Piece", coinintel: "Coin Intelligence Report", antintel: "Antique Intelligence", comicintel: "Comic Intelligence Report" };   // the last three: collectionvalue.js (11/30)   // the last eleven: collectionsets.js (11/29)
 const CL_ASKS = ["What's my most valuable piece?", "Which items haven't I valued yet?", "How much have I spent on comics?", "What should I get graded first?"];
@@ -237,6 +237,20 @@ function clRun(r) {
   }
   return out.length ? out.sort((p, q) => p.v - q.v) : null;
 }
+// 12/05 later - A VOLUMES LINK (Scott: "set up my new warriors and nova volumes"; his sets live only on his phone): a link to Collection Hub
+// ending #clruns=<base64url of [{ name, run }]> shows "Set Up Comic Volumes" (collectionsets.js); nothing changes until he taps Set them up,
+// and his pieces, ticks and prices are never touched. Read once as the page opens, then the link's tail is taken off the address.
+let CL_RUNLINK = null;
+function clRunLinkRead() {
+  if (typeof location === "undefined" || !/^#clruns=/.test(location.hash)) return;
+  try {
+    const b = location.hash.slice(8).replace(/-/g, "+").replace(/_/g, "/"), L = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
+    const out = (Array.isArray(L) ? L : []).slice(0, 5).map(x => ({ name: clTxt(x && x.name, 60), run: clRun(x && x.run) })).filter(x => x.name && x.run);
+    if (out.length) CL_RUNLINK = out;
+  } catch (e) { /* a broken link: nothing to set up */ }
+  try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* the tail stays on the address - harmless */ }
+}
+if (typeof MODE !== "undefined" && MODE === "collection") clRunLinkRead();
 function clTotals(list) {
   let value = 0, invested = 0, vBoth = 0, cBoth = 0, unvalued = 0, both = 0, noCost = 0;
   for (const it of list) { const v = clVal(it), inv = clInvested(it); value += v; invested += inv; if (v && inv) { vBoth += v; cBoth += inv; both++; } if (!v) unvalued++; if (!inv) noCost++; }
@@ -386,7 +400,7 @@ function clHeadHtml() {
     : roots.includes(CL_TAB) ? `<span class="cl-ib ghost" aria-hidden="true"></span>` : `<button class="cl-ib" data-clclose="1" aria-label="Back to Home">${clIco("back")}</button>`;
   return `<div class="cl-head">${left}<h2 class="cl-title">${esc(CL_TABS[CL_TAB] || "Collection Hub")}</h2><span class="cl-ib ghost" aria-hidden="true"></span></div>`;
 }
-const CL_SETS_TABS = ["sets", "set", "missing", "keys", "watch", "rarity", "wpiece"], CL_RES_TABS = ["research", "values", "cattop", "refresh", "report", "learn", "radar", "deal", "vars"];
+const CL_SETS_TABS = ["sets", "set", "runlink", "missing", "keys", "watch", "rarity", "wpiece"], CL_RES_TABS = ["research", "values", "cattop", "refresh", "report", "learn", "radar", "deal", "vars"];
 const clNavFor = tab => ["list", "sets", "research", "sellpick"].includes(tab) ? tab : CL_SETS_TABS.includes(tab) ? "sets" : CL_RES_TABS.includes(tab) ? "research"
   : tab === "covers" ? "list" : ["item", "edit", "grade", "sell", "coinintel", "antintel", "comicintel"].includes(tab) ? (CL_STACK.includes("sellpick") ? "sellpick" : CL_STACK.some(x => CL_RES_TABS.includes(x)) ? "research"
     : CL_STACK.some(x => CL_SETS_TABS.includes(x)) ? "sets" : CL_STACK.includes("list") ? "list" : CL_STACK.length ? "home" : "list") : "home";
@@ -440,7 +454,7 @@ function clSetupHtml() {
 // ------------------------------------------------------------ HOME: My Collection
 function clDashHtml() {
   clNavEnsure();
-  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => { clPaint(document.getElementById("cards")); clCloudSync(); clAutoRun(); }, 0); }
+  if (typeof document !== "undefined") { document.body.classList.add("clapp"); setTimeout(() => { clPaint(document.getElementById("cards")); clCloudSync(); clAutoRun(); if (CL_RUNLINK && !CL_OPEN) showCl("runlink"); }, 0); }   // 12/05 a volumes link
   clSetsLoad();
   const L = clItems(), T = clTotals(L), recent = L.slice().sort((a, b) => b.at - a.at).slice(0, 2), on = clSetsOn(), bell = on ? clsNotes().length : 0;
   const newest = L.reduce((m, it) => { const v = clLast(it); return v && v.d > m ? v.d : m; }, "");

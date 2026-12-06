@@ -199,6 +199,20 @@ const clsCustom = () => (cl().custom || []).map(c => { const run = c.run || null
 // a standard comics set (Amazing Spider-Man) he changed to match his run: its volumes from S.cl.sets[id].run, its keys (volume 1) kept
 const clsBuilt = s => { const run = s.cat === "comics" && (cl().sets[s.id] || {}).run; return run ? { ...s, run, slots: clsRunSlots(run), span: clsRunSpan(run) } : s; };
 const clsAll = () => [...CLS_SETS.map(clsBuilt), ...clsCustom()];
+// 12/05 later - a volumes link (collection.js CL_RUNLINK): which of his own comic sets each run goes to - same name once "(1976)", "Vol. 2" and
+// "The" are left out; with two, the one whose year is the run's first year. None -> a new set.
+const clsBase = n => String(n || "").toLowerCase().replace(/^the\s+/, "").replace(/\((1[89]|20)\d\d\)|\bvol(?:ume)?\.?\s*\d+/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+function clsRunLinkMatch(x) { const b = clsBase(x.name), L = clsCustom().filter(s => s.cat === "comics" && clsBase(s.name) === b), y = x.run[0].y;
+  return L.find(s => y && s.name.includes(`(${y})`)) || L[0] || null; }
+function clsRunLinkHtml() {
+  const L = CL_RUNLINK || [];
+  if (!L.length) return `<p class="cl-hint">Nothing to set up.</p><button class="cl-cta" data-cltab="sets" data-clroot="1">${clIco("target")} Sets &amp; Progress</button>`;
+  return `<div class="cl-box cls-runlink"><h3>📚 Comic volumes to set up</h3><p class="cl-hint">From the link you opened. Nothing changes until you tap Set them up - your pieces, ticks and prices stay as they are.</p>
+    ${L.map(x => { const m = clsRunLinkMatch(x);
+      return `<div class="cls-setrow"><span class="cl-thumb cl-cth"><i>📚</i></span><span class="grow"><b>${clsE(x.name)}</b><small>${clsE(clsRunSpan(x.run))}</small>
+        <small class="cls-rlwhat">${m ? `Changes your set ${clsE(m.name)}${m.name !== x.name ? ` - renamed ${clsE(x.name)}, so every volume's pieces count` : ""}` : "Adds it as a new set"}</small></span></div>`; }).join("")}
+    <div class="cl-btns"><button class="cl-cta" data-clsrunlink="1">Set them up</button><button class="cl-ghost" data-clsrunlinkx="1">Not now</button></div></div>`;
+}
 const clsSet = id => clsAll().find(s => s.id === id) || null;
 function clsSt(id) { const C = cl(); C.sets[id] = C.sets[id] || { on: false, have: {}, not: {}, est: {} }; return C.sets[id]; }
 const clsTracked = () => clsAll().filter(s => (cl().sets[s.id] || {}).on);
@@ -551,7 +565,7 @@ const CLS_GRADES = { coins: ["Good (G)", "Fine (F)", "Very Fine (VF)", "Extremel
   comics: ["Good (2.0)", "Very Good (4.0)", "Fine (6.0)", "Very Fine (8.0)", "Near Mint (9.4)"] };
 const clsGrades = s => CLS_GRADES[s.cat] || ["Fair", "Good", "Excellent", "Mint"];
 
-const CLS_PANES = { sets: clsSetsHtml, set: clsSetHtml, missing: clsMissingHtml, keys: clsKeysHtml, rarity: clsRarityHtml, research: clsResearchHtml,
+const CLS_PANES = { runlink: clsRunLinkHtml, sets: clsSetsHtml, set: clsSetHtml, missing: clsMissingHtml, keys: clsKeysHtml, rarity: clsRarityHtml, research: clsResearchHtml,
   watch: clsWatchHtml, sellpick: clsSellPickHtml, notices: clsNoticesHtml, learn: clsLearnHtml, radar: clsRadarHtml };
 
 // ------------------------------------------------------------ AI estimates for missing / watched pieces (relay crefresh: 10 a credit)
@@ -600,6 +614,14 @@ function clsClick(ds) {
     const run = s.cat === "comics" ? s.run || clsRunOf(s.slots) || (s.custom ? null : [{ v: 1, iss: [], a: 0 }]) : null;
     CLS_ED = { id: s.id, rows: run ? run.map(clsRowOf) : null, open: false, paste: "" }; showCl(); return true; }
   if (ds.clsedx) { CLS_ED = null; showCl(); return true; }
+  if (ds.clsrunlink) { const L = CL_RUNLINK || []; let n = 0, first = "", full = 0;   // 12/05 later: the volumes link, after his tap
+    for (const x of L) { const m = clsRunLinkMatch(x); let id = m ? m.id : "";
+      if (!id) { const C = cl(); if (C.custom.length >= 20) { full++; continue; } id = "x" + uid(); C.custom.push({ id, name: x.name, cat: "comics", slots: clsRunSlots(x.run), find: x.name, run: x.run }); }
+      clsSt(id).on = true; const c = cl().custom.find(z => z.id === id); if (!c) continue;            // cl() rebuilds the list - find it after
+      c.name = x.name; c.find = x.name; c.run = x.run; c.slots = clsRunSlots(x.run); n++; first = first || id; }
+    CL_RUNLINK = null; save(); toast(n ? `📚 ${clPl(n, "set")} set up with ${n === 1 ? "its" : "their"} volumes${full ? ` - ${full} left out (20 sets at most)` : ""}` : "20 of your own sets at most");
+    CL_STACK = []; if (first) { CLS_CUR = first; CLS_SV = "all"; showCl("set", false); } else showCl("sets", false); render(); return true; }
+  if (ds.clsrunlinkx) { CL_RUNLINK = null; CL_STACK = []; showCl("sets", false); return true; }
   if (ds.clsvadd) { if (!CLS_ED || !CLS_ED.rows) return true; clsRowsRead();
     if (CLS_ED.rows.length < 20) { const used = new Set(CLS_ED.rows.map(x => Number(x.v))); let v = 1; while (used.has(v)) v++; CLS_ED.rows.push({ v: String(v), y: "", i: "", a: "", n: "", o: "" }); }
     showCl(); return true; }
