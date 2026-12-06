@@ -39,6 +39,25 @@ const MH_WORDS = [["groceries", /kroger|whole foods|trader joe|sprouts|wegmans|m
   ["subs", /netflix|hulu|spotify|disney|apple\.com|google \*|youtube|prime video|amazon prime|paramount|max\b|patreon|whop/i], ["health", /pharmacy|cvs|walgreens|doctor|dental|clinic|hospital|teladoc/i],
   ["insurance", /insurance|geico|state farm|progressive|allstate/i], ["housing", /rent|mortgage|hoa\b|apartment/i], ["shopping", /amazon|target|best buy|ebay|etsy|kohl|home depot|lowe'?s/i],
   ["pets", /petco|petsmart|chewy|vet\b/i], ["debt", /payment.*(card|loan)|capital one|discover|synchrony|affirm|klarna|afterpay/i]];
+// 12/06 INVITE LINKS (Scott: "https://atlasfin.onelink.me/TcYm/a94aa5t3 referal altas" -> "maybe money hub"; the same day: "we need to always
+// advertise referals anywhere we can"): his referral links - a card on Home (✕ takes one off Home on this phone) and the full list in More.
+// Each one says it is a referral link. Never in the Google Play app (STORE_MODE): a credit card offer there needs Play's financial-features
+// declaration first. A new link = one more row here.
+const MH_REFER = [{ id: "atlas", icon: "💳", name: "Atlas", what: "A rewards credit card app.", url: "https://atlasfin.onelink.me/TcYm/a94aa5t3" }];
+const MH_REFER_KEY = "moneyhub.refer.hide";
+const mhReferOn = () => typeof STORE_MODE === "undefined" || !STORE_MODE;
+let MH_REFER_MEM = [];               // taken off Home this visit: holds when the phone can't save (private mode) - off Home until Money Hub closes
+const mhReferHidden = () => { try { return [...new Set([...(localStorage.getItem(MH_REFER_KEY) || "").split(",").filter(Boolean), ...MH_REFER_MEM])]; } catch (e) { return MH_REFER_MEM; } };
+// home = true: Home's card (the ones not hidden, each with ✕); false: More's list (all of them, no ✕). cls = the wrapper's own class.
+function mhReferCardHtml(cls, home) {
+  if (!mhReferOn()) return "";
+  const L = home ? MH_REFER.filter(r => !mhReferHidden().includes(r.id)) : MH_REFER;
+  if (!L.length) return "";
+  return `<section class="mh-refer ${cls}" aria-label="Invite links"><h3 class="mh-refer-h">🎁 ${home ? "Try it with our invite" : "Invite links"}</h3>
+    ${L.map(r => `<div class="mh-refer-row"><span class="mh-refer-ic" aria-hidden="true">${r.icon}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.what)}</small></span>
+      <a class="mh-refer-go" href="${esc(r.url)}" target="_blank" rel="noopener sponsored" aria-label="Open ${esc(r.name)} (invite link)">Open</a>${home ? `<button class="mh-refer-x" data-mhrefhide="${esc(r.id)}" aria-label="Take ${esc(r.name)} off Home">✕</button>` : ""}</div>`).join("")}
+    <p class="mh-refer-fine">Referral link: we may get a reward if you join. Fees and terms are on the company's own site.${home ? " ✕ takes it off Home - it stays in More." : ""}</p></section>`;
+}
 const mcat = k => MH_CATS.find(x => x[0] === k) || MH_INCATS.find(x => x[0] === k) || MH_CATS[MH_CATS.length - 1];
 const macct = k => MH_ACCTS.find(x => x[0] === k) || MH_ACCTS[0];
 let MH_OPEN = false, MH_TAB = "spend", MH_MSG = "", MH_IMPORT = null, MH_EDIT = null;
@@ -263,6 +282,7 @@ function mhDashHtml() {
       : `<p class="hos-hint">Log what you spend - or import your bank's CSV - and your categories light up here.</p>`}
     <form class="hos-quick" data-mhquick="1"><input name="amt" inputmode="decimal" placeholder="$ spent" aria-label="Amount spent" required>
       <input name="what" placeholder="What for" aria-label="What for"><select name="cat" aria-label="Category"><option value="">Guess it</option>${catOpts("")}</select><button class="hos-btn" aria-label="Log spending">＋</button></form>
+    ${mhReferCardHtml("mh-refer-in", true)}
   </section>`;
 }
 
@@ -537,6 +557,9 @@ function mhClick(ds) {
   if (typeof mvClick === "function" && mvClick(ds)) return true;      // v1.45 moneyviz.js
   if (ds.mhtab) { MH_MSG = ""; MH_IMPORT = null; MH_EDIT = null; showMh(ds.mhtab); return true; }
   if (ds.mhclose) { hideMh(); render(); return true; }
+  if (ds.mhrefhide) { MH_REFER_MEM = [...new Set([...MH_REFER_MEM, ds.mhrefhide])];
+    try { localStorage.setItem(MH_REFER_KEY, mhReferHidden().join(",")); } catch (e) { /* private mode: off Home until Money Hub closes (MH_REFER_MEM) */ }
+    render(); toast("Taken off Home - it stays in More"); return true; }   // 12/06 invite links
   const M = mh();
   if (ds.mhdel) { const [k, id] = ds.mhdel.split(":");
     if (k === "acct") M.accounts = M.accounts.filter(x => x.id !== id); else if (k === "tx") M.tx = M.tx.filter(x => x.id !== id);

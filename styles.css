@@ -1604,3 +1604,13 @@ body.hub-locked #fab, body.hub-locked #tabbar, body.hub-locked #fhNav, body.hub-
 .hx-pick { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .hx-pick select { max-width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(124, 58, 237, .45); font: inherit; font-weight: 600;
   background: #fff !important; color: #1f2937 !important; opacity: 1 !important; }   /* its own colours: readable on any Hub's page */
+
+/* 12/06 Money Hub invite links (money.js mhReferCardHtml): Home's card in the control room and the Orbit view, and More's list. Inherits the card's colours. */
+.mh-refer { margin: 14px 0 6px; padding: 10px 12px; border-radius: 16px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(15, 23, 42, .35); text-align: left; }
+.mh-refer-h { margin: 2px 0 6px; font-size: 15px; font-weight: 800; }
+.mh-refer-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.mh-refer-row .grow { flex: 1; min-width: 0; } .mh-refer-row b { display: block; font-size: 16px; } .mh-refer-row small { display: block; font-size: 13px; opacity: .8; }
+.mh-refer-ic { font-size: 24px; flex: none; }
+.mh-refer-go { flex: none; padding: 8px 16px; border-radius: 999px; font-weight: 800; text-decoration: none; background: #22c55e; color: #04220f; }
+.mh-refer-x { flex: none; min-width: 36px; min-height: 36px; border: 0; background: none; color: inherit; opacity: .7; font-size: 16px; cursor: pointer; }
+.mh-refer-fine { margin: 4px 0 0; font-size: 12px; opacity: .75; }

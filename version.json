@@ -1,6 +1,9 @@
 {
- "version": "1.95",
+ "version": "1.96",
  "notes": {
+  "1.96": [
+   "💰 Money Hub (website version): invite links on Home and in More. Each one says it's a referral link, and ✕ takes it off Home - it stays in More."
+  ],
   "1.95": [
    "🪙 Collection Hub: set up a comic set's volumes from a link - it shows what it will add or change first, and nothing changes until you tap Set them up. Your pieces, ticks and prices stay as they are."
   ],

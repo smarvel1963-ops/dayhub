@@ -150,7 +150,7 @@ function mtBelowHtml() {                // one scroll down: what needs you, due 
 }
 function mtHomeHtml() {
   return `<section class="mt-hero">${mtTop()}${mtCashHtml()}${mtNoticesHtml()}</section>
-    <nav class="mt-grid" aria-label="Money Hub">${MT_TILES.map(mtTile).join("")}</nav>${mtBelowHtml()}`;
+    <nav class="mt-grid" aria-label="Money Hub">${MT_TILES.map(mtTile).join("")}</nav>${mtBelowHtml()}${typeof mhReferCardHtml === "function" ? mhReferCardHtml("mt-card", true) : ""}`;   // 12/06 invite links (money.js)
 }
 // ------------------------------------------------------------ PLAN and MORE: every page, grouped
 const MT_PLAN = [["advisor", "tag", "Can I Afford It?", "t-aff"], ["forecast", "trend", "Cash Forecast", "t-fc"], ["flow", "wave", "Cash Flow", "t-tx"],
@@ -177,6 +177,7 @@ function mtMoreHtml() {
     grp("Tools", [["cal", "Calendar", 'data-bx="cal"', "bills, paydays, renewals"], ["note", "Notes", 'data-bx="notes"', "your own notes"], ["calc", "Calculator", 'data-bx="calc"', ""]]) +   // v1.73 basics.js
     grp("App", [["spark", "Share the Magic", 'data-stm="1"', "show friends what makes Money Hub special"], ["gear", "Settings", 'data-mtgo="settings"', "reminders, backup, your data"], ["orbit", "Orbit view", 'data-mvview="orbit"', "the older home"],
       ["palette", "Classic Look", 'data-mtgo="classic"', "the old screen"]]) +
+    (typeof mhReferCardHtml === "function" ? mhReferCardHtml("mt-card", false) : "") +   // 12/06 invite links (money.js): all of them, also the ones taken off Home
     `<p class="mt-fine">An estimate from what you've typed. Your bank is the real number. Money Hub never asks for a bank password and never moves money.</p>`;
 }
 function mtPageHtml() { return MT_TAB === "plan" ? mtPlanHtml() : MT_TAB === "more" ? mtMoreHtml() : mtHomeHtml(); }

@@ -220,3 +220,10 @@ body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-legend i.l2 { background: r
 }
 /* Scott 11/08 ("home hub open with house covered up", "go through all of them"): on a phone the picture shows first, this card sits below it, and the opening glide (shell.js) brings the card and the tiles up. Last in the file so it wins. */
 @media (max-width: 599px) { body.mt .mt-cash { margin-top: calc(1.11 * max(100vw, 55.8vh) - 64px - env(safe-area-inset-top)); } }
+
+/* 12/06 Money Hub invite links (money.js mhReferCardHtml) in the new look: gold heading like .mt-h, gold Open button. */
+body.mt .mh-refer.mt-card { margin: 12px 0; padding: 10px 12px; border-radius: 18px; border: 2px solid var(--mt-edge); background: var(--mt-glass); color: var(--mt-ink); }
+body.mt .mh-refer-h { margin: 8px 0 6px; font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--mt-gold); }
+body.mt .mh-refer-row small, body.mt .mh-refer-fine { color: var(--mt-dim); opacity: 1; }
+body.mt .mh-refer-go { background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a843 58%, #9c6d1c); color: #2a1c05; border: 1px solid var(--mt-gold-hi); }
+body.mt .mh-refer-x { color: var(--mt-gold-hi); }

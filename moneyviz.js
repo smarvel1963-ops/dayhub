@@ -114,6 +114,7 @@ function mvHomeHtml() {
       <input name="what" placeholder="What for" aria-label="What for"><select name="cat" aria-label="Category"><option value="">Guess it</option>${catOpts("")}</select><button class="hos-btn" aria-label="Log spending">＋</button></form>
     <div class="mv-sec"><h3>More powerful together</h3></div>
     <div class="mv-feats">${MV_FEATURES.map(([k, i, l, s]) => `<button class="mv-feat" ${k === "shared" ? 'data-mvsoon="Shared accounts"' : `data-mhtab="${k}"`}><span class="mv-feat-ic" aria-hidden="true">${i}</span><b>${l}</b><small>${s}</small>${k === "shared" ? `<i class="mv-soon">SOON</i>` : ""}</button>`).join("")}</div>
+    ${typeof mhReferCardHtml === "function" ? mhReferCardHtml("mh-refer-in", true) : ""}
     <button class="mv-switch" data-mvview="orbit">🪐 Orbit view</button>
   </section>`;
 }
@@ -140,7 +141,8 @@ const MV_MORE_TILES = [["advisor", "🧭", "Advisor"], ["update", "🔄", "Data 
   ["retire", "🌅", "Retirement"]];   // 11/28 (Scott: "just work your way through them") - Retirement
 const mvMoreHtml = () => tileNav(MV_MORE_TILES.map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-mhtab="${k}"` }))
     .concat([["cal", "🗓️", "Calendar"], ["notes", "📝", "Notes"], ["calc", "🧮", "Calculator"]].map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-bx="${k}"` }))), 3, "mv-tiles") +   // v1.73 basics.js
-  `<p class="fine">Connect pulls in your bank, cards, Cash App, Venmo and PayPal from their downloaded files - on this phone, never a password. Shared accounts (two people, one money picture) are on the way.</p>`;
+  `<p class="fine">Connect pulls in your bank, cards, Cash App, Venmo and PayPal from their downloaded files - on this phone, never a password. Shared accounts (two people, one money picture) are on the way.</p>` +
+  (typeof mhReferCardHtml === "function" ? mhReferCardHtml("mh-refer-in", false) : "");   // 12/06 invite links (money.js)
 
 // ------------------------------------------------------------ ADD: by photo, by hand, by voice (the art's "Add by Photo")
 const MV_KINDS = [["receipt", "🧾", "Receipt"], ["bill", "💳", "Bill"], ["paystub", "💵", "Pay stub"], ["document", "📄", "Document"]];
