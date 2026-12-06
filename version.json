@@ -1,6 +1,9 @@
 {
- "version": "1.94",
+ "version": "1.95",
  "notes": {
+  "1.95": [
+   "🪙 Collection Hub: set up a comic set's volumes from a link - it shows what it will add or change first, and nothing changes until you tap Set them up. Your pieces, ticks and prices stay as they are."
+  ],
   "1.94": [
    "🪙 Collection Hub: comic sets now have volumes, #0 issues and annuals. Tap ✏️ Issues, annuals & volumes on a set to add each volume with its years and issue numbers - or paste a list of volumes and it fills them in for you.",
    "🪙 Collection Hub: your comics find their own volume by title, \"Vol. 2\" or year, and an annual no longer counts as a regular issue. Each volume gets its own row of issues with how many you have.",
