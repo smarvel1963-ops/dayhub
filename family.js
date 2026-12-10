@@ -34,7 +34,7 @@ const FH_TABS = [["home", "🏠", "Today"], ["tasks", "✅", "Family tasks & cho
   ["cal", "📅", "Calendar"], ["lists", "🛒", "Shopping lists"], ["todo", "📌", "Family to-do"], ["card", "🆘", "Emergency card"], ["money", "💵", "Allowances"],
   ["bday", "🎂", "Birthdays"], ["who", "🔄", "Who's using this phone"], ["share", "🔗", "Share with your family"], ["big", "👵", "Grandparent Mode"]];
 const FH_NAV = [["home", "🏠", "Today"], ["msg", "💬", "Messages"], ["cal", "📅", "Calendar"], ["family", "👨‍👩‍👧", "Family"], ["more", "☰", "More"]];   // v2 (Scott 11/07) + a floating ＋
-const FH_NAVOF = { home: "home", msg: "msg", cal: "cal", family: "family", tree: "family", sharing: "family", profile: "family", who: "family" };
+const FH_NAVOF = { home: "home", msg: "msg", cal: "cal", family: "family", tree: "family", sharing: "family", profile: "family", ancestry: "family", who: "family" };
 const FH_ROLES = {
   owner: ["👑", "Owner", "Runs the family: everything, plus who's in it, their roles and sharing."],
   adult: ["🧑", "Adult", "Adds and changes everything and OKs chores."],
@@ -149,10 +149,10 @@ function fhLockHtml() {
       <p class="fh-lsafe"><span aria-hidden="true">🔒</span>Your family information stays on this device.</p></div></section>`;
 }
 const fhPausedHtml = () => !fhPaused() ? "" : `<section class="fh-card fh-paused" aria-label="${fhYearOver() ? "Family Hub year ended" : "Free trial ended"}"><div class="fh-cardh"><h3>⏸ ${fhOverTxt(true)}</h3></div><p class="hos-hint">Nothing is lost. You can still see everything and check things off. Adding new things and sharing wait until ${fhRole() === "owner" ? `you ${fhUnlockWord()}` : `${esc(fhOwnerName())} ${fhUnlockWord()}s`} Family Hub.</p>${fhRole() === "owner" ? `<div class="fh-btns"><button class="btn fh-go" data-fhnav="more">See how</button></div>` : ""}</section>`;
-const FH_ART = { home: "home", cal: "calendar", msg: "messages", family: "tree", tree: "tree", photos: "memories", meals: "meals", school: "school", pets: "pets", trips: "trips" };
+const FH_ART = { home: "home", cal: "calendar", msg: "messages", family: "tree", tree: "tree", ancestry: "tree", photos: "memories", meals: "meals", school: "school", pets: "pets", trips: "trips" };
 const fhArt = k => FH_ART[k] ? `../familyhub/art/${FH_ART[k]}.webp` : "";
 const fhTiles = (items, cls = "") => `<div class="fh-qtiles ${cls}">${items.map(i => `<button class="fh-qt" ${i.attrs} style="--tone:${i.tone || "#2e86de"}"><span aria-hidden="true">${i.icon}</span><b>${esc(i.label)}</b></button>`).join("")}</div>`;
-const fhFamSeg = on => `<div class="fh-seg" role="tablist" aria-label="Family">${[["family", "Members"], ["tree", "Family tree"], ["sharing", "Who sees what"]].filter(([k]) => k === "family" || fhTabInfo(k))
+const fhFamSeg = on => `<div class="fh-seg" role="tablist" aria-label="Family">${[["family", "Members"], ["tree", "Family tree"], ["ancestry", "Ancestry"], ["sharing", "Who sees what"]].filter(([k]) => k === "family" || fhTabInfo(k))
   .map(([k, l]) => `<button role="tab" aria-selected="${on === k}" class="${on === k ? "on" : ""}" data-fhseg="${k}">${l}</button>`).join("")}</div>`;
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "family") document.body.classList.add("fhapp");   // hides the Day Hub ＋ button
 
@@ -524,7 +524,7 @@ function fhAddHtml() {
 }
 const FH_MORE = [["tasks", "#22b04b", "Chores"], ["lists", "#ff9f43", "Shopping"], ["meals", "#ff7f50", "Meals"], ["school", "#2e86de", "School"], ["photos", "#ff6bcb", "Memories"], ["docs", "#e1a100", "Documents"],
   ["card", "#e74c3c", "Emergency"], ["trips", "#00a8cc", "Trips"], ["pets", "#c07a3a", "Pets"], ["goals", "#e84393", "Goals"], ["bday", "#ff6bcb", "Birthdays"], ["todo", "#d4a000", "To-do board"],
-  ["money", "#10ac84", "Allowances"], ["tree", "#27ae60", "Family tree"], ["sharing", "#5f27cd", "Who sees what"], ["who", "#576574", "Who's using"], ["big", "#8e44ff", "Grandparent Mode"], ["share", "#0abde3", "Share"]];
+  ["money", "#10ac84", "Allowances"], ["tree", "#27ae60", "Family tree"], ["ancestry", "#8e5a2b", "Ancestry"], ["sharing", "#5f27cd", "Who sees what"], ["who", "#576574", "Who's using"], ["big", "#8e44ff", "Grandparent Mode"], ["share", "#0abde3", "Share"]];
 function fhMoreHtml() {
   const items = FH_MORE.filter(([k]) => fhTabInfo(k) && (k !== "card" || fhCan("seeCard"))).map(([k, c, l]) => ({ icon: fhTabInfo(k)[1], label: l, attrs: `data-fhtab="${k}"`, tone: c }))
     .concat([{ icon: "📝", label: "Notes", attrs: 'data-bx="notes"', tone: "#8e6e53" }, { icon: "🧮", label: "Calculator", attrs: 'data-bx="calc"', tone: "#34495e" },   // v1.73 basics.js

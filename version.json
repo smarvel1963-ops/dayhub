@@ -1,6 +1,11 @@
 {
- "version": "1.97",
+ "version": "1.98",
  "notes": {
+  "1.98": [
+   "🧬 Family Hub: a new Ancestry page (More → Ancestry, or Family → Ancestry) - where the family was born, heritage, and how many generations your tree has.",
+   "🧬 Family Hub: bring in a family tree file (GEDCOM, .ged) from Ancestry, FamilySearch, MyHeritage or another tree site. It shows what it will add first; nothing changes until you tap Bring them in, and Undo puts it back. The file stays on your phone.",
+   "🧬 Family Hub: save your tree as a GEDCOM file for a tree site or a cousin - only what you're allowed to see goes in, and phone numbers and photos never do."
+  ],
   "1.97": [
    "🔁 Day Hub routines: add a podcast, video or song to any step - paste its link on the step's line, and the step gets a button that opens it.",
    "🔁 Day Hub: three new ready-made routines with links - Morning listen, Workout and Wind down."

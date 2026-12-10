@@ -376,3 +376,13 @@ body .fh-lock > .fh-lcard > .hl-link { color: #2e5a2a; font: 400 16px Georgia, s
   background: linear-gradient(180deg, #fffaf0, #fbefd9); border: 1.5px solid #ecc98e; font: 700 15px/1.35 Georgia, serif; color: #2e1a10; }
 .fh-lsafe span { font-size: 22px; padding-right: 12px; border-right: 1px solid #d8b98a; }
 @media (max-width: 500px) { body .hub-lock.fh-lock { margin: -18px -14px 30px; max-width: none; } body .fh-lock .hl-buy { padding: 15px 12px; } }   /* a phone: edge to edge, like his picture */
+
+/* v1.98 Ancestry: where the family comes from, and a GEDCOM family tree file in and out (familytree.js fhtAncHtml) */
+.fht-anc { display: grid; gap: 6px; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: 0 6px 16px rgba(15,47,122,.12); }
+.fht-anc p { margin: 0; } .fht-anc h4 { margin: 6px 0 0; }
+.fht-her { overflow-wrap: anywhere; }
+.fht-ged-plan { padding: 12px 14px; border-radius: 18px; background: #fff8ef; border: 2px solid #e8c9a0; }
+.fht-ged-plan h4 { margin: 0 0 4px; overflow-wrap: anywhere; } .fht-ged-plan p { margin: 0 0 8px; }
+.fht-ged-plan select { max-width: 100%; }
+.fht-ged-list { margin: 8px 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; font-weight: 700; }
+.fht-gedbtn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

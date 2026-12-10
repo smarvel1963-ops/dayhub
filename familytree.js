@@ -25,8 +25,9 @@ const fhtCanEdit = p => p.kind === "rel" ? fhAdult() : (fhMe() && fhMe().id === 
 const fhtCanShare = m => !!m && ((fhMe() && fhMe().id === m.id) || (fhAdult() && m.role === "child"));
 function fhtKids(id) { return fhtPeople().filter(p => fhtP(p.id).parents.includes(id)); }
 function fhtDesc(id) { const out = new Set(), walk = x => fhtKids(x).forEach(k => { if (!out.has(k.id)) { out.add(k.id); walk(k.id); } }); walk(id); return out; }
-const fhtYears = p => { const T = fhtP(p.id), by = p.kind === "member" ? (fhtVis(p, "bday") && fhIsD(p.bday) ? p.bday.slice(0, 4) : "") : String(T.born || "").slice(0, 4);
-  const dy = T.passed ? String(T.died || "").slice(0, 4) : ""; return T.passed ? `${by || "?"} - ${dy || "?"}` : by ? `born ${by}` : ""; };
+// v1.98: the year is read out of whatever the Born box says ("12 Mar 1941", "about 1890", "1941") - a file brought in writes dates that way
+const fhtYears = p => { const T = fhtP(p.id), by = p.kind === "member" ? (fhtVis(p, "bday") && fhIsD(p.bday) ? p.bday.slice(0, 4) : "") : fhtYr(T.born);
+  const dy = T.passed ? fhtYr(T.died) : ""; return T.passed ? `${by || "?"} - ${dy || "?"}` : by ? `born ${by}` : ""; };
 
 // Generations from the parent links: a person sits one row below their deepest parent and level with their partner.
 // Unlinked children start one row below the grown-ups, so a family that hasn't drawn its tree yet still reads right.
@@ -129,6 +130,213 @@ function fhtShareHtml() {
     <p class="fine">The same rules decide every screen: the calendar's birthdays, the tree, profiles, photos and what Ask Family Hub reads. When sharing between phones turns on, they decide what leaves this phone too.</p>`;
 }
 
+// ------------------------------------------------------------ ANCESTRY: a family tree file in and out (v1.98, AI Projects 6f4319ed)
+// GEDCOM (.ged) is the file Ancestry, FamilySearch, MyHeritage and most family tree sites save a tree as. Bring one in: Family Hub
+// reads it ON THIS PHONE (nothing is sent anywhere), shows what it will add first, and changes nothing until "Bring them in".
+// New people come in as relatives (the family's to see, like any relative); someone already here only gets the parts that are EMPTY,
+// and a member's own profile only when the person using the phone may edit it (fhtCanEdit) - their "who sees what" stays as it is.
+// Save the tree as a GEDCOM file: only what the person using the phone may see goes in (fhtVis = fhSees for a member's parts);
+// phone numbers, photos, interests, "about me" and school never do.
+const FHT_GED_MAX = 300, FHT_REL_MAX = 600;      // people from one file; relatives in all
+let FHT_GED = null;                               // the file read, waiting for "Bring them in": { file, I, F, order, start }
+const FHT_MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const fhtYr = v => (String(v || "").match(/\b(1[0-9]{3}|20[0-9]{2})\b/) || [])[1] || "";
+const fhtNorm = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+// The file's bytes -> text: UTF-8 (most sites), UTF-16 with its mark, or an older 8-bit file.
+function fhtGedText(buf) {
+  const u = new Uint8Array(buf);
+  if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(u.subarray(2));
+  if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder("utf-16be").decode(u.subarray(2));
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(u).replace(/^\uFEFF/, ""); } catch (e) { return new TextDecoder("windows-1252").decode(u); }
+}
+// "12 MAR 1941" -> "12 Mar 1941"; "ABT 1890" -> "about 1890"; "BET 1880 AND 1885" -> "1880-1885". Max 20 letters (the Born box).
+function fhtGedDate(v) {
+  let s = String(v || "").toUpperCase().replace(/[()]/g, " ").replace(/\s+/g, " ").trim(); if (!s) return "";
+  const one = x => { const m = String(x).match(/(?:(\d{1,2}) )?(?:([A-Z]{3})[A-Z]* )?(\d{3,4})\b/); if (!m) return "";
+    const mon = FHT_MON.indexOf(m[2]); return [m[1] && mon >= 0 ? String(Number(m[1])) : "", mon >= 0 ? m[2][0] + m[2].slice(1).toLowerCase() : "", m[3]].filter(Boolean).join(" "); };
+  const r = s.match(/^(?:BET|FROM) (.+?) (?:AND|TO) (.+)$/); if (r) { const a = fhtYr(r[1]), b = fhtYr(r[2]); return a && b ? `${a}-${b}` : one(r[1]) || one(r[2]); }
+  const q = s.match(/^(ABT|ABOUT|EST|CAL|CIRCA|C\.|BEF|BEFORE|AFT|AFTER|INT)\.? (.+)$/);
+  const w = q ? ({ BEF: "before", BEFORE: "before", AFT: "after", AFTER: "after", INT: "" }[q[1]] ?? "about") : "";
+  const d = one(q ? q[2] : s); return d ? (w ? `${w} ${d}` : d).slice(0, 20) : "";
+}
+// The lines -> records. Each line is "level [@id@] TAG [value]"; CONT starts a new line of the value above, CONC carries it on.
+function fhtGedParse(text) {
+  const root = { kids: [] }, stack = [root], recs = {}; let n = 0;
+  for (const raw of String(text).split(/\r\n|\r|\n/)) {
+    const m = raw.match(/^\s*(\d{1,2})\s+(?:(@[^@\s]+@)\s+)?([A-Za-z0-9_]+)(?: (.*))?$/); if (!m) continue;
+    const lvl = Number(m[1]), tag = m[3].toUpperCase(), val = m[4] == null ? "" : m[4];
+    while (stack.length > lvl + 1) stack.pop();
+    const up = stack[stack.length - 1]; if (!up) continue;
+    if (tag === "CONT" || tag === "CONC") { up.val = (up.val || "") + (tag === "CONT" ? "\n" : "") + val; continue; }
+    const node = { tag, val, id: m[2] || "", kids: [] }; up.kids.push(node); stack.length = lvl + 1; stack.push(node);
+    if (lvl === 0 && node.id) recs[node.id] = node;
+    if (++n > 400000) break;                                                  // a runaway file stops here
+  }
+  const kid = (x, t) => x.kids.find(k => k.tag === t), kidsOf = (x, t) => x.kids.filter(k => k.tag === t);
+  const note = x => { const v = String(x.val || "").trim(); return /^@[^@]+@$/.test(v) ? String((recs[v] || {}).val || "").trim() : v; };
+  const ev = (x, tags) => { for (const t of tags) { const e = kid(x, t); if (e) return { on: true, date: fhtGedDate((kid(e, "DATE") || {}).val), place: String((kid(e, "PLAC") || {}).val || "").trim() }; } return { on: false, date: "", place: "" }; };
+  const I = {}, F = {}, order = [];
+  root.kids.forEach(r => {
+    if (r.tag === "INDI" && r.id) {
+      const nm = kid(r, "NAME"), raw = String(nm ? nm.val : "").trim(), sur = (raw.match(/\/([^/]*)\//) || [])[1] || (nm && kid(nm, "SURN") || {}).val || "";
+      let name = raw.replace(/\//g, " ").replace(/\s+/g, " ").trim();
+      if (!name && nm) name = [(kid(nm, "GIVN") || {}).val, sur].filter(Boolean).join(" ").trim();
+      const b = ev(r, ["BIRT", "CHR", "BAPM"]), d = ev(r, ["DEAT", "BURI", "CREM"]);
+      const facts = [...kidsOf(r, "OCCU").map(o => o.val && `Worked as ${String(o.val).trim()}`), ...kidsOf(r, "RESI").map(o => { const p = (kid(o, "PLAC") || {}).val; return p && `Lived in ${String(p).trim()}`; }),
+        d.place && `Died in ${d.place}`].filter(Boolean);
+      I[r.id] = { id: r.id, name: (name || "Unknown").slice(0, 40), sur: String(sur || "").trim().slice(0, 40), sex: String((kid(r, "SEX") || {}).val || "").trim().toUpperCase().slice(0, 1),
+        born: b.date, place: b.place.slice(0, 80), passed: d.on, died: d.date, facts: [...new Set(facts)].join("\n").slice(0, 600),
+        story: kidsOf(r, "NOTE").map(note).filter(Boolean).join("\n\n").slice(0, 1500), heritage: kidsOf(r, "NATI").map(o => String(o.val || "").trim()).filter(Boolean).join(", ").slice(0, 200),
+        famc: kidsOf(r, "FAMC").map(k => String(k.val).trim()), fams: kidsOf(r, "FAMS").map(k => String(k.val).trim()) };
+      order.push(r.id);
+    } else if (r.tag === "FAM" && r.id) F[r.id] = { husb: String((kid(r, "HUSB") || {}).val || "").trim(), wife: String((kid(r, "WIFE") || {}).val || "").trim(), chil: kidsOf(r, "CHIL").map(k => String(k.val).trim()) };
+  });
+  // a family that lists a child or partner the person's own record left out still counts
+  Object.entries(F).forEach(([fid, f]) => { [f.husb, f.wife].forEach(p => { if (I[p] && !I[p].fams.includes(fid)) I[p].fams.push(fid); });
+    f.chil.forEach(c => { if (I[c] && !I[c].famc.includes(fid)) I[c].famc.push(fid); }); });
+  return { I, F, order };
+}
+// Who in the file is closest to the start person: parents, partners and children first, out to FHT_GED_MAX (and room under FHT_REL_MAX).
+function fhtGedPick(G, start) {
+  const room = Math.max(0, Math.min(FHT_GED_MAX, FHT_REL_MAX - fh().relatives.length + (start ? 1 : 0))), out = [], seen = new Set();
+  const near = id => { const p = G.I[id], L = []; if (!p) return L;
+    p.famc.forEach(f => { const x = G.F[f]; if (x) L.push(x.husb, x.wife); });
+    p.fams.forEach(f => { const x = G.F[f]; if (x) L.push(x.husb, x.wife, ...x.chil); }); return L.filter(q => q && q !== id && G.I[q]); };
+  const seeds = (start && G.I[start] ? [start] : []).concat(G.order);
+  for (const s of seeds) { if (out.length >= room) break; if (seen.has(s)) continue;
+    const q = [s]; seen.add(s);
+    while (q.length && out.length < room) { const id = q.shift(); out.push(id); near(id).forEach(x => { if (!seen.has(x)) { seen.add(x); q.push(x); } }); } }
+  return out;
+}
+// The plan: who is new, who is already here (the same name and birth year - or one of each by that name and no years to disagree),
+// and the links it adds.
+function fhtGedPlan(G, start) {
+  const pick = fhtGedPick(G, start), set = new Set(pick), me = fhMe(), map = {}, here = fhtPeople();
+  const yrOf = p => p.kind === "member" ? (fhIsD(p.bday) && p.bday.slice(0, 4) > "1900" ? p.bday.slice(0, 4) : "") : fhtYr(fhtP(p.id).born);
+  const byName = {}; pick.forEach(id => { const k = fhtNorm(G.I[id].name); byName[k] = (byName[k] || 0) + 1; });
+  pick.forEach(id => {
+    if (start && id === start && me) { map[id] = me.id; return; }
+    const g = G.I[id], k = fhtNorm(g.name); if (!k) return;
+    const used = new Set(Object.values(map)), same = here.filter(p => fhtNorm(p.name) === k && !used.has(p.id)), gy = fhtYr(g.born), yes = gy ? same.filter(p => yrOf(p) === gy) : [];
+    if (yes.length === 1) { map[id] = yes[0].id; return; }                                         // the same name and the same birth year
+    if (same.length === 1 && byName[k] === 1 && (!gy || !yrOf(same[0]))) map[id] = same[0].id;     // one of each and no years to disagree
+  });
+  const fresh = pick.filter(id => !map[id]);
+  const has = (id, k) => !!(map[id] && (k === "parents" ? fhtP(map[id]).parents.length : fhtP(map[id]).spouse));
+  let par = 0; const cpl = new Set();
+  pick.forEach(id => { const p = G.I[id], f = G.F[p.famc[0]]; if (f && !has(id, "parents") && [f.husb, f.wife].some(x => x && x !== id && set.has(x))) par++;
+    if (!has(id, "spouse")) for (const fid of p.fams) { const x = G.F[fid], o = x && (x.husb === id ? x.wife : x.husb); if (o && o !== id && set.has(o) && !has(o, "spouse")) { cpl.add([id, o].sort().join("+")); break; } } });
+  return { pick, map, fresh: fresh.length, known: pick.length - fresh.length, par, sp: cpl.size, over: G.order.length > pick.length };
+}
+const fhIsGedStart = v => typeof v === "string" && (v === "" || !!(FHT_GED && FHT_GED.I[v]));
+function fhtGedApply() {
+  const G = FHT_GED; if (!G || !fhAdult()) return;
+  if (fhPaused()) { toast(fhPauseWhy()); return; }
+  snap();
+  const P = fhtGedPlan(G, G.start), F = fh(), id = {}, filled = new Set();
+  P.pick.forEach(gid => { const g = G.I[gid];
+    if (P.map[gid]) { id[gid] = P.map[gid]; return; }
+    const old = g.passed || (fhtYr(g.born) && fhtYr(g.born) < "1960");
+    const face = g.sex === "M" ? (old ? "👴" : "👨") : g.sex === "F" ? (old ? "👵" : "👩") : "🧑";
+    const r = { id: uid(), name: fhTxt(g.name, 40) || "Unknown", face }; F.relatives.push(r); id[gid] = r.id; });
+  // the parts: a relative's empty parts; a member's only when this phone may edit their profile (born / passed belong to relatives)
+  P.pick.forEach(gid => { const g = G.I[gid], p = fhtPerson(id[gid]); if (!p) return; const T = fhtP(p.id), mine = p.kind === "rel" || fhtCanEdit(p);
+    const put = (k, v, n) => { if (v && !String(T[k] || "").trim()) { T[k] = String(v).slice(0, n); filled.add(p.id); } };
+    if (p.kind === "rel") { put("born", g.born, 20); if (g.passed && !T.passed) { T.passed = true; filled.add(p.id); } if (T.passed) put("died", g.died, 20); if (g.sur && !T.sur) T.sur = g.sur; }
+    if (mine) { put("place", g.place, 80); put("facts", g.facts, 600); put("story", g.story, 1500); put("heritage", g.heritage, 200); } });
+  // the links: only where none is set yet, and never someone as their own ancestor
+  const kidsOf = {}; Object.entries(F.tree).forEach(([k, x]) => { if (x && Array.isArray(x.parents)) x.parents.forEach(q => { (kidsOf[q] = kidsOf[q] || new Set()).add(k); }); });
+  const below = (a, b) => { const seen = new Set(), st = [a]; while (st.length) { const x = st.pop(); if (x === b) return true; (kidsOf[x] || []).forEach(k => { if (!seen.has(k)) { seen.add(k); st.push(k); } }); } return false; };
+  let links = 0;
+  P.pick.forEach(gid => { const g = G.I[gid], me2 = id[gid], T = fhtP(me2), f = G.F[g.famc[0]]; if (!f || T.parents.length) return;
+    const ps = [f.husb, f.wife].map(x => id[x]).filter(x => x && x !== me2 && !below(me2, x));
+    if (ps.length) { T.parents = [...new Set(ps)].slice(0, 2); T.parents.forEach(q => { (kidsOf[q] = kidsOf[q] || new Set()).add(me2); }); links++; } });
+  P.pick.forEach(gid => { const g = G.I[gid], a = id[gid], A = fhtP(a); if (A.spouse) return;
+    for (const fid of g.fams) { const x = G.F[fid]; if (!x) continue; const o = id[x.husb === gid ? x.wife : x.husb];
+      if (o && o !== a && !fhtP(o).spouse) { A.spouse = o; fhtP(o).spouse = a; links++; break; } } });
+  const n = P.fresh, k = [...filled].filter(x => Object.values(P.map).includes(x)).length;
+  FHT_GED = null; FH_MSG = ""; save(); render(); showFh("tree", true);
+  toast(`🧬 ${n} ${n === 1 ? "relative" : "relatives"} brought in${k ? `, ${k} filled in` : ""}`, true);
+}
+// The tree -> a GEDCOM 5.5.1 file, with only what this phone's person may see.
+function fhtGedOut() {
+  const P = fhtPeople(), xr = {}, fams = {}, D = d => { const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${Number(m[3])} ${FHT_MON[Number(m[2]) - 1]} ${m[1]}` : ""; };
+  const sexOf = p => /👨|👴|🧔|👦/.test(p.face || "") ? "M" : /👩|👵|👧|👱‍♀️/.test(p.face || "") ? "F" : "U";
+  const clean = s => String(s || "").replace(/[\u0000-\u0009\u000B-\u001F@]/g, " ").trim();
+  const ged = s => { let t = clean(s); if (!t) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return D(t);    // "12 Mar 1941" -> "12 MAR 1941", "about 1890" -> "ABT 1890"
+    t = t.replace(/^(about|abt\.?|circa|c\.) /i, "ABT ").replace(/^before /i, "BEF ").replace(/^after /i, "AFT ").replace(/^(\d{4})\s*-\s*(\d{4})$/, "BET $1 AND $2")
+      .replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?=\s|$)/gi, m => m.slice(0, 3).toUpperCase());
+    return /^((ABT|BEF|AFT) )?((\d{1,2} )?[A-Z]{3} )?\d{3,4}$|^BET \d{4} AND \d{4}$/.test(t) ? t : `(${t.replace(/[()]/g, "")})`; };
+  const lines = ["0 HEAD", "1 SOUR FAMILY_HUB", `2 NAME ${APP_NAME}`, `2 VERS ${VERSION}`, `1 DATE ${D(today())}`, "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8"];
+  const text = (lvl, tag, v) => { const L = String(v).split("\n"); L.forEach((ln, i) => { let s = clean(ln), first = true;
+      do { const piece = s.slice(0, 200); s = s.slice(200); lines.push(`${i === 0 && first ? lvl : lvl + 1} ${i === 0 && first ? tag : first ? "CONT" : "CONC"}${piece ? " " + piece : ""}`); first = false; } while (s); }); };
+  P.forEach((p, i) => { xr[p.id] = `@I${i + 1}@`; });
+  const famKey = (a, b) => [a || "", b || ""].sort().join("+");
+  P.forEach(p => { const T = fhtP(p.id), ps = T.parents.filter(x => xr[x]);
+    if (ps.length) { const k = famKey(ps[0], ps[1]); (fams[k] = fams[k] || { a: ps[0], b: ps[1] || "", kids: [] }).kids.push(p.id); }
+    if (T.spouse && xr[T.spouse]) { const k = famKey(p.id, T.spouse); fams[k] = fams[k] || { a: p.id, b: T.spouse, kids: [] }; } });
+  const F = Object.values(fams); F.forEach((f, i) => { f.x = `@F${i + 1}@`; });
+  P.forEach(p => { const T = fhtP(p.id), mem = p.kind === "member", nm = clean(p.name) || "Unknown", sur = clean(T.sur);
+    lines.push(`0 ${xr[p.id]} INDI`, `1 NAME ${sur && nm.endsWith(" " + sur) ? `${nm.slice(0, -sur.length - 1)} /${sur}/` : nm}`, `1 SEX ${sexOf(p)}`);
+    const born = mem ? (fhtVis(p, "bday") && fhIsD(p.bday) && p.bday.slice(0, 4) > "1900" ? D(p.bday) : "") : ged(T.born), place = fhtVis(p, "place") ? clean(T.place) : "";
+    if (born || place) { lines.push("1 BIRT"); if (born) lines.push(`2 DATE ${born}`); if (place) lines.push(`2 PLAC ${place}`); }
+    if (T.passed) { const dd = ged(T.died); lines.push(dd ? "1 DEAT" : "1 DEAT Y"); if (dd) lines.push(`2 DATE ${dd}`); }
+    if (fhtVis(p, "heritage") && clean(T.heritage)) text(1, "NOTE", "Heritage: " + T.heritage);
+    if (fhtVis(p, "facts") && String(T.facts || "").trim()) text(1, "NOTE", T.facts);
+    if (fhtVis(p, "story") && String(T.story || "").trim()) text(1, "NOTE", T.story);
+    F.forEach(f => { if (f.kids.includes(p.id)) lines.push(`1 FAMC ${f.x}`); if (f.a === p.id || f.b === p.id) lines.push(`1 FAMS ${f.x}`); }); });
+  F.forEach(f => { const pa = fhtPerson(f.a), pb = fhtPerson(f.b), ab = [pa, pb].filter(Boolean);
+    const h = ab.find(x => sexOf(x) === "M") || ab.find(x => sexOf(x) !== "F") || null, w = ab.find(x => x !== h) || null;
+    lines.push(`0 ${f.x} FAM`); if (h) lines.push(`1 HUSB ${xr[h.id]}`); if (w) lines.push(`1 WIFE ${xr[w.id]}`); f.kids.forEach(k => lines.push(`1 CHIL ${xr[k]}`)); });
+  lines.push("0 TRLR");
+  return lines.join("\r\n") + "\r\n";
+}
+function fhtGedSave() {
+  const txt = fhtGedOut(), name = `${(fh().name || "family").replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "family"}-tree-${today()}.ged`;
+  try { const a = document.createElement("a"), u = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" })); a.href = u; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast(`📤 Saved ${name}`); } catch (e) { toast("This phone couldn't save the file"); }
+}
+async function fhtGedRead(file) {
+  if (!fhAdult()) return;
+  if (fhPaused()) { toast(fhPauseWhy()); return; }
+  if (!file || file.size > 25 * 1024 * 1024) { FH_MSG = "That file is too big for a phone - over 25 MB."; showFh("ancestry", FH_TAB === "ancestry"); return; }
+  let G; try { G = fhtGedParse(fhtGedText(await file.arrayBuffer())); } catch (e) { G = null; }
+  if (!G || !G.order.length) { FHT_GED = null; FH_MSG = "That doesn't look like a family tree file (GEDCOM, .ged) - no people in it."; showFh("ancestry", FH_TAB === "ancestry"); return; }
+  const me = fhMe(), k = me ? fhtNorm(me.name) : "", first = k.split(" ")[0];
+  G.file = String(file.name || "family tree file").slice(0, 60);
+  G.start = (k && (G.order.find(id => fhtNorm(G.I[id].name) === k) || (first && G.order.find(id => fhtNorm(G.I[id].name).split(" ")[0] === first)))) || "";
+  FHT_GED = G; FH_MSG = ""; showFh("ancestry", FH_TAB === "ancestry");
+}
+// The Ancestry page: what your tree already says about where the family comes from, then the file in and out.
+function fhtAncHtml() {
+  const P = fhtPeople(), G = fhtGens(), gens = P.length ? new Set(P.map(p => G[p.id])).size : 0;
+  const yrs = P.map(p => p.kind === "member" ? (fhtVis(p, "bday") && fhIsD(p.bday) && p.bday.slice(0, 4) > "1900" ? p.bday.slice(0, 4) : "") : fhtYr(fhtP(p.id).born)).filter(Boolean).sort();
+  const places = {}; P.forEach(p => { const T = fhtP(p.id); if (fhtVis(p, "place") && T.place) { const k = String(T.place).split(",").pop().trim(); if (k) places[k] = (places[k] || 0) + 1; } });
+  const top = Object.entries(places).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+  const her = P.filter(p => fhtVis(p, "heritage") && String(fhtP(p.id).heritage || "").trim()).slice(0, 8);
+  let imp = "";
+  if (FHT_GED && fhAdult()) { const g = FHT_GED, pl = fhtGedPlan(g, g.start), nP = g.order.length, nF = Object.keys(g.F).length;
+    const opts = g.order.slice().sort((a, b) => g.I[a].name.localeCompare(g.I[b].name)).map(id => `<option value="${esc(id)}"${id === g.start ? " selected" : ""}>${esc(g.I[id].name)}${g.I[id].born ? ` (${esc(fhtYr(g.I[id].born) || g.I[id].born)})` : ""}</option>`).join("");
+    imp = `<div class="fht-ged-plan"><h4>📄 ${esc(g.file)}</h4><p>${nP.toLocaleString()} ${nP === 1 ? "person" : "people"} and ${nF.toLocaleString()} ${nF === 1 ? "family" : "families"} in this file.</p>
+      <form class="qa-form fh-form" data-fhtgedgo="1"><label class="field">Which one is you${fhMe() ? ` (${esc(fhMe().name)})` : ""}?<select name="start" data-fhtgedstart="1"><option value="">None of these - add everyone as relatives</option>${opts}</select></label>
+      <ul class="fht-ged-list"><li>➕ ${pl.fresh.toLocaleString()} new ${pl.fresh === 1 ? "relative" : "relatives"}</li>${pl.known ? `<li>✏️ ${pl.known} already in your tree - only their empty parts get filled in</li>` : ""}
+        <li>👪 Parents for ${pl.par.toLocaleString()} · ❤️ ${pl.sp.toLocaleString()} ${pl.sp === 1 ? "couple" : "couples"} (only where none is set yet)</li>
+        ${pl.over ? `<li>🌳 A big tree: Family Hub brings in the ${pl.pick.length.toLocaleString()} closest to ${g.start ? "you" : "the first person in the file"}.</li>` : ""}</ul>
+      <div class="fh-btns"><button class="btn fh-go">Bring them in</button><button type="button" class="btn sm ghost" data-fhtgedno="1">Cancel</button></div>
+      <p class="fine">Nothing changes until you tap Bring them in, and Undo puts it all back. The file stays on this phone.</p></form></div>`; }
+  return `${fhFamSeg("ancestry")}
+    <div class="fht-anc"><p><b>${P.length}</b> ${P.length === 1 ? "person" : "people"} · <b>${gens}</b> ${gens === 1 ? "generation" : "generations"}${yrs.length ? ` · earliest born <b>${esc(yrs[0])}</b>` : ""}</p>
+      ${top.length ? `<h4>📍 Where the family was born</h4><div class="fh-chips">${top.map(([k, n]) => `<span class="fh-chip">${esc(k)}${n > 1 ? ` · ${n}` : ""}</span>`).join("")}</div>` : ""}
+      ${her.length ? `<h4>🌍 Heritage</h4>${her.map(p => `<p class="fht-her"><button class="mv-linkb fh-link" data-fhprof="${p.id}">${esc(p.name)}</button> ${esc(fhtP(p.id).heritage)}</p>`).join("")}` : ""}
+      ${!top.length && !her.length ? `<p class="hos-hint">Add where people were born and their heritage on their profiles, or bring in a family tree file below.</p>` : ""}</div>
+    ${fhAdult() ? `<h4>📥 Bring in a family tree</h4>${imp || `<p>Ancestry, FamilySearch, MyHeritage and most family tree sites can save your tree as a <b>GEDCOM</b> file (.ged). Bring it in and Family Hub adds the people, who their parents and partners are, when and where they were born, and their notes.</p>
+      <label class="btn fh-go fht-gedbtn">📄 Choose a .ged file<input type="file" accept=".ged,.gedcom,.GED,text/plain,application/octet-stream" data-fhtged="1" hidden></label>`}` : ""}
+    <h4>📤 Save your tree as a GEDCOM file</h4>
+    <div class="fh-btns"><button class="btn sm ghost" data-fhtgedout="1">📤 Save a .ged file</button></div>
+    <p class="fine">For a family tree site or a cousin. Only what you're allowed to see goes in - each member's own "who sees what" decides their birthday, birthplace, stories and heritage. Phone numbers and photos never go in. Everything stays on this phone until you send the file somewhere.</p>`;
+}
+
 // ------------------------------------------------------------ taps and forms
 function fhtClick(ds) {
   const F = fh();
@@ -140,6 +348,8 @@ function fhtClick(ds) {
     FHT_PROF = ""; save(); render(); showFh("tree", true); toast(`${r.name} removed from the tree`); return true; }
   if (ds.fhtpicdel) { const p = fhtPerson(ds.fhtpicdel); if (!p || !fhtCanEdit(p)) return true; const T = fhtP(p.id), old = T.pic; delete T.pic; save();
     if (old && typeof fhpDrop === "function") fhpDrop(old); showFh(); toast("Photo removed"); return true; }
+  if (ds.fhtgedno) { FHT_GED = null; FH_MSG = ""; showFh("ancestry", true); return true; }
+  if (ds.fhtgedout) { fhtGedSave(); return true; }
   return false;
 }
 // A person leaving the family or the tree leaves no links behind.
@@ -149,6 +359,7 @@ function fhtForget(id) {
 }
 function fhtSubmit(f, data) {
   const D = f.dataset, F = fh(), bad = m => { FH_MSG = m; fhMsgShow(); return true; };
+  if (D.fhtgedgo) { if (FHT_GED && fhIsGedStart(data.start)) FHT_GED.start = data.start; fhtGedApply(); return true; }
   if (D.fhtprof) {
     const isNew = D.fhtprof === "new"; let p = isNew ? null : fhtPerson(D.fhtprof);
     if (isNew ? !fhAdult() : !p || !(fhtCanEdit(p) || fhAdult())) return true;
@@ -177,16 +388,24 @@ function fhtSubmit(f, data) {
 
 fhMod({
   id: "tree",
-  tabs: [["tree", "🌳", "Family tree"], ["sharing", "🔐", "Who sees what"], ["profile", "👤", "Profile"]],
-  panes: { tree: fhtTreeHtml, profile: fhtProfHtml, sharing: fhtShareHtml },
+  tabs: [["tree", "🌳", "Family tree"], ["sharing", "🔐", "Who sees what"], ["profile", "👤", "Profile"], ["ancestry", "🧬", "Ancestry"]],
+  panes: { tree: fhtTreeHtml, profile: fhtProfHtml, sharing: fhtShareHtml, ancestry: fhtAncHtml },
   click: fhtClick,
   submit: fhtSubmit,
   repair: (F, o) => { if (!Array.isArray(F.relatives)) F.relatives = []; else if (!F.relatives.every(o)) F.relatives = F.relatives.filter(o); if (!o(F.tree)) F.tree = {};
     F.relatives.forEach(r => { r.face = fhOkIc(r.face, "🙂"); }); },
   forget: id => fhtForget(id),
+  reset: () => { FHT_GED = null; },
   adds: () => fhAdult() ? [{ icon: "🌳", label: "Relative", attrs: 'data-fhtrel="new"', tone: "#10ac84" }] : [],
   context: () => ({ familyTree: fhtPeople().map(p => { const T = fhtP(p.id);
     return { name: p.name, relative: p.kind === "rel" || undefined, passed: T.passed || undefined, parents: T.parents.map(fhtName).filter(Boolean),
       partner: T.spouse ? fhtName(T.spouse) || undefined : undefined, bornIn: fhtVis(p, "place") && T.place ? T.place : undefined,
       heritage: fhtVis(p, "heritage") && T.heritage ? T.heritage : undefined }; }) })
+});
+
+// v1.98 Ancestry: the .ged file picked, and "which one is you" changed (the plan is worked out again).
+if (typeof document !== "undefined") document.addEventListener("change", async e => {
+  const t = e.target; if (typeof MODE === "undefined" || MODE !== "family" || !t || !t.dataset) return;
+  if (t.dataset.fhtged) { const f = t.files && t.files[0]; t.value = ""; if (f) await fhtGedRead(f); return; }
+  if (t.dataset.fhtgedstart && FHT_GED) { if (fhIsGedStart(t.value)) FHT_GED.start = t.value; setTimeout(() => showFh("ancestry", true), 0); }
 });
