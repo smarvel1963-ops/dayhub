@@ -1616,3 +1616,17 @@ body.hub-locked #fab, body.hub-locked #tabbar, body.hub-locked #fhNav, body.hub-
 .mh-refer-fine { margin: 4px 0 0; font-size: 12px; opacity: .75; }
 /* v1.97 routine step links (podcast / video / any web page) - an <a> that opens outside the app */
 .r-link { flex: none; white-space: nowrap; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
+
+/* v2.01 a thought becomes a project, in the 💡 Ask sheet (basics.js bxProjHtml) */
+.bx-proj { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.bx-proj h3 { margin: 0 0 6px; font-size: 1rem; }
+.bx-proj-form textarea { min-height: 60px; }
+.bx-proj-go { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.bx-proj-prev { margin-top: 10px; display: grid; gap: 8px; }
+.bx-proj-steps { margin: 0; padding: 0; list-style: none; counter-reset: bxstep; display: grid; gap: 6px; }
+.bx-proj-steps li { display: flex; gap: 6px; align-items: center; counter-increment: bxstep; }
+.bx-proj-steps li::before { content: counter(bxstep) "."; flex: none; min-width: 18px; color: var(--dim, #8a8aa0); font-size: .85rem; font-weight: 700; }
+.bx-proj-steps input { flex: 1; min-width: 0; }
+.bx-proj-steps small { flex: none; color: var(--dim, #8a8aa0); font-size: .76rem; }
+.bx-proj-x { flex: none; border: 0; background: transparent; color: inherit; opacity: .7; min-width: 36px; min-height: 36px; cursor: pointer; font-size: .9rem; border-radius: 8px; }
+.bx-proj-btns { display: flex; flex-wrap: wrap; gap: 6px; }

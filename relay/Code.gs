@@ -243,6 +243,10 @@
  *   counted, labeled "sold" (a completed sale) or "asking" (still for sale) - sold weighs far more; an asking price is never a sale. Still
  *   never eBay's API for pricing, and the relay never fetches ebay.com itself. Coin research now also searches ebay.com (CL_COIN_SITES);
  *   antique + comic research never blocked it. Each sale in the answer carries "type": "sold" | "asking" (CL_EBAY_RULE in the prompts).
+ * v32 A THOUGHT BECOMES A PROJECT (AI Projects adec9680, Day Hub engine 2.01): task "xproject" - the 💭 box in every Hub's 💡 Ask sheet
+ *   sends one thought in the person's own words; the answer is a project name and 3-10 steps (JSON). Same caps and plans as Ask (any
+ *   Hub with the AI helper), ~$0.002 on Haiku 4.5. Nothing else changed. Until this version is deployed the app says "This arrives with
+ *   the next AI update".
  */
 const MODEL = "claude-haiku-4-5";
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
@@ -437,6 +441,11 @@ Reply with ONLY this JSON: {"chores":[{"chore":"exact chore title","who":"exact 
 `You plan family dinners in Family Hub. Today is {today}. Below, as JSON: the days to fill, which evenings are busy, and the family's own saved recipes (names).
 Give one dinner per day. Prefer their own recipes; on busy evenings pick something quick or simple; vary the week.
 Reply with ONLY this JSON: {"days":[{"day":"YYYY-MM-DD","dish":"","why":"under 10 words"}]}` },
+
+  xproject: { max: 600, system:
+`You turn one thought into a small project in a planning app (Day Hub and the other Hubs). Today is {today}. Below is the thought in the person's own words - maybe spoken, so it can run on or skip punctuation.
+Give the project a short name (2-6 words) and 3-10 steps that get it done, in a sensible order. Each step starts with a verb, is under 12 words and is something one person can do. Put a date in "when" (YYYY-MM-DD) only on a step the thought gives a date or deadline for; otherwise leave it "". Use what the thought says plus common-sense steps; never invent names, prices, phone numbers, shops or dates. If the thought isn't something to do, still make the simplest helpful plan you can.
+Reply with ONLY this JSON: {"name":"","steps":[{"step":"","when":""}],"note":"one short sentence, or empty"}` },
 };
 
 function doPost(e) {

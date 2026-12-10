@@ -386,5 +386,19 @@ check("no plan: no PCGS check", !r.found && r.valid === false, r);
 r = post({ task: "cpcgs", pass: "Owner Words", app: "collectionhub", cert: "12345678" });
 check("the owner's passphrase can check too", r.found === true, r);
 
+console.log("\n[v32 a thought becomes a project: task xproject]");
+claudeStatus = 200; claudeQueue.length = 0; delete props[day()];
+claudeText = '{"name":"Garage clean-out","steps":[{"step":"Empty the shelves","when":""}],"note":""}';
+r = post({ task: "xproject", pass: "owner words", app: "dayhub", input: "THOUGHT: clean out the garage before Thanksgiving" });
+check("xproject answers with the plan JSON", r.text === claudeText, r);
+const xsys = JSON.stringify(ctx.__lastClaude.system || "");
+check("its fixed prompt lives on the relay: a name + 3-10 steps, never invented names or dates", /one thought into a small project/.test(xsys) && /3-10 steps/.test(xsys) && /never invent names/.test(xsys) && !/\{today\}/.test(xsys), xsys.slice(0, 160));
+check("the thought itself goes as the message", JSON.stringify(ctx.__lastClaude.messages).includes("clean out the garage"));
+const xpc0 = calls.claude;
+r = post({ task: "xproject", app: "familyhub", buyer: "nobody@example.com", device: DEV, input: "THOUGHT: x" });
+check("no plan and no passphrase: no project, Claude never called", !r.text && calls.claude === xpc0, r);
+r = post({ task: "xproject", app: "familyhub", buyer: "pro@example.com", device: DEV, input: "THOUGHT: plan the family reunion" });
+check("a Day Hub Pro buyer in Family Hub gets one (same plans as Ask)", r.text === claudeText, r);
+
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

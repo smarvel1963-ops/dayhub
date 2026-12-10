@@ -1,6 +1,9 @@
 {
- "version": "2.00",
+ "version": "2.01",
  "notes": {
+  "2.01": [
+   "💭 Turn a thought into a project: in 💡 Ask, type or say what's on your mind (\"clean out the garage before Thanksgiving\") and get a short plan with steps. Change or take out any step, then save it as a list, to-dos, a note - or on Family Hub's to-do board. Nothing is saved until you tap Save."
+  ],
   "2.00": [
    "🔔 New reminders: a to-do with a By day (the evening before and that morning), countdowns (a week before, the evening before, the morning of) and packages (the morning they're due).",
    "🔔 Money Hub reminds you 2 days before a subscription renews and that morning; Home Hub reminds you about a room task the evening before and that morning; Family Hub's to-do board reminds you the morning a job is due.",

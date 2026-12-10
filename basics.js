@@ -265,6 +265,101 @@ function bxReminders(add, inWin, R) {
     .filter(k => k && k.title && !k.done && bxIsD(k.due)).forEach(k => both(`bxht:${k.id}`, k.due, "🧰", bxTxt(k.title, 80), sp.name || APP_NAME)));
 }
 
+// ------------------------------------------------------------ A THOUGHT BECOMES A PROJECT (v2.01, AI Projects adec9680: "a thought becomes a
+// project list"). In the 💡 Ask sheet of every Hub with the AI helper on: type or say a thought ("clean out the garage before Thanksgiving
+// and sell what we don't need"); the relay's fixed task "xproject" (relay v32) answers with a name and 3-10 steps; the person changes or
+// takes out any step; only a tap saves it - a list or to-dos (the Hubs that have them), Family Hub's to-do board, or a note (every Hub).
+// No new paid service: the same AI helper and the same daily limits as Ask. Until the relay has the task, it says so kindly.
+let BX_PROJ = null;                                                          // { thought, busy, err, name, steps: [{ step, when }], note }
+const BX_PROJ_MAX = 10;
+const bxProjHas = k => typeof BASE !== "undefined" && Array.isArray(BASE) && BASE.includes(k);
+const bxProjFam = () => typeof MODE !== "undefined" && MODE === "family" && typeof fhCan === "function" && typeof fhSet === "function" && fhSet();
+function bxProjHtml() {
+  const P = BX_PROJ || {};
+  let out = "";
+  if (P.busy) out = `<p class="ask-a">…making a plan</p>`;
+  else if (P.err) out = `<p class="fine">⚠️ ${esc(P.err)}</p>`;
+  else if (P.steps && P.steps.length) out = `<div class="bx-proj-prev">
+      <label class="field">Project<input data-bxprojname="1" value="${esc(P.name || "")}" maxlength="60"></label>
+      <ol class="bx-proj-steps">${P.steps.map((s, i) => `<li><input data-bxprojstep="${i}" value="${esc(s.step)}" maxlength="120" aria-label="Step ${i + 1}">${s.when
+        ? `<small>${esc(typeof prettyDate === "function" ? prettyDate(s.when) : s.when)}</small>` : ""}<button type="button" class="bx-proj-x" data-bxprojdel="${i}" aria-label="Take out step ${i + 1}">✕</button></li>`).join("")}</ol>
+      ${P.note ? `<p class="fine">${esc(P.note)}</p>` : ""}
+      <div class="bx-proj-btns">${bxProjHas("lists") ? `<button type="button" class="btn sm" data-bxprojsave="list">📝 Save as a list</button>` : ""}${bxProjHas("todos")
+        ? `<button type="button" class="btn sm" data-bxprojsave="todos">✅ Save as to-dos</button>` : ""}${bxProjFam() && fhCan("todo")
+        ? `<button type="button" class="btn sm" data-bxprojsave="board">📌 Add to the to-do board</button>` : ""}<button type="button" class="btn sm ghost" data-bxprojsave="note">🗒️ Save as a note</button><button type="button" class="btn sm ghost" data-bxprojno="1">Start over</button></div>
+      <p class="fine">Nothing is saved until you tap Save. Change or take out any step first.</p></div>`;
+  return `<div class="bx-proj"><h3>💭 Turn a thought into a project</h3>
+    <form class="bx-proj-form" data-bxproj="1"><textarea name="t" rows="2" maxlength="600" required aria-label="Your thought" placeholder="e.g. Clean out the garage before Thanksgiving and sell what we don't need">${esc(P.thought || "")}</textarea>
+      <div class="bx-proj-go">${typeof switchOn === "function" && switchOn("VOICE_FILL") ? "" : `<button type="button" class="btn sm ghost" data-bxprojmic="1" aria-label="Talk">🎤</button>`}<button class="btn sm"${P.busy ? " disabled" : ""}>Make it a project</button></div></form>
+    <div id="bxProjOut">${out}</div></div>`;
+}
+function bxProjDraw() { const el = document.querySelector("#askSheet .bx-proj"); if (el) el.outerHTML = bxProjHtml(); }
+// What the AI sent -> a plan this phone trusts: words only, 3-10 steps, a "when" only when it is a real date from today on.
+function bxProjClean(j) {
+  const t = today(), ok = d => bxIsD(d) && d >= t && d <= addDays(t, 730) ? d : "";
+  const steps = (Array.isArray(j && j.steps) ? j.steps : []).map(s => typeof s === "string" ? { step: s } : s || {})
+    .map(s => ({ step: bxTxt(s.step || s.text, 120), when: ok(String(s.when || "").trim()) })).filter(s => s.step).slice(0, BX_PROJ_MAX);
+  return { name: bxTxt(j && j.name, 60) || "My project", steps, note: bxTxt(j && j.note, 200) };
+}
+async function bxProjAsk(thought) {
+  thought = bxTxt(thought, 600); if (!thought || (BX_PROJ && BX_PROJ.busy)) return;
+  BX_PROJ = { thought, busy: true }; bxProjDraw();
+  try {
+    const r = await aiCall("xproject", `THOUGHT: ${thought}`);
+    const P = bxProjClean(aiJSON(r.text));
+    BX_PROJ = P.steps.length ? { thought, ...P } : { thought, err: "I couldn't make steps from that - say a little more about what you want done." };
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    BX_PROJ = { thought, err: /unknown task/i.test(m) ? "This arrives with the next AI update - try again soon." : /failed to fetch|network/i.test(m) ? "No connection right now - try again in a moment." : m };
+  }
+  bxProjDraw();
+}
+// The boxes as the person left them (they may have changed a step's words or the name).
+function bxProjRead() {
+  const P = BX_PROJ; if (!P || !P.steps) return null;
+  const nm = document.querySelector("#askSheet [data-bxprojname]");
+  P.name = bxTxt(nm ? nm.value : P.name, 60) || "My project";
+  P.steps.forEach((s, i) => { const el = document.querySelector(`#askSheet [data-bxprojstep="${i}"]`); if (el) s.step = bxTxt(el.value, 120); });
+  P.steps = P.steps.filter(s => s.step); return P;
+}
+function bxProjSave(as) {
+  const P = bxProjRead(); if (!P || !P.steps.length) { toast("Add at least one step"); return; }
+  const by = s => s.when ? ` - by ${typeof prettyDate === "function" ? prettyDate(s.when) : s.when}` : "", n = P.steps.length;
+  if (as === "list" && bxProjHas("lists")) {
+    const id = uid(); S.lists.push({ id, name: P.name, items: P.steps.map(s => ({ id: uid(), text: s.step + by(s), done: false })) }); S.listSel = id;
+    toast(`📝 "${P.name}" saved as a list - ${n} ${n === 1 ? "step" : "steps"}`);
+  } else if (as === "todos" && bxProjHas("todos")) {
+    P.steps.forEach(s => { const x = { id: uid(), title: `${s.step} (${P.name})`.slice(0, 140), done: false, rep: "none", day: today() }; if (s.when) x.due = s.when; S.todos.push(x); });
+    toast(`✅ ${n} to-${n === 1 ? "do" : "dos"} added for "${P.name}"`);
+  } else if (as === "board" && bxProjFam() && fhCan("todo")) {
+    const F = fh(), me = typeof fhMe === "function" && fhMe();
+    P.steps.forEach(s => F.todos.push({ id: uid(), title: s.step.slice(0, 80), who: "", due: s.when || "", st: "todo", vis: "", by: me ? me.id : "", at: Date.now() }));
+    toast(`📌 ${n} ${n === 1 ? "job" : "jobs"} on the to-do board for "${P.name}"`);
+  } else if (as === "note") {
+    bxNotes().push({ id: uid(), text: `${P.name}\n${P.steps.map((s, i) => `${i + 1}. ${s.step}${by(s)}`).join("\n")}`.slice(0, 2000), pinned: false, updated: new Date().toISOString() });
+    toast(`🗒️ "${P.name}" saved as a note`);
+  } else return;
+  BX_PROJ = null; save(); render(); bxProjDraw();
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("submit", e => {                                 // before ui.js's form handler (basics.js loads first)
+    const f = e.target; if (!f || !f.dataset || !f.dataset.bxproj) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    bxProjAsk(new FormData(f).get("t"));
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-bxprojsave],[data-bxprojdel],[data-bxprojno],[data-bxprojmic]"); if (!b) return;
+    e.stopImmediatePropagation();
+    const d = b.dataset;
+    if (d.bxprojsave) { bxProjSave(d.bxprojsave); return; }
+    if (d.bxprojdel) { const P = bxProjRead(); if (P) { P.steps.splice(Number(d.bxprojdel), 1); if (!P.steps.length) BX_PROJ = { thought: P.thought }; } bxProjDraw(); return; }
+    if (d.bxprojno) { BX_PROJ = null; bxProjDraw(); const t = document.querySelector("#askSheet [data-bxproj] textarea"); if (t) t.focus(); return; }
+    if (d.bxprojmic) { const SR = window.SpeechRecognition || window.webkitSpeechRecognition, t = document.querySelector("#askSheet [data-bxproj] textarea");
+      if (!SR || !t) { toast("Tap the 🎤 on your keyboard and talk"); return; }
+      const r = new SR(); r.lang = navigator.language || "en-US"; r.onresult = ev => { t.value = ev.results[0][0].transcript; }; r.start(); b.textContent = "…"; }
+  });
+}
+
 // ------------------------------------------------------------ THE SHEET (one sheet, three tools)
 function bxCss() {
   if (document.getElementById("bxCss")) return;
