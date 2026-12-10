@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "1.96";
+const VERSION = "1.97";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -354,7 +354,8 @@ function normalize(raw) {
   if (s.payday.freq && !isDay(s.payday.next)) s.payday.freq = null;
   s.goals = (Array.isArray(s.goals) ? s.goals : []).filter(g => obj(g) && g.name).map(g => ({ ...g, target: Number(g.target) || 0, saved: Number(g.saved) || 0 }));
   s.routines = (Array.isArray(s.routines) ? s.routines : []).filter(r => obj(r) && r.name && Array.isArray(r.steps));
-  s.routines.forEach(r => { r.steps = r.steps.filter(x => obj(x) && x.text); if (!Array.isArray(r.days)) r.days = []; if (r.time && !isT(r.time)) r.time = null; });
+  s.routines.forEach(r => { r.steps = r.steps.filter(x => obj(x) && x.text); r.steps.forEach(x => { if (x.url && !rUrlOk(x.url)) delete x.url; });   // v1.97: a step's link stays only if it is a web address
+    if (!Array.isArray(r.days)) r.days = []; if (r.time && !isT(r.time)) r.time = null; });
   if (!obj(s.rdone)) s.rdone = {};
   s.future = (Array.isArray(s.future) ? s.future : []).filter(f => obj(f) && f.text).map(f => ({ ...f, words: Array.isArray(f.words) ? f.words : [] }));
   if (!Array.isArray(s.futureShow)) s.futureShow = [];
@@ -2770,14 +2771,36 @@ const ROUTINE_PRESETS = [
   ["🌙 Evening", ["Dishes", "Lay out clothes", "Charge phone", "Lock up", "Nightly reset in Day Hub"], [], "21:00"],
   ["🧹 Weekend reset", ["Laundry", "Groceries", "Clean the kitchen", "Trash out", "Plan the week"], [6], "10:00"],
   ["🧳 Vacation prep", ["Hold the mail", "Plants / pet care set", "Thermostat down", "Unplug small stuff", "Trash out", "Lock windows + doors"], [], null],
+  // v1.97 (AI Projects 8a0406e2, Scott: "Routines: add podcasts or videos - whatever someone wants in their routine"): a step can carry a
+  // link. These open a YouTube SEARCH (a real page that always works) - the step's name says so; paste your own favourite with ✏️.
+  ["🎧 Morning listen", ["Coffee or tea", ["Find a news briefing to listen to", "https://www.youtube.com/results?search_query=daily+news+briefing+podcast"], "Look over today in Day Hub"], [1, 2, 3, 4, 5], "06:30"],
+  ["🏃 Workout", ["Fill water bottle", ["Find a 5-minute warm-up video", "https://www.youtube.com/results?search_query=5+minute+warm+up"], ["Find a 20-minute workout video", "https://www.youtube.com/results?search_query=20+minute+full+body+workout+no+equipment"], ["Find a cool-down stretch video", "https://www.youtube.com/results?search_query=5+minute+cool+down+stretch"]], [], null],
+  ["😴 Wind down", ["Phone on the charger", "Dim the lights", ["Find calm music or sleep sounds", "https://www.youtube.com/results?search_query=calm+sleep+sounds"], ["Find a 10-minute guided meditation", "https://www.youtube.com/results?search_query=10+minute+guided+sleep+meditation"]], [], "21:30"],
 ];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 let ROUTINE_OPEN = null, ROUTINE_EDIT = null;
 const rDone = r => { const x = S.rdone[r.id]; return x && x.day === today() ? x.ids : []; };
 const rToday = r => r.days.includes(new Date().getDay());
 const rLeft = r => r.steps.filter(x => !rDone(r).includes(x.id)).length;
+// v1.97 step links: only http(s) addresses, opened OUTSIDE the app (a new tab / the phone's YouTube or podcast app). Nothing plays in the
+// app and nothing is fetched. A line in the editor is "the step's words + the link"; the link can sit anywhere on the line.
+const rUrlOk = u => typeof u === "string" && u.length <= 2000 && /^https?:\/\/[^\s"'<>]+$/i.test(u);
+function rLine(line) {
+  const m = String(line).match(/https?:\/\/[^\s"'<>]+/i), url = m && rUrlOk(m[0]) ? m[0] : null;
+  let text = (url ? String(line).replace(m[0], " ") : String(line)).replace(/\s+/g, " ").trim().replace(/[\s:–—-]+$/, "");
+  if (url && !text) { const k = rLinkKind(url); text = k[2]; }
+  return url ? { text, url } : { text };
+}
+function rLinkKind(url) {
+  let h = "", p = "";
+  try { const u = new URL(url); h = u.hostname.replace(/^www\./, "").toLowerCase(); p = u.pathname.slice(0, 40); } catch (e) { /* not a web address */ }
+  if (/podcast|spotify\.com|pocketcasts|overcast\.fm|castbox|stitcher|iheart|audible|soundcloud|music\.youtube/i.test(h + p)) return ["🎧", "Listen", "Podcast"];
+  if (/(^|\.)(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|twitch\.tv|dailymotion\.com|rumble\.com)$/.test(h) || (h === "facebook.com" && /^\/watch/.test(p))) return ["▶", "Watch", "Video"];
+  return ["🔗", "Open", h || "Link"];
+}
+const rStepLine = x => x.url ? `${x.text} ${x.url}` : x.text;
 function addRoutine(name, steps, days, time) {
-  const r = { id: uid(), name, steps: steps.map(text => ({ id: uid(), text })), days: days || [], time: time || null };
+  const r = { id: uid(), name, steps: steps.map(s => Array.isArray(s) ? { id: uid(), text: s[0], ...(rUrlOk(s[1]) ? { url: s[1] } : {}) } : { id: uid(), text: s }), days: days || [], time: time || null };
   S.routines.push(r); return r;
 }
 // The routine that matters right now: scheduled today, within 2 h of its time, not finished.
@@ -2795,7 +2818,7 @@ function routinesCard() {
           <span class="sub">${left ? `${d.length}/${r.steps.length}` : "✅ done today"}${r.days.length ? ` · ${r.days.length === 7 ? "every day" : r.days.map(n => DOW[n]).join(" ")}` : ""}${r.time ? ` · ${hm(r.time)}` : ""}</span></button>
         <button class="btn sm ${isOpen ? "ghost" : ""}" data-ropen="${r.id}">${isOpen ? "Close" : left ? "Start ▸" : "View"}</button>
         <button class="x" data-redit="${r.id}" aria-label="Edit">✏️</button></div>
-      ${isOpen ? r.steps.map(x => `<label class="row leave ${d.includes(x.id) ? "done" : ""}"><input type="checkbox" class="tick" data-rstep="${r.id}:${x.id}" ${d.includes(x.id) ? "checked" : ""}><span class="grow">${esc(x.text)}</span></label>`).join("")
+      ${isOpen ? r.steps.map(x => `<label class="row leave ${d.includes(x.id) ? "done" : ""}"><input type="checkbox" class="tick" data-rstep="${r.id}:${x.id}" ${d.includes(x.id) ? "checked" : ""}><span class="grow">${esc(x.text)}</span>${x.url ? (k => `<a class="btn sm ghost r-link" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-label="${k[1]}: ${esc(x.text)}">${k[0]} ${k[1]}</a>`)(rLinkKind(x.url)) : ""}</label>`).join("")
         + (left ? "" : `<div class="today-line">✅ ${esc(r.name.replace(/^\S+\s/, ""))} done!</div>`)
         + (d.length ? `<div class="foot-actions"><button class="add-link" data-rreset="${r.id}">Start over</button></div>` : "") : ""}</div>`; }).join("")
     + `<div class="chips up-chips">${ROUTINE_PRESETS.filter(p => !S.routines.some(r => r.name === p[0])).map(p => `<button class="chip" data-radd="${ROUTINE_PRESETS.indexOf(p)}">＋ ${esc(p[0])}</button>`).join("")}</div>`;

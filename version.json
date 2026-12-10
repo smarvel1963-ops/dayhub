@@ -1,6 +1,10 @@
 {
- "version": "1.96",
+ "version": "1.97",
  "notes": {
+  "1.97": [
+   "🔁 Day Hub routines: add a podcast, video or song to any step - paste its link on the step's line, and the step gets a button that opens it.",
+   "🔁 Day Hub: three new ready-made routines with links - Morning listen, Workout and Wind down."
+  ],
   "1.96": [
    "💰 Money Hub (website version): invite links on Home and in More. Each one says it's a referral link, and ✕ takes it off Home - it stays in More."
   ],

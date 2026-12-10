@@ -1221,7 +1221,8 @@ function qaFields(type) {
         ${ALARM_EDIT ? `<button type="button" class="btn sm ghost" data-aldel="${ALARM_EDIT}">Delete this alarm</button>` : ""}`; })(),
     routine: (() => { const r = S.routines.find(x => x.id === ROUTINE_EDIT) || { name: "", steps: [], days: [], time: "" };
       return `<input name="name" placeholder="Name (e.g. 🏋️ Gym day)" value="${esc(r.name)}" required autocomplete="off">
-        <label class="field">Steps — one per line<textarea name="steps" rows="6" required placeholder="Fill water bottle&#10;Pack gym bag&#10;Protein shake">${esc(r.steps.map(x => x.text).join("\n"))}</textarea></label>
+        <label class="field">Steps — one per line<textarea name="steps" rows="6" required placeholder="Fill water bottle&#10;Pack gym bag&#10;Workout video https://www.youtube.com/...">${esc(r.steps.map(rStepLine).join("\n"))}</textarea></label>
+        <div class="hint">🎧 ▶ Want a podcast, video or song in your routine? Paste its link on a step's line — the step gets a button that opens it.</div>
         <div class="field">Which days? (for a reminder)<div class="dow">${DOW.map((n, i) => `<label><input type="checkbox" name="d${i}" ${r.days.includes(i) ? "checked" : ""}>${n}</label>`).join("")}</div></div>
         <label class="field">At<input name="time" type="time" value="${esc(r.time || "")}"></label>
         ${ROUTINE_EDIT ? `<button type="button" class="btn sm ghost" data-rdel="${ROUTINE_EDIT}">Delete this routine</button>` : ""}`; })(),
@@ -1348,11 +1349,12 @@ function submitQA(f) {
     ALARM_EDIT = null; if (!document.getElementById("sheet").classList.contains("hidden")) drawAlarmBox();
   }
   else if (ty === "routine") {
-    const texts = (d.steps || "").split(/\n+/).map(x => x.trim()).filter(Boolean), days = DOW.map((_, i) => d["d" + i] ? i : -1).filter(i => i >= 0);
+    const lines = (d.steps || "").split(/\n+/).map(x => x.trim()).filter(Boolean).map(rLine).filter(x => x.text), days = DOW.map((_, i) => d["d" + i] ? i : -1).filter(i => i >= 0);
     const old = S.routines.find(x => x.id === ROUTINE_EDIT);
     if (old) { old.name = d.name.trim(); old.days = days; old.time = d.time || null;
-      old.steps = texts.map(t => old.steps.find(x => x.text === t) || { id: uid(), text: t }); }   // keep ticks on unchanged steps
-    else ROUTINE_OPEN = addRoutine(d.name.trim(), texts, days, d.time).id;
+      old.steps = lines.map(L => { const k = old.steps.find(x => x.text === L.text);                 // keep ticks on unchanged steps
+        const st = k ? { ...k } : { id: uid(), text: L.text }; if (L.url) st.url = L.url; else delete st.url; return st; }); }   // v1.97: a step's link
+    else ROUTINE_OPEN = addRoutine(d.name.trim(), lines.map(L => L.url ? [L.text, L.url] : L.text), days, d.time).id;
     ROUTINE_EDIT = null;
   }
   else if (ty === "upkeep") {

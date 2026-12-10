@@ -1614,3 +1614,5 @@ body.hub-locked #fab, body.hub-locked #tabbar, body.hub-locked #fhNav, body.hub-
 .mh-refer-go { flex: none; padding: 8px 16px; border-radius: 999px; font-weight: 800; text-decoration: none; background: #22c55e; color: #04220f; }
 .mh-refer-x { flex: none; min-width: 36px; min-height: 36px; border: 0; background: none; color: inherit; opacity: .7; font-size: 16px; cursor: pointer; }
 .mh-refer-fine { margin: 4px 0 0; font-size: 12px; opacity: .75; }
+/* v1.97 routine step links (podcast / video / any web page) - an <a> that opens outside the app */
+.r-link { flex: none; white-space: nowrap; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
