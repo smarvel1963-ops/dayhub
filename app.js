@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "1.98";
+const VERSION = "1.99";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -1443,6 +1443,9 @@ function occursOn(x, day) {
 }
 const todoShown = t => isRep(t) ? occursOn({ ...t, day: t.day || today() }, today()) : (!t.done || t.doneDay === today());
 const todoDone = t => isRep(t) ? t.doneDay === today() : !!t.done;
+// v1.99 a one-off to-do can say the day it's needed by ("by Friday", "by Dec 18", "was due Dec 3").
+const todoDueTxt = d => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return ""; const n = daysUntil(d);
+  return n < 0 ? `was due ${prettyDate(d)}` : n <= 6 ? `by ${dayName(d).replace(/^T/, "t")}` : `by ${prettyDate(d)}`; };
 const repLabel = x => {
   if (!isRep(x)) return "";
   if (x.rep === "weekly") return `🔁 Every ${parseDay(x.day || today()).toLocaleDateString([], { weekday: "long" })}`;

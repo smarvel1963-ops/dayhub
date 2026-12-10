@@ -1,6 +1,10 @@
 {
- "version": "1.98",
+ "version": "1.99",
  "notes": {
+  "1.99": [
+   "✅ To-do lists (Day, Home, Auto, Money, Trip and Cruise Hub): a to-do can have a By day - pick it when you add the to-do, and the list shows \"by Friday\" (or \"was due\" once it's past).",
+   "📅 To-dos and your calendar: a gentle note when a to-do already looks like it's on your calendar, or it's due on a day that's already full. Nothing is blocked - tap ✕ to hide a note. Family Hub's to-do board gets the same notes."
+  ],
   "1.98": [
    "🧬 Family Hub: a new Ancestry page (More → Ancestry, or Family → Ancestry) - where the family was born, heritage, and how many generations your tree has.",
    "🧬 Family Hub: bring in a family tree file (GEDCOM, .ged) from Ancestry, FamilySearch, MyHeritage or another tree site. It shows what it will add first; nothing changes until you tap Bring them in, and Undo puts it back. The file stays on your phone.",

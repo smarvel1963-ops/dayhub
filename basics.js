@@ -165,6 +165,71 @@ function bxItems(from, to) {
   return all.sort((a, b) => a.date.localeCompare(b.date) || (a.time ? 1 : 0) - (b.time ? 1 : 0) || a.time.localeCompare(b.time));
 }
 
+// ------------------------------------------------------------ TO-DOS x CALENDAR (v1.99, AI Projects 821be377: "tie the calendars into the
+// apps, and cross-check the to-do list against those lists"). Read only, on the phone: a to-do that is already on the calendar (the
+// Hub's own events, Google Calendar's in Day Hub, bills, shifts...), a to-do due on a day that is already full, a full day with a long
+// to-do list. A gentle note on the to-do list with an X - it never blocks, moves or changes anything. Day Hub engine Hubs (S.todos
+// against dayItems) and Family Hub (its to-do board against its calendar) - the caller hands in the to-dos and each day's list.
+const BX_STOP = new Set(("a an the to for and or of my our your his her their with at on in up get go buy make book pick schedule set check do take out off new " +
+  "call text email phone pay due day time today tomorrow week appointment appt meeting reminder remember about from this that next").split(" "));
+// A crude stem so "cleaning" meets "clean" and "groceries" meets "grocerie": -ing, -ed, a plural s. Stop words go before and after.
+const bxStem = w => w.length > 5 && w.endsWith("ing") ? w.slice(0, -3) : w.length > 4 && w.endsWith("ed") ? w.slice(0, -2) : w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w;
+const bxWords = s => new Set(String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(" ")
+  .filter(w => w.length >= 3 && !BX_STOP.has(w)).map(bxStem).filter(w => w.length >= 3 && !BX_STOP.has(w)));
+// The same thing? Two shared words, or the one word that names it ("Call the dentist" / "Dentist 3 PM"). "Mow the lawn" / "Lawn party" is not.
+function bxSameThing(a, b) { const A = bxWords(a), B = bxWords(b); if (!A.size || !B.size) return false; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n >= 2 || (n >= 1 && (A.size === 1 || B.size === 1)); }
+const bxMin = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
+// How full a day is: the things with a time, and roughly how long they take (an hour when no end is known).
+function bxLoad(items) { const T = items.filter(i => bxIsT(i.t)); let min = 0;
+  T.forEach(i => { const s = bxMin(i.t), e = bxIsT(i.end) ? bxMin(i.end) : s + 60; min += Math.max(15, Math.min(14 * 60, e > s ? e - s : 60)); }); return { n: T.length, min }; }
+const bxFull = L => L.n >= 5 || L.min >= 7 * 60;
+const bxLoadTxt = L => `${L.n} ${L.n === 1 ? "thing" : "things"}${L.min >= 120 ? `, about ${Math.round(L.min / 60)} hours` : ""}`;
+const bxWhen = (d, t) => { const n = typeof daysUntil === "function" ? daysUntil(d) : 0, dn = typeof dayName === "function" ? dayName(d) : d;
+  return `${Math.abs(n) > 1 && typeof prettyDate === "function" ? `${dn} ${prettyDate(d)}` : dn}${bxIsT(t) && typeof hm === "function" ? " " + hm(t) : ""}`; };
+// todos: [{ id, title, due? }] still open; dayList(day) -> [{ t, end, title, kind }]; o.today: the "full day, long list" note (Day Hub's list).
+function bxCrossCheck(todos, dayList, o = {}) {
+  const from = o.from || today(), days = o.days || 14, out = [], memo = {}, list = d => memo[d] || (memo[d] = (dayList(d) || []).filter(i => i && i.title));
+  const load = d => bxLoad(list(d));
+  todos.forEach(x => { if (!x || !x.title) return;
+    for (let k = 0; k < days; k++) { const d = addDays(from, k), hit = list(d).find(i => i.kind !== "todo" && bxSameThing(x.title, i.title));
+      if (hit) { out.push({ key: `dup|${x.id}|${d}|${[...bxWords(hit.title)].join("-")}`, icon: "📅", day: d,
+        text: `“${x.title}” is on your calendar too: ${hit.title}, ${bxWhen(d, hit.t)}. Tick it off here when it's done.` }); break; } }
+    if (bxIsD(x.due) && x.due >= from) { const L = load(x.due);
+      if (bxFull(L)) { let best = null; for (let d = from; d < x.due; d = addDays(d, 1)) { const l = load(d); if (!bxFull(l) && l.n <= 2 && (!best || l.n < best.l.n)) best = { d, l }; }
+        out.push({ key: `full|${x.id}|${x.due}`, icon: "🗓️", day: x.due,
+          text: `“${x.title}” is due ${bxWhen(x.due)} - that day is already full (${bxLoadTxt(L)}).${best ? ` ${bxWhen(best.d)} is lighter${best.l.n ? ` (${bxLoadTxt(best.l)})` : " - nothing on it yet"}.` : ""}` }); } } });
+  if (o.today) { const L = load(from), open = todos.filter(x => x && !bxIsD(x.due)).length;
+    if (bxFull(L) && open >= 3) out.push({ key: `today|${from}`, icon: "🗓️", day: from, text: `Today is full (${bxLoadTxt(L)}) and ${open} to-dos are open - pick the one that matters most and let the rest wait.` }); }
+  const no = bxCalxNo(); return out.filter(n => !no[n.key]);
+}
+// The notes someone closed (X), on this phone, for 30 days.
+const BX_CALX = () => `${typeof APP_ID !== "undefined" ? APP_ID : "dayhub"}.calx`;
+function bxCalxNo() { let m = {}; try { m = JSON.parse(localStorage.getItem(BX_CALX()) || "{}") || {}; } catch (e) { m = {}; } return m && typeof m === "object" ? m : {}; }
+function bxCalxHide(key) { const m = bxCalxNo(), cut = addDays(today(), -30); Object.keys(m).forEach(k => { if (!(m[k] >= cut)) delete m[k]; }); m[key] = today();
+  try { localStorage.setItem(BX_CALX(), JSON.stringify(m)); } catch (e) { BX_CALX_MEM[key] = 1; } }
+const BX_CALX_MEM = {};                                                      // a phone that can't save still hides it for the visit
+function bxCalxHtml(notes) {
+  notes = (notes || []).filter(n => !BX_CALX_MEM[n.key]); if (!notes.length) return "";
+  if (typeof document !== "undefined") bxCss();
+  return `<div class="bx-calx" role="note" aria-label="Your to-dos and your calendar">${notes.slice(0, 3).map(n => `<div class="bx-calx-n"><span aria-hidden="true">${n.icon}</span><span class="grow">${esc(n.text)}</span>
+      <button type="button" class="bx-calx-x" data-calxno="${esc(n.key)}" aria-label="Hide this note">✕</button></div>`).join("")}${notes.length > 3 ? `<small>${notes.length - 3} more after these</small>` : ""}</div>`;
+}
+// Day Hub engine (Day, Home, Auto, Money Hub's to-do card): the open to-dos against dayItems - Day Hub's own events, Google Calendar's (Day Hub),
+// shifts, loads, jobs, bills, trips. Weather, sunrise and alarms are not plans.
+function bxTodoNotes() {
+  if (typeof dayItems !== "function" || !S || !Array.isArray(S.todos) || typeof todoShown !== "function") return "";
+  const open = S.todos.filter(x => todoShown(x) && !todoDone(x) && !(typeof isRep === "function" && isRep(x))).map(x => ({ id: x.id, title: x.title, due: x.due }));
+  if (!open.length) return "";
+  try { return bxCalxHtml(bxCrossCheck(open, d => dayItems(d).filter(i => !BX_SKIP.includes(i.kind)).map(i => ({ t: i.t, end: i.end, title: i.title, kind: i.kind })), { today: true })); }
+  catch (e) { return ""; }                                                   // a note never blanks the to-do list
+}
+if (typeof document !== "undefined") document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-calxno]"); if (!b) return;
+  bxCalxHide(b.dataset.calxno); const n = b.closest(".bx-calx-n"); if (n) n.remove();
+  if (typeof FH_OPEN !== "undefined" && FH_OPEN && typeof showFh === "function") showFh(); else if (typeof render === "function") render();
+  if (typeof toast === "function") toast("Hidden - it won't come back for this one");
+});
+
 // ------------------------------------------------------------ THE SHEET (one sheet, three tools)
 function bxCss() {
   if (document.getElementById("bxCss")) return;
@@ -173,6 +238,13 @@ function bxCss() {
 #bxSheet { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: flex-end; justify-content: center; background: rgba(8, 10, 24, .55);
   font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1d1b2e; }
 #bxSheet.hidden { display: none; }
+/* v1.99 the to-dos x calendar note (bxCalxHtml): gentle, never in the way */
+.bx-calx { display: grid; gap: 6px; margin: 0 0 10px; }
+.bx-calx-n { display: flex; gap: 8px; align-items: flex-start; padding: 8px 6px 8px 10px; border-radius: 12px; background: #fff8e1; border: 1px solid #f1d58a;
+  color: #3d3420; font-size: .86rem; line-height: 1.35; text-align: left; }
+.bx-calx-n .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bx-calx-x { flex: none; border: 0; background: transparent; color: #6b5d3a; font-size: .95rem; min-width: 34px; min-height: 34px; cursor: pointer; border-radius: 8px; }
+.bx-calx small { color: #7a6a45; font-size: .76rem; padding-left: 4px; }
 body.bx-on { overflow: hidden; }
 body.bx-on .toast { z-index: 9450; }                                    /* "Note saved" shows over the sheet */
 .bx-card { position: relative; width: 100%; max-width: 520px; height: 88vh; height: 88dvh; max-height: 680px; box-sizing: border-box; display: flex; flex-direction: column;

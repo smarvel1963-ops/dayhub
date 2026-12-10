@@ -654,6 +654,14 @@ function fhListsHtml() {
 }
 
 // ------------------------------------------------------------ FAMILY TO-DO BOARD: To do -> Doing -> Done
+// v1.99 the to-do board against the family calendar (basics.js bxCrossCheck): a job that is already on the calendar, or due on a day
+// that is already full. A note with an X - it never blocks or moves anything. Only what this person may see goes in.
+function fhTodoCalx(L) {
+  if (typeof bxCrossCheck !== "function") return "";
+  try { return bxCalxHtml(bxCrossCheck(L.filter(x => x.st !== "done").map(x => ({ id: x.id, title: x.title, due: x.due })), d => fhDay(d, "all").map(x => x.e
+    ? { t: x.time, end: x.e.end || "", title: x.e.title, kind: "event" } : { t: "", title: `${x.bday.name}'s birthday`, kind: "bday" }))); }
+  catch (e) { return ""; }
+}
 function fhTodoHtml() {
   const L = fh().todos.filter(x => fhCan("see", x)), col = (st, h) => { const X = L.filter(x => x.st === st);
     return `<div class="fh-col"><div class="mv-sec"><h3>${h}</h3><small>${X.length}</small></div>${X.length ? X.map(x => `<div class="fh-todo st-${st}" style="--tone:${x.who ? fhColor(x.who) : "#c8d6e5"}">
@@ -664,7 +672,7 @@ function fhTodoHtml() {
       <div class="fh-two"><label class="field">Who<select name="who"><option value="">Anyone</option>${fhMembers().map(m => `<option value="${m.id}">${m.face} ${esc(m.name)}</option>`).join("")}</select></label>
         <label class="field">By (optional)<input type="date" name="due"></label></div>
       <label class="fh-check"><input type="checkbox" name="adults" value="1"> 🔒 Adults only</label><button class="btn sm fh-go">Add to the board</button></form>` : ""}
-    <div class="fh-board">${col("todo", "To do")}${col("doing", "Doing")}${col("done", "Done")}</div>`;
+    ${fhTodoCalx(L)}<div class="fh-board">${col("todo", "To do")}${col("doing", "Doing")}${col("done", "Done")}</div>`;
 }
 
 // ------------------------------------------------------------ FAMILY: members, roles, who's using this phone, PIN

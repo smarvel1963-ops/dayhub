@@ -142,8 +142,8 @@ const CARDS = {
       return `<span style="display:inline-flex;gap:7px;align-items:center">${d}/${shown.length}<span class="ring" style="--p:${Math.round(d / shown.length * 100)}"></span></span>`; },
     body: () => {
       const shown = S.todos.filter(todoShown).sort((a, b) => todoDone(a) - todoDone(b));
-      return shown.length ? shown.map(t => `<div class="row ${todoDone(t) ? "done" : ""}"><input type="checkbox" class="tick" data-tick="${t.id}" ${todoDone(t) ? "checked" : ""} aria-label="Done">
-        <span class="grow">${esc(t.title)}${isRep(t) ? `<span class="sub">${repLabel(t)}</span>` : ""}</span><button class="x" data-del="todos:${t.id}" aria-label="Remove">✕</button></div>`).join("")
+      return shown.length ? (typeof bxTodoNotes === "function" ? bxTodoNotes() : "") + shown.map(t => `<div class="row ${todoDone(t) ? "done" : ""}"><input type="checkbox" class="tick" data-tick="${t.id}" ${todoDone(t) ? "checked" : ""} aria-label="Done">
+        <span class="grow">${esc(t.title)}${isRep(t) ? `<span class="sub">${repLabel(t)}</span>` : t.due && todoDueTxt(t.due) ? `<span class="sub">${esc(todoDueTxt(t.due))}</span>` : ""}</span><button class="x" data-del="todos:${t.id}" aria-label="Remove">✕</button></div>`).join("")
         : `<div class="empty">Nothing to do. Enjoy it. 🎉</div>`;
     } },
 
@@ -1126,7 +1126,8 @@ function qaFields(type) {
       <input name="where" placeholder="Where (optional)" autocomplete="off">${repSelect(true)}
       <div class="hint">No set time? Leave it empty - it's an all-day plan.</div>`,
     todo: `<input name="title" placeholder="What needs doing?" required autocomplete="off">${repSelect(false)}
-      <div class="hint">Repeating to-dos come back unchecked on their days — meds, trash night, workouts.</div>`,
+      <label class="field" style="margin:0">By (optional)<input name="due" type="date"></label>
+      <div class="hint">Repeating to-dos come back unchecked on their days — meds, trash night, workouts. A "by" day is for one-off to-dos.</div>`,
     loads: `<input name="title" placeholder="Pickup / delivery (e.g. PU Little Rock)" required autocomplete="off">
       <div class="two"><input name="date" type="date" value="${esc(d)}" required><input name="time" type="time" required></div>`,
     jobs: `<input name="title" placeholder="Job + address" required autocomplete="off">
@@ -1322,6 +1323,7 @@ function submitQA(f) {
   else if (ty === "spend") S.money.spends.push({ id: uid(), day: d.date, amt: Number(d.amt), what: (d.what || "").trim() });
   else if (ty === "todo") {
     const t = { id: uid(), title: d.title.trim(), done: false, rep: d.rep || "none", day: today() };
+    if (t.rep === "none" && /^\d{4}-\d{2}-\d{2}$/.test(d.due || "")) t.due = d.due;      // v1.99 the day it's needed by
     S.todos.push(t);
   }
   else if (ty === "loads" || ty === "jobs") { S[ty].push({ id: uid(), day: d.date, time: d.time, title: d.title.trim(), done: false }); VIEW = d.date; }
