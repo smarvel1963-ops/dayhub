@@ -1,6 +1,11 @@
 {
- "version": "1.99",
+ "version": "2.00",
  "notes": {
+  "2.00": [
+   "🔔 New reminders: a to-do with a By day (the evening before and that morning), countdowns (a week before, the evening before, the morning of) and packages (the morning they're due).",
+   "🔔 Money Hub reminds you 2 days before a subscription renews and that morning; Home Hub reminds you about a room task the evening before and that morning; Family Hub's to-do board reminds you the morning a job is due.",
+   "🔔 All-day reminders no longer say \"in 899 min\" - that's only on things a few hours away."
+  ],
   "1.99": [
    "✅ To-do lists (Day, Home, Auto, Money, Trip and Cruise Hub): a to-do can have a By day - pick it when you add the to-do, and the list shows \"by Friday\" (or \"was due\" once it's past).",
    "📅 To-dos and your calendar: a gentle note when a to-do already looks like it's on your calendar, or it's due on a day that's already full. Nothing is blocked - tap ✕ to hide a note. Family Hub's to-do board gets the same notes."

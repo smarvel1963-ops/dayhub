@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "1.99";
+const VERSION = "2.00";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -1220,6 +1220,7 @@ function reminderList() {
   if (MODE === "job" && typeof jhReminders === "function") jhReminders(add, inWin);   // v1.66 Job Hub: interviews (evening before + 2 h before), follow-up cues
   if (MODE === "cooking" && typeof ckReminders === "function") ckReminders(add, inWin);   // v1.64 Cooking Hub: tonight's dinner, pantry use-by dates   // v1.61 Pet Hub: care, doses, shots, vet visits, birthdays, Gotcha Days
   if (MODE === "auto" && typeof atReminders === "function") atReminders(add);   // Auto Hub new look: service, papers, recalls (autotiles2.js)
+  if (typeof bxReminders === "function") bxReminders(add, inWin, R);   // v2.00 every Hub (basics.js): to-dos with a By day, countdowns, packages, Money Hub renewals, Home Hub room tasks
   if (R.billDays >= 0) upcomingBills().forEach(b => { const d = addDays(b.due, -R.billDays);
     if (inWin(d)) { const at = atMs(d, R.billHour); add(`bill:${b.id}:${b.due}`, atMs(d, "23:59"), at, `💳 ${b.name} ${money(b.amount)}`, `Due ${prettyDate(b.due)}`); } });
   return out;
@@ -1238,6 +1239,9 @@ async function notify(title, body, tag) {
 }
 // Fires anything due in the last 6 hours that has not fired yet (a phone that
 // slept through 2:45 still says so at 3:10). Old marks are pruned after 4 days.
+// v2.00 "· in 15 min" goes on a reminder only for a timed thing coming up soon (3 hours or less ahead of the reminder). An all-day one
+// - a bill, a birthday, a to-do, tomorrow's plans - read "Due Oct 5 · in 899 min". Auto Hub's car alerts never had it.
+const remSoon = (r, from) => r.start > from && r.start - r.at <= 3 * 3600000 && !r.key.startsWith("car:");
 async function checkReminders() {
   if (!S.remind.on || !can("reminders")) { alarmSync(); return; }   // v1.60 off: the Play app's alarms are cleared too
   const now = Date.now(), F = S.remind.fired, H = S.remind.handed || {}; let changed = false;
@@ -1248,7 +1252,7 @@ async function checkReminders() {
     // now and the phone's alarm may run late (no "Alarms & reminders" permission) - then the page rings it on time, and the
     // alarmSync below takes it off the phone's list.
     if (H[r.key] === r.at && !(ALARM.live && ALARM.info && ALARM.info.exact === false && !document.hidden && now - r.at < 120000)) continue;
-    await notify(r.title, r.start > now && !r.key.startsWith("car:") ? `${r.body} · in ${Math.max(1, Math.round((r.start - now) / 60000))} min` : r.body, r.key);
+    await notify(r.title, remSoon(r, now) ? `${r.body} · in ${Math.max(1, Math.round((r.start - now) / 60000))} min` : r.body, r.key);
   }
   for (const [k, v] of Object.entries(F)) if (now - v > 4 * 86400000) { delete F[k]; changed = true; }
   if (changed) saveLocal();
@@ -1308,7 +1312,7 @@ function alarmItems() {
   return reminderList().filter(r => r.at > now + 5000 && r.at < now + 3 * 86400000 && !R.fired[r.key])
     .sort((x, y) => x.at - y.at).slice(0, 60)
     .map(r => ({ k: r.key, at: r.at, t: r.title,
-      b: r.start > r.at && !r.key.startsWith("car:") ? `${r.body} · in ${Math.max(1, Math.round((r.start - r.at) / 60000))} min` : r.body }));
+      b: remSoon(r, r.at) ? `${r.body} · in ${Math.max(1, Math.round((r.start - r.at) / 60000))} min` : r.body }));
 }
 function alarmPost(o) {
   try { ALARM.port.postMessage(JSON.stringify(o)); return true; } catch (e) { ALARM.port = null; ALARM.live = false; return false; }

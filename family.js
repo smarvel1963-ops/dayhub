@@ -938,6 +938,9 @@ function fhReminders(add, inWin) {
   [t, addDays(t, 1)].forEach(d => { if (!inWin(d)) return; [["week", 7, "in a week"], ["day", 1, "tomorrow"]].forEach(([k, n, when]) => { const on = addDays(d, n);
     fhDay(on).filter(x => x.e && Array.isArray(x.e.rem) && x.e.rem.includes(k)).forEach(x => add(`fhr${k}:${x.e.id}:${on}`, atMs(d, "23:59"), atMs(d, R.billHour || "09:00"),
       `${fhKind(x.e.kind)[1]} ${x.e.title} ${when}`, `${FH_WD[parseDay(on).getDay()]}, ${prettyDate(on)}${x.time ? " at " + hm(x.time) : ""}`)); }); });
+  // v2.00 the to-do board: a job with a "by" day, the morning of - only jobs this person may see, never a done one
+  fh().todos.filter(x => x && x.title && x.st !== "done" && fhIsD(x.due) && inWin(x.due) && fhCan("see", x)).forEach(x => add(`fhtd:${x.id}:${x.due}`, atMs(x.due, "23:59"),
+    atMs(x.due, R.billHour || "09:00"), `📌 Today: ${x.title}`, `${x.who ? fhName(x.who) + " · " : ""}To-do board`));
   fhEach("reminders", add, inWin);
 }
 function fhPulse(add) {

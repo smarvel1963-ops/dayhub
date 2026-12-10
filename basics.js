@@ -230,6 +230,41 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
   if (typeof toast === "function") toast("Hidden - it won't come back for this one");
 });
 
+// ------------------------------------------------------------ THE REMINDERS EACH HUB WAS MISSING (v2.00, AI Projects cf4ba59b: "the right
+// notifications and reminders for each Hub"). Free and on the phone: app.js reminderList calls this, so they ring like every other
+// reminder - on screen, and with the app closed in the Play apps (alarmSync) - at the person's own reminder hour (R.billHour). Nothing is
+// sent anywhere and nothing new is turned on: Settings -> Reminders still switches all of them off.
+//   every Hub with a to-do list:   a to-do with a By day (v1.99) - the evening before (7 PM) and the morning of
+//   every Hub with countdowns:     a week before, the evening before, and the morning of
+//   every Hub with packages:       the morning one is due to arrive (not once it's marked delivered)
+//   Money Hub:                     a subscription renewing - 2 days before and the morning of (cancelled ones never)
+//   Home Hub:                      a room task with a date - the evening before and the morning of ("Home Hub reminds you" now does)
+// All-day ones like these no longer get "· in 840 min" added to their words (app.js remSoon, the same night).
+function bxReminders(add, inWin, R) {
+  if (!S || typeof atMs !== "function") return;
+  const hr = bxIsT(R && R.billHour) ? R.billHour : "09:00", end = d => atMs(d, "23:59"), arr = v => Array.isArray(v) ? v : [];
+  const both = (key, d, icon, title, sub) => {                             // the evening before + the morning of
+    const eve = addDays(d, -1);
+    if (inWin(eve)) add(`${key}:${d}:eve`, end(eve), atMs(eve, "19:00"), `${icon} Tomorrow: ${title}`, sub);
+    if (inWin(d)) add(`${key}:${d}`, end(d), atMs(d, hr), `${icon} Today: ${title}`, sub); };
+  arr(S.todos).filter(x => x && x.title && bxIsD(x.due) && !x.done && !(typeof isRep === "function" && isRep(x)))
+    .forEach(x => both(`bxtd:${x.id}`, x.due, "✅", bxTxt(x.title, 80), "It's on your to-do list. Tick it off when it's done."));
+  arr(S.countdowns).filter(c => c && c.title && bxIsD(c.date)).forEach(c => {
+    const wk = addDays(c.date, -7), when = typeof prettyDate === "function" ? prettyDate(c.date) : c.date;
+    if (inWin(wk)) add(`bxcdw:${c.id}:${c.date}`, end(wk), atMs(wk, hr), `🎉 One week to ${bxTxt(c.title, 80)}`, when);
+    both(`bxcd:${c.id}`, c.date, "🎉", bxTxt(c.title, 80), when); });
+  arr(S.packages).filter(p => p && p.name && !p.delivered && bxIsD(p.eta) && inWin(p.eta)).forEach(p => {
+    const car = typeof CARRIERS !== "undefined" && CARRIERS ? ((CARRIERS[p.carrier] || CARRIERS.other || [])[0] || "") : "";
+    add(`bxpkg:${p.id}:${p.eta}`, end(p.eta), atMs(p.eta, hr), `📦 ${bxTxt(p.name, 60)} arriving today`, car ? `${car} · keep an eye out for it` : "Keep an eye out for it"); });
+  if (typeof MODE !== "undefined" && MODE === "money" && typeof mh === "function") arr(mh().subs).filter(s => s && s.name && !s.off && bxIsD(s.next)).forEach(s => {
+    const two = addDays(s.next, -2), amt = Number(s.amt) > 0 ? (typeof usd === "function" ? usd(s.amt) : money(s.amt)) : "", nm = bxTxt(s.name, 50);
+    if (inWin(two)) add(`bxsub:${s.id}:${s.next}:2`, end(two), atMs(two, hr), `🔁 ${nm} renews in 2 days`,
+      `${typeof prettyDate === "function" ? prettyDate(s.next) : s.next}${amt ? " · " + amt : ""}. Still using it? If not, cancel before it renews.`);
+    if (inWin(s.next)) add(`bxsub:${s.id}:${s.next}:0`, end(s.next), atMs(s.next, hr), `🔁 ${nm} renews today`, `${amt ? amt + " · " : ""}On your Subscriptions list.`); });
+  if (typeof MODE !== "undefined" && MODE === "home" && typeof house === "function") arr(house().spaces).forEach(sp => arr(sp && sp.tasks)
+    .filter(k => k && k.title && !k.done && bxIsD(k.due)).forEach(k => both(`bxht:${k.id}`, k.due, "🧰", bxTxt(k.title, 80), sp.name || APP_NAME)));
+}
+
 // ------------------------------------------------------------ THE SHEET (one sheet, three tools)
 function bxCss() {
   if (document.getElementById("bxCss")) return;
