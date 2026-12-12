@@ -42,12 +42,38 @@ const PT_START = { dog: [["feed", "Breakfast", "07:30"], ["walk", "Morning walk"
   reptile: [["habitat", "Check heat & water", "08:00"]], fish: [["feed", "Feed", "08:00"]], other: [["feed", "Food & water", "08:00"]] };
 const PT_MILES = [[0, 6, "6 months old"], [1, 0, "1st birthday"], [2, 0, "2nd birthday"], [3, 0, "3rd birthday"], [5, 0, "5 years old"], [10, 0, "10 years old"], [15, 0, "15 years old"], [20, 0, "20 years old"]];
 const PT_NAV = [["home", "🐾", "My Pets"], ["bday", "🎂", "Birthdays"], ["mem", "🖼️", "Memories"], ["more", "•••", "More"]];
-const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼️ Memory Moments", more: "••• More", add: "＋ Add Your Pet", care: "🦮 Daily Care", health: "🩺 Health & Records",
+const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼️ Memory Moments", more: "••• More", ideas: "✨ For your pet", add: "＋ Add Your Pet", care: "🦮 Daily Care", health: "🩺 Health & Records",
   pass: "🛂 Pet Passport", bridge: "🌈 Rainbow Bridge", needs: "🔔 Needs you", all: "🐾 Our Happy Crew",
   tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio",   // 11/28 (Scott: "just work your way through them") - 3 new pages
   team: "👥 Care Team",
   ach: "🏅 Achievements", badge: "🏅 Badge", world: "🌍 My Pet's World" };                    // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
 const PT_ADV = "General information, not veterinary advice - ask your vet.";
+// 12/11 SPOIL MY PET (Scott's 11/25 board, the no-cost part, "Yes, build them"): size, play style and allergies on the profile, a "For <pet>" page of
+// ideas and checklists (written here, from the pet's own profile - no products, no prices, no shop), favorites with hearts, and a Night look to pick.
+const PT_SIZES = [["s", "Small"], ["m", "Medium"], ["l", "Large"]];
+const PT_SIZE_LB = { dog: [25, 60], cat: [8, 13], rabbit: [4, 8] };   // lb: under the first = Small, over the second = Large (a suggestion only)
+const PT_PLAYS = [["active", "⚡", "Active"], ["calm", "🛋️", "Calm"], ["chewer", "🦴", "Chewer"], ["social", "🤝", "Social"]];
+const PT_FAVK = [["toy", "🧸", "Favorite toy"], ["treat", "🍪", "Favorite treat"], ["walk", "🦮", "Favorite walk"], ["game", "🎲", "Favorite game"], ["spot", "🛋️", "Favorite spot"]];
+const ptFavKeys = p => ["toy", "treat", ["dog", "horse"].includes(p && p.species) ? "walk" : "game", "spot"];
+const PT_IGRP = [["all", "🐾", ""], ["play", "🎾", "Play"], ["food", "🍪", "Treats & Food"], ["gear", "🏷️", "Gear"], ["health", "🩺", "Health"], ["stage", "⭐", "Life Stage"]];
+const PT_LOOK_KEY = "pethub.look";
+const ptNight = () => { try { return localStorage.getItem(PT_LOOK_KEY) === "night"; } catch (e) { return false; } };
+(function ptLookLink() {             // ?look=night | ?look=day picks this phone's look, then leaves the address as it was
+  if (typeof location === "undefined" || typeof MODE === "undefined" || MODE !== "pet") return;
+  try { const u = new URL(location.href), v = u.searchParams.get("look"); if (v !== "night" && v !== "day") return;
+    if (v === "night") localStorage.setItem(PT_LOOK_KEY, "night"); else localStorage.removeItem(PT_LOOK_KEY);
+    u.searchParams.delete("look"); history.replaceState(history.state, "", u.pathname + (u.search || "") + u.hash); } catch (e) { /* private mode: the link just doesn't stick */ }
+})();
+function ptAboutClean(p) {           // the new optional fields: only known choices and plain short text survive (a backup or another phone is outside data)
+  if (p.size != null && !PT_SIZES.some(x => x[0] === p.size)) delete p.size;
+  if (p.play != null && !PT_PLAYS.some(x => x[0] === p.play)) delete p.play;
+  if (p.allergy != null) { if (typeof p.allergy === "string" && p.allergy.trim()) p.allergy = p.allergy.trim().slice(0, 80); else delete p.allergy; }
+  if (p.noAllergy != null && (p.noAllergy !== true || p.allergy)) delete p.noAllergy;
+  const keep = (v, ok) => { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const o = {}; Object.keys(v).forEach(k => { const x = ok(k, v[k]); if (x) o[k] = x; }); return Object.keys(o).length ? o : null; };
+  if (p.favs != null) { const f = keep(p.favs, (k, v) => PT_FAVK.some(x => x[0] === k) && typeof v === "string" && v.trim() ? v.trim().slice(0, 40) : ""); if (f) p.favs = f; else delete p.favs; }
+  if (p.ideas != null) { const f = keep(p.ideas, (k, v) => /^[a-z0-9-]{1,40}$/.test(k) && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""); if (f) p.ideas = f; else delete p.ideas; }
+}
+
 const PT_ASKS = ["When is each pet's next birthday?", "Which shots are due soon?", "What did the vet say last time?", "How has Biscuit's weight changed?"];
 // 12/05 MY PET'S WORLD (Scott's top 6 #1) - the choices; the drawing is further down ("MY PET'S WORLD"). Up here so pt() can check p.world while loading.
 const PT_SCENES = [["yard", "🌳", "Backyard"], ["home", "🛋️", "Cozy Home"], ["beach", "🏖️", "Beach"], ["forest", "🌲", "Forest"], ["meadow", "🌼", "Meadow"],
@@ -80,6 +106,7 @@ function ptWorldClean(w) {          // only known choices survive (a backup file
 }
 let PT_OPEN = false, PT_TAB = "pet", PT_MSG = "", PT_EDIT = null, PT_MONTH = 0, PT_PENDING = "", PT_MEMPIC = "", PT_MEMADD = false, PT_FORM = "", PT_STACK = [], PT_ARM = "", PT_BUSY = false, PT_MEMKIND = "";
 const PT_IMG = {};          // photo id -> data URL already read this visit (no flicker on redraw)
+let PT_IG = "all";          // 12/11 For <pet>: the idea group showing
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "pet") document.body.classList.add("ptapp");   // hides the Day Hub ＋ and the hero
 
 // ------------------------------------------------------------ the data (S.pt) and small helpers
@@ -92,7 +119,7 @@ function pt() {
   const isT = v => typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v), int = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   P.pets.forEach((p, i) => { if (!p.id) p.id = uid(); if (!p.name) p.name = "Pet"; if (!PT_SPECIES.some(s => s[0] === p.species)) p.species = "other";
     if (!/^#[0-9a-f]{6}$/i.test(String(p.color || ""))) p.color = PT_TONES[i % PT_TONES.length];
-    if (p.lost != null && !o(p.lost)) delete p.lost;
+    if (p.lost != null && !o(p.lost)) delete p.lost; ptAboutClean(p);   // 12/11 Spoil My Pet
     if (p.world != null) { const w = ptWorldClean(p.world); if (!w) delete p.world; else if (JSON.stringify(w) !== JSON.stringify(p.world)) p.world = w; } });   // 12/05 My Pet's World: known choices only   // 11/28 (Scott: "just work your way through them") - lost-pet tag choices: an object or nothing
   P.care.forEach(c => { if (!Array.isArray(c.times)) c.times = c.time ? [c.time] : []; c.times = c.times.filter(isT); c.dow = int(c.dow, 0, 6, 0); c.dom = int(c.dom, 1, 31, 1); });
   P.meds.forEach(m => { if (!Array.isArray(m.times)) m.times = []; m.times = m.times.filter(isT); if (m.left !== "" && m.left != null) m.left = int(m.left, 0, 99999, 0); });
@@ -161,6 +188,11 @@ function ptStage(p) {
   const A = p && ptAge(p.bday); if (!A) return "";
   const yrs = A.y + A.m / 12; return ((PT_STAGES[p.species] || PT_STAGES.other).find(([to]) => yrs < to) || ["", ""])[1];
 }
+// 12/11 Spoil My Pet: the last weight, a size suggested from it, and the words the header uses
+function ptLastW(p) { const w = ptOf(pt().weights, p.id).filter(x => ptIsD(x.date)).sort((a, b) => a.date.localeCompare(b.date)); return w[w.length - 1] || null; }
+function ptSizeGuess(p) { const L = PT_SIZE_LB[p && p.species], w = p && ptLastW(p); if (!L || !w) return ""; return w.lb < L[0] ? "s" : w.lb > L[1] ? "l" : "m"; }
+const ptSizeTxt = k => (PT_SIZES.find(x => x[0] === k) || ["", ""])[1];
+const ptPlayOf = p => PT_PLAYS.find(x => x[0] === (p && p.play)) || null;
 // The next milestone (and today's, if it is today).
 function ptMilestone(p) {
   if (!p || !ptIsD(p.bday) || p.passed || p.est) return null;
@@ -258,7 +290,7 @@ function showPt(tab, push) {
   const el = ptSheet(), old = el.querySelector(".sheet-body"), same = PT_OPEN && (!tab || tab === PT_TAB), keep = same && old ? old.scrollTop : 0;
   if (tab && tab !== PT_TAB && push !== false && PT_OPEN) PT_STACK.push(PT_TAB);
   if (tab) PT_TAB = tab; if (!PT_OPEN) ptHist(); PT_OPEN = true;
-  const p = ptCur(), plain = PT_TAB === "pet" && p ? p.name : PT_TAB === "add" && PT_EDIT ? "Edit profile" : String(PT_TABS[PT_TAB] || "🐾 Pet Hub").replace(/^\S+\s/, "");
+  const p = ptCur(), plain = PT_TAB === "pet" && p ? p.name : PT_TAB === "ideas" && p ? "For " + p.name : PT_TAB === "add" && PT_EDIT ? "Edit profile" : String(PT_TABS[PT_TAB] || "🐾 Pet Hub").replace(/^\S+\s/, "");
   el.setAttribute("aria-label", plain);                       // plain text (an "&" in a name stays an "&")
   const big = esc(plain);                                     // the board's big title has no leading emoji
   el.innerHTML = `<div class="sheet-body pt-sheet">${ptDeco()}
@@ -278,7 +310,7 @@ function ptNavHtml(on) {
 }
 function ptNavEnsure() {
   if (typeof document === "undefined") return;
-  document.body.classList.toggle("pt", ptSet());
+  document.body.classList.toggle("pt", ptSet()); document.body.classList.toggle("ptn", ptNight());   // 12/11 the Night look, when this phone picked it
   let n = document.getElementById("ptNav");
   if (!ptSet()) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement("nav"); n.id = "ptNav"; n.className = "pt-nav"; n.setAttribute("aria-label", "Pet Hub"); document.body.appendChild(n); }
@@ -288,7 +320,7 @@ function ptNavEnsure() {
 function ptTheme() { if (typeof document === "undefined") return; const p = PT_OPEN ? ptCur() : null; document.body.style.setProperty("--pt-tone", p ? ptTone(p) : "#ff6b57"); }
 function ptPane() {
   const P = { pet: ptPetHtml, bday: ptBdayHtml, mem: ptMemHtml, more: ptMoreHtml, add: ptAddHtml, care: ptCareHtml, health: ptHealthHtml, pass: ptPassHtml, bridge: ptBridgeHtml, needs: ptNeedsHtml, all: ptAllHtml,
-    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml, world: ptWorldHtml };   // 11/28 (Scott: "Yes, build it") - Care Team
+    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml, world: ptWorldHtml, ideas: ptIdeasHtml };   // 12/11 ideas = "For <pet>"   // 11/28 (Scott: "Yes, build it") - Care Team
   if (!ptPets().length && PT_TAB !== "add") return ptAddHtml();
   ptBadgeSweep();                                             // 12/05 - a badge earned by the tap that drew this page
   return (P[PT_TAB] || ptPetHtml)();
@@ -383,6 +415,7 @@ function ptPetHtml() {
   return `${ptPicker("pet")}
     <section class="pt-story" style="--tone:${ptTone(p)}">${ptWorldCover(p)}
       <h3>${esc(p.name)}</h3><p>${sp[1]} ${esc(p.breed || sp[2])}${p.sex ? ` · ${p.sex === "f" ? "Girl" : "Boy"}` : ""}${st ? ` · ${st}` : ""}</p>
+      ${ptProfStrip(p)}${ptChangePet(p, "pet")}
       <div class="pt-agebig">${p.bday ? `<b>${esc(ptAgeTxt(p, "long"))}</b><small>old${p.est ? " (estimated)" : ""}</small>` : `<button class="pt-link" data-ptedit="${p.id}">Add a birthday or an estimated age</button>`}</div>
       <div class="pt-counts">${b ? `<span><b>${b.days ? b.days : "🎂"}</b><small>${b.days ? `days to birthday #${b.turns}` : `${b.turns} today!`}</small></span>` : ""}
         ${g ? `<span><b>${g.days ? g.days : "🏡"}</b><small>${g.days ? `days to Gotcha Day` : "Gotcha Day!"}</small></span>` : ""}
@@ -390,6 +423,7 @@ function ptPetHtml() {
       ${ms ? `<p class="pt-mile">⭐ ${ms.days ? `Next milestone: <b>${esc(ms.label)}</b> ${ptRel(ms.date)}` : `<b>${esc(ptMileTxt(p, ms))}</b>`}</p>` : ""}
       <button class="pt-cta pt-memories" data-pttab="mem">🖼️ Our Memories <small>${mems.length ? ptPl(mems.length, "moment") : "start the story"}</small></button>
     </section>
+    <button class="pt-forbtn" data-pttab="ideas"><span class="pt-foric" aria-hidden="true">✨</span><span class="grow"><b>For ${esc(p.name)}</b><small>Ideas &amp; checklists for ${esc(ptForWho(p))}</small></span><em aria-hidden="true">›</em></button>
     ${ptBadgeStrip(p)}
     <div class="pt-box"><div class="pt-boxhead"><h3>🦮 Today's care</h3><button class="pt-link" data-pttab="care">Edit</button></div>
       ${tasks.length ? tasks.map(x => ptTaskRow(x, t, false)).join("") : `<p class="pt-hint">Nothing set for today. <button class="pt-link" data-pttab="care">Add feeding, walks, grooming…</button></p>`}
@@ -401,6 +435,7 @@ function ptPetHtml() {
       <button data-pttab="health" data-ptform="weight" style="--q:#6fd3c1">⚖️<b>Weight</b><small>${lastW ? `${lastW.lb} lb · ${ptDate(lastW.date)}` : "Start a growth chart"}</small></button></div>
     <div class="pt-quick2">${/* 11/28 (Scott: "just work your way through them") - sitter sheet, lost-pet tag, card studio */ ""}
       <button data-pttab="sit">🧾 Sitter sheet</button><button data-pttab="tag">🏷️ Lost-pet tag</button><button data-pttab="card">🎨 Make a card</button></div>
+    ${ptFavsBox(p)}
     ${st && PT_STAGE_TIP[st] ? `<p class="pt-tip">💡 <b>${esc(st)}:</b> ${esc(PT_STAGE_TIP[st])} <small>${PT_ADV}</small></p>` : ""}
     <button class="pt-ghost" data-ptedit="${p.id}">✏️ Edit ${esc(p.name)}'s profile</button>`;
 }
@@ -492,11 +527,153 @@ function ptPetForm(p, how) {
     <h3><span class="pt-step">3</span> Profile Photo</h3>
     <div class="pt-photoin">${hasPhoto ? `<span class="pt-pic pt-hero has">${photo ? `<img src="${photo}" alt="Chosen photo">` : `<img data-ptimg="${esc(v.photo)}" alt="">`}</span>` : `<span class="pt-pic pt-hero"><i aria-hidden="true">${ptSp(sp)[1]}</i></span>`}
       <label class="pt-dash">📷 ${hasPhoto ? "Change the photo" : "Add a profile photo (or take a new one)"}<input type="file" accept="image/*" data-ptphoto="1" hidden></label></div>
+    ${ptAboutForm(v)}
     ${!p ? `<label class="pt-check2"><input type="checkbox" name="starter" checked> Start with a simple daily routine for this <span class="pt-startname">${esc(ptSp(sp)[2].toLowerCase())}</span> (change it any time)</label>` : ""}
     <button class="pt-cta">${p ? "Save" : "Continue"} <span aria-hidden="true">→</span></button>
   </form>
   ${p ? `<div class="pt-danger">${p.passed ? `<button type="button" class="pt-ghost" data-ptunbridge="${p.id}">Undo Rainbow Bridge</button>` : `<button type="button" class="pt-ghost" data-ptbridgeask="${p.id}">🌈 In loving memory…</button>`}
       <button type="button" class="pt-ghost warn" data-ptremove="${p.id}">${PT_ARM === "rm:" + p.id ? "Tap again to remove " + esc(p.name) + " and everything saved for them" : "Remove this pet"}</button></div>` : ""}`;
+}
+
+// ------------------------------------------------------------ 12/11 SPOIL MY PET: the profile strip, Change Pet, favorites, the form's section 4
+function ptForWho(p) {               // "an active, large dog" from what is known
+  const pl = ptPlayOf(p), sz = ptSizeTxt(p.size || ptSizeGuess(p)), w = [pl ? pl[2].toLowerCase() : "", sz.toLowerCase(), p.species === "other" ? "pet" : ptSp(p.species)[2].toLowerCase()].filter(Boolean).join(", ").replace(/, (\S+)$/, " $1");
+  return (/^[aeiou]/.test(w) ? "an " : "a ") + w;
+}
+function ptProfStrip(p) {
+  const age = ptAgeTxt(p), w = ptLastW(p), sz = p.size || ptSizeGuess(p), pl = ptPlayOf(p);
+  const sizeTxt = sz ? `${p.size ? "" : "≈ "}${ptSizeTxt(sz)}${w ? ` (${w.lb} lb)` : ""}` : w ? `${w.lb} lb` : "";
+  const al = p.allergy ? `<span class="pt-al warn" title="Allergies">⚠️ <b>Allergies: ${esc(p.allergy)}</b></span>` : p.noAllergy ? `<span class="pt-al ok">💚 <b>No Known Allergies</b></span>`
+    : `<button class="pt-al unk" data-ptedit="${p.id}">🩹 <b>Allergies?</b> Add</button>`;
+  return `<div class="pt-prof" aria-label="${esc(p.name)}'s profile">${age ? `<span>📅 <b>${esc(age)}</b></span>` : ""}${sizeTxt ? `<span title="${p.size ? "Size" : "Suggested from the last weight"}">📏 <b>${esc(sizeTxt)}</b></span>` : ""}${pl ? `<span>${pl[1]} <b>${pl[2]}</b></span>` : ""}${al}</div>`;
+}
+function ptChangePet(p, go) {
+  const opts = ptPets().map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? "selected" : ""}>${esc(x.name)}${x.passed ? " 🌈" : ""}</option>`).join("");
+  return `<label class="pt-chg"><span aria-hidden="true">Change Pet <i>▾</i></span><select data-ptchange="${go}" aria-label="Change pet (now ${esc(p.name)})">${opts}<option value="+">＋ Add a pet</option></select></label>`;
+}
+function ptFavsBox(p) {
+  const F = p.favs || {};
+  return `<div class="pt-box pt-favs"><div class="pt-boxhead"><h3>❤️ ${esc(p.name)}'s Favorites</h3></div>${ptFavKeys(p).map(k => { const [, ic, l] = PT_FAVK.find(x => x[0] === k), v = F[k] || "";
+    if (PT_FORM === "fav:" + k) return `<form class="pt-row pt-favform" data-ptfavform="${k}" data-ptid="${esc(p.id)}"><span class="pt-careic" aria-hidden="true">${ic}</span><input name="v" maxlength="40" value="${esc(v)}" placeholder="${esc(l)}" aria-label="${esc(l)}" autofocus><button class="pt-mini ok">Save</button><button type="button" class="pt-mini" data-ptfav="">Cancel</button></form>`;
+    return `<button class="pt-row pt-fav${v ? " on" : ""}" data-ptfav="${k}" aria-label="${esc(l)}: ${v ? esc(v) : "not set, add"}"><span class="pt-careic" aria-hidden="true">${ic}</span><span class="grow"><small>${esc(l)}</small><b>${v ? esc(v) : "Add"}</b></span><span class="pt-heart" aria-hidden="true">${v ? "♥" : "♡"}</span></button>`; }).join("")}</div>`;
+}
+function ptAboutForm(v) {
+  const g = v.id ? ptSizeGuess(v) : "", w = v.id ? ptLastW(v) : null;
+  return `<details class="pt-about"${v.size || v.play || v.allergy || v.noAllergy ? " open" : ""}><summary><span class="pt-step">4</span> Size, play style &amp; allergies <small>(optional)</small></summary><input type="hidden" name="about" value="1">
+    <label class="field">Size<select name="size"><option value="">Not set</option>${PT_SIZES.map(([k, l]) => `<option value="${k}" ${v.size === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${g ? `<p class="pt-hint">The last weight (${w.lb} lb) suggests <b>${ptSizeTxt(g)}</b>.</p>` : ""}
+    <p class="pt-flabel">Play style</p><div class="pt-plays">${[["", "🤷", "Not sure"], ...PT_PLAYS].map(([k, i, l]) => `<label><input type="radio" name="play" value="${k}" ${(v.play || "") === k ? "checked" : ""}><span>${i}<b>${l}</b></span></label>`).join("")}</div>
+    <label class="field">Allergies<input name="allergy" maxlength="80" placeholder="e.g. Chicken, grass" value="${esc(v.allergy || "")}"></label>
+    <label class="pt-check2"><input type="checkbox" name="noallergy" ${v.noAllergy ? "checked" : ""}> No known allergies</label>
+    <p class="fine pt-adv">Kept on this phone (and in your backup if it's on). ${PT_ADV}</p></details>`;
+}
+
+// ------------------------------------------------------------ 12/11 "FOR <PET>": ideas and checklists from the pet's species, age, size and play style.
+// Written here, general information only: no products, brands, prices or links out. Checklist ticks stay on the pet (p.ideas); a few tick themselves from its records.
+function ptIdeas(p) {
+  const sp = p.species, st = ptStage(p), sz = p.size || ptSizeGuess(p), pl = p.play || "", t = today(), L = [];
+  const SP = ptSp(sp)[2], ST = st || "", SZ = ptSizeTxt(sz), PL = (ptPlayOf(p) || ["", "", ""])[2];
+  const add = (g, k, ic, title, d, tags, more) => L.push({ g, k, ic, t: title, d, tags: (tags || []).filter(Boolean), ...(more || {}) });
+  const dogcat = sp === "dog" || sp === "cat";
+  // PLAY
+  const P = {
+    dog: { active: ["🎾", "Two good outings a day", "Active dogs usually do best with a long walk or run plus a game of fetch. A sniff walk tires the brain as well as the legs."],
+      calm: ["🛋️", "Gentle games", "Short, slow walks and easy games like find-the-treat suit a calm dog."],
+      chewer: ["🦴", "Safe chew time", "Give chews bigger than the mouth and take them away once they get small enough to swallow. Keep shoes and cables out of reach."],
+      social: ["🐕", "Play dates", "A friendly dog it already knows, on neutral ground. Keep first meetings short and end on a good note."] },
+    cat: { active: ["🪶", "Wand-toy hunts", "Two short hunts a day. Let it catch the toy at the end so the hunt finishes."],
+      calm: ["🪟", "A window perch", "A sunny spot by a window to watch birds keeps an indoor cat busy."],
+      chewer: ["🧶", "A chew-safe home", "Keep string, ribbon, hair ties and cords out of reach."],
+      social: ["🤝", "Play together every day", "Ten minutes of play just before a meal."] },
+    bird: { active: ["🔁", "New toys each week", "Swap a few toys every week so the cage stays interesting."], chewer: ["🪵", "Safe things to shred", "Plain paper and untreated wood, no glue or paint."],
+      social: ["🎶", "Talk and sing together", "Birds that like company enjoy a chat and a song every day."], calm: ["🌿", "A quiet corner", "One side of the cage away from busy doors and drafts."] },
+    rabbit: { chewer: ["🥕", "Chew sticks and cardboard", "Give plenty to chew and cover cords."], social: ["🐇", "Company", "Rabbits usually like company of their own kind. Ask your vet about bonding."],
+      active: ["🏃", "Room to zoom", "Daily floor time in a rabbit-safe room."], calm: ["🛏️", "A hide box", "Somewhere to retreat to when it wants quiet."] },
+    horse: { active: ["🐎", "Mix up the work", "Trails, poles and hills keep an active horse interested."], calm: ["🪮", "Grooming time", "A slow grooming session doubles as bonding."],
+      social: ["👬", "Turnout with friends", "Time out with other horses every day if you can."], chewer: ["🌾", "Hay to keep busy", "Slow feeders and hay through the day help a horse that chews wood."] },
+  };
+  const pk = (P[sp] || {})[pl]; if (pk) add("play", `play-${sp}-${pl}`, pk[0], pk[1], pk[2], [PL, SP]);
+  const base = {
+    dog: [["🧩", "Puzzle meals", "Let one meal a day take longer: scatter food in the grass or use a puzzle bowl or snuffle mat."], ["🎓", "Five-minute training", "Two or three short sessions a day: sit, wait, come. Stop while it's still fun."]],
+    cat: [["📦", "Boxes and high spots", "A cardboard box to hide in and a shelf to climb."], ["🔍", "Treat hide-and-seek", "Hide a few treats around the room for it to find."]],
+    bird: [["🎁", "Foraging fun", "Wrap a treat in plain paper for it to unwrap."], ["🕊️", "Out-of-cage time", "Time out every day in a safe room: windows shut, fans off."]],
+    rabbit: [["⛏️", "A dig box", "A box of shredded paper to dig in."]],
+    horse: [["🚧", "Groundwork games", "Lead over poles, back up, stand still: short and calm."]],
+    reptile: [["🌿", "Change the layout", "Move a branch or a hide every few weeks so there is something new to explore."]],
+    fish: [["🪸", "Rearrange slowly", "Move one decoration at a time so the fish are not stressed."]],
+    other: [["💞", "Time together", "A few minutes of calm handling or play every day."]],
+  };
+  (base[sp] || base.other).forEach(([ic, a, d], i) => add("play", `play-${sp}-${i}`, ic, a, d, [SP]));
+  if (sp === "dog" && sz === "s") add("play", "play-dog-small", "🐾", "Small legs, soft landings", "Lift it down from sofas and beds: the jumps add up for small dogs.", [SZ]);
+  if (sp === "dog" && sz === "l") add("play", "play-dog-large", "🏊", "Easy on big joints", "Swimming and long walks are easy on big joints. Ask your vet when a growing big dog can start running hard.", [SZ]);
+  // TREATS & FOOD
+  if (p.allergy) add("food", "food-allergy", "⚠️", `Check labels for: ${p.allergy}`, "Treats and chews count too. Ask your vet before changing food.", ["Allergies"], { chk: true });
+  else if (p.noAllergy) add("food", "food-noallergy", "💚", "No known allergies", "Add new foods one at a time and watch for a few days for itching or an upset tummy.", ["Allergies"]);
+  else add("food", "food-addallergy", "📝", "Add allergies to the profile", "So the family and sitters can see them at a glance.", ["Allergies"], { go: `data-ptedit="${esc(p.id)}"`, goTxt: "Add" });
+  if (["dog", "cat", "rabbit", "bird", "horse"].includes(sp)) add("food", "food-treats", "🍪", "Treats in moderation", "A common guide: treats are no more than about a tenth of the day's food.", [SP]);
+  if (sp === "fish") add("food", "food-fish", "🐟", "Small meals", "Feed only what it finishes in a couple of minutes.", [SP]);
+  else add("food", "food-water", "💧", "Fresh water every day", "Clean bowl or bottle, topped up daily.", [SP], { chk: true });
+  if (sp === "dog") add("food", "food-dog-keepaway", "🚫", "Keep away from dogs", "Chocolate, grapes and raisins, onions and garlic, and the sweetener xylitol.", [SP]);
+  if (sp === "cat") add("food", "food-cat-keepaway", "🚫", "Keep away from cats", "Lilies (every part of the plant), onions and garlic, and chocolate.", [SP]);
+  if (sp === "dog" && sz === "l") add("food", "food-dog-slow", "🐢", "Slow down a fast eater", "A puzzle bowl or a meal spread out on a mat slows gulping.", [SZ]);
+  if (sp === "rabbit") add("food", "food-rabbit-hay", "🌾", "Hay first", "Most of a rabbit's diet is hay, with fresh greens every day.", [SP]);
+  if (sp === "bird") add("food", "food-bird-veg", "🥦", "Fresh vegetables", "Alongside its usual food. Ask your vet which ones are safe for its kind.", [SP]);
+  if (sp === "cat") add("food", "food-cat-small", "🍽️", "Little and often", "Several small meals suit many cats.", [SP]);
+  // GEAR (a checklist; the lost-pet tag ticks itself)
+  const tagged = !!(p.lost && typeof ptLost === "function" && ptPhDigits(ptLost(p).ph)) || !!p.tag;
+  if (["dog", "cat", "rabbit", "horse"].includes(sp)) add("gear", "gear-tag", "🏷️", "A lost-pet tag", "With your phone number, on the collar or the carrier.", ["Safety"], { auto: tagged, go: 'data-pttab="tag"', goTxt: "Make one" });
+  const G = {
+    dog: [["🦮", "A collar or harness that fits", "Two fingers should slide under it."], ["🛏️", sz === "l" ? "A big bed to stretch out on" : "A bed it can stretch out on", "Big enough to lie flat out."], ["🧻", "Bags by the leash", "So no walk starts without them."]],
+    cat: [["🧳", "A carrier it's used to", "Leave it out with a blanket so vet trips are easier."], ["🪵", "A tall scratching post", "Taller than the cat stretched out."], ["🚽", "Enough litter boxes", "A common guide: one per cat, plus one."]],
+    bird: [["🪹", "Perches of different widths", "Easier on the feet than one size."], ["🌙", "A cover for night", "Helps it sleep through."]],
+    rabbit: [["🏠", "A hide box", "Somewhere to retreat to."], ["🧺", "A litter tray with hay", "Many rabbits learn to use one."]],
+    horse: [["🪰", "Fly protection for the season", "A mask or sheet when the flies are out."], ["🧰", "A hoof pick in the grooming kit", "Check the feet every day."]],
+    reptile: [["🌡️", "A thermometer at each end", "So the warm and cool sides are right."], ["💡", "Lights on a schedule", "Ask your vet or keeper when the UV light needs changing."]],
+    fish: [["🧪", "A water test kit", "Check the water regularly."], ["🌡️", "A thermometer", "And a heater if the fish are tropical."]],
+  };
+  (G[sp] || []).forEach(([ic, a, d], i) => add("gear", `gear-${sp}-${i}`, ic, a, d, [i === 1 && sp === "dog" ? SZ : SP], { chk: true }));
+  if (sp === "dog" && sz === "s") add("gear", "gear-dog-sweater", "🧥", "A sweater for cold walks", "Small dogs feel the cold first.", [SZ], { chk: true });
+  // HEALTH (most tick themselves from the records)
+  const visits = pt().visits.filter(v => v.pet === p.id && ptIsD(v.date) && v.date <= t && v.date >= addDays(t, -365)), lw = ptLastW(p), shots = pt().shots.filter(x => x.pet === p.id);
+  const overdue = shots.some(x => ptIsD(x.due) && x.due < t);
+  if (sp !== "fish") add("health", "health-vet", "🩺", st === "Senior" ? "Vet checks (seniors: ask about twice a year)" : "A vet check in the last 12 months", visits.length ? `Last visit ${ptDate(visits.map(v => v.date).sort().pop())}.` : "No visit saved in the last 12 months.", [ST], { auto: visits.length > 0, go: 'data-pttab="health"', goTxt: "Health" });
+  if (["dog", "cat", "rabbit", "horse"].includes(sp)) add("health", "health-weight", "⚖️", "Weight checked this month", lw ? `Last weight ${lw.lb} lb on ${ptDate(lw.date)}.` : "No weight saved yet.", [SZ], { auto: !!(lw && lw.date >= addDays(t, -31)), go: 'data-pttab="health" data-ptform="weight"', goTxt: "Add weight" });
+  if (["dog", "cat", "rabbit", "horse"].includes(sp)) add("health", "health-chip", "🔖", "Microchip number saved", p.chip ? "Saved in the Pet Passport." : "Keep it in the Pet Passport for a lost-pet call.", ["Safety"], { auto: !!p.chip, go: 'data-pttab="pass"', goTxt: "Passport" });
+  if (shots.length) add("health", "health-shots", "💉", "Shots up to date", overdue ? "One or more shots are past due." : "Nothing past due.", [SP], { auto: !overdue, go: 'data-pttab="health"', goTxt: "Shots" });
+  if (dogcat) add("health", "health-teeth", "🪥", "Teeth checked this week", "Look for red gums or a bad smell; ask your vet about brushing.", [SP], { chk: true });
+  if (["dog", "cat", "rabbit", "bird"].includes(sp)) add("health", "health-nails", "✂️", "Nails trimmed", "Ask your vet or groomer to show you how.", [SP], { chk: true });
+  if (sp === "horse") add("health", "health-farrier", "🐴", "Farrier visit booked", "Feet trimmed or shod on a regular schedule.", [SP], { chk: true });
+  if (dogcat) add("health", "health-fleas", "🐜", "A flea and tick plan", "Ask your vet what suits where you live.", [SP], { chk: true });
+  // LIFE STAGE
+  if (st && PT_STAGE_TIP[st]) add("stage", `stage-${st.toLowerCase()}-tip`, "⭐", st, PT_STAGE_TIP[st], [ST]);
+  if (/Puppy|Kitten|Young|Baby|Juvenile|Foal|Hatchling/.test(st)) { add("stage", "stage-young-world", "🌍", "Meet the world gently", "New sounds, people and surfaces, a little at a time.", [ST], { chk: true });
+    add("stage", "stage-young-routine", "⏰", "Same routine every day", "Meals, potty breaks and naps at the same times.", [ST], { chk: true }); }
+  if (st === "Adult") add("stage", "stage-adult", "📆", "Keep the routine", "Regular meal times and daily play help keep weight steady.", [ST]);
+  if (st === "Senior") { add("stage", "stage-senior-comfort", "🛏️", "Comfort first", "A soft bed, rugs on slippery floors, and shorter, more frequent walks.", [ST], { chk: true });
+    add("stage", "stage-senior-watch", "👀", "Watch for changes", "Eating, drinking, sleeping or moving differently: tell your vet.", [ST]); }
+  if (!st) add("stage", "stage-none", "🎂", "Add a birthday or an estimated age", "Then this page adds ideas for its life stage.", [], { go: `data-ptedit="${esc(p.id)}"`, goTxt: "Add" });
+  return L;
+}
+function ptIdeasHtml() {
+  const p = ptCur(); if (!p || p.passed) return `${ptPicker("ideas")}<p class="pt-hint">${p ? `${esc(p.name)}'s story is kept on the Rainbow Bridge page. 🌈 ` : ""}Ideas are for the pets with you now.</p>`;
+  const all = ptIdeas(p), g = PT_IGRP.some(x => x[0] === PT_IG) ? PT_IG : "all", L = all.filter(x => g === "all" || x.g === g), I = p.ideas || {}, sz = p.size || ptSizeGuess(p), pl = ptPlayOf(p);
+  const box = all.filter(x => x.chk || x.auto != null), done = box.filter(x => x.auto != null ? x.auto : I[x.k]).length;
+  ptPaintSoon();
+  const card = x => { const on = x.auto != null ? x.auto : !!I[x.k];
+    const tick = x.auto != null ? `<span class="pt-iauto${on ? " on" : ""}">${on ? "✓ Done" : "Not yet"}<small>from your records</small></span>`
+      : x.chk ? `<button class="pt-check${on ? " on" : ""}" data-ptidea="${x.k}" aria-pressed="${on}" aria-label="${on ? "Done" : "Mark done"}: ${esc(x.t)}">${on ? "✓" : ""}</button>` : "";
+    return `<div class="pt-idea${on ? " done" : ""}" data-g="${x.g}"><span class="pt-ideaic" aria-hidden="true">${x.ic}</span><span class="grow"><b>${esc(x.t)}</b><small>${esc(x.d)}</small>
+      ${x.tags.length ? `<span class="pt-itags">${x.tags.map(t => `<i>${esc(t)}</i>`).join("")}</span>` : ""}${x.go ? `<button class="pt-link" ${x.go}>${esc(x.goTxt || "Open")} ›</button>` : ""}</span>${tick}</div>`; };
+  return `<section class="pt-forhead" style="--tone:${ptTone(p)}">${ptFace(p, "big")}<div class="grow"><h3>For ${esc(p.name)} <i aria-hidden="true">🐾</i></h3><p>Ideas &amp; checklists for ${esc(ptForWho(p))}.</p>${ptChangePet(p, "ideas")}</div></section>
+    <div class="pt-filter"><span>Picked from:</span>
+      <button data-ptedit="${p.id}">${p.allergy ? "⚠️ Allergies" : p.noAllergy ? "💚 Allergies (None)" : "🩹 Allergies ?"}</button>
+      <button data-ptedit="${p.id}">${pl ? `${pl[1]} ${pl[2]}` : "🎾 Play style ?"}</button>
+      <button data-ptedit="${p.id}">📏 ${sz ? `${p.size ? "" : "≈ "}${ptSizeTxt(sz)}` : "Size ?"}</button></div>
+    <div class="pt-ichips" role="tablist" aria-label="Ideas">${PT_IGRP.map(([k, i, l]) => { const n = k === "all" ? all.length : all.filter(x => x.g === k).length; if (!n) return "";
+      return `<button class="${g === k ? "on" : ""}" data-ptig="${k}" role="tab" aria-selected="${g === k}"><span aria-hidden="true">${i}</span>${esc(l || "For " + p.name)}</button>`; }).join("")}</div>
+    ${box.length ? `<p class="pt-iprog"><b>${done} of ${box.length}</b> checklist items done</p>` : ""}
+    <div class="pt-ideas">${L.map(card).join("")}</div>
+    <p class="fine pt-adv">Ideas from ${esc(p.name)}'s profile: species, age, size and play style. ${PT_ADV}</p>`;
 }
 
 // ------------------------------------------------------------ DAILY CARE
@@ -622,6 +799,7 @@ function ptMoreHtml() {
     ["🖼️", "Memories", 'data-pttab="mem"'], ["🎂", "Birthdays", 'data-pttab="bday"'], ["🐾", "All my pets", 'data-pttab="all"'], ...(gone ? [["🌈", "Rainbow Bridge", 'data-pttab="bridge"']] : []),
     ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'], ["🌍", "My Pet's World", 'data-pttab="world"'],   // 11/28 (Scott: "just work your way through them")
     ...(typeof ptsTeamHtml === "function" ? [["👥", "Care Team", 'data-pttab="team"']] : []),   // 11/28 (Scott: "Yes, build it") - petsync.js
+    ptNight() ? ["☀️", "Day look", 'data-ptlookset="day"'] : ["🌙", "Night look", 'data-ptlookset="night"'],   // 12/11 Spoil My Pet: dark + orange, a pick (the cream look stays the default)
     ["📅", "Calendar", 'data-bx="cal"'], ["📝", "Notes", 'data-bx="notes"'], ["🧮", "Calculator", 'data-bx="calc"'],   // v1.73 basics.js
     ["💡", "Ask Pet Hub", 'data-ask="open" data-ptclose="1"'], ["⚙️", "Settings & backup", 'data-open="sheet" data-ptclose="1"']].map(([i, l, a]) => ({ icon: i, label: l, attrs: a })), 3, "pt-tiles")
     + `<p class="fine pt-adv">Pet Hub - a Marvel Corp app, part of the Hub family. ${PT_ADV} Everything you type stays on this phone unless you turn on backup; photos stay on this phone only.</p>`;
@@ -1398,6 +1576,11 @@ function ptClick(ds) {
     if (p && !p.passed) { const w = ptWorldClean({ ...(ptWorldClean(p.world) || {}), [k]: v }); if (w) { p.world = w; save(); } showPt(); render(); }
     return true; }
   if (ds.ptbadge) PT_BADGE = ds.ptbadge;                              // opening a badge to share: the tap goes on below
+  if (ds.ptlookset) { try { if (ds.ptlookset === "night") localStorage.setItem(PT_LOOK_KEY, "night"); else localStorage.removeItem(PT_LOOK_KEY); } catch (e) { /* private mode */ }   // 12/11 Night look
+    ptNavEnsure(); showPt(); toast(ptNight() ? "🌙 Night look on" : "☀️ Day look on"); return true; }
+  if (ds.ptfav !== undefined) { PT_FORM = ds.ptfav ? "fav:" + ds.ptfav : ""; showPt(); return true; }                         // 12/11 a favorite's box opens / closes
+  if (ds.ptig) { PT_IG = PT_IGRP.some(g => g[0] === ds.ptig) ? ds.ptig : "all"; showPt(); return true; }                      // 12/11 For <pet>: which ideas
+  if (ds.ptidea) { const p = ptCur(); if (p && !p.passed && /^[a-z0-9-]{1,40}$/.test(ds.ptidea)) { const I = { ...(p.ideas || {}) }; if (I[ds.ptidea]) delete I[ds.ptidea]; else I[ds.ptidea] = today(); p.ideas = I; ptAboutClean(p); save(); } showPt(); return true; }
   if (ds.ptlook) { PT_CARD.look = ds.ptlook; showPt(); return true; }
   if (ds.ptcardkind && !ds.ptgo && !ds.pttab) { PT_CARD.kind = ds.ptcardkind; showPt(); return true; }
   if (ds.ptcardkind) { PT_CARD.kind = ds.ptcardkind; PT_CARD.look = ""; }      // opening the studio on that card: the tap goes on below
@@ -1459,6 +1642,9 @@ function ptTrim() { const P = pt(), cut = addDays(today(), -45); ptFold(P, cut);
 function ptSubmit(f, data) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
   const D = f.dataset, P = pt(), t = today();
+  if (D.ptfavform) { const p = ptPet(D.ptid), k = D.ptfavform;                            // 12/11 Spoil My Pet: a favorite, typed; empty takes it off
+    if (p && ptFavKeys(p).includes(k)) { const v = ptTxt(data.v, 40), F = { ...(p.favs || {}) }; if (v) F[k] = v; else delete F[k]; p.favs = F; ptAboutClean(p); save(); }
+    PT_FORM = ""; showPt(); return true; }
   if (D.ptpetform) {
     if (PT_BUSY) return true;                                 // a second tap while the photo is still being kept: not a second pet
     const name = ptTxt(data.name, 30); if (!name) { PT_MSG = "Give your pet a name."; ptMsgShow(); return true; }
@@ -1471,11 +1657,13 @@ function ptSubmit(f, data) {
     else if (ptIsD(data.bday) && data.bday <= t) bday = data.bday;
     const vals = { name, species, breed: ptTxt(data.breed, 40), bday, est, gotcha: ptIsD(data.gotcha) && data.gotcha <= t ? data.gotcha : "", sex: ["m", "f"].includes(data.sex) ? data.sex : "",
       look: ptTxt(data.look, 40), color: PT_TONES.includes(data.color) ? data.color : PT_TONES[P.pets.length % PT_TONES.length] };
+    if (data.about) { const al = ptTxt(data.allergy, 80);                                   // 12/11 Spoil My Pet: size, play style, allergies (all optional)
+      Object.assign(vals, { size: PT_SIZES.some(x => x[0] === data.size) ? data.size : "", play: PT_PLAYS.some(x => x[0] === data.play) ? data.play : "", allergy: al, noAllergy: !al && !!data.noallergy }); }
     const finish = (photoId, memPhoto) => {
       PT_BUSY = false;
       let p = D.ptid ? ptPet(D.ptid) : null;
-      if (p) { if (photoId && p.photo && p.photo !== photoId) ptPhotoDel(p.photo); Object.assign(p, vals, photoId ? { photo: photoId } : {}); }
-      else { p = { id: uid(), ...vals, photo: photoId || "", added: t }; P.pets.push(p);
+      if (p) { if (photoId && p.photo && p.photo !== photoId) ptPhotoDel(p.photo); Object.assign(p, vals, photoId ? { photo: photoId } : {}); ptAboutClean(p); }
+      else { p = { id: uid(), ...vals, photo: photoId || "", added: t }; ptAboutClean(p); P.pets.push(p);
         if (data.starter) (PT_START[species] || PT_START.other).forEach(([kind, title, time]) => P.care.push({ id: uid(), pet: p.id, kind, title, every: "daily", times: [time], from: t }));
         // the memory keeps its OWN copy of the photo: deleting it never takes the profile photo, and a new profile photo never empties it
         if (memPhoto) P.mems.push({ id: uid(), pet: p.id, kind: p.gotcha ? "home" : "photo", title: p.gotcha ? "First Day Home" : `${p.name}'s first photo here`, date: p.gotcha || t, note: "", photo: memPhoto }); }
@@ -1525,6 +1713,9 @@ function ptSubmit(f, data) {
 if (typeof document !== "undefined") document.addEventListener("change", async e => {
   const el = e.target; if (typeof MODE === "undefined" || MODE !== "pet" || !el || !el.dataset) return;
   if (el.dataset.ptpapertype) { el.closest("form").dataset.type = el.value; return; }
+  if (el.dataset.ptchange) {                                  // 12/11 Change Pet (the dropdown on a pet's page and on For <pet>)
+    if (el.value === "+") { ptReset(); PT_EDIT = null; showPt("add"); return; }
+    if (ptPet(el.value)) { pt().cur = el.value; save(); ptReset(); showPt(el.dataset.ptchange === "ideas" ? "ideas" : "pet", false); ptNavEnsure(); } return; }
   if (el.dataset.ptsitpet || el.dataset.ptsitopt) {          // 11/28 (Scott: "just work your way through them") - sitter sheet: which pets, vets, insurance
     if (el.dataset.ptsitpet) { if (el.checked) delete PT_SIT.off[el.dataset.ptsitpet]; else PT_SIT.off[el.dataset.ptsitpet] = 1; } else PT_SIT[el.dataset.ptsitopt] = el.checked;
     const pv = document.getElementById("ptSitPrev"); if (pv) { pv.innerHTML = ptSitSheetHtml(); ptPaint(pv); } return; }

@@ -1,6 +1,9 @@
 {
- "version": "2.03",
+ "version": "2.04",
  "notes": {
+  "2.04": [
+   "🐾 Pet Hub: Spoil My Pet - add size, play style and allergies to a pet's profile and see them at the top of its page, with a Change Pet menu. A new For-your-pet page has ideas and checklists picked for its kind, age, size and play style; a Favorites box keeps its favorite toy, treat and walk; and More has a dark + orange Night look to pick."
+  ],
   "2.03": [
    "🚗 Auto Hub: Build My Ride - your upgrades in 7 groups (wheels & tires, suspension, exhaust, lighting, interior, performance, exterior), Mods and a Saved list with hearts, a View Build page of everything on the car with what you spent, and Build Cost (installed + saved). Home gets a My Ride Profile card, a bell for what's coming up, and Edit Car has a Color box."
   ],

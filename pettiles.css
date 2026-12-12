@@ -502,3 +502,86 @@ button.pt-badge { cursor: pointer; }
   .pt-slides figure { transition: none; transform: none; }
   .pt-card { transition: none; }
 }
+
+/* 12/11 SPOIL MY PET (Scott's 11/25 board, the no-cost part): the profile strip + Change Pet on a pet's page, For <pet>, favorites, form section 4 */
+.pt-prof { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 8px; }
+.pt-prof > span, .pt-prof > button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .78); border: 1px solid var(--pt-line); color: var(--pt-ink); font: 700 12.5px "Nunito", sans-serif; max-width: 100%; }
+.pt-prof b { font-weight: 800; color: var(--pt-navy); overflow-wrap: anywhere; }
+.pt-prof .pt-al.ok { background: #e7f8ee; border-color: #9fdcb7; } .pt-prof .pt-al.ok b { color: #17804a; }
+.pt-prof .pt-al.warn { background: #fff1dc; border-color: #f6c27a; } .pt-prof .pt-al.warn b { color: #a4570b; }
+.pt-prof .pt-al.unk { cursor: pointer; color: var(--pt-soft); }
+.pt-chg { position: relative; display: inline-flex; align-items: center; margin: 0 0 8px; padding: 6px 14px; border-radius: 999px; background: var(--pt-navy); color: #fff; font: 800 13px "Nunito", sans-serif; cursor: pointer; }
+.pt-chg i { font-style: normal; margin-left: 4px; } .pt-chg select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.pt-chg:focus-within { outline: 3px solid color-mix(in srgb, var(--pt-tone) 60%, #fff); outline-offset: 2px; }
+.pt-forbtn { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 4px; padding: 12px 14px; border-radius: 20px; border: 0; cursor: pointer; text-align: left; color: #fff; font: inherit;
+  background: linear-gradient(135deg, var(--pt-coral2), var(--pt-coral)); box-shadow: 0 8px 18px color-mix(in srgb, var(--pt-coral) 35%, transparent); }
+.pt-forbtn b { display: block; font: 700 19px "Fredoka", "Nunito", sans-serif; } .pt-forbtn small { display: block; font-weight: 700; font-size: 13px; opacity: .95; }
+.pt-forbtn em { font-style: normal; font-size: 24px; } .pt-foric { width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, .25); display: grid; place-items: center; font-size: 24px; flex: none; }
+.pt-favs .pt-row { cursor: pointer; } .pt-favs .pt-row small { order: -1; } .pt-favs .pt-fav:not(.on) b { color: var(--pt-soft); }
+.pt-heart { font-size: 22px; color: #ff5d7a; flex: none; width: 28px; text-align: center; } .pt-fav:not(.on) .pt-heart { color: #c9b8c4; }
+.pt-favform input { flex: 1; min-width: 0; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--pt-line); font: 700 15px "Nunito", sans-serif; background: #fff; color: var(--pt-ink); }
+.pt-about { margin: 14px 0 8px; } .pt-about summary { cursor: pointer; font: 700 18px "Fredoka", "Nunito", sans-serif; color: var(--pt-navy); list-style: none; display: flex; align-items: center; gap: 8px; }
+.pt-about summary::-webkit-details-marker { display: none; } .pt-about summary small { font: 700 12px "Nunito", sans-serif; color: var(--pt-soft); }
+.pt-flabel { margin: 8px 0 4px; font-weight: 800; color: var(--pt-ink); font-size: 14px; }
+.pt-plays { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.pt-plays label { cursor: pointer; position: relative; min-width: 0; } .pt-plays input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; left: 50%; top: 50%; pointer-events: none; }
+.pt-plays span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 14px; background: #fff; border: 2px solid var(--pt-line); font-size: 20px; text-align: center; }
+.pt-plays span b { font: 800 11px "Nunito", sans-serif; color: var(--pt-ink); }
+.pt-plays input:checked + span { border-color: var(--pt-coral); background: #fff4f0; } .pt-plays input:focus-visible + span { outline: 3px solid var(--pt-coral); }
+.pt-forhead { --tone: var(--pt-tone); display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 24px; background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 35%, #fff), #fff 80%); box-shadow: 0 8px 20px rgba(31, 43, 94, .1); }
+.pt-forhead .pt-pic.big { width: 96px; height: 96px; flex: none; } .pt-forhead h3 { margin: 0; font: 700 26px "Fredoka", "Nunito", sans-serif; color: var(--pt-navy); } .pt-forhead h3 i { font-style: normal; font-size: 20px; }
+.pt-forhead p { margin: 2px 0 8px; font-weight: 700; color: var(--pt-ink); font-size: 14px; } .pt-forhead .pt-chg { margin: 0; }
+.pt-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 8px; padding: 8px 10px; border-radius: 18px; background: #fff; border: 1px solid var(--pt-line); }
+.pt-filter > span { font-weight: 800; color: var(--pt-soft); font-size: 13px; } .pt-filter button { border: 1px solid var(--pt-line); background: #fff7ef; color: var(--pt-ink); border-radius: 999px; padding: 6px 10px; font: 800 12.5px "Nunito", sans-serif; cursor: pointer; }
+.pt-ichips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; } .pt-ichips::-webkit-scrollbar { display: none; }
+.pt-ichips button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 76px; padding: 10px 8px; border-radius: 18px; border: 1px solid var(--pt-line); background: #fff; color: var(--pt-navy); font: 800 12.5px "Nunito", sans-serif; cursor: pointer; }
+.pt-ichips button span { font-size: 22px; } .pt-ichips button.on { background: linear-gradient(180deg, var(--pt-coral2), var(--pt-coral)); color: #fff; border-color: transparent; box-shadow: 0 6px 14px color-mix(in srgb, var(--pt-coral) 35%, transparent); }
+.pt-iprog { margin: 4px 2px 8px; color: var(--pt-soft); font-weight: 700; font-size: 13.5px; } .pt-iprog b { color: var(--pt-navy); }
+.pt-ideas { display: grid; gap: 10px; }
+.pt-idea { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 20px; background: #fff; border: 1px solid var(--pt-line); box-shadow: 0 5px 14px rgba(31, 43, 94, .06); }
+.pt-idea b { display: block; color: var(--pt-navy); font-weight: 800; font-size: 15px; } .pt-idea small { display: block; color: var(--pt-ink); font-weight: 600; font-size: 13.5px; line-height: 1.35; margin-top: 2px; }
+.pt-idea.done b { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--pt-coral) 60%, transparent); }
+.pt-ideaic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; flex: none; background: color-mix(in srgb, var(--pt-tone) 22%, #fff); }
+.pt-itags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .pt-itags i { font-style: normal; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fff4ea; color: #b4542a; }
+.pt-idea .pt-link { margin-top: 6px; padding: 0; }
+.pt-iauto { flex: none; display: flex; flex-direction: column; align-items: center; font: 800 12px "Nunito", sans-serif; color: var(--pt-soft); text-align: center; max-width: 74px; }
+.pt-iauto small { font-size: 10px; font-weight: 700; margin: 0; } .pt-iauto.on { color: #17804a; }
+.pt-idea .pt-check { margin-top: 2px; }
+
+/* 12/11 THE NIGHT LOOK (a pick: More -> Night look, or ?look=night; the cream look stays the default). Dark + orange, like his board. */
+body.ptapp.ptn { --pt-cream: #1b1622; --pt-cream2: #120e17; --pt-navy: #ffe7cf; --pt-ink: #eee4f0; --pt-soft: #b9adc6; --pt-coral: #ff8a1f; --pt-coral2: #ffad4d; --pt-line: rgba(255, 160, 80, .22); --ptn-card: #271f31; --ptn-card2: #31273d;
+  background: radial-gradient(120% 60% at 50% 0%, #2b2135 0%, #1b1622 55%, #120e17 100%) fixed; color: var(--pt-ink); }
+body.ptn .pt-round, body.ptn .pt-promise span, body.ptn .pt-cardfoot em, body.ptn .pt-row > em, body.ptn .pt-ghost, body.ptn .pt-box, body.ptn .pt-check, body.ptn .pt-mini, body.ptn .pt-nav, body.ptn .pt-tabs,
+body.ptn .pt-picker button, body.ptn .pt-counts span, body.ptn .pt-quick button, body.ptn .pt-bubble, body.ptn .pt-timeline li, body.ptn .pt-timeline li::before, body.ptn .pt-scrap figure, body.ptn .pt-species span,
+body.ptn .pt-inline select, body.ptn .pt-passport, body.ptn .pt-quick2 button, body.ptn .pt-passbtns, body.ptn .pt-studioic, body.ptn .pt-finderface, body.ptn .pt-sitpick, body.ptn .pt-seg, body.ptn .pt-looks button,
+body.ptn .pt-achhead, body.ptn .pw-say, body.ptn .pw-chips button, body.ptn .pw-furs button, body.ptn .pts-setupbox, body.ptn .pts-ask .pt-mini, body.ptn .pt-x, body.ptn .pt-idea, body.ptn .pt-ichips button,
+body.ptn .pt-filter, body.ptn .pt-plays span, body.ptn .pt-careic, body.ptn .pt-alerts, body.ptn .pt-gone, body.ptn .pt-party, body.ptn .pt-slidebtn, body.ptn .pt-badgestrip, body.ptn .pt-badge.on, body.ptn .pt-memkinds span,
+body.ptn .pt-tagname, body.ptn .pt-otd { background: var(--ptn-card); color: var(--pt-ink); border-color: var(--pt-line); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+body.ptn .pt-tiles .tile { background: var(--ptn-card) !important; color: var(--pt-ink) !important; border-color: var(--pt-line) !important; }
+body.ptn .pt-tiles .tile * { color: inherit; }
+body.ptapp.ptn .sheet .sheet-body.pt-sheet { background: radial-gradient(130% 50% at 50% 0%, #2b2135, var(--pt-cream)); } body.ptapp.ptn #ptSheet { background: var(--pt-cream); }
+body.ptapp.ptn .pt-form input:not([type=radio]):not([type=checkbox]), body.ptapp.ptn .pt-form select, body.ptapp.ptn .pt-form textarea, body.ptn .pt-favform input { background: var(--ptn-card2); color: var(--pt-ink); border-color: var(--pt-line); }
+body.ptn .pt-card { background: color-mix(in srgb, var(--tone) 30%, #271f31); } body.ptn .pt-cardfoot { background: color-mix(in srgb, var(--tone) 18%, #271f31); }
+body.ptn .pt-story, body.ptn .pt-forhead { background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 34%, #271f31), #271f31 78%); box-shadow: 0 8px 22px rgba(0, 0, 0, .45); }
+body.ptn .pt-ages button { background: color-mix(in srgb, var(--tone) 24%, #271f31); } body.ptn .pt-picker button.on, body.ptn .pw-chips button.on, body.ptn .pw-furs button.on, body.ptn .pt-sitpick:has(input:checked) { background: color-mix(in srgb, var(--pt-coral) 26%, #271f31); }
+body.ptn .pt-species input:checked + span, body.ptn .pt-looks button.on, body.ptn .pt-plays input:checked + span { background: color-mix(in srgb, var(--pt-coral) 22%, #271f31); border-color: var(--pt-coral); }
+body.ptn .pt-passtop { background: #3a2a19; color: #ffe7cf; } body.ptn .pt-passbody, body.ptn .pt-finder { background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, #271f31), #271f31 70%); }
+body.ptn .pt-bridge { background: linear-gradient(180deg, #2c2440 0%, #2a2131 50%, #221b29 100%); }
+body.ptn .pt-chip { background: rgba(255, 138, 31, .18); color: #ffb366; } body.ptn .pt-itags i { background: rgba(255, 138, 31, .16); color: #ffb366; }
+body.ptn .pt-ideaic { background: color-mix(in srgb, var(--pt-tone) 26%, #31273d); }
+body.ptn .pt-prof > span, body.ptn .pt-prof > button { background: rgba(18, 14, 23, .55); }
+body.ptn .pt-prof .pt-al.ok { background: rgba(23, 128, 74, .25); border-color: rgba(52, 211, 153, .45); } body.ptn .pt-prof .pt-al.ok b, body.ptn .pt-iauto.on { color: #5eead4; }
+body.ptn .pt-prof .pt-al.warn { background: rgba(255, 138, 31, .2); border-color: rgba(255, 173, 77, .5); } body.ptn .pt-prof .pt-al.warn b { color: #ffc27a; }
+body.ptn .pt-chg { background: linear-gradient(180deg, var(--pt-coral2), var(--pt-coral)); color: #1b1622; }
+body.ptn .pt-filter button { background: var(--ptn-card2); color: var(--pt-ink); }
+body.ptn .pt-nav button, body.ptn .pt-tabs button { color: var(--pt-soft); } body.ptn .pt-nav button.on, body.ptn .pt-tabs button.on { color: var(--pt-coral); background: rgba(255, 138, 31, .14); }
+body.ptn .pt-check.on, body.ptn .pt-mini.ok, body.ptn .pts-ask .pt-mini.ok { background: var(--pt-coral); border-color: var(--pt-coral); color: #1b1622; }
+body.ptn .pt-ichips button.on { background: linear-gradient(180deg, var(--pt-coral2), var(--pt-coral)); color: #1b1622; border-color: transparent; box-shadow: 0 6px 16px rgba(255, 138, 31, .35); }
+body.ptn .pt-badge.on { background: linear-gradient(180deg, #4a3818, #271f31); border-color: rgba(255, 196, 77, .45); }
+body.ptn .pt-ghost.warn { color: #ff8f80; border-color: rgba(255, 120, 100, .4); }
+body.ptn .pw-edit { color: #1f2b5e; }
+/* white paper stays white at night (the sitter sheet, a card being made, the QR tag, printouts): its words go back to the day colours */
+body.ptn .pt-sit, body.ptn .pt-cardwrap, body.ptn .pt-qr, body.ptn .ptp-wallet, body.ptn .ptp-collar, body.ptn.pt-printing { --pt-navy: #1f2b5e; --pt-ink: #3a3a52; --pt-soft: #8a8aa3; --pt-line: #f1e4d4; color: #3a3a52; }
+body.ptn .pt-brand, body.ptn .pt-title, body.ptn .pt-kicker { color: var(--pt-navy); } body.ptn .pt-title b { color: var(--pt-coral); }
+body.ptn .fine, body.ptn .pt-adv, body.ptn .field, body.ptn .pt-check2 { color: var(--pt-soft); }
+body.ptn .pt-deco { opacity: .55; }
