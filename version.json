@@ -1,6 +1,9 @@
 {
- "version": "2.05",
+ "version": "2.06",
  "notes": {
+  "2.06": [
+   "✈️ Trip Hub: My Adventure - My Trip now counts down in days, hours and minutes on a round dial and shows who's going. Under the tiles: search your own trips, bookings and notes, My Itinerary at a Glance, a My Trip Planner checklist, and Explore Destinations to start a trip in one tap. Heart anything to keep it in Favorites, use the header bell for what's due, and pick a navy and gold Night look in More or Settings."
+  ],
   "2.05": [
    "🏡 Home Hub: Transform My Home - Home now shows picture tiles for your rooms, a Transform card, your projects, your home's value and upkeep with \"in N days\" pills. A new Projects list keeps each job's status, cost and your own before and after photos with a slider; Costs & Budget adds them up with your bills. Pick a paint color for any room, three more upkeep jobs (roof, gutters, furnace), a header bell, and a Night look to pick in More."
   ],

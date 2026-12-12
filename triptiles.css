@@ -19,7 +19,7 @@ body.tt[data-tab="home"] #cards > .tt-hero { order: -1; }                   /* a
 /* the painting sits on a fixed layer behind everything: a screen scrolls over it and it costs no re-layout */
 body.tt::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: url("../triphub/art/screen.webp") center bottom / cover no-repeat #e9dcbd; }
-body.tt[data-tab="home"]:not([data-ttscreen="timeline"]):not([data-ttscreen="bookings"]):not([data-ttscreen="things"])::before {
+body.tt[data-tab="home"]:not([data-ttscreen="timeline"]):not([data-ttscreen="bookings"]):not([data-ttscreen="things"]):not([data-ttscreen="favs"]):not([data-ttscreen="search"])::before {
   background: linear-gradient(180deg, rgba(14, 38, 34, .9) 0, rgba(14, 38, 34, .55) 7%, rgba(14, 38, 34, 0) 15%), url("../triphub/art/home.webp") center top / cover no-repeat #16332e; }
 body.tt.tt-noart::before { background: linear-gradient(180deg, #16332e 0, #20473f 30%, #e9dcbd 31%, #e9dcbd 100%); }
 body.tt.tt-noart[data-tab="home"]::before { background: linear-gradient(180deg, #20473f 0, #16332e 100%); }
@@ -243,3 +243,194 @@ body.tt .tt-card { min-height: clamp(132px, calc((min(100vw, 520px) - 32px) * .4
 body.tt .tt-card .tt-cardtext { justify-content: flex-start; } body.tt .tt-card .tt-big { align-self: flex-start; margin-top: 2px; }
 @media (max-height: 760px) and (max-width: 599px) { body.tt .tt-card { min-height: calc((100vw - 32px) * .36); } }
 body.tt.tt-noart .tt-card { min-height: 0; align-items: stretch; } body.tt.tt-noart .tt-card .tt-cardtext { justify-content: center; } body.tt.tt-noart .tt-card .tt-big { align-self: auto; margin-top: 0; }
+
+/* ================================================================ 12/11 MY ADVENTURE (Scott's 11/25 design, "Yes, build them"; triptiles.js)
+   The header's by-line, tagline and bell; the round countdown, Days / Hours / Minutes and who's going on My Trip; the heart; Search, My Itinerary
+   at a Glance, My Trip Planner and Explore Destinations under the tiles; the Favorites and Search screens. Then the Night look (body.tt.ttn). */
+body.tt { --tt-rule: rgba(90, 70, 40, .18); --tt-chip: #efe0bb; --tt-light: #fffaf0; }
+body.tt .tt-brand small.tt-by { font-size: 11.5px; letter-spacing: .16em; color: #f3d28b; opacity: 1; margin-top: 1px; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+body.tt .tt-tag { margin: -2px 0 0; font-family: var(--tt-serif); font-size: 14px; font-weight: 700; letter-spacing: .04em; text-align: center; color: var(--tt-cream); text-shadow: 0 1px 6px rgba(0, 0, 0, .85); }
+body.tt .tt-bell svg { width: 23px; height: 23px; }
+body.tt .tt-belldot { position: absolute; top: 7px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #e8742a; border: 2px solid #fbf3dd; }
+@media (max-width: 430px) { body.tt .tt-top { gap: 6px; } body.tt .tt-top .tt-gear { width: 40px; height: 40px; } body.tt .tt-top .tt-gear svg { width: 22px; height: 22px; } }
+@media (max-width: 360px) { body.tt .tt-top .tt-logo { width: 34px; height: 34px; } body.tt .tt-top .tt-gear { width: 36px; height: 36px; }
+  body.tt .tt-hero .tt-brand b { font-size: 25px; } body.tt .tt-brand small.tt-by { font-size: 10px; letter-spacing: .1em; } body.tt .tt-tag { font-size: 12.5px; } }
+body.tt .tt-svgic { display: block; width: 100%; height: 100%; } body.tt .tt-svgic svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(60, 40, 10, .25)); }
+
+/* My Trip: the round countdown, the boxes, who's going */
+body.tt .tt-big.tt-dialbox { min-width: 0; padding-left: 0; border-left: 0; justify-content: flex-start; }
+body.tt .tt-dial { position: relative; display: block; width: 96px; height: 96px; }
+body.tt .tt-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .3)); }
+body.tt .tt-dialt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 4px; }
+body.tt .tt-big .tt-dialt b { font-size: 36px; line-height: .95; } body.tt .tt-big .tt-dialt b.long { font-size: 27px; }
+body.tt .tt-big .tt-dialt small { font-size: 11.5px; margin-top: 2px; max-width: 70px; text-align: center; line-height: 1.05; }
+body.tt .tt-who { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--tt-ink); text-shadow: 0 0 6px rgba(250, 243, 225, .95); overflow-wrap: anywhere; }
+body.tt .tt-whoic { width: 18px; height: 18px; flex: none; } body.tt .tt-whoic svg { width: 100%; height: 100%; display: block; }
+body.tt .tt-cd { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+body.tt .tt-cd > span { min-width: 44px; padding: 3px 6px 4px; border-radius: 10px; text-align: center; border: 1.5px solid var(--tt-brass); background: rgba(251, 243, 221, .94); box-shadow: 0 2px 5px rgba(60, 40, 10, .18); }
+body.tt .tt-cd b { display: block; font-family: var(--tt-serif); font-size: 19px; font-weight: 700; line-height: 1.05; color: var(--tt-ink); }
+body.tt .tt-cd small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--tt-ink2); }
+body.tt .tt-cd em { flex-basis: auto; width: fit-content; max-width: 100%; padding: 1px 9px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--tt-ink); background: rgba(251, 243, 221, .92); }
+/* a short phone (360 x 740): the card keeps all twelve tiles above the tab bar after the glide - who's going stays on one line, and the
+   "till you leave" note is read aloud but not shown (the boxes still count down) */
+@media (max-height: 760px) {
+  body.tt .tt-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  body.tt .tt-who .tt-whoic { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+  body.tt .tt-cd { margin-top: 6px; }
+  body.tt .tt-cd em { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+
+/* the heart: on the trip card (the right end of the Ready row, or the card's corner on the trip) and on every Favorites row */
+body.tt .tt-stage { position: relative; }
+body.tt .tt-heart { display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border-radius: 50%; cursor: pointer; color: #c2361f;
+  border: 2px solid rgba(184, 137, 59, .75); background: var(--tt-light); box-shadow: 0 2px 6px rgba(60, 40, 10, .2); }
+body.tt .tt-heart svg { width: 22px; height: 22px; display: block; } body.tt .tt-heart.on { background: #fde8e2; border-color: #c2361f; }
+body.tt .tt-stage > .tt-heart { position: absolute; right: 12px; bottom: 11px; width: 38px; height: 38px; }
+body.tt .tt-upc .tt-ready { padding-right: 62px; }
+
+/* Home, under the tiles: the search row, then the boxes */
+body.tt .tt-searchrow { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 11px 16px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 15.5px; font-weight: 600; text-align: left;
+  color: var(--tt-ink2); border: 2px solid var(--tt-brass); background: var(--tt-light); box-shadow: 0 4px 10px rgba(0, 0, 0, .22); }
+body.tt .tt-searchrow .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.tt .tt-searchic { width: 22px; height: 22px; flex: none; color: #b5561a; } body.tt .tt-searchic svg { width: 100%; height: 100%; display: block; }
+body.tt .tt-glance { margin-top: 12px; padding: 8px 14px 10px; border-radius: 18px; border: 2px solid var(--tt-brass); background: var(--tt-parch); color: var(--tt-ink); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); column-span: all; -webkit-column-span: all; }
+body.tt .tt-glance h4 { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px; font-family: var(--tt-serif); font-size: 19px; font-weight: 700; color: var(--tt-ink); letter-spacing: 0; text-transform: none; }
+body.tt .tt-glance h4 small { margin-left: auto; font-family: Inter, sans-serif; font-size: 12.5px; font-weight: 700; color: var(--tt-ink2); }
+body.tt .tt-glance h5 { margin: 12px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--tt-ink2); }
+body.tt .tt-gic { width: 24px; height: 24px; flex: none; color: #b5561a; } body.tt .tt-gic svg { width: 100%; height: 100%; display: block; } body.tt .tt-gheart { color: #c2361f; }
+body.tt .tt-itrow, body.tt .tt-planrow, body.tt .tt-srow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--tt-rule); background: none;
+  font: inherit; text-align: left; color: var(--tt-ink); cursor: pointer; }
+body.tt .tt-glance h4 + button, body.tt .tt-glance h5 + button, body.tt .tt-glance h5 + .tt-favrow, body.tt .tt-glance h4 + .tt-favrow { border-top: 0; }
+body.tt .tt-itrow .grow, body.tt .tt-planrow .grow, body.tt .tt-srow .grow { flex: 1; min-width: 0; }
+body.tt .tt-itrow .chev, body.tt .tt-planrow .chev, body.tt .tt-srow .chev { color: var(--tt-brass2); font-size: 22px; }
+body.tt .tt-itday { flex: none; width: 54px; padding: 5px 2px; border-radius: 11px; text-align: center; background: var(--tt-chip); }
+body.tt .tt-itday b { display: block; font-family: var(--tt-serif); font-size: 16px; } body.tt .tt-itday small { display: block; font-size: 11.5px; font-weight: 700; color: var(--tt-ink2); }
+body.tt .tt-itline { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tt .tt-itrow .grow > small { display: block; font-size: 12px; font-weight: 700; color: var(--tt-ink2); margin-top: 1px; }
+body.tt .tt-glancebtn { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 800; color: #fbf3dd;
+  background: linear-gradient(135deg, #20473f, #16332e); }
+body.tt .tt-glancebtn .chev { color: #fbf3dd; }
+body.tt .tt-box { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px; border: 2px solid rgba(90, 70, 40, .45); background: var(--tt-light); color: #fff; font-weight: 900; font-size: 15px; }
+body.tt .tt-box.on { background: #3f7a35; border-color: #3f7a35; }
+body.tt .tt-planrow b { display: block; font-size: 15.5px; } body.tt .tt-planrow small { display: block; font-size: 12.5px; font-weight: 600; color: var(--tt-ink2); margin-top: 1px; }
+body.tt .tt-planrow.done b { color: var(--tt-ink2); }
+body.tt .tt-destgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+body.tt .tt-desttile { position: relative; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; cursor: pointer; border-radius: 13px; border: 2px solid var(--tt-brass); background: linear-gradient(160deg, #20473f, #3d5a6c); font: inherit; }
+body.tt .tt-desttile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+body.tt .tt-desttile b { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 4px 6px; font-family: var(--tt-serif); font-size: 14px; font-weight: 700; line-height: 1.1; text-align: center; color: #fff;
+  background: linear-gradient(180deg, rgba(10, 20, 18, 0), rgba(10, 20, 18, .85)); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+body.tt .tt-desttile.noimg b { top: 0; display: flex; align-items: center; justify-content: center; background: none; }
+body.tt .tt-desttile:active { transform: scale(.97); }
+body.tt .tt-destnote { margin: 8px 2px 2px; font-size: 13px; color: var(--tt-ink2); }
+@media (min-width: 700px) { body.tt .tt-destgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* Favorites and Search */
+body.tt .tt-favrow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--tt-rule); }
+body.tt .tt-favopen { flex: 1; min-width: 0; display: block; padding: 9px 0; border: 0; background: none; font: inherit; text-align: left; color: var(--tt-ink); cursor: pointer; }
+body.tt .tt-favopen b, body.tt .tt-srow b { display: block; font-size: 15.5px; font-weight: 700; overflow-wrap: anywhere; }
+body.tt .tt-favopen small, body.tt .tt-srow small { display: block; font-size: 12.5px; font-weight: 600; color: var(--tt-ink2); margin-top: 1px; overflow-wrap: anywhere; }
+body.tt .tt-favempty, body.tt .tt-shint { margin: 6px 2px 8px; font-size: 14.5px; color: var(--tt-ink2); }
+body.tt .tt-sbox { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; padding: 4px 14px; border-radius: 999px; border: 2px solid var(--tt-brass); background: var(--tt-light); box-shadow: 0 4px 10px rgba(0, 0, 0, .2); column-span: all; -webkit-column-span: all; }
+body.tt .tt-sbox:focus-within { box-shadow: 0 0 0 3px rgba(232, 116, 42, .3), 0 4px 10px rgba(0, 0, 0, .2); }
+body.tt .tt-sbox input { flex: 1; min-width: 0; margin: 0; padding: 10px 0; border: 0; outline: 0; background: none; box-shadow: none; font-size: 17px; color: var(--tt-ink); }
+body.tt .tt-sbox input:focus { box-shadow: none; }
+body.tt .tt-srow mark { background: #fde3cc; color: inherit; border-radius: 3px; padding: 0 1px; }
+body.tt .tt-lookpick { margin-top: 12px; } body.tt .tt-lookpick > b { display: block; margin-bottom: 6px; }
+
+/* ================================================================ 12/11 NIGHT LOOK (his 11/25 design: dark navy, glowing blue edges, gold)
+   body.tt.ttn = the new look with Night picked (triptiles.js ttNight; shell.js paintTabs). The look's own colour names re-pointed to night, then each
+   piece the day look paints in parchment gets navy glass with a blue glow edge. Painted icons sit on a light medallion with a gold rim. */
+html:has(body.tt.ttn) { background: #050d26; }
+body.tt.ttn { --card: rgba(10, 24, 62, .93); --card-solid: #0c1d4a; --line: rgba(130, 185, 255, .2); --text: #eef4ff; --dim: #b3c6e6; --muted: #b3c6e6;
+  --gold: #f7c948; --red: #fb7185; --green: #4ade80; --orange: #fb923c; --accent: #fbbf24; --accent2: #93c5fd;
+  --tt-ink: #eef4ff; --tt-ink2: #b9cbe9; --tt-brass: rgba(96, 182, 255, .8); --tt-brass2: #9cc2f0; --tt-parch: #0c1d4a; --tt-parch2: #13295c; --tt-cream: #f3f7ff;
+  --tt-rule: rgba(130, 185, 255, .2); --tt-chip: #13295c; --tt-light: #0f2352;
+  --nt-card: linear-gradient(160deg, rgba(13, 32, 80, .96), rgba(6, 18, 50, .97)); --nt-glow: 0 0 14px rgba(56, 152, 255, .4), 0 8px 20px rgba(0, 0, 0, .35); --nt-gold: #f7c948; color: var(--text); }
+body.tt.ttn::before { background: radial-gradient(120% 55% at 50% 0%, #133372 0%, rgba(19, 51, 114, 0) 62%), linear-gradient(180deg, #081638 0%, #050d26 62%, #040a1e 100%); }
+body.tt.ttn[data-tab="home"]:not([data-ttscreen="timeline"]):not([data-ttscreen="bookings"]):not([data-ttscreen="things"]):not([data-ttscreen="favs"]):not([data-ttscreen="search"])::before {
+  background: linear-gradient(180deg, rgba(3, 9, 30, .62) 0, rgba(3, 10, 32, .42) 18%, rgba(3, 9, 28, .82) 55%, #040a1e 100%), url("../triphub/art/home.webp") center top / cover no-repeat #071437; }
+body.tt.ttn.tt-noart::before { background: linear-gradient(180deg, #081638 0%, #050d26 62%, #040a1e 100%) !important; }
+/* the bars: navy, a blue glow line, gold for what's chosen */
+body.tt.ttn .tt-gear { background: rgba(4, 12, 36, .55); border-color: rgba(150, 195, 255, .45); color: #f3f7ff; }
+body.tt.ttn .tt-belldot { background: #f7c948; border-color: #0c1d4a; }
+body.tt.ttn .tt-brand small.tt-by { color: var(--nt-gold); }
+body.tt.ttn .tt-band, body.tt.ttn .tt-title { background: linear-gradient(180deg, #0c1d4a, #081638); border-bottom: 1.5px solid rgba(96, 182, 255, .7); box-shadow: 0 4px 18px rgba(56, 152, 255, .25); }
+body.tt.ttn #tabbar { background: rgba(4, 12, 36, .96); border-top: 1.5px solid rgba(96, 182, 255, .55); box-shadow: 0 -4px 18px rgba(56, 152, 255, .28); }
+body.tt.ttn #tabbar button { color: #dbe6fa; }
+body.tt.ttn #tabbar button.on { color: var(--nt-gold); background: rgba(247, 201, 72, .12); text-shadow: 0 0 12px rgba(247, 201, 72, .55); }
+body.tt.ttn .fab, body.tt.ttn button.tt-big-btn, body.tt.ttn .big-btn { color: #1c1206; background: linear-gradient(135deg, #f7c948, #fbbf24 60%, #f59e0b); border-color: #fde68a; box-shadow: 0 0 14px rgba(247, 201, 72, .45); }
+/* My Trip: the picture under a navy veil, light words */
+body.tt.ttn .tt-stage { background: #0c1d4a; border-color: rgba(96, 182, 255, .8); box-shadow: 0 0 16px rgba(56, 152, 255, .45), 0 10px 26px rgba(0, 0, 0, .4); }
+body.tt.ttn .tt-card { color: var(--text); background: linear-gradient(180deg, rgba(5, 13, 38, .86) 0%, rgba(5, 13, 38, .62) 55%, rgba(5, 13, 38, .35) 100%), url("../triphub/art/mytrip.webp") center bottom / cover no-repeat #0c1d4a; }
+body.tt.ttn.tt-noart .tt-card { background: #0c1d4a; }
+body.tt.ttn .tt-k, body.tt.ttn .tt-name, body.tt.ttn .tt-sub, body.tt.ttn .tt-next, body.tt.ttn .tt-big b, body.tt.ttn .tt-big small, body.tt.ttn .tt-who, body.tt.ttn .tt-cd em { text-shadow: 0 1px 6px rgba(0, 0, 0, .9); }
+body.tt.ttn .tt-k { color: var(--nt-gold); } body.tt.ttn .tt-name, body.tt.ttn .tt-big b { color: #fff; } body.tt.ttn .tt-sub, body.tt.ttn .tt-big small { color: #cfe0ff; }
+body.tt.ttn .tt-big { border-left-color: rgba(150, 195, 255, .35); }
+body.tt.ttn .tt-dialbg { fill: rgba(4, 18, 52, .72); stroke: rgba(255, 255, 255, .16); }
+body.tt.ttn .tt-cd > span { background: rgba(6, 18, 50, .9); border-color: rgba(96, 182, 255, .7); box-shadow: 0 0 8px rgba(56, 152, 255, .35); }
+body.tt.ttn .tt-cd b { color: var(--nt-gold); } body.tt.ttn .tt-cd small { color: #cfe0ff; }
+body.tt.ttn .tt-cd em { background: rgba(6, 18, 50, .88); color: #cfe0ff; }
+body.tt.ttn .tt-ready { background: rgba(6, 18, 50, .96); border-top-color: rgba(96, 182, 255, .35); color: var(--text); }
+body.tt.ttn .tt-readyt b { color: var(--nt-gold); }
+body.tt.ttn .tt-bar { background: rgba(255, 255, 255, .14); } body.tt.ttn .tt-bar i { background: linear-gradient(90deg, #f7c948, #fde68a); }
+body.tt.ttn .tt-heart { color: #fb7185; background: #0f2352; border-color: rgba(150, 195, 255, .55); }
+body.tt.ttn .tt-heart.on { background: rgba(225, 29, 72, .25); border-color: #fb7185; }
+/* the tiles: navy glass, blue glow, each painted icon on a light medallion with a gold rim */
+body.tt.ttn .tt-tile { color: #f3f7ff; background: var(--nt-card); border: 1.5px solid rgba(96, 182, 255, .8); box-shadow: 0 0 10px rgba(56, 152, 255, .38), inset 0 1px 0 rgba(255, 255, 255, .08); }
+body.tt.ttn .tt-tile small { color: #b9cbe9; } body.tt.ttn .tt-main .tt-tile.need small { color: #fdba74; }
+body.tt.ttn .tt-tile .tt-ic, body.tt.ttn .tt-mic, body.tt.ttn .tt-titleic { padding: 4px; box-sizing: border-box; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff 0, #e3eefb 62%, #bcd5f1 100%); box-shadow: 0 0 0 1.5px var(--nt-gold), 0 0 8px rgba(247, 201, 72, .35); }
+body.tt.ttn .tt-mic { padding: 3px; } body.tt.ttn .tt-mic.big { padding: 6px; } body.tt.ttn .tt-titleic { vertical-align: -9px; }
+body.tt.ttn .tt-more-h { color: var(--nt-gold); background: rgba(4, 12, 36, .8); border: 1px solid rgba(247, 201, 72, .45); }
+/* Needs you, the boxes under the tiles, the screens' boxes */
+body.tt.ttn .tt-needs, body.tt.ttn .tt-glance, body.tt.ttn .tt-ways .card, body.tt.ttn .tt-mlist, body.tt.ttn .tt-split, body.tt.ttn .tt-pulse, body.tt.ttn .tt-nextstop, body.tt.ttn button.tt-splitrow, body.tt.ttn .tt-due {
+  background: var(--nt-card); border: 1.5px solid rgba(96, 182, 255, .8); box-shadow: var(--nt-glow); color: var(--text); }
+body.tt.ttn .tt-needs h4, body.tt.ttn .tt-glance h4 { color: var(--nt-gold); }
+body.tt.ttn .tt-need, body.tt.ttn .tt-nextup, body.tt.ttn .tt-mrow, body.tt.ttn .tt-person { color: var(--text); border-top-color: var(--tt-rule); }
+body.tt.ttn .tt-need .chev { color: #9cc2f0; } body.tt.ttn .tt-nextup span { color: var(--nt-gold); }
+body.tt.ttn .tt-searchrow, body.tt.ttn .tt-sbox { border-color: rgba(96, 182, 255, .8); box-shadow: 0 0 12px rgba(56, 152, 255, .35); color: #cfe0ff; }
+body.tt.ttn .tt-searchic, body.tt.ttn .tt-gic { color: var(--nt-gold); } body.tt.ttn .tt-gheart { color: #fb7185; }
+body.tt.ttn .tt-glancebtn { color: #fff; background: linear-gradient(135deg, #1d4ed8, #7c3aed); box-shadow: 0 0 12px rgba(124, 58, 237, .5); }
+body.tt.ttn .tt-glancebtn .chev { color: #fff; }
+body.tt.ttn .tt-box { background: transparent; border-color: rgba(185, 210, 245, .7); } body.tt.ttn .tt-box.on { background: #16a34a; border-color: #4ade80; }
+body.tt.ttn .tt-desttile { border-color: rgba(96, 182, 255, .8); box-shadow: 0 0 10px rgba(56, 152, 255, .35); }
+body.tt.ttn .tt-srow mark { background: rgba(247, 201, 72, .3); color: #fff; }
+body.tt.ttn .tt-sbox:focus-within { box-shadow: 0 0 0 3px rgba(96, 165, 250, .3), 0 0 12px rgba(56, 152, 255, .35); }
+body.tt.ttn .tt-stats > div { background: var(--nt-card); border-color: rgba(96, 182, 255, .8); box-shadow: 0 0 10px rgba(56, 152, 255, .3); }
+body.tt.ttn .tt-stats b { color: #fff; }
+body.tt.ttn .tt-stats .paid { background: linear-gradient(160deg, rgba(20, 83, 45, .94), rgba(10, 50, 30, .96)); border-color: rgba(74, 222, 128, .7); } body.tt.ttn .tt-stats .paid b { color: #86efac; }
+body.tt.ttn .tt-stats .left { background: linear-gradient(160deg, rgba(92, 18, 38, .94), rgba(52, 8, 24, .96)); border-color: rgba(251, 113, 133, .7); } body.tt.ttn .tt-stats .left b { color: #fda4af; }
+body.tt.ttn .tt-due.soon { border-color: #fbbf24; } body.tt.ttn .tt-due.late { border-color: #fb7185; background: linear-gradient(160deg, rgba(92, 18, 38, .94), rgba(52, 8, 24, .96)); }
+body.tt.ttn .tt-splitopen { color: #fdba74; }
+/* the Trip Timeline route on navy */
+body.tt.ttn .timeline .tl-row { background: var(--nt-card); border-color: rgba(96, 182, 255, .6); box-shadow: 0 0 8px rgba(56, 152, 255, .25); color: var(--text); }
+body.tt.ttn .timeline .tl-row::before { background: #0c1d4a; } body.tt.ttn .timeline .tl-row.now::before { background: var(--tt-orange); }
+body.tt.ttn .timeline .tl-row.now { border-color: var(--nt-gold); box-shadow: 0 0 0 2px rgba(247, 201, 72, .35), 0 0 10px rgba(247, 201, 72, .3); }
+body.tt.ttn .tl-row.now .tl-ic, body.tt.ttn .card h3 .ci, body.tt.ttn .tl-row .tl-ic, body.tt.ttn .hour, body.tt.ttn .fact { background: #13295c; }
+/* cards, sheets, fields, chips, buttons (what the day look paints in parchment) */
+body.tt.ttn .card { background: var(--card); border-color: rgba(96, 182, 255, .45); box-shadow: 0 0 12px rgba(56, 152, 255, .22), 0 8px 20px rgba(0, 0, 0, .3); color: var(--text); }
+body.tt.ttn .card h3, body.tt.ttn .sheet-head h2 { color: #f3f7ff; }
+body.tt.ttn .sheet-body { background: #0a1838; color: var(--text); border-color: rgba(96, 182, 255, .45); }
+body.tt.ttn #bookSheet .sheet-body::before, body.tt.ttn #driveSheet .sheet-body::before, body.tt.ttn #hotelSheet .sheet-body::before { border-bottom-color: rgba(96, 182, 255, .6); filter: brightness(.7) saturate(.9); }
+body.tt.ttn .sheet .icon-btn { color: #fff; background: #13295c; border-color: rgba(150, 195, 255, .4); }
+body.tt.ttn .grab { background: rgba(255, 255, 255, .3); }
+body.tt.ttn input, body.tt.ttn select, body.tt.ttn textarea { background: #0f2352; color: var(--text); border-color: rgba(150, 195, 255, .35); }
+body.tt.ttn .tt-sbox input { background: none; }
+body.tt.ttn input::placeholder, body.tt.ttn textarea::placeholder { color: #93abd1; }
+body.tt.ttn input[type=date], body.tt.ttn input[type=time] { color-scheme: dark; }
+body.tt.ttn input:focus, body.tt.ttn select:focus, body.tt.ttn textarea:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, .25); }
+body.tt.ttn .btn:not(.ghost):not(.on), body.tt.ttn .seg button.on, body.tt.ttn .gbar span { background: linear-gradient(135deg, #f7c948, #f59e0b); color: #1c1206; border-color: transparent; }
+body.tt.ttn .btn.ghost { background: rgba(255, 255, 255, .06); color: var(--text); border-color: rgba(150, 195, 255, .45); }
+body.tt.ttn .seg button:not(.on), body.tt.ttn .chip:not(.good):not(.warn):not(.on):not(.upd-flash) { background: #13295c; color: var(--text); border-color: rgba(150, 195, 255, .3); }
+body.tt.ttn .chip.good { background: rgba(22, 163, 74, .22); border-color: #4ade80; color: #bbf7d0; }
+body.tt.ttn .chip.warn { background: rgba(225, 29, 72, .22); border-color: #fb7185; color: #fecdd3; }
+body.tt.ttn .chip.on, body.tt.ttn .tab.on { background: var(--nt-gold); color: #1c1206; border-color: var(--nt-gold); }
+body.tt.ttn .add-link { color: #7dd3fc; }
+body.tt.ttn input[type=checkbox].tick:not(:checked) { border-color: rgba(185, 210, 245, .6); background: transparent; }
+body.tt.ttn .tile { background: #13295c; border-color: rgba(150, 195, 255, .35); color: var(--text); }
+body.tt.ttn .tile.on { background: var(--nt-gold); color: #1c1206; border-color: var(--nt-gold); }
+body.tt.ttn .bar, body.tt.ttn .gbar { background: rgba(255, 255, 255, .12); }
+body.tt.ttn .ring { background: conic-gradient(var(--green) calc(var(--p) * 1%), rgba(255, 255, 255, .14) 0); }
+body.tt.ttn .trip-map { border-color: rgba(96, 182, 255, .8); }
+body.tt.ttn #helpSheet .help-btn[data-help="contacts"] { background: #13295c; color: var(--text); border-color: rgba(150, 195, 255, .5); }
+body.tt.ttn #bookSheet .leave-line b { color: #fdba74; }
+body.tt.ttn #wrapSheet .wrap-stat { background: #13295c; border-color: rgba(150, 195, 255, .35); }

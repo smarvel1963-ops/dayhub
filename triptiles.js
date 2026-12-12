@@ -16,20 +16,33 @@
  * Hooks: shell.js homeHtml / shellHtml / paintTabs. #hero is hidden in this look, so ttNoticesHtml brings over the chips people must
  * not miss (new version, Install, Pro paused / ending, backup waiting).
  * DEPLOY ORDER: push dayhub first and let Pages publish, then triphub (the art, its page and its worker).
+ * 12/11 MY ADVENTURE (Scott's 11/25 design, "Yes, build them"; docs/hub_improvement/new_looks_2026-11-25/TRIP_DESIGN_VS_BUILT_2026-12-11.md,
+ * its "Buildable now" list, from the user's own data only - nothing looked up, nothing bought, no shops, prices or deals):
+ *   HEADER   "by Marvel Corp" under the name, "Plan · Discover · Explore · Save" under it, a bell (Reminders) with a dot when one is due in a day.
+ *   MY TRIP  before the trip: a round countdown (days to go) and Days / Hours / Minutes boxes (to the first leave time or booking on day 1,
+ *            else the start of day 1), who's going (Split the Cost names or the number typed on the trip), a heart that saves the trip.
+ *   HOME     under the tiles: Search my trips, My Itinerary at a Glance (the next days with bookings and drives), My Trip Planner (paid,
+ *            hotel, check-in, documents, packing - a row only where the trip's own data can answer it), Explore Destinations (pictures that
+ *            open the trip form with the place filled in: Cruise Hub's port paintings and Trip Hub's own road; nothing new drawn or bought).
+ *   SCREENS  Favorites (hearted trips, bookings and ideas; heart anything below) and Search (the user's own trips, bookings, ideas, drives,
+ *            lists and notes). More -> Favorites, Search, Night Look.
+ *   NIGHT    a look a phone can pick (More, Settings -> Display, ?look=night): navy, glowing blue edges, gold. The Atlas day look stays the default.
  */
 "use strict";
 
 const TT_ON = true;                  // THE SWITCH: ON 2026-11-10 (Scott: "Yes, all of them") - everyone on Trip Hub gets the new look; More -> Classic Look (or ?look=classic) keeps the old one on that phone
 const TT_KEY = "triphub.look";
-(function ttFromLink() {             // ?look=tiles|classic sets this phone's look, then leaves the address as it was
+(function ttFromLink() {             // ?look=tiles|classic|night (day = tiles) sets this phone's look, then leaves the address as it was
   try {
-    const u = new URL(location.href), v = u.searchParams.get("look");
-    if (v !== "tiles" && v !== "classic") return;
+    const u = new URL(location.href), v0 = u.searchParams.get("look"), v = v0 === "day" ? "tiles" : v0;
+    if (v !== "tiles" && v !== "classic" && v !== "night") return;
     localStorage.setItem(TT_KEY, v); u.searchParams.delete("look");
     history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
   } catch (e) { /* private mode: the link just doesn't stick */ }
 })();
 const ttPick = () => { try { return localStorage.getItem(TT_KEY); } catch (e) { return null; } };
+// 12/11 NIGHT LOOK (his 11/25 design: dark navy, glowing blue, gold) - the same new look in night colours, picked per phone (triphub.look = "night").
+const ttNight = () => ttPick() === "night";
 // A phone that may flip the look by five taps (as Auto Hub's atOwnerish; Home Hub's review 11/06): it already picked a look, or it holds Scott Hub
 // or the owner's OK. A customer's phone has none of these, so five taps there do nothing.
 const ttOwnerish = () => { try { return !!ttPick() || !!localStorage.getItem("scotthub.k") || localStorage.getItem("dayhub.ownerok") === "1"; } catch (e) { return false; } };
@@ -47,7 +60,7 @@ function ttOwnerOnce() {
 function ttOn() {
   if (typeof MODE === "undefined" || MODE !== "trip") return false;
   ttOwnerOnce();
-  return typeof shellOn === "function" && shellOn() && !S.simple && (TT_ON ? ttPick() !== "classic" : ttPick() === "tiles");
+  return typeof shellOn === "function" && shellOn() && !S.simple && (TT_ON ? ttPick() !== "classic" : ttPick() === "tiles" || ttPick() === "night");
 }
 
 // ---- the five tabs (his board: Home, Plan, Map, Money, More) - line icons on the dark pine bar
@@ -70,7 +83,14 @@ const TT_CHEV = `<span class="chev" aria-hidden="true">›</span>`;
 // The painted icons: one picture each, cut from two icon sheets (../triphub/art/ic_*.webp). Decorative - every tile also has its words.
 const TT_ICONS = ["backpack", "ticket", "calendar", "map", "bags", "coins", "wallet", "tools", "bed", "suv", "peak", "help",
   "journal", "weather", "folder", "clipboard", "hourglass", "ballot", "sparkle", "gear", "bell", "palette", "glasses", "tag"];
-const ttIc = n => `<img class="tt-icimg" src="art/ic_${n}.webp" alt="" width="64" height="64" decoding="async">`;
+// 12/11: four icons drawn in code in the same painted manner (no new art made or bought): a heart, a magnifier, the moon and the sun.
+const TT_SVGIC = {
+  heart: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="tthg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58a5c"/><stop offset="1" stop-color="#c2361f"/></linearGradient></defs><path d="M32 55C20 46 7 36 7 22.5 7 14.5 13 9 20.5 9c5 0 9 2.800 11.500 7 2.500-4.200 6.500-7 11.500-7C51 9 57 14.500 57 22.500 57 36 44 46 32 55z" fill="url(#tthg)" stroke="#6e1c10" stroke-width="2.500"/><path d="M17 19c1.500-3 4-4.500 7-4.500" stroke="#ffe1cf" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  search: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="27" cy="27" r="17" fill="#dff1f7" stroke="#8a6424" stroke-width="6"/><circle cx="27" cy="27" r="17" fill="none" stroke="#d9b062" stroke-width="2.500"/><path d="M19 22c2-4 5-6 9-6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M40 40l14 14" stroke="#5a3d12" stroke-width="9" stroke-linecap="round"/><path d="M40 40l14 14" stroke="#b8893b" stroke-width="5" stroke-linecap="round"/></svg>`,
+  moon: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M41 8a24 24 0 1 0 15 38A20 20 0 0 1 41 8z" fill="#f7c948" stroke="#8a6424" stroke-width="2.500"/><circle cx="20" cy="17" r="2.400" fill="#f7c948"/><circle cx="13" cy="30" r="1.600" fill="#f7c948"/><path d="M50 19l1.300 3 3 1.300-3 1.300-1.300 3-1.300-3-3-1.300 3-1.300z" fill="#fde68a"/></svg>`,
+  sun: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#e8742a" stroke-width="5" stroke-linecap="round"><path d="M32 5v8M32 51v8M5 32h8M51 32h8M12.900 12.900l5.700 5.700M45.400 45.400l5.700 5.700M12.900 51.100l5.700-5.700M45.400 18.600l5.700-5.700"/></g><circle cx="32" cy="32" r="13" fill="#f7c948" stroke="#b5561a" stroke-width="2.500"/></svg>`,
+};
+const ttIc = n => TT_SVGIC[n] ? `<span class="tt-svgic">${TT_SVGIC[n]}</span>` : `<img class="tt-icimg" src="art/ic_${n}.webp" alt="" width="64" height="64" decoding="async">`;
 // The scenes. Fetched only on a phone with the new look on; going through the worker keeps them for a trip with no signal.
 const TT_ART = ["home", "screen", "card", "parchment", "booking", "road", "lodge"];
 let TT_ART_ASKED = false;
@@ -84,10 +104,17 @@ const ttPl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const ttDates = tr => tr.start ? prettyDate(tr.start) + (tr.end && tr.end !== tr.start ? ` – ${prettyDate(tr.end)}` : "") : "";
 const ttYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
 
+// 12/11 (his design): the bell = Reminders (Settings), with a dot when a reminder is due in the next day; "by Marvel Corp" and his four words on Home.
+const TT_BELL = TT_SVG('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
+function ttBellCount() {
+  if (typeof reminderList !== "function") return 0;
+  try { const now = Date.now(); return reminderList().filter(r => r && r.start >= now && r.start <= now + 864e5).length; } catch (e) { return 0; }
+}
 function ttTopHtml(home) {
+  const n = ttBellCount();
   return `<div class="tt-top"><span class="tt-logo" aria-hidden="true">${TT_LOGO}</span>
-    <div class="tt-brand"><b>Trip Hub</b>${home ? "" : `<small>${esc(TT_TAB_NAME[TAB] || "")}</small>`}${navigator.onLine === false ? ` <span class="offline-pill">🟠 Offline</span>` : ""}</div>
-    <button class="tt-gear stm-hd" data-stm="1" aria-label="Share the Magic - share this app">✨</button><button class="tt-gear" data-ttgo="settings" aria-label="Settings">${TT_GEAR}</button></div>`;
+    <div class="tt-brand"><b>Trip Hub</b>${home ? `<small class="tt-by">by Marvel Corp</small>` : `<small>${esc(TT_TAB_NAME[TAB] || "")}</small>`}${navigator.onLine === false ? ` <span class="offline-pill">🟠 Offline</span>` : ""}</div>
+    <button class="tt-gear tt-bell" data-ttgo="reminders" aria-label="Reminders${n ? `, ${n} in the next day` : ""}">${TT_BELL}${n ? `<i class="tt-belldot" aria-hidden="true"></i>` : ""}</button><button class="tt-gear stm-hd" data-stm="1" aria-label="Share the Magic - share this app">✨</button><button class="tt-gear" data-ttgo="settings" aria-label="Settings">${TT_GEAR}</button></div>${home ? `<p class="tt-tag">Plan · Discover · Explore · Save</p>` : ""}`;
 }
 // The hidden hero's must-see chips (app.js heroHtml builds them; all of them for this one read, none folded behind "+N more").
 function ttNoticesHtml() {
@@ -119,6 +146,40 @@ function ttLeaveNext(tr) {
   return null;
 }
 
+// 12/11 who's going (his design's "2 Travelers (Scott & Roxanne)"): the trip's Split the Cost names, else the number typed on the trip. Nothing saved = no line.
+function ttTravelers(tr) {
+  const names = (tr.split && Array.isArray(tr.split.people) ? tr.split.people : []).map(x => String(x || "").trim().slice(0, 40)).filter(Boolean);
+  const n = Math.min(999, Math.max(Math.floor(Number(tr.travelers)) || 0, names.length));
+  if (!n) return "";
+  const shown = names.slice(0, 4), more = n - shown.length;
+  const list = shown.length <= 1 ? shown.join("") : more > 0 ? shown.join(", ") : `${shown.slice(0, -1).join(", ")} & ${shown[shown.length - 1]}`;
+  return ttPl(n, "traveler") + (list ? ` (${list}${more > 0 ? ` + ${more}` : ""})` : "");
+}
+const TT_PEOPLE = TT_SVG('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.2c3 .1 5.4 2.300 5.4 5.800"/>');
+const ttWhoLine = tr => { const t = ttTravelers(tr); return t ? `<span class="tt-who"><span class="tt-whoic" aria-hidden="true">${TT_PEOPLE}</span>${esc(t)}</span>` : ""; };
+// 12/11 the countdown to the moment the trip starts: the first leave time or booking time on day 1 (a leave time can fall the evening before), else
+// the start of day 1. Days / hours / minutes of plain clock time - the round dial keeps the calendar's "days to go", as before.
+function ttCountdown(tr) {
+  if (!ttYmd(tr.start)) return null;
+  const first = bookingsSorted(tr).find(b => b.day === tr.start && /^\d{2}:\d{2}$/.test(String(b.t || ""))), L = first ? leaveAt(first) : null;
+  let at = atMs(tr.start, "00:00"), what = `till ${prettyDate(tr.start)}`;
+  if (L) { at = atMs(L.day, L.t); what = `till you leave · ${hm(L.t)}`; }
+  else if (first) { at = atMs(tr.start, first.t); what = `till ${bookKind(first).icon} ${hm(first.t)}`; }
+  const ms = at - Date.now(); if (!(ms > 0)) return null;
+  const m = Math.floor(ms / 60000);
+  return { d: Math.floor(m / 1440), h: Math.floor((m % 1440) / 60), m: m % 60, what };
+}
+const ttCdHtml = c => `<span class="tt-cd" data-ttcd><span><b>${c.d}</b><small>${c.d === 1 ? "Day" : "Days"}</small></span><span><b>${c.h}</b><small>${c.h === 1 ? "Hour" : "Hours"}</small></span><span><b>${c.m}</b><small>Min</small></span><em>${esc(c.what)}</em></span>`;
+// the round countdown (as Cruise Hub's, in brass and the route's orange): the days to go inside it
+function ttDialHtml(n) {
+  const lab = n === 1 ? "Day to go" : "Days to go", s = String(n);
+  return `<span class="tt-big tt-dialbox"><span class="tt-dial" role="img" aria-label="${esc(`${s} ${lab}`)}"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ttdialg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7c948"/><stop offset=".6" stop-color="#f08a3c"/><stop offset="1" stop-color="#c95a1a"/></linearGradient></defs>
+      <circle class="tt-dialbg" cx="50" cy="50" r="44" fill="rgba(251,243,221,.86)" stroke="rgba(138,100,36,.25)" stroke-width="7"/><circle cx="50" cy="50" r="44" fill="none" stroke="url(#ttdialg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="248 28.5" transform="rotate(108 50 50)"/>
+      <path d="M50 1.500l4 8h-8z" fill="#8a6424"/></svg><span class="tt-dialt"><b class="${s.length > 2 ? "long" : ""}">${esc(s)}</b><small>${esc(lab)}</small></span></span></span>`;
+}
+const TT_HEART = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C7.500 17 3 13.300 3 8.700 3 6 5.100 4 7.700 4c1.800 0 3.300.9 4.300 2.400C13 4.900 14.500 4 16.300 4 18.900 4 21 6 21 8.700c0 4.600-4.500 8.300-9 11.800z" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const ttFavBtn = (key, on, label, cls) => `<button class="tt-heart${on ? " on" : ""}${cls ? " " + cls : ""}" data-ttfav="${esc(key)}" aria-pressed="${on}" aria-label="${esc(on ? `${label} is in Favorites - tap to take it out` : `Save ${label} to Favorites`)}">${TT_HEART(on)}</button>`;
+
 // ---- MY TRIP: the card for the moment (his board: name, dates, the big number, the Ready bar)
 function ttStageHtml(tr) {
   const head = sub => `<span class="tt-k">My Trip</span><span class="tt-name">${esc(tr.name || "My trip")}</span>${sub ? `<span class="tt-sub">${sub}</span>` : ""}`;
@@ -137,8 +198,12 @@ function ttStageHtml(tr) {
   else { big = n; lab = `Day ${n} of ${all}`; const nb = ttNextBooking(tr);   // the next booking today or tomorrow (the day itself is already the big number)
     if (nb && nb.day <= addDays(today(), 1)) extra = `<span class="tt-next">Next: ${esc(bookKind(nb).icon)} ${esc(bookTitle(nb))} · ${nb.day === today() ? "today" : "tomorrow"}${nb.t ? ` ${esc(hm(nb.t))}` : ""}</span>`; }
   const ready = sd > 0 ? `<button class="tt-ready" data-cd="open" aria-label="${R.pct}% ready to go - open the checklist"><span class="tt-readyt"><b>${R.pct}%</b> Ready to Go</span><span class="tt-bar"><i style="width:${R.pct}%"></i></span></button>` : "";
+  const heart = myTrips().includes(tr) ? ttFavBtn(`t|${tr.id}`, tr.fav === true, tr.name || "this trip", "tt-cardheart") : "";   // a copy from the other Hub is shown, never changed
+  if (sd > 0) { const cd = ttCountdown(tr);                                // 12/11: before the trip, the round countdown + Days / Hours / Minutes + who's going
+    return `<div class="tt-stage tt-upc"><button class="tt-card" data-ttgo="timeline"><span class="tt-cardtext">${head(dates)}${ttWhoLine(tr)}${cd ? ttCdHtml(cd) : ""}</span>
+      ${ttDialHtml(sd)}</button>${ready}${heart}</div>`; }   // the heart sits at the right end of the Ready row (CSS), clear of the countdown
   return `<div class="tt-stage"><button class="tt-card" data-ttgo="timeline"><span class="tt-cardtext">${head(dates)}${extra}</span>
-      <span class="tt-big"><b>${esc(String(big))}</b><small>${esc(lab)}</small></span></button>${ready}</div>`;
+      <span class="tt-big"><b>${esc(String(big))}</b><small>${esc(lab)}</small></span></button>${heart}</div>`;
 }
 
 // ---- the 12 tiles (his board, in his order). Each opens what Trip Hub already has; a tile that needs something first says so.
@@ -168,7 +233,7 @@ const ttTileHtml = t => `<button class="tt-tile${t[4] ? " " + t[4] : ""}" ${t[2]
 function ttHomeHtml() {
   const tr = curTrip();
   const hero = body => `<section class="tt-hero">${ttTopHtml(true)}${body}</section>`;
-  if (!tr) return hero("") + ttNoticesHtml() + `<div class="tt-ways">${addTripHtml()}</div>`;   // no trip yet: the ways in
+  if (!tr) return hero("") + ttNoticesHtml() + `<div class="tt-ways">${addTripHtml()}</div>` + ttDestHtml();   // no trip yet: the ways in (+ 12/11 where to)
   // Needs you = the old Home's RIGHT NOW rows; on the trip, NEXT closes the list (the old Home's rule: never a repeat of a row above).
   const bb = bigButton(tr), items = rightNow(tr), onTrip = daysUntil(tr.start || today()) <= 0 && !!tr.start, nxRaw = onTrip ? nextUp() : "";
   const nxWhat = (nxRaw.split(" — ")[1] || "").toLowerCase();
@@ -178,7 +243,8 @@ function ttHomeHtml() {
   const phase = typeof phaseCardHtml === "function" ? phaseCardHtml(tr) : "";
   return hero(ttStageHtml(tr)) + ttNoticesHtml()
     + `<nav class="tt-grid tt-main" aria-label="Trip Hub">${ttTiles(tr).map(ttTileHtml).join("")}</nav>`
-    + `<div class="tt-below"><button class="tt-big-btn" ${bb.act}>${esc(bb.label)}</button>${phase ? `<div class="tt-phase">${phase}</div>` : ""}${needs}</div>`;
+    + `<div class="tt-below"><button class="tt-big-btn" ${bb.act}>${esc(bb.label)}</button>${ttSearchRowHtml()}${phase ? `<div class="tt-phase">${phase}</div>` : ""}${needs}`
+    + `${ttItinHtml(tr)}${ttPlannerHtml(tr)}${ttDestHtml()}</div>`;
 }
 
 // ---- MORE: everything that isn't one of the tiles, by when you need it. A trip-only tile shows only once there is a trip (no dead taps).
@@ -202,14 +268,182 @@ function ttMoreHtml() {
       tr && ["coins", "Split the Cost", `data-splitopen="${esc(tr.id)}"`, "who owes what"],
       tr && typeof exportMoney === "function" && ["clipboard", "Export the Money", `data-moneyexport="${esc(tr.id)}"`, "for a spreadsheet"]]],
     ["Coming home", [started && ["journal", "Trip Wrap-up", 'data-wrapopen="1"', "share or save it"]]],
-    ["Tools", [["calendar", "Calendar", 'data-bx="cal"', "every date"], ["journal", "Notes", 'data-bx="notes"', ""], ["tools", "Calculator", 'data-bx="calc"', ""]]],   // v1.73 basics.js
+    ["Tools", [tr && ["heart", "Favorites", 'data-ttgo="favs"', "what you saved"], ["search", "Search", 'data-ttgo="search"', "trips, bookings, notes"],   // 12/11
+      ["calendar", "Calendar", 'data-bx="cal"', "every date"], ["journal", "Notes", 'data-bx="notes"', ""], ["tools", "Calculator", 'data-bx="calc"', ""]]],   // v1.73 basics.js
     ["This app", [["sparkle", "Ask Trip Hub", 'data-ask="open"', ""], ["bell", "Reminders", 'data-ttgo="reminders"', ""],
       ttPassOffered() && ["tag", proName(), 'data-ttgo="passsettings"', hubProState().word], ["gear", "Settings", 'data-ttgo="settings"', ""],
-      ["glasses", "Simple Mode", 'data-ttgo="simple"', "big buttons"], ["palette", "Classic Look", 'data-ttgo="classic"', "the old screen"]]]];
+      ["glasses", "Simple Mode", 'data-ttgo="simple"', "big buttons"],
+      ttNight() ? ["sun", "Day Look", 'data-ttgo="look:tiles"', "parchment + pine"] : ["moon", "Night Look", 'data-ttgo="look:night"', "navy + gold"],   // 12/11
+      ["palette", "Classic Look", 'data-ttgo="classic"', "the old screen"]]]];
   return groups.map(([h, T]) => { const t = T.filter(Boolean);
       return t.length ? `<h4 class="tt-more-h">${esc(h)}</h4><nav class="tt-grid tt-more" aria-label="${esc(h)}">${t.map(ttTileHtml).join("")}</nav>` : ""; }).join("")
     + (tr && typeof prefsCardHtml === "function" ? prefsCardHtml() : "")
     + (typeof aiTabHtml === "function" ? aiTabHtml() : "");
+}
+
+// ================================================================ 12/11 MY ADVENTURE: the blocks under the tiles, Favorites, Search
+const TT_GLANCEIC = { itin: TT_SVG('<path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.600-6 11-6 11z"/><circle cx="12" cy="10" r="2.300"/>'),
+  plan: TT_SVG('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8.5 11l2 2 4-4M8.5 17h7"/>'), dest: TT_SVG('<circle cx="12" cy="12" r="9"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>'),
+  search: TT_SVG('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>') };
+// The search row on Home: it opens the Search screen (the box is there, so typing never fights a redraw of Home).
+const ttSearchRowHtml = () => `<button class="tt-searchrow" data-ttgo="search"><span class="tt-searchic" aria-hidden="true">${TT_GLANCEIC.search}</span><span class="grow">Search my trips, bookings &amp; notes</span></button>`;
+
+// MY ITINERARY AT A GLANCE (his design): the next four days of the trip that have something on them - its bookings, leave times and drives,
+// the day's own list (trip.js bookingItems / driveItems). A row opens that day; "Full itinerary" opens the Trip Timeline. Gone once the trip ends.
+function ttItinHtml(tr) {
+  if (!ttYmd(tr.start) || daysUntil(tr.end || tr.start) < 0) return "";
+  const end = ttYmd(tr.end) && tr.end >= tr.start ? tr.end : tr.start, days = [];
+  for (let d = tr.start > today() ? tr.start : today(), i = 0; d <= end && i < 120 && days.length < 4; d = addDays(d, 1), i++) {
+    const it = bookingItems(tr, d).concat(typeof driveItems === "function" ? driveItems(tr, d) : []).sort((a, b) => String(a.t || "99").localeCompare(String(b.t || "99")));
+    if (it.length) days.push([d, it]);
+  }
+  if (!days.length) return "";
+  const wk = d => parseDay(d).toLocaleDateString([], { weekday: "short" });
+  const line = x => `<span class="tt-itline">${esc(x.icon || "")} ${x.t ? `${esc(hm(x.t))} ` : ""}${esc(x.title)}</span>`;
+  return `<section class="tt-glance tt-itin" aria-label="My Itinerary at a Glance"><h4><span class="tt-gic" aria-hidden="true">${TT_GLANCEIC.itin}</span>My Itinerary at a Glance</h4>
+    ${days.map(([d, it]) => `<button class="tt-itrow" data-tlday="${esc(d)}"><span class="tt-itday"><b>${esc(wk(d))}</b><small>${esc(prettyDate(d))}</small></span><span class="grow">${it.slice(0, 2).map(line).join("")}${it.length > 2 ? `<small>+${it.length - 2} more</small>` : ""}</span>${TT_CHEV}</button>`).join("")}
+    <button class="tt-glancebtn" data-ttgo="timeline">Full itinerary ${TT_CHEV}</button></section>`;
+}
+
+// MY TRIP PLANNER (his design's checklist, Cruise Hub's 12/03 rows made trip-shaped): a row only where the trip's own data can answer it, a tick
+// only when that data says done. Paid = the payments cover the trip's price. Hotel = a hotel in Bookings (a trip with nights). Check-in = a check-in
+// item on Documents / Before you go. Documents = every item ticked and no saved ID running out before the trip. Packing = x of y packed.
+// Each row opens where it's fixed. Shown until the trip starts.
+const ttIsCheckin = t => /\bcheck[\s-]?in\b/i.test(t) && /\b(online|app|boarding pass)\b/i.test(t) && !/\b(luggage|tags?)\b/i.test(t);
+function ttPlannerRows(tr) {
+  ensureLists(tr);
+  const L = tr.lists || {}, rows = [], listGo = k => `data-shellgo="plan" ${k === "packing" ? 'data-planview="packing" ' : ""}data-triplistgo="${k}"`, arr = k => Array.isArray(L[k]) ? L[k] : [];
+  if (Number(tr.total) > 0) { const left = tripLeft(tr) || 0;
+    rows.push({ k: "paid", label: "Trip paid", done: left <= 0, sub: left > 0 ? `${ttMoney(left)} left of ${ttMoney(Number(tr.total))}` : "", act: 'data-shellgo="wallet"' }); }
+  if (tr.start && tripNights(tr) > 0 && !(typeof isCruise === "function" && isCruise(tr))) { const h = bookingsSorted(tr).find(b => b.kind === "hotel");   // a cruise sleeps on the ship
+    rows.push({ k: "hotel", label: "Hotel booked", done: !!h, sub: h ? "" : "Not in Bookings yet", act: h ? `data-hotelopen="${esc(h.id)}"` : 'data-ttgo="bookings"' }); }
+  const ci = ["docs", "before"].flatMap(k => arr(k).filter(i => i && ttIsCheckin(String(i.text || ""))).map(i => ({ k, i })));
+  if (ci.length) rows.push({ k: "checkin", label: "Online check-in", done: ci.some(x => x.i.done), sub: "", act: listGo((ci.find(x => !x.i.done) || ci[0]).k) });
+  const Dl = arr("docs").filter(i => i && i.text);
+  if (Dl.length) { const d = Dl.filter(i => i.done).length, bad = typeof idDocs === "function" && typeof docCheck === "function" && tr.start ? idDocs().filter(x => x.exp && docCheck(tr, x).level === "bad") : [];
+    rows.push({ k: "docs", label: "Documents ready", done: d === Dl.length && !bad.length,
+      sub: bad.length ? "An ID runs out before the trip" : d < Dl.length ? `${d} of ${Dl.length} ready` : "", act: bad.length ? 'data-help="docs"' : listGo("docs") }); }
+  const P = arr("packing").filter(i => i && i.text);
+  if (P.length) { const d = P.filter(i => i.done).length;
+    rows.push({ k: "packing", label: "Packing list", done: d === P.length, sub: d < P.length ? `${d} of ${P.length} packed` : "", act: listGo("packing") }); }
+  return rows;
+}
+function ttPlannerHtml(tr) {
+  if (!tr.start || daysUntil(tr.start) < 0) return "";
+  const rows = ttPlannerRows(tr); if (!rows.length) return "";
+  const n = rows.filter(r => r.done).length;
+  return `<section class="tt-glance tt-plan" aria-label="My Trip Planner"><h4><span class="tt-gic" aria-hidden="true">${TT_GLANCEIC.plan}</span>My Trip Planner<small>${n} of ${rows.length} done</small></h4>
+    ${rows.map(r => `<button class="tt-planrow${r.done ? " done" : ""}" data-plan="${r.k}" ${r.act}><span class="tt-box${r.done ? " on" : ""}" role="img" aria-label="${r.done ? "Done" : "Not done yet"}">${r.done ? "✓" : ""}</span><span class="grow"><b>${esc(r.label)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span>${TT_CHEV}</button>`).join("")}</section>`;
+}
+
+// EXPLORE DESTINATIONS (his design's picture strip). A picture opens "Enter my trip" with the place filled in - nothing is looked up or sold.
+// Pictures: Cruise Hub's painted ports (../cruisehub/art, as Family Hub borrows its art) and Trip Hub's own road. ⚙ Real photo off = no pictures.
+const TT_DEST = [["caribbean", "Caribbean", "../cruisehub/art/port_island.webp"], ["mexico", "Mexico", "../cruisehub/art/port_ruins.webp"],
+  ["alaska", "Alaska", "../cruisehub/art/port_alaska.webp"], ["europe", "Europe", "../cruisehub/art/port_europe.webp"],
+  ["usa", "USA Road Trips", "art/road.webp"], ["bahamas", "Bahamas", "../cruisehub/art/port_beach.webp"]];
+function ttDestHtml() {
+  const pic = S.photo !== false;
+  return `<section class="tt-glance tt-dest" aria-label="Explore Destinations"><h4><span class="tt-gic" aria-hidden="true">${TT_GLANCEIC.dest}</span>Explore Destinations</h4>
+    <nav class="tt-destgrid" aria-label="Start a trip to">${TT_DEST.map(([k, l, src]) => `<button class="tt-desttile${pic ? "" : " noimg"}" data-ttdest="${k}">${pic ? `<img src="${src}" alt="" loading="lazy" width="200" height="150">` : ""}<b>${esc(l)}</b></button>`).join("")}</nav>
+    <p class="tt-destnote">Tap one to start a trip there - you add the dates and the rest.</p></section>`;
+}
+function ttDestGo(k) {
+  const D = TT_DEST.find(x => x[0] === k); if (!D || typeof openQA !== "function") return;
+  TRIP_EDIT = null; openQA("trip");
+  const f = document.getElementById("qaForm"); if (!f) return;
+  const set = (n, v) => { const el = f.querySelector(`[name="${n}"]`); if (el) el.value = v; };
+  set("tname", k === "usa" ? "USA road trip" : `${D[1]} trip`); set("port", k === "usa" ? "" : D[1]);
+  // The weather and the map look the place up by name, and a region ("Mexico") can land on the wrong town: the place box gets the focus with
+  // its words selected, so the first letter typed replaces them, and a line under it asks for the town (reviewer 12/11).
+  const port = f.querySelector('[name="port"]'), old = f.querySelector(".tt-desthint"); if (old) old.remove();
+  if (port) { const hint = document.createElement("p"); hint.className = "fine tt-desthint";
+    hint.textContent = k === "usa" ? "Type where you're headed - a city or a park - so the weather and the map can find it."
+      : `Type the town or port in ${D[1]} you're going to (it can stay "${D[1]}"), so the weather and the map find the right place.`;
+    (port.closest("label") || port).insertAdjacentElement("afterend", hint); }
+  setTimeout(() => { if (port) { port.focus(); try { port.select(); } catch (e) {} } }, 80);
+}
+
+// FAVORITES (his design's heart): a trip, a booking or an idea ("We'd like to do") the user hearts - fav: true on the thing itself, so it
+// travels with the trip (backup, sync). Saved first (from every trip), then what can be hearted: this trip, its bookings, its ideas, the other trips.
+function ttFavFind(key) {
+  const [k, tid, xid] = String(key || "").split("|"), tr = myTrips().find(t => t.id === tid); if (!tr) return null;
+  return k === "t" ? tr : k === "b" ? tripBookings(tr).find(b => b && b.id === xid) || null : k === "w" ? tripWish(tr).find(w => w && w.id === xid) || null : null;
+}
+function ttFavRows() {
+  const rows = [], cur = curTrip();
+  myTrips().forEach(tr => {
+    const name = String(tr.name || "My trip"), where = tr.port ? (typeof placeName === "function" ? placeName(tr.port) : String(tr.port)) : "";
+    rows.push({ key: `t|${tr.id}`, on: tr.fav === true, mine: tr === cur, grp: tr === cur ? 0 : 3, label: name, t: `🧳 ${name}`, s: [where, ttDates(tr)].filter(Boolean).join(" · "), go: `data-ttgo="trip:${esc(tr.id)}"` });
+    tripBookings(tr).forEach(b => { if (!b || !b.id) return;
+      rows.push({ key: `b|${tr.id}|${b.id}`, on: b.fav === true, mine: tr === cur, grp: 1, label: bookTitle(b), t: `${bookKind(b).icon} ${bookTitle(b)}`, s: [ttYmd(b.day) ? prettyDate(b.day) : "", tr === cur ? "" : name].filter(Boolean).join(" · "), go: `data-bkopen="${esc(b.id)}"` }); });
+    tripWish(tr).forEach(w => { if (!w || !w.id) return;
+      rows.push({ key: `w|${tr.id}|${w.id}`, on: w.fav === true, mine: tr === cur, grp: 2, label: String(w.title || "Idea"), t: `💡 ${String(w.title || "Idea")}`, s: [String(w.where || ""), tr === cur ? "" : name].filter(Boolean).join(" · "), go: `data-ttgo="idea:${esc(tr.id)}"` }); });
+  });
+  return rows;
+}
+function ttFavsHtml() {
+  const rows = ttFavRows(), saved = rows.filter(r => r.on), cur = curTrip();
+  const row = r => `<div class="tt-favrow"><button class="tt-favopen" ${r.go}><span class="grow"><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</span></button>${ttFavBtn(r.key, r.on, r.label)}</div>`;
+  const add = [[`${cur ? esc(cur.name || "This trip") : "This trip"}`, rows.filter(r => !r.on && r.mine && r.grp === 0)], ["Its bookings", rows.filter(r => !r.on && r.mine && r.grp === 1)],
+    ["Your ideas", rows.filter(r => !r.on && r.mine && r.grp === 2)], ["Other trips", rows.filter(r => !r.on && !r.mine && r.grp === 3)]].filter(([, R]) => R.length);
+  return `<div class="tt-screen">${ttBackHtml("Favorites", "heart")}
+    <section class="tt-glance tt-favs"><h4><span class="tt-gic tt-gheart" aria-hidden="true">${TT_HEART(true)}</span>Saved<small>${saved.length}</small></h4>
+      ${saved.length ? saved.map(row).join("") : `<p class="tt-favempty">Nothing saved yet. Tap ♡ on anything below, or on your trip card on Home.</p>`}</section>
+    ${add.length ? `<section class="tt-glance tt-favs"><h4>Heart what you love</h4>${add.map(([h, R]) => `<h5>${h}</h5>${R.map(row).join("")}`).join("")}</section>` : ""}
+    <div class="tt-artgap" aria-hidden="true"></div></div>`;
+}
+
+// SEARCH (his design's "Where Do You Want to Go?" bar, kept to what the user saved): trips, bookings, drives, ideas, list items and Notes on this
+// phone. Nothing is looked up anywhere. Results update as you type; a result opens where it lives (a list result switches to its trip first).
+let TT_Q = "";
+function ttSearch(q0) {
+  const q = String(q0 || "").trim().toLowerCase(); if (q.length < 2) return null;
+  const hit = v => v != null && String(v).toLowerCase().includes(q), out = [];
+  myTrips().forEach(tr => {
+    const name = String(tr.name || "My trip"), where = tr.port ? (typeof placeName === "function" ? placeName(tr.port) : String(tr.port)) : "";
+    if ([name, where, tr.line, tr.ship, tr.travel, tr.booking].some(hit)) out.push({ g: "Trips", t: `🧳 ${name}`, s: [where, ttDates(tr)].filter(Boolean).join(" · "), go: `data-ttgo="trip:${esc(tr.id)}"` });
+    tripBookings(tr).forEach(b => { if (!b || !b.id) return;
+      if ([bookTitle(b), b.a, b.b, b.num, b.note].some(hit)) out.push({ g: "Bookings", t: `${bookKind(b).icon} ${bookTitle(b)}`, s: [ttYmd(b.day) ? prettyDate(b.day) : "", b.num, name].filter(Boolean).join(" · "), go: `data-bkopen="${esc(b.id)}"` }); });
+    (typeof tripDrives === "function" ? tripDrives(tr) : []).forEach(dv => { if (!dv || !dv.id) return;
+      if ([dv.from, dv.to].some(hit)) out.push({ g: "Drives", t: `🚗 ${dv.from || "?"} → ${dv.to || "?"}`, s: [ttYmd(dv.day) ? prettyDate(dv.day) : "", name].filter(Boolean).join(" · "), go: `data-driveopen="${esc(tr.id)}|${esc(dv.id)}"` }); });
+    tripWish(tr).forEach(w => { if (w && [w.title, w.where].some(hit)) out.push({ g: "Ideas", t: `💡 ${String(w.title || "Idea")}`, s: [w.where, name].filter(Boolean).join(" · "), go: `data-ttgo="idea:${esc(tr.id)}"` }); });
+    Object.entries(tr.lists && typeof tr.lists === "object" ? tr.lists : {}).forEach(([k, items]) => {
+      if (!Array.isArray(items) || !TRIP_LISTS[k]) return;
+      items.forEach(i => { if (i && hit(i.text)) out.push({ g: "Lists", t: `${i.done ? "✅" : "⬜"} ${String(i.text)}`, s: `${TRIP_LISTS[k]} · ${name}`,
+        go: `data-tttrip="${esc(tr.id)}" data-shellgo="plan" ${k === "packing" ? 'data-planview="packing" ' : ""}data-triplistgo="${esc(k)}"` }); });
+    });
+  });
+  (Array.isArray(S.notes) ? S.notes : []).forEach(n => { if (n && hit(n.text)) out.push({ g: "Notes", t: `📝 ${String(n.text).split("\n")[0].slice(0, 120)}`, s: "Notes", go: 'data-bx="notes"' }); });
+  return out;
+}
+function ttMark(text, q) {                                                  // the words that matched, marked (escaped piece by piece)
+  const s = String(text), lo = s.toLowerCase(), i = q && lo.length === s.length ? lo.indexOf(q) : -1;
+  return i < 0 ? esc(s) : esc(s.slice(0, i)) + `<mark>${esc(s.slice(i, i + q.length))}</mark>` + esc(s.slice(i + q.length));
+}
+function ttResultsHtml(q0) {
+  const R = ttSearch(q0), q = String(q0 || "").trim().toLowerCase();
+  if (!R) return `<p class="tt-shint">Type a place, a booking, a confirmation number, something on a list or a word from your notes.</p>`;
+  if (!R.length) return `<p class="tt-shint">Nothing found for “${esc(String(q0).trim())}”.</p>`;
+  const MAX = 40, shown = R.slice(0, MAX), groups = [...new Set(shown.map(r => r.g))];
+  return groups.map(g => `<h5>${esc(g)}</h5>${shown.filter(r => r.g === g).map(r => `<button class="tt-srow" ${r.go}><span class="grow"><b>${ttMark(r.t, q)}</b>${r.s ? `<small>${ttMark(r.s, q)}</small>` : ""}</span>${TT_CHEV}</button>`).join("")}`).join("")
+    + (R.length > MAX ? `<p class="tt-shint">+${R.length - MAX} more - type a little more to narrow it.</p>` : "");
+}
+const ttSearchHtml = () => `<div class="tt-screen">${ttBackHtml("Search", "search")}
+  <div class="tt-sbox"><span class="tt-searchic" aria-hidden="true">${TT_GLANCEIC.search}</span><input type="search" data-ttsearch value="${esc(TT_Q)}" maxlength="60" placeholder="Search your trips" aria-label="Search your trips, bookings, lists and notes" autocomplete="off" enterkeyhint="search"></div>
+  <section class="tt-glance tt-sres" aria-live="polite">${ttResultsHtml(TT_Q)}</section><div class="tt-artgap" aria-hidden="true"></div></div>`;
+document.addEventListener("input", e => {
+  const i = e.target.closest && e.target.closest("input[data-ttsearch]"); if (!i || typeof MODE === "undefined" || MODE !== "trip") return;
+  TT_Q = i.value.slice(0, 60); const box = document.querySelector(".tt-sres"); if (box) box.innerHTML = ttResultsHtml(TT_Q);
+});
+document.addEventListener("submit", e => { if (e.target && e.target.closest && e.target.closest(".tt-sbox")) e.preventDefault(); });
+
+// Settings -> Display (shell.js drawSimpleBox): the three looks side by side, Trip Hub only. Works from Classic too, so a phone can always come back.
+function ttLookBoxHtml() {
+  if (typeof MODE === "undefined" || MODE !== "trip") return "";
+  const cur = ttPick() === "classic" ? "classic" : ttNight() ? "night" : TT_ON || ttPick() === "tiles" ? "tiles" : "classic";
+  const chip = (k, l, go) => `<button class="chip${k === cur ? " on" : ""}" data-ttgo="${go}" aria-pressed="${k === cur}">${l}</button>`;
+  return `<div class="tt-lookpick"><b>Look</b><div class="scene-picks">${chip("tiles", "☀️ Day", "look:tiles")}${chip("night", "🌙 Night", "look:night")}${chip("classic", "🗂️ Classic", "classic")}</div>
+    <p class="fine" style="margin-top:4px">Day = parchment and pine. Night = dark navy with gold. Classic = the old screen. Kept on this phone.</p></div>`;
 }
 
 // ---- full screens: ‹ comes back, a tab leaves them
@@ -281,14 +515,17 @@ function ttMapHtml(tr) {
 function ttShellHtml(cardHtml) {
   ttPreloadArt();
   const tr = curTrip();
-  const sc = TT_SCREEN === "things" ? "things" : tr ? TT_SCREEN : null;
+  const sc = TT_SCREEN === "things" || TT_SCREEN === "search" ? TT_SCREEN : tr ? TT_SCREEN : null;   // Search also finds Notes with no trip yet
   const moneyScreen = !sc && TAB === "wallet" && !!tr;
   document.body.dataset.ttscreen = sc || (moneyScreen ? "money" : "");
   TT_LEVELS = ttLevels(sc, moneyScreen); ttSyncSoon();
   document.body.classList.toggle("tt-noart", S.photo === false);           // ⚙ Real photo off: no pictures behind the screens
+  document.body.classList.toggle("ttn", ttNight());                         // 12/11 the Night look (shell.js paintTabs sets it too)
   if (sc === "timeline") return ttTimelineHtml(tr, cardHtml);
   if (sc === "bookings") return ttBookingsHtml(tr);
   if (sc === "things") return ttThingsHtml(tr, cardHtml);
+  if (sc === "favs") return ttFavsHtml();
+  if (sc === "search") return ttSearchHtml();
   if (TAB === "home") return homeHtml();                                   // homeHtml() hands over to ttHomeHtml()
   const top = `<section class="tt-band">${ttTopHtml(false)}</section>`;
   const cards = () => SHELL_CARDS[TAB].filter(k => k !== "inbox" || S.mail.on || S.mail.found.length).map(k => cardHtml(k)).join("");
@@ -310,6 +547,14 @@ function ttDayAt(d, what) {                // open a day's screen at one of its 
 const ttTo = (screen, from) => { TT_FROM = from; TT_SCREEN = screen; render(); window.scrollTo({ top: 0 }); };
 document.addEventListener("click", e => {
   if (!e.target.closest || typeof MODE === "undefined" || MODE !== "trip") return;
+  const tsw = e.target.closest("button[data-tttrip]");                       // 12/11 a search result on another trip: that trip first (ui.js then opens its list)
+  if (tsw && myTrips().some(t => t.id === tsw.dataset.tttrip)) { S.tripSel = tsw.dataset.tttrip; save(); }
+  const fv = e.target.closest("button[data-ttfav]");
+  if (fv) { const o = ttFavFind(fv.dataset.ttfav); if (!o) return;
+    if (o.fav === true) delete o.fav; else o.fav = true;
+    save(); render(); toast(o.fav ? "♥ Saved to Favorites" : "Taken out of Favorites"); return; }
+  const dst = e.target.closest("button[data-ttdest]");
+  if (dst) { ttDestGo(dst.dataset.ttdest); return; }
   const sg = e.target.closest("button[data-shellgo], button[data-readygo]");
   if (sg && ttOn()) { const to = sg.dataset.shellgo;                        // Money opened from another screen: its ‹ goes back there
     if (!(to === TAB && !TT_SCREEN))                                        // a tap that stays on Money (Spending row) keeps where ‹ goes
@@ -321,7 +566,16 @@ document.addEventListener("click", e => {
   const go = b.dataset.ttgo;
   if (go === "back") { TT_SCREEN = TT_FROM; TT_FROM = null; render(); window.scrollTo({ top: 0 }); return; }
   if (go === "tabback") { const f = TT_TAB_FROM; TT_TAB_FROM = null; if (!f) { shellGo("home"); return; } TT_SCREEN = f.screen; shellGo(f.tab); return; }
-  if (go === "timeline" || go === "bookings" || go === "things") { ttTo(go, TT_SCREEN && TT_SCREEN !== go ? TT_SCREEN : null); return; }
+  if (go === "timeline" || go === "bookings" || go === "things" || go === "favs" || go === "search") { ttTo(go, TT_SCREEN && TT_SCREEN !== go ? TT_SCREEN : null);
+    if (go === "search") setTimeout(() => { const i = document.querySelector("input[data-ttsearch]"); if (i) i.focus(); }, 60);
+    return; }
+  if (go.startsWith("trip:")) { const id = go.slice(5); if (!myTrips().some(t => t.id === id)) return;   // 12/11 a trip from Favorites / Search: it becomes the trip, its timeline opens
+    S.tripSel = id; save(); ttTo("timeline", TT_SCREEN && TT_SCREEN !== "timeline" ? TT_SCREEN : null); return; }
+  if (go.startsWith("idea:")) { const tr = myTrips().find(t => t.id === go.slice(5)); if (!tr) return;      // an idea lives on a day's Free Time
+    S.tripSel = tr.id; save(); if (ttYmd(tr.start)) { render(); ttDayAt(ttFunDay(tr), "free"); } else ttTo("timeline", TT_SCREEN); return; }
+  if (go.startsWith("look:")) { const v = go.slice(5) === "night" ? "night" : "tiles"; try { localStorage.setItem(TT_KEY, v); } catch (e2) { /* private mode */ }
+    TT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 });
+    toast(S.simple ? "Saved - it shows when Simple mode is off" : v === "night" ? "Night look on this phone" : "Day look on this phone"); return; }
   if (go === "things:weather") { ttTo("things", TT_SCREEN); setTimeout(() => { const c = document.querySelector('#cards [data-card="weather"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }
   if (go === "fab") { const f = document.getElementById("fab"); if (f) f.click(); return; }
   if (go === "reminders") { ttSettingsAt("remindBox"); return; }
@@ -329,7 +583,7 @@ document.addEventListener("click", e => {
   if (go === "simple") { ttSettingsAt("simpleBox"); return; }
   if (go === "settings") { if (typeof openSettings === "function") openSettings(); return; }
   if (go.startsWith("day:")) { const [, d, what] = go.split(":"); if (ttYmd(d)) ttDayAt(d, what); return; }
-  if (go === "classic") { try { localStorage.setItem(TT_KEY, "classic"); } catch (e2) { /* private mode */ } TT_SCREEN = null; TAB = "home"; render(); window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
+  if (go === "classic") { try { localStorage.setItem(TT_KEY, "classic"); } catch (e2) { /* private mode */ } TT_SCREEN = null; TAB = "home"; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
 });
 // Any other copy on his phone: five quick taps on the app's name at the bottom of Settings flip the look, whatever browser it lives in.
 let TT_NAME_TAPS = [];
