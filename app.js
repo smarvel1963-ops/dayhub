@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.04";
+const VERSION = "2.05";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -2353,7 +2353,7 @@ function eraseAll() {
 // Auto Hub's full-size car photos (autohub.photos). Every Hub app shares this phone's storage, so each one clears ONLY
 // its own database - never another hub's. Money Hub also drops a shared file not yet opened (the moneyhub-share cache).
 // The car's small cover picture (c.thumb) is ordinary data in S and the backup, so Undo keeps it; the photo list goes.
-const ERASE_DBS = { health: "healthhub.vault", money: "moneyhub.vault", auto: "autohub.photos", family: "familyhub.photos", pet: "pethub.photos", cooking: "cookinghub.photos", collection: "collectionhub.photos" };   // v1.79 Collection Hub: every piece's photos   // v1.64 Cooking Hub: dish + recipe-card photos   // v1.61 Pet Hub: profile, memory and passport photos   // v1.59 Family Hub: photos, profile photos, documents
+const ERASE_DBS = { health: "healthhub.vault", money: "moneyhub.vault", auto: "autohub.photos", family: "familyhub.photos", pet: "pethub.photos", home: "homehub.photos", cooking: "cookinghub.photos", collection: "collectionhub.photos" };   // v1.79 Collection Hub: every piece's photos   // v1.64 Cooking Hub: dish + recipe-card photos   // v1.61 Pet Hub: profile, memory and passport photos   // v1.59 Family Hub: photos, profile photos, documents
 function eraseVault() {
   const name = ERASE_DBS[MODE]; if (!name) return;
   try { if (UNDO) { const u = JSON.parse(UNDO);
@@ -2363,16 +2363,18 @@ function eraseVault() {
     if (MODE === "pet" && u.pt) { (u.pt.pets || []).forEach(x => { if (x && typeof x === "object") x.photo = ""; }); ["mems", "papers"].forEach(k => (u.pt[k] || []).forEach(x => { if (x && typeof x === "object") x.photo = ""; })); }   // v1.61
     if (MODE === "cooking" && u.ck) (u.ck.mine || []).forEach(x => { if (x && typeof x === "object") { x.photo = ""; x.card = ""; } });   // v1.64
     if (MODE === "collection" && u.cl && u.cl.items && typeof u.cl.items === "object") Object.values(u.cl.items).forEach(x => { if (x && typeof x === "object") x.ph = []; });   // v1.79
+    if (MODE === "home" && u.house && Array.isArray(u.house.projects)) u.house.projects.forEach(x => { if (x && typeof x === "object") { delete x.before; delete x.after; } });   // v2.05 project photos
     if (MODE === "auto" && u.garage && Array.isArray(u.garage.cars)) u.garage.cars.forEach(c => { if (c && typeof c === "object") { c.photos = []; c.cover = ""; } });
     UNDO = JSON.stringify(u); } } catch (e) { /* no undo copy */ }
   if (MODE === "auto" && typeof PHOTO_CACHE !== "undefined") Object.keys(PHOTO_CACHE).forEach(k => delete PHOTO_CACHE[k]);
   if (MODE === "pet" && typeof PT_IMG !== "undefined") Object.keys(PT_IMG).forEach(k => delete PT_IMG[k]);
+  if (MODE === "home" && typeof HT_IMG !== "undefined") Object.keys(HT_IMG).forEach(k => delete HT_IMG[k]);   // v2.05 Home Hub's project photos read this visit
   if (MODE === "collection" && typeof CL_IMG !== "undefined") Object.keys(CL_IMG).forEach(k => delete CL_IMG[k]);   // v1.79 Collection Hub's photos read this visit
   if (MODE === "cooking" && typeof CK_IMG !== "undefined") Object.keys(CK_IMG).forEach(k => delete CK_IMG[k]);   // v1.64 Cooking Hub's photos read this visit   // v1.61 Pet Hub's photos read this visit
   if (MODE === "money" && typeof caches !== "undefined") caches.delete("moneyhub-share").catch(() => {});
   if (typeof indexedDB === "undefined") return;
   const del = () => { try { indexedDB.deleteDatabase(name); } catch (e) { /* private mode */ } };
-  const clear = MODE === "health" ? () => hhIdb("readwrite", s => s.clear()) : MODE === "money" ? () => mvTx("readwrite", s => s.clear()) : MODE === "family" ? () => fhpIdb("readwrite", s => s.clear()) : MODE === "pet" ? () => ptIdb("readwrite", s => s.clear()) : MODE === "cooking" ? () => ckIdb("readwrite", s => s.clear()) : MODE === "collection" ? () => clIdb("readwrite", s => s.clear()) : () => photoTx("readwrite", s => s.clear());
+  const clear = MODE === "health" ? () => hhIdb("readwrite", s => s.clear()) : MODE === "money" ? () => mvTx("readwrite", s => s.clear()) : MODE === "family" ? () => fhpIdb("readwrite", s => s.clear()) : MODE === "pet" ? () => ptIdb("readwrite", s => s.clear()) : MODE === "cooking" ? () => ckIdb("readwrite", s => s.clear()) : MODE === "collection" ? () => clIdb("readwrite", s => s.clear()) : MODE === "home" ? () => htIdb("readwrite", s => s.clear()) : () => photoTx("readwrite", s => s.clear());
   try { clear().then(del, del); } catch (e) { del(); }
 }
 // v1.29 (store audit L-M1): Erase used to reset only the planner. It now also signs this phone out of Google
@@ -2732,7 +2734,8 @@ const leaveLeft = () => { const d = leaveDone(); return leaveAll().filter(x => !
 // the morning brief and as reminders.
 const UPKEEP_PRESETS = {
   home: [["🗑️ Trash day", 1, "weeks", true], ["♻️ Recycling", 2, "weeks", true], ["🌬️ HVAC filter", 3, "months"], ["🔥 Smoke alarm batteries", 12, "months"],
-         ["🐜 Pest control", 3, "months"], ["🌱 Mow the lawn", 1, "weeks"], ["💧 Water heater flush", 12, "months"], ["🧺 Dryer vent clean", 12, "months"], ["🧊 Fridge water filter", 6, "months"]],
+         ["🐜 Pest control", 3, "months"], ["🌱 Mow the lawn", 1, "weeks"], ["💧 Water heater flush", 12, "months"], ["🧺 Dryer vent clean", 12, "months"], ["🧊 Fridge water filter", 6, "months"],
+         ["🏠 Roof inspection", 12, "months"], ["🍂 Gutter cleaning", 6, "months"], ["🔥 Furnace service", 12, "months"]],   // v2.05 Home Hub (Scott's 11/25 board)
   auto: [["🛢️ Oil change", 3, "months"], ["🛞 Tire rotation", 6, "months"], ["📋 Registration renewal", 12, "months"], ["🛡️ Insurance renewal", 6, "months"],
          ["🔍 Inspection", 12, "months"], ["🧽 Car wash", 2, "weeks"], ["🌧️ Wiper blades", 12, "months"]],
 };

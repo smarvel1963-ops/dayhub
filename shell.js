@@ -199,7 +199,7 @@ function shellHtml(cardHtml) {
 }
 function paintTabs() {
   let nav = document.getElementById("tabbar");
-  if (!shellOn()) { if (nav) nav.remove(); document.body.classList.remove("shell", "ct", "ctn", "dt", "at", "tt", "ht"); return; }
+  if (!shellOn()) { if (nav) nav.remove(); document.body.classList.remove("shell", "ct", "ctn", "dt", "at", "tt", "ht", "htn"); return; }
   if (!nav) { nav = document.createElement("nav"); nav.id = "tabbar"; nav.setAttribute("aria-label", "Main"); document.body.appendChild(nav); }
   const ct = typeof ctOn === "function" && ctOn(), dt = dtLook(), at = atLook(), tt = typeof ttOn === "function" && ttOn(), ht = htLook();   // the new looks: their own labels + icons
   if (dt && !DT_TABS.some(t => t[0] === TAB)) TAB = "home";               // Day Hub's tabs aren't Cruise Hub's
