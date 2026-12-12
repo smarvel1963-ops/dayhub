@@ -602,8 +602,9 @@ async function clSnapManyAdd() {
 }
 function clAiFields(a, catHint) {       // the AI's reading, cleaned: never trusted as-is (the result card and the edit form show every field)
   const cat = CL_CATS.some(c => c[0] === a.category) ? a.category : catHint || "antiques";
-  const lo = clNum(a.low), hi = Math.max(clNum(a.high), lo);
-  return { f: { cat, t: clTxt(a.name, 90), year: clTxt(a.year, 12), maker: clTxt(a.maker, 40), ed: clTxt(a.edition, 40), grade: clTxt(a.grade, 40) }, lot: String(a.kind) === "lot" ? Math.max(2, Math.min(99, Math.round(Number(a.count) || 2))) : 0,
+  const lo = clNum(a.low), hi = Math.max(clNum(a.high), lo), lot = String(a.kind) === "lot" ? Math.max(2, Math.min(99, Math.round(Number(a.count) || 2))) : 0; let ed = clTxt(a.edition, 40);
+  if (lot && !/\blots?\b/i.test(`${a.name} ${ed}`)) ed = ed ? `${clTxt(ed, 28)}, lot of ${lot}` : `Lot of ${lot}`;       // 12/12 a lot says so on the piece: it never counts as the one issue it's named after
+  return { f: { cat, t: clTxt(a.name, 90), year: clTxt(a.year, 12), maker: clTxt(a.maker, 40), ed, grade: clTxt(a.grade, 40) }, lot,
     lo, hi: hi || lo, conf: ["high", "medium", "low"].includes(a.confidence) ? a.confidence : "low", note: clTxt(a.note, 160), search: clTxt(a.search, 80),
     look: clLook(a.gradeRange) || clLook(a.grade), why: clTxt(a.gradeWhy, 140) };   // 12/12 gradeRange / gradeWhy: relay v33 - an older one sends only grade
 }
@@ -645,7 +646,7 @@ async function clSnapAdd() {                   // the one tap: the piece, its ph
 }
 // what was just added from a snap, and how to take it back
 const clMark = id => JSON.stringify(cl().items[id] || 0);        // the whole piece as it was added: anything he changes or saves on it since ends the Undo
-const clAddedNew = many => ({ ids: [], was: {}, names: [], off: {}, no: {}, many: !!many, U: { watch: {}, not: [], order: null } });
+const clAddedNew = many => ({ ids: [], was: {}, names: [], off: {}, no: {}, many: !!many, U: { watch: {}, not: [], have: [], order: null } });
 function clPlace(it, A, yes, no) {             // saved + marked off in one go (the need list is read before the piece is in)
   const N = clNeedOn() ? clsTakeOff(it, yes, no, A.U) : null; cl().items[it.id] = it; A.ids.push(it.id); A.was[it.id] = clMark(it.id); Object.assign(A.no, no || {});
   if (N) { A.names.push(...clsOffNames(N)); if (N.marks.length || N.watch.length) A.off[it.id] = 1; }

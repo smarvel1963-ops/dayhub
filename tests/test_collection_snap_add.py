@@ -48,6 +48,9 @@ def shot(a, name, el="#clSheet .sheet-body"):
     os.makedirs(SHOTS, exist_ok=True); a.page.evaluate("document.getElementById('toast') && document.getElementById('toast').classList.remove('show')"); wait(a, 350)
     a.page.screenshot(path=os.path.join(SHOTS, name + ".png"))
 
+# a REAL answer from the live relay (v33, 12/12), word for word
+REAL = r'''{"category":"coins","name":"1964 Kennedy Half Dollar","year":"1964","maker":"U.S. Mint","edition":"90% silver, obverse","grade":"about AU-55","gradeRange":"AU 50 to MS 63","gradeWhy":"Bright surfaces with light friction on hair and cheek; only one side shown.","low":15,"high":30,"confidence":"high","note":"Silver content drives value; uncirculated or key varieties would sell higher. Silver spot price moves the range.","search":"1964 Kennedy half dollar 90% silver sold","kind":"one","count":1}'''
+
 def ans(name, cat="comics", conf="high", **k):
     return {"category": cat, "name": name, "year": "", "maker": "", "edition": "", "grade": "", "low": 10, "high": 20, "confidence": conf, "note": "", "search": name, "kind": "one", "count": 1, "items": [], **k}
 
@@ -168,7 +171,8 @@ def main():
                  ("the year typed apart", fit("Kennedy Half Dollar", "1964 Kennedy Half Dollar", "coins", year="1964"), "same"), ("another year", fit("1921 Peace Dollar", "1922 Peace Dollar", "coins"), ""),
                  ("another mint mark", fit("1914-S Barber Dime", "1914-D Barber Dime", "coins"), ""), ("a mint mark the photo didn't show", fit("1914 Barber Dime", "1914-D Barber Dime", "coins"), "maybe"),
                  ("no number read", fit("Incredible Hulk", "Incredible Hulk #181"), "maybe"), ("a general wish", fit("1881-S Morgan Dollar", "Morgan Dollar", "coins"), "maybe"),
-                 ("a reprint", fit("Amazing Fantasy #15 Facsimile Edition", "Amazing Fantasy #15"), "maybe"), ("an annual", fit("X-Men Annual #1", "X-Men #1"), "maybe"),
+                 ("a reprint", fit("Amazing Fantasy #15 Facsimile Edition", "Amazing Fantasy #15"), "maybe"), ("an annual", fit("X-Men Annual #1", "X-Men #1"), ""),
+                 ("'Facsimile' only in the edition", fit("Amazing Fantasy #15", "Amazing Fantasy #15", ed="Facsimile Edition"), "maybe"), ("wanted as a facsimile", fit("Amazing Fantasy #15 Facsimile Edition", "Amazing Fantasy #15 Facsimile Edition"), "same"),
                  ("a different hero", fit("Captain America #100", "Captain Marvel #100"), ""), ("another kind of piece", fit("Hulk #181", "Hulk #181", "cards", "comics"), "maybe"),
                  ("an earlier run's issue", fit("X-Men #1", "X-Men #1 (1991)", year="1963"), "")]
         bad = [x for x in table if x[1] != x[2]]
@@ -209,6 +213,84 @@ def main():
         snap(a, ans("Star Ranger #3", year="1976")); check("#3 from 1976: 'You already have 1 copy', the watched volume 2 stays", need(a) == ["📚 You already have 1 copy (VG 4.0)"], need(a))
         snap(a, ans("Star Ranger Annual #1", year="1977")); check("the annual is its own spot", need(a) == ["🎯 On your need list - adding it marks it off (Star Ranger Annual #1, 1 → 2 of 44)"], need(a))
         a.close()
+
+        print("\n[7c. A reprint, a lot or an annual is not the issue itself (12/12)]")
+        a = phone(b, base, width=W); member(a); a.js(SEED); before = state(a); FAC = dict(year="2023", maker="Marvel", edition="Facsimile Edition", grade="NM", low=3, high=5)
+        Q = "Looks like a facsimile of Amazing Spider-Man #129. Count it for your set? Yes, count it No"; have = lambda: a.js("clsHave(clsSet('asm')).has('#129')")
+        snap(a, ans("Amazing Spider-Man #129", **FAC), [pic("MADE-UP #129", (150, 60, 60), "book")])
+        check("a $4 facsimile of #129: one question, not 'on your need list', and no 'Key issue'", need(a) == [Q] and "Key issue" not in flat(a) and a.js("document.querySelector('#clSheet [data-clsnapadd]').innerText.trim()") == "Add to my collection", need(a))
+        check("no sideways scroll", no_sideways(a)); shot(a, "08_facsimile_asks"); add(a)
+        check("added without an answer: #129 is still missing, the watched one keeps its $950 target, the note asks", not have() and a.js("clsProg(clsSet('asm')).have") == 3 and a.js("clsMissing().some(m => m.slot === '#129')") and a.js("S.cl.watch['asm|#129'].target") == 950
+              and "Added. Looks like a facsimile of Amazing Spider-Man #129. Count it for your set?" in note(a), note(a))
+        check("...and it isn't listed as a key find", a.js("clsKeyItems().map(x => x.it.t)") == ["Amazing Spider-Man #3"], a.js("clsKeyItems().map(x => x.it.t)"))
+        tap(a, ".cl-added .cls-nbtn .cl-chip.gold")
+        check("Yes in the note: the slot is ticked as his (3 -> 4), the watched original stays watched", have() and a.js("S.cl.sets.asm.have['#129']") == 1 and "✓ Amazing Spider-Man #129 (4 of 400)" in note(a) and "asm|#129" in a.js("S.cl.watch"), note(a))
+        undo(a); check("...Undo takes the tick back too: exactly as before", state(a) == before, state(a)["sets"])
+        snap(a, ans("Amazing Spider-Man #129", **FAC)); tap(a, ".cls-nbtn .cl-chip.gold")
+        check("Yes on the card: 'Counts for your set - adding it ticks it off (3 -> 4 of 400). It stays on your watchlist'", need(a) == ["🎯 Counts for your set - adding it ticks it off (Amazing Spider-Man 3 → 4 of 400). It stays on your watchlist"], need(a)); add(a)
+        check("...ticked, named in the note", have() and "Marked off your need list: ✓ Amazing Spider-Man #129 (4 of 400)" in note(a) and "asm|#129" in a.js("S.cl.watch"), note(a)); undo(a); check("...Undo", state(a) == before)
+        snap(a, ans("Amazing Spider-Man #129", **FAC)); tap(a, ".cls-nbtn .cl-chip:not(.gold)"); check("No: the question goes away", need(a) == [], need(a)); add(a)
+        check("...and isn't asked again after adding; nothing is ticked", "Count it" not in note(a) and not have(), note(a)); fid = a.js("CL_CUR")
+        snap(a, ans("Amazing Spider-Man #129", year="1974")); check("then the REAL #129: on the need list as always (the facsimile isn't 'a copy he has')", need(a) == ["🎯 On your need list - adding it marks it off (Amazing Spider-Man 3 → 4 of 400) and takes it off your watchlist"], need(a)); add(a)
+        check("...marked off", have() and not a.js("S.cl.sets.asm.have['#129'] || 0") and "asm|#129" not in a.js("S.cl.watch")); undo(a)
+        snap(a, ans("Amazing Spider-Man #129", **FAC)); n = need(a); check("a second facsimile: 'You already have 1 copy (NM, photo guess)' - the one like it - and the question", n == ["📚 You already have 1 copy (NM, photo guess)", Q], n)
+        a.js(f"delete S.cl.items['{fid}']; save()")
+        snap(a, ans("Amazing Spider-Man #129", **FAC)); tap(a, "[data-clsnapfix]"); save_item(a, {"t": "Amazing Spider-Man #121", "ed": "Reprint"})
+        check("the form path: saved as a reprint of #121 - not counted, the note asks", not a.js("clsHave(clsSet('asm')).has('#121')") and "Looks like a reprint of Amazing Spider-Man #121. Count it for your set?" in note(a), note(a)); undo(a)
+        click(a, {"cladd": "1"}); save_item(a, {"t": "Amazing Spider-Man #14 Replica", "cat": "comics"}); check("typed in with no photo: not counted either (a tap on the grid still can)", not a.js("clsHave(clsSet('asm')).has('#14')") and note(a) == "")
+        snap(a, ans("Amazing Spider-Man #200", kind="lot", count=5)); check("a lot the AI names after one issue: it says 'Lot of 5' on the piece, and asks", need(a) == ["Looks like a lot with Amazing Spider-Man #200 in it. Count it for your set? Yes, count it No"] and "Lot of 5" in flat(a), need(a)); add(a)
+        check("...saved as 'Lot of 5', #200 still missing", a.js("S.cl.items[CL_CUR].ed") == "Lot of 5" and not a.js("clsHave(clsSet('asm')).has('#200')")); undo(a)
+        snap(a, ans("Amazing Spider-Man Annual #1", year="1964")); check("an Annual isn't #1: no question, no line", need(a) == [], need(a)); add(a); check("...added; #129 and the rest as they were", a.js("clsProg(clsSet('asm')).have") == 3 and "It wasn't on your need list." in note(a), note(a)); undo(a)
+        a.js("S.cl.sets.asm.on = false; S.cl.watch = { v1: { t: 'Amazing Spider-Man #129', cat: 'comics', target: 950 } }; cl(); save()"); snap(a, ans("Amazing Spider-Man #129", **FAC))
+        check("only on the watchlist (no set tracked): asked, with what it looks like - never taken off by itself", need(a) == ["Looks like a facsimile. Is this the one on your watchlist: Amazing Spider-Man #129? Yes, mark it off No"], need(a)); a.close()
+
+        a = phone(b, base, width=W, cats=("comics",)); member(a)
+        a.js("""(() => { const C = cl(), N = n => Array.from({ length: n }, (_, i) => '#' + (i + 1));
+          C.custom = [{ id: 'xmadeup0001', name: 'Star Ranger', cat: 'comics', find: 'Star Ranger', slots: [...N(20), 'Annual #1'] }, { id: 'xmadeup0002', name: 'Facsimile Editions', cat: 'comics', slots: ['Amazing Fantasy #15', 'Hulk #181'] },
+            { id: 'xmadeup0003', name: 'Comet Annual', cat: 'comics', find: 'Comet Annual', slots: N(8) }, { id: 'xmadeup0004', name: 'Moon Tales', cat: 'comics', find: 'Moon Tales', slots: ['#1'], run: [{ v: 1, iss: [[1, 30]], a: 2, y: '1970', y2: '1973' }, { v: 2, iss: [[1, 9]], a: 0, y: '1999', y2: '2000' }] },
+            { id: 'xmadeup0005', name: 'Paperbacks', cat: 'comics', slots: ["Salem's Lot", 'Dune'] }];
+          C.sets = Object.fromEntries(['xmadeup0001', 'xmadeup0002', 'xmadeup0003', 'xmadeup0004', 'xmadeup0005', 'asm'].map(id => [id, { on: true }])); cl(); save(); })(); 0""")
+        fills = lambda sid, name, ed="", year="": a.js("([id, t, ed, year]) => { const m = clsMatcher(clsSet(id)), it = { t, ed, year, maker: 'Made-Up', cat: 'comics' }; return m(it) + '|' + m.like(it); }", [sid, name, ed, year])
+        table = [("xmadeup0001", "Star Ranger #4", "", "", "#4|"), ("xmadeup0001", "Star Ranger #4", "2nd printing", "", "#4|"), ("xmadeup0001", "Star Ranger #4 (not a reprint)", "", "", "#4|"), ("xmadeup0001", "Star Ranger #4", "Heritage Lot 4123", "", "#4|"),
+                 ("xmadeup0001", "Star Ranger #4 Reprint", "", "", "|#4"), ("xmadeup0001", "Star Ranger #4", "re-print", "", "|#4"), ("xmadeup0001", "Star Ranger #4", "Reproduction", "", "|#4"), ("xmadeup0001", "Star Ranger #4 replica cover", "", "", "|#4"), ("xmadeup0001", "Star Ranger #4 and more, comic lot", "", "", "|#4"),
+                 ("xmadeup0001", "Star Ranger Annual #1", "", "", "Annual #1|"), ("xmadeup0001", "Star Ranger Annual #1 Reprint", "", "", "|Annual #1"), ("xmadeup0001", "Star Ranger Annual #2", "", "", "|"), ("xmadeup0001", "Star Ranger #1", "Annual", "", "|"),
+                 ("xmadeup0002", "Hulk #181 Facsimile Edition", "", "", "Hulk #181|"), ("xmadeup0003", "Comet Annual #3", "", "", "#3|"), ("xmadeup0003", "Comet Annual #3 facsimile", "", "", "|#3"), ("xmadeup0005", "Salem's Lot", "", "", "Salem's Lot|"),
+                 ("xmadeup0001", "Star Ranger #4 (reprints Moon Tales #1)", "", "", "#4|"), ("xmadeup0004", "Star Ranger #1 (reprints Moon Tales #1)", "", "", "|#1"),
+                 ("xmadeup0004", "Moon Tales #3", "", "1999", "Vol. 2 #3|"), ("xmadeup0004", "Moon Tales #3", "Facsimile Edition", "2023", "|#3"), ("xmadeup0004", "Moon Tales Annual #2", "", "1972", "Annual #2|"), ("asm", "Amazing Spider-Man Annual #1", "", "1964", "|"), ("asm", "Amazing Spider-Man #1", "", "1963", "#1|")]
+        bad = [(x, fills(*x[:4])) for x in table if fills(*x[:4]) != x[4]]
+        check(f"{len(table)} names: the issue counts; a reprint, lot or annual doesn't; a set, run or slot that carries the word in its own name is as before", not bad, bad)
+        a.js("""(() => { const C = cl(), I = (id, t, cost, ed) => C.items[id] = { t, ed: ed || '', cat: 'comics', cost, at: 1 }; I('s1', 'Star Ranger #4', 10); I('s2', 'Star Ranger #7', 3, 'Facsimile Edition'); I('s3', 'Star Ranger #9 Reprint', 2); I('s4', 'Star Ranger #40', 5); I('s5', 'Star Ranger, lot of 6', 12); I('s6', 'Star Ranger Annual #3', 8);
+          C.sets.xmadeup0001 = { on: true, have: { '#9': 1 }, not: {}, est: {} }; cl(); save(); })(); 0""")
+        cp = a.js("clsCopies(clsSet('xmadeup0001')).map(x => x.slot + (x.out ? '>' + x.out : '') + ' $' + x.it.cost).sort()")
+        check("old saved data: the facsimile stops counting, the reprint he ticked by hand still does, nothing is deleted", a.js("[...clsHave(clsSet('xmadeup0001'))].sort()") == ["#4", "#9"] and len(a.js("Object.keys(S.cl.items)")) == 6 and a.js("S.cl.sets.xmadeup0001.have") == {"#9": 1})
+        check("...the run's paid / worth box agrees: not the facsimile; the ticked reprint yes; #40, the lot and Annual #3 named as off its checklist", cp == sorted(["#4 $10", "#9 $2", "#40>#40 $5", "~s5>Star Ranger, lot of 6 $12", "Annual #3>Annual #3 $8"]), cp)
+        before = state(a); rows = ["Star Ranger #12", "Star Ranger #12 Facsimile Edition", "Star Ranger #13 Reprint", "Star Ranger Annual #1"]
+        snap(a, ans("x", kind="separate", count=4, items=[{"name": n, "category": "comics", "low": 4, "high": 6, "photos": [1]} for n in rows]), until="snapmany"); n = need(a)
+        check("several pieces: the real #12 marks off, its facsimile in the same snap isn't asked about, the #13 reprint is, the annual fills its own spot", n == ["🎯 On your need list - adding it marks it off (Star Ranger 2 → 3 of 21)",
+              "Looks like a reprint of Star Ranger #13. Count it for your set? Yes, count it No", "🎯 On your need list - adding it marks it off (Star Ranger 3 → 4 of 21)"], n); shot(a, "09_reprint_in_a_stack")
+        tap(a, "[data-clneed^='yes:2:']"); n = need(a); check("...Yes on that row", n[1] == "🎯 Counts for your set - adding it ticks it off (Star Ranger 3 → 4 of 21)" and "4 → 5 of 21" in n[2], n)
+        a.page.click("#clSheet [data-clmanyadd]"); a.page.wait_for_function("CL_TAB === 'list'"); wait(a, 300)
+        check("...Added 4 - 3 marked off; Undo all 4: ticks and all as before", note(a).startswith("✕ Added 4 - 3 marked off your need list") and a.js("[...clsHave(clsSet('xmadeup0001'))].length") == 5, note(a)); undo(a); check("...Undo", state(a) == before, state(a)["sets"])
+        a.js("S.cl.custom[0].name = 'Star Ranger (1968)'; S.cl.custom[0].find = 'Star Ranger (1968)'; S.cl.items = {}; S.cl.sets.xmadeup0001.have = {}; cl(); save()"); before = state(a)
+        snap(a, ans("Star Ranger #5 Facsimile Edition", year="2024")); check("his run named by year: a facsimile asks to be counted, under the run's name", need(a) == ["Looks like a facsimile of Star Ranger (1968) #5. Count it for your set? Yes, count it No"], need(a))
+        tap(a, ".cls-nbtn .cl-chip.gold"); add(a); check("...Yes ticks it and leaves the piece's own name alone", a.js("S.cl.sets.xmadeup0001.have") == {"#5": 1} and a.js("S.cl.items[CL_CUR].t") == "Star Ranger #5 Facsimile Edition", note(a)); undo(a); check("...Undo", state(a) == before)
+        a.js("S.cl.custom.push({ id: 'xmadeup0006', name: 'Star Ranger (2002)', cat: 'comics', find: 'Star Ranger (2002)', slots: ['#4', '#5'] }); S.cl.sets.xmadeup0006 = { on: true }; cl(); save()")
+        snap(a, ans("Star Ranger #5 Facsimile Edition", year="2024")); check("two runs of one name: the reprint's own year (2024) doesn't send it to the newer run", need(a) == ["Looks like a facsimile of Star Ranger (1968) #5. Count it for your set? Yes, count it No"], need(a))
+        a.close()
+
+        print("\n[7d. A real answer from the live relay, word for word]")
+        a = phone(b, base, width=W); member(a); K, KD = "{ t: '1964 Kennedy Half Dollar', cat: 'coins', target: 20 }", "{ t: '1964-D Kennedy Half Dollar', cat: 'coins', target: 18 }"
+        a.js(f"S.cl.watch = {{ k1: {K} }}; cl(); save()"); snap(a, json.loads(REAL)); t = flat(a)
+        check("the card: the name, 'Looks like AU 50 to MS 63 (a guess from the photo)' + why, $15 - $30 as an AI estimate", "1964 Kennedy Half Dollar" in t and "Coins & Currency · 1964 · U.S. Mint · 90% silver, obverse" in t and "Looks like AU 50 to MS 63 (a guess from the photo)" in t
+              and "Bright surfaces with light friction on hair and cheek; only one side shown." in t and "$15 – $30" in t and "AI estimate - not sold-price evidence" in t and "graded" not in t.lower(), t)
+        check("no sideways scroll", no_sideways(a)); shot(a, "10_real_answer_kennedy")
+        check("'1964 Kennedy Half Dollar' on the watchlist: comes off", need(a) == ["🎯 On your need list - adding it takes 1964 Kennedy Half Dollar off your watchlist"], need(a)); add(a)
+        check("...added with the guess kept as a guess", a.js("Object.keys(S.cl.watch).length") == 0 and a.js("S.cl.items[CL_CUR].grade") == "AU 50 to MS 63 (photo guess)" and "✓ 1964 Kennedy Half Dollar (watchlist)" in note(a), note(a)); undo(a)
+        a.js(f"S.cl.watch = {{ k2: {KD} }}; cl(); save()"); snap(a, json.loads(REAL))
+        check("'1964-D Kennedy Half Dollar' on the watchlist: only asked (the photo doesn't show a mint mark)", need(a) == ["Is this the one on your watchlist: 1964-D Kennedy Half Dollar? Yes, mark it off No"], need(a)); add(a); check("...and stays watched", "k2" in a.js("S.cl.watch")); undo(a)
+        a.js(f"S.cl.watch = {{ k1: {K}, k2: {KD} }}; cl(); save()"); snap(a, json.loads(REAL)); n = need(a)
+        check("both on it: the first comes off, the second is a question", n == ["🎯 On your need list - adding it takes 1964 Kennedy Half Dollar off your watchlist", "Is this the one on your watchlist: 1964-D Kennedy Half Dollar? Yes, mark it off No"], n); add(a)
+        check("...after adding: only the 1964-D is left on the watchlist", a.js("Object.keys(S.cl.watch)") == ["k2"]); a.close()
 
         print("\n[8. Already have it · fits a set · not it · fix the details]")
         a = phone(b, base, width=W); member(a); a.js(SEED); before = state(a)

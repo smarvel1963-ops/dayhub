@@ -27,6 +27,10 @@
  * saved, what adding it would mark off; clsTakeOff does it; clsPutBack (Undo) puts it all back as it was. Only a SURE match goes by
  * itself: the same slot of a tracked set, or a watched piece whose whole name is in the new piece's name. Anything less sure is a
  * question (Yes, mark it off / No), and a slot the person unticked by hand is always a question.
+ * 12/12 later: A REPRINT ISN'T THE ISSUE. A piece whose name or edition says reprint / facsimile / replica / reproduction / lot, and an
+ * Annual, never fills another slot's spot by itself (clsNotIt, inside clsMatcher - so the count, the Missing list, the key badges, the
+ * money box, the card, the rows and the form all agree). A reprint or a lot is a question: "Count it for your set?" - Yes is the same
+ * hand tick as a tap on the grid. A set, run or slot that carries the word in its own name (an Annual run, "Facsimile Editions") is as before.
  * Every top-level name is cls / CLS.
  */
 "use strict";
@@ -233,20 +237,43 @@ function clsRead(it) {
   if (m === "P") m = "";
   return { y, m, vdb: /\bVDB\b/i.test(txt), type: (txt.match(/type\s*([12])\b|\bT([12])\b/i) || []).slice(1).find(Boolean) || "", issue: (txt.match(/#\s*(\d{1,4})\b/) || String(it.ed).match(/^\s*(?:no\.?\s*)?(\d{1,4})\s*$/i) || [])[1] || "" };
 }
-function clsMatcher(s) {                       // piece -> the slot of set s it fills ("" if none), from the pieces' own details
+// 12/12 is the piece something ELSE than the slot's own piece? Its own word ("reprint", "facsimile", "replica", "reproduction"), "lot", "annual" - or "".
+const CLS_ODD = /re-?print|facsimile|replica|\brepro|\blots?\b|\bannual/i;      // a name with none of these goes the way it always did
+const CLS_COPYW = /\b(?:re-?print(?:s|ed|ing)?|facsimiles?|replicas?|reproductions?|repros?)\b/i, CLS_ANNW = /\bannuals?\b/i;
+const CLS_LOTW = /\blots?\b(?!\s*(?:#|no\.?\s*)?\d)/i;                          // "Lot of 5", "comic lot" - not "Heritage Lot 4123"
+const clsSays = it => [it.t, it.ed].join(" ").replace(/\b(?:not|no|never|non|isn.?t)[\s-]+(?:an?\s+|the\s+)?(?:re-?prints?|facsimiles?|replicas?|reproductions?|repros?)\b/gi, " ");   // "not a reprint"
+const clsCopyWord = t => { const w = (String(t).match(CLS_COPYW) || [""])[0].toLowerCase(); return !w ? "" : w[0] === "f" ? "facsimile" : w.startsWith("replica") ? "replica" : w.startsWith("repro") ? "reproduction" : "reprint"; };
+// "Marvel Tales #137 (reprints Amazing Fantasy #15)" IS Marvel Tales #137: in its own set, what it reprints is left out
+const clsOwnPart = (s, t) => { const h = t.search(/\breprint(?:s|ing)\s+\w/i); return h > 0 && s.find && s.find.test(t.slice(0, h)) ? t.slice(0, h) : t; };
+function clsNotIt(s, slot, it) {
+  const t = clsOwnPart(s, clsSays(it)); if (!CLS_ODD.test(t)) return "";
+  const own = [clsFull(s, slot), slot, s.name, s.find ? s.find.source : ""].join(" ");
+  if (/#\s*\d/.test(slot) && CLS_ANNW.test(t) && !CLS_ANNW.test(own)) return "annual";
+  const w = clsCopyWord(t); if (w && !CLS_COPYW.test(own)) return w;
+  return CLS_LOTW.test(t) && !CLS_LOTW.test(own) ? "lot" : "";
+}
+// piece -> the slot of set s it fills ("" if none), from the pieces' own details. .like(piece) = the slot a reprint or a lot would stand in for ("" if it isn't one)
+function clsMatcher(s) {
   const slots = new Set(s.slots), pats = s.custom && !s.run ? s.slots.map(x => [x, new RegExp("(^|[^\\w#])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\w])", "i")]) : null;
-  return it => {
+  const raw = it => {
     if (!it || it.cat !== s.cat) return "";
     const txt = [it.t, it.ed, it.maker].join(" ");
     if (s.find && !s.find.test(txt)) return "";
     let slot = "";
     if (s.run) slot = clsVolOf(s, it);          // 12/05 volumes + annuals: the volume its title, "Vol. 2" or year points to
-    else if (s.custom) { const t2 = txt + " " + it.year, hit = pats.find(([, re]) => re.test(t2)); slot = hit ? hit[0] : ""; }
+    else if (s.custom) { const t2 = txt + " " + it.year;
+      if (!CLS_ODD.test(t2)) { const hit = pats.find(([, re]) => re.test(t2)); slot = hit ? hit[0] : ""; }
+      else { const t3 = clsOwnPart(s, t2) + " " + it.year, H = pats.filter(([, re]) => re.test(t3)).map(x => x[0]); slot = H.find(x => !clsNotIt(s, x, it)) || H.find(x => clsNotIt(s, x, it) !== "annual") || ""; } }   // "Annual #1" is its own line, not "#1"
     else if (s.cat === "comics") { const r = clsRead(it); slot = r.issue ? "#" + Number(r.issue) : ""; }
     else { const r = clsRead(it); if (!r.y) return "";
       slot = r.y + (r.m ? "-" + r.m : "") + (r.vdb ? "-VDB" : "") + (s.id === "buffalo" && r.y === "1913" ? (r.type ? "-T" + r.type : "") : ""); }
     return slot && slots.has(slot) ? slot : "";
   };
+  const m = it => { const slot = raw(it); return slot && !clsNotIt(s, slot, it) ? slot : ""; };
+  m.like = it => { if (!it || it.cat !== s.cat || !CLS_ODD.test(clsSays(it))) return "";
+    const a = raw(it), k = clsNotIt(s, a, it); if (!k || k === "annual") return "";
+    const b = s.run && k !== "lot" ? raw({ ...it, year: "" }) : a, k2 = b && clsNotIt(s, b, it); return k2 && k2 !== "annual" ? b : ""; };   // a reprint's year is when it was reprinted: it says nothing about the volume
+  return m;
 }
 function clsAuto(s) {                          // slot -> the FIRST piece that fills it (set progress is one per slot)
   const out = {}, m = clsMatcher(s);
@@ -254,11 +281,14 @@ function clsAuto(s) {                          // slot -> the FIRST piece that f
   return out;
 }
 function clsCopies(s) {                        // 12/01 money: EVERY unsold piece that fills a slot, second copies included - not slots unticked by hand
-  const m = clsMatcher(s), not = (cl().sets[s.id] || {}).not || {}, out = [];
+  const m = clsMatcher(s), not = (cl().sets[s.id] || {}).not || {}, tick = (cl().sets[s.id] || {}).have || {}, out = [];
   for (const it of clItems()) { const slot = m(it);
     if (slot) { if (!not[slot]) out.push({ it, slot }); continue; }
+    const lk = m.like(it); if (lk && tick[lk]) { out.push({ it, slot: lk }); continue; }               // 12/12 a reprint he said counts
+    const odd = clsNotIt(s, "", it); if (odd && odd !== "lot") continue;                               // a reprint he didn't: not a copy of the run
     // his own run's name on a number its checklist doesn't have (e.g. #63 in a #1-#62 run): counted, and named in the box's note
-    if ((s.custom || s.run) && s.find && it.cat === s.cat && s.find.test([it.t, it.ed, it.maker].join(" "))) { const r = clsRead(it); let n = r.issue ? "#" + Number(r.issue) : "";
+    if ((s.custom || s.run) && s.find && it.cat === s.cat && s.find.test([it.t, it.ed, it.maker].join(" "))) { const r = clsRead(it); let n = r.issue && !odd ? "#" + Number(r.issue) : "";   // a lot: counted, named by its own title
+      if (n && !s.run && CLS_ANNW.test(clsSays(it)) && !CLS_ANNW.test(s.name)) n = "Annual " + n;
       if (n && s.run) { const t3 = [it.t, it.ed, it.maker].join(" "), vm = t3.match(/\bvol(?:ume)?\.?\s*(\d{1,2})\b/i);   // 12/05 "Vol. 9 #3" / "Annual #7"
         n = (vm && Number(vm[1]) > 1 ? `Vol. ${Number(vm[1])} ` : "") + (/\bannual\b/i.test(t3) && !/\bannual\b/i.test(s.name) ? "Annual " : "") + n; }
       if (n && s.slots.includes(n)) { if (!not[n]) out.push({ it, slot: n }); } else out.push({ it, slot: n || "~" + it.id, out: n || it.t }); }
@@ -566,7 +596,8 @@ function clsRadarNote(it) {        // the toast after adding a piece: what the r
   return hit.s.custom ? "" : `🧩 Fits ${hit.s.name} - track the set to see what's missing`;
 }
 // ------------------------------------------------------------ 12/12 THE NEED LIST AT SNAP TIME (what's missing from the tracked sets + the Watchlist)
-const CLS_LIKE = /\b(reprint|facsimile|replica|reproduction|copy of|fake|lot of|annual)\b/i;     // in the new piece's name but not in the wanted one's: ask
+const CLS_FAKE = /\b(copy of|fake|counterfeit)\b/i;
+const clsOddTxt = it => { const t = clsSays(it); return clsCopyWord(t) ? "copy" : CLS_LOTW.test(t) ? "lot" : CLS_FAKE.test(t) ? "fake" : ""; };   // in one name and not the other: never "sure"
 const CLS_FILLER = ["the", "a", "an", "of", "and", "in", "with", "comic", "comics", "coin", "coins", "card", "cards", "vol", "volume", "no"];
 const clsWordSet = t => new Set(clvNorm(t).split(" ").filter(z => z && !/\d/.test(z) && !CLS_FILLER.includes(z) && (z.length > 1 || z === "x")));
 // Is the new piece `p` the one named `w.t`? "same" = sure, "maybe" = ask, "" = no. Numbers decide: another issue, year or mint mark is another piece.
@@ -575,26 +606,33 @@ function clsNameFit(p, w) {
   if (a.issue && b.issue && Number(a.issue) !== Number(b.issue)) return "";
   if (ya && yb && (coin ? ya !== yb : p.cat === "comics" && !(w.year && p.year) ? ya < yb - 1 : Math.abs(ya - yb) > 1)) return "";   // a comic's "(1976)" is the year its run began
   if (coin && a.m && b.m && a.m !== b.m) return "";
+  if (a.issue && b.issue && CLS_ANNW.test(clsSays(p)) !== CLS_ANNW.test(clsSays(w))) return "";      // Annual #1 isn't #1
   const x = clvNorm(w.t), names = [p.t, `${p.year || ""} ${p.t}`, `${p.t} ${p.year || ""}`].map(clvNorm), cats = !w.cat || w.cat === p.cat || w.cat === "antiques";   // "antiques" = no kind picked
-  const soft = (coin && (a.m !== b.m || a.vdb !== b.vdb)) || (a.issue && !b.issue) || (CLS_LIKE.test(p.t) && !CLS_LIKE.test(w.t));
+  const soft = (coin && (a.m !== b.m || a.vdb !== b.vdb)) || (a.issue && !b.issue) || clsOddTxt(p) !== clsOddTxt(w);
   if (x.length >= 6 && (names.includes(x) || (/\d/.test(x) && names.some(n => (" " + n + " ").includes(" " + x + " "))))) return cats && !soft ? "same" : "maybe";
   if (!cats) return "";
   if (names.some(n => clvSame(n, w.t))) return "maybe";         // the photo says less than the wanted piece ("Amazing Spider-Man", no number)
   const A = clsWordSet(p.t), B = clsWordSet(w.t), both = [...A].filter(z => B.has(z));
   return both.some(z => z.length >= 3) && both.length / Math.min(A.size, B.size) >= 0.75 ? "maybe" : "";
 }
-const clsByNumber = s => !s.custom || !!s.run || s.slots.every(x => /^#\d+$/.test(x));   // a slot is ONE piece (an issue, a date) - not "Rookie card"
+const clsByNumber = s => !s.custom || !!s.run || s.slots.every(x => /^(?:Annual )?#\d+$/i.test(x));   // a slot is ONE piece (an issue, a date) - not "Rookie card"
 /* What adding the piece `p` ({ t, cat, year, maker, ed } - or a saved piece: it never counts itself) would do to the need list:
  * marks = missing slots of tracked sets it fills · watch = watched pieces it is · asks = the less sure ones (how: "unticked" by hand, "set" =
- * his own run's number under a shorter name, "watch") · have / maybe = copies already here · tick = ticked by hand, no piece behind it ·
+ * his own run's number under a shorter name, "like" = a reprint or a lot: count it?, "watch") · have / maybe = copies already here · tick = ticked by hand, no piece behind it ·
  * fit = a set in this app he doesn't track · key = why it's a key piece (the set's facts). `yes` / `no` = the questions already answered, by id. */
 function clsNeed(p, yes, no) {
   yes = yes || {}; no = no || {};
-  const C = cl(), N = { marks: [], watch: [], asks: [], have: [], maybe: [], tick: "", fit: null, key: null };
+  const C = cl(), N = { marks: [], watch: [], asks: [], have: [], maybe: [], tick: "", fit: null, key: null, stays: false };
   if (!p || !clTxt(p.t)) return N;
-  const L = clItems().filter(it => it.id !== p.id), slots = {}, ms = {}, sets = {}, have = new Map(), all = clsAll();
+  const L = clItems().filter(it => it.id !== p.id), slots = {}, ms = {}, sets = {}, have = new Map(), all = clsAll(), liked = new Map();
+  // a reprint / facsimile / lot of a missing slot: counts only if he says so (the hand tick). The watched original stays watched either way.
+  const like = (s, slot, real) => { const id = s.id + "|" + slot, t = clsFull(s, slot), st = C.sets[s.id] || {}; liked.set(id, t); if (real) return;
+    if ((st.have || {})[slot]) N.tick = t;
+    else if (yes[id]) { N.marks.push({ s, slot, id, name: t, tick: true }); if (C.watch[id]) N.stays = true; }
+    else if (!no[id]) N.asks.push({ id, t, how: "like", word: clsNotIt(s, slot, p), n: 1 }); };
   for (const s of all) {
-    const m = clsMatcher(s), slot = m(p), st = C.sets[s.id] || {}; sets[s.id] = s; if (!slot) continue;
+    const m = clsMatcher(s), slot = m(p), st = C.sets[s.id] || {}; sets[s.id] = s;
+    if (!slot) { const lk = st.on === true ? m.like(p) : ""; if (lk) like(s, lk, L.some(it => m(it) === lk)); continue; }
     slots[s.id] = slot; ms[s.id] = m;
     const id = s.id + "|" + slot, mine = L.filter(it => m(it) === slot), name = clsFull(s, slot);
     if (clsByNumber(s)) mine.forEach(it => have.set(it.id, it));
@@ -605,27 +643,29 @@ function clsNeed(p, yes, no) {
     else if (!mine.length) N.tick = name;
   }
   // His own runs are often named by year - "Captain Marvel (1968)" - and a photo says "Captain Marvel #17": the number fits, the name is shorter. Ask.
-  const r = clsRead(p), base = clsBase(clSeriesOf(p)); let near = [];
+  const r = clsRead(p), base = clsBase(clSeriesOf(p).replace(CLS_COPYW, " ")), asks0 = [...liked.keys()]; let near = [];
   if (r.issue && base) for (const s of all) {
-    if ((C.sets[s.id] || {}).on !== true || slots[s.id] || !s.custom || s.cat !== p.cat || !clsByNumber(s) || clsBase(s.name) !== base) continue;
+    if ((C.sets[s.id] || {}).on !== true || slots[s.id] || asks0.some(id => id.startsWith(s.id + "|")) || !s.custom || s.cat !== p.cat || !clsByNumber(s) || clsBase(s.name) !== base) continue;
     const m = clsMatcher(s), ann = /\bannual\b/i.test(p.t) && !/\bannual\b/i.test(s.name) ? "Annual " : "", y0 = Number((s.name.match(/\b(1[89]\d\d|20\d\d)\b/) || [])[1]) || 0, y = Number(r.y) || 0;
-    const slot = m({ ...p, t: `${s.name} ${ann}#${Number(r.issue)}` }); if (!slot || (y0 && y && y < y0 - 1)) continue;
-    const t = clsFull(s, slot); if (m({ ...p, t }) !== slot) continue;
+    const at = t => m({ ...p, t }) || m.like({ ...p, t }), slot = at(`${s.name} ${ann}#${Number(r.issue)}`); if (!slot || (y0 && y && y < y0 - 1)) continue;
+    const t = clsFull(s, slot); if (at(t) !== slot) continue;
     near.push({ s, slot, t, y0, id: s.id + "|" + slot, mine: L.filter(it => m(it) === slot) });
   }
-  if (near.length > 1 && Number(r.y)) near = near.filter(x => x.y0 === Math.max(...near.map(z => z.y0)));       // two runs of one name: the one its year points to
-  for (const x of near) { const st = C.sets[x.s.id] || {};
+  const again = !!clsCopyWord(clsSays(p));                      // two runs of one name: the one its year points to - a reprint's year says nothing, so the first run
+  if (near.length > 1 && (again || Number(r.y))) near = near.filter(x => x.y0 === Math[again ? "min" : "max"](...near.map(z => z.y0)));
+  for (const x of near) { const st = C.sets[x.s.id] || {}, w = clsNotIt(x.s, x.slot, p); if (w) { if (w !== "annual") like(x.s, x.slot, x.mine.length); continue; }
     if (x.mine.length) N.maybe.push(...x.mine); else if (!(st.have || {})[x.slot] && !no[x.id]) N.asks.push({ id: x.id, t: x.t, how: "set", n: 1 }); }
   const asked = new Set(N.asks.map(x => x.id));
   for (const [id, w] of Object.entries(C.watch)) {
+    if (liked.has(id) || [...liked.values()].some(t => clsNameFit({ t, cat: p.cat, year: "", ed: "", maker: "" }, w) === "same")) continue;   // he's watching for the real one
     const k = id.indexOf("|"), s = k > 0 ? sets[id.slice(0, k)] : null, slot = s ? id.slice(k + 1) : ""; let fit = "";
     if (s && slots[s.id]) { if (slots[s.id] !== slot) continue; fit = ((C.sets[s.id] || {}).not || {})[slot] ? "maybe" : "same"; } else fit = clsNameFit(p, w);
     if (fit === "same" || (fit && yes[id])) N.watch.push({ id, t: w.t });
-    else if (fit && !no[id] && !asked.has(id)) { const b = clsRead({ t: w.t, ed: "", maker: "", year: "" }); N.asks.push({ id, t: w.t, how: "watch", n: (r.issue && b.issue) || (r.y && b.y) ? 1 : 0 }); }
+    else if (fit && !no[id] && !asked.has(id)) { const b = clsRead({ t: w.t, ed: "", maker: "", year: "" }); N.asks.push({ id, t: w.t, how: "watch", word: clsCopyWord(clsSays(w)) ? "" : clsCopyWord(clsSays(p)), n: (r.issue && b.issue) || (r.y && b.y) ? 1 : 0 }); }
   }
   if (N.asks.length > 2) N.asks = N.asks.filter(x => x.n).slice(0, 2);                     // too little to go on: no guessing game
   for (const it of L) {
-    if (have.has(it.id) || it.cat !== p.cat || Object.keys(slots).some(id => { const z = ms[id](it); return z && z !== slots[id]; })) continue;
+    if (have.has(it.id) || it.cat !== p.cat || clsOddTxt(it) !== clsOddTxt(p) || Object.keys(slots).some(id => { const z = ms[id](it); return z && z !== slots[id]; })) continue;
     const fit = clsNameFit(p, it); if (!fit) continue; const b = clsRead(it);
     if (fit === "same" && (/\d/.test(it.t) || it.year)) have.set(it.id, it); else if (((r.issue && b.issue) || (r.y && b.y)) && !N.maybe.includes(it)) N.maybe.push(it);
   }
@@ -636,7 +676,8 @@ function clsNeed(p, yes, no) {
 function clsTakeOff(p, yes, no, U) {
   const N = clsNeed(p, yes, no), W = cl().watch;
   if (!U.order) U.order = Object.keys(W);
-  for (const m of N.marks) if (m.untick) { delete clsSt(m.s.id).not[m.slot]; U.not.push([m.s.id, m.slot]); }
+  for (const m of N.marks) { const st = clsSt(m.s.id); if ((m.untick || m.tick) && st.not[m.slot]) { delete st.not[m.slot]; U.not.push([m.s.id, m.slot]); }
+    if (m.tick) { st.have[m.slot] = 1; U.have.push([m.s.id, m.slot]); } }
   for (const x of N.watch) { const w = W[x.id]; if (!w) continue; U.watch[x.id] = JSON.parse(JSON.stringify(w));
     if ((w.comps || []).length) p.comps = clComps([...w.comps, ...(p.comps || [])]);          // the sales he saved for it stay with the piece
     delete W[x.id]; }
@@ -646,18 +687,21 @@ const clsOffNames = N => [...N.marks.map(m => { const p = clsProg(clsSet(m.s.id)
   ...N.watch.filter(x => !N.marks.some(m => m.id === x.id)).map(x => `${x.t} (watchlist)`)];
 function clsPutBack(U) {
   const W = cl().watch, now = { ...W };
+  for (const [sid, slot] of U.have) if (clsSet(sid)) delete clsSt(sid).have[slot];
   for (const [sid, slot] of U.not) if (clsSet(sid)) clsSt(sid).not[slot] = 1;
   if (!Object.keys(U.watch).length) return;
   for (const k of Object.keys(W)) delete W[k];                  // in place, in the order it had; what he added since goes after
   for (const k of U.order) { const w = U.watch[k] || now[k]; if (w) W[k] = w; }
   for (const [k, w] of Object.entries(now)) if (!W[k]) W[k] = w;
 }
-const clsCopiesTxt = L => { const g = [...new Set(L.map(it => it.grade).filter(Boolean))].slice(0, 3); return `${L.length === 1 ? "1 copy" : L.length + " copies"}${g.length ? ` (${g.join(", ")})` : ""}`; };
+const clsGradeTxt = g => String(g || "").replace(/ \(photo guess\)$/, ", photo guess");
+const clsCopiesTxt = L => { const g = [...new Set(L.map(it => clsGradeTxt(it.grade)).filter(Boolean))].slice(0, 3); return `${L.length === 1 ? "1 copy" : L.length + " copies"}${g.length ? ` (${g.join(", ")})` : ""}`; };
 // The ONE need-list line + its questions. row = "" (the result card), a row number (several pieces), or "@<piece id>" (already added: only the
 // questions). run = { n: { set id: pieces already counted }, ids } - rows above this one in the same snap.
 function clsAsksHtml(asks, row) {
   return asks.map(a => `<div class="cls-need ask"><span>${a.how === "unticked" ? `You unticked <b>${clsE(a.t)}</b> by hand. Is this the one?` : a.how === "set" ? `Is this <b>${clsE(a.t)}</b>, missing from your set?`
-    : `Is this the one on your watchlist: <b>${clsE(a.t)}</b>?`}</span><span class="cls-nbtn"><button type="button" class="cl-chip gold" data-clneed="${clsE(`yes:${row}:${a.id}`)}">Yes, mark it off</button>
+    : a.how === "like" ? `Looks like a ${a.word === "lot" ? `lot with <b>${clsE(a.t)}</b> in it` : `${a.word} of <b>${clsE(a.t)}</b>`}. Count it for your set?`
+    : `${a.word ? `Looks like a ${a.word}. ` : ""}Is this the one on your watchlist: <b>${clsE(a.t)}</b>?`}</span><span class="cls-nbtn"><button type="button" class="cl-chip gold" data-clneed="${clsE(`yes:${row}:${a.id}`)}">Yes, ${a.how === "like" ? "count it" : "mark it off"}</button>
       <button type="button" class="cl-chip" data-clneed="${clsE(`no:${row}:${a.id}`)}">No</button></span></div>`).join("");
 }
 function clsNeedHtml(N, row, run) {
@@ -665,16 +709,18 @@ function clsNeedHtml(N, row, run) {
   if (twin) line = "A second copy - the one above marks it off";
   else if (N.marks.length || N.watch.length) { cls = "yes"; ico = "🎯";
     const bits = N.marks.map(m => { const p = clsProg(m.s), h = p.have + (run ? run.n[m.s.id] || 0 : 0); return `${clsE(m.s.run && m.s.run.length > 1 ? m.name + "," : m.s.name)} ${h} → ${h + 1} of ${p.total}`; });   // several volumes: say which one
-    line = `<b>On your need list</b> - adding it ${N.marks.length ? `marks it off (${bits.join("; ")})${N.watch.length ? " and takes it off your watchlist" : ""}` : `takes ${N.watch.map(x => clsE(x.t)).join(" and ")} off your watchlist`}`
+    line = N.marks.length && N.marks.every(m => m.tick) && !N.watch.length ? `<b>Counts for your set</b> - adding it ticks it off (${bits.join("; ")})${N.stays ? ". It stays on your watchlist" : ""}`
+      : `<b>On your need list</b> - adding it ${N.marks.length ? `marks it off (${bits.join("; ")})${N.watch.length ? " and takes it off your watchlist" : ""}` : `takes ${N.watch.map(x => clsE(x.t)).join(" and ")} off your watchlist`}`
       + (N.have.length ? `. You already have ${clsE(clsCopiesTxt(N.have))}` : ""); }
   else if (N.have.length) line = `You already have ${clsE(clsCopiesTxt(N.have))}`;
   else if (!N.asks.length) {
-    if (N.maybe.length) line = `You may already have this one: ${N.maybe.slice(0, 2).map(it => clsE(it.t + (it.grade ? ` (${it.grade})` : ""))).join(", ")}`;
+    if (N.maybe.length) line = `You may already have this one: ${N.maybe.slice(0, 2).map(it => clsE(it.t + (it.grade ? ` (${clsGradeTxt(it.grade)})` : ""))).join(", ")}`;
     else if (N.tick) line = `You already ticked ${clsE(N.tick)} as yours`;
     else if (N.fit) { cls = "fit"; ico = "🧩"; line = `Fits ${clsE(N.fit.name)} - track the set?</span><span class="cls-nbtn"><button type="button" class="cl-chip gold" data-clneed="${clsE(`track:${row}:${N.fit.id}`)}">Track it</button>`; }
   }
   if (run && !twin) { ids.forEach(id => run.ids.add(id)); N.marks.forEach(m => { run.n[m.s.id] = (run.n[m.s.id] || 0) + 1; }); }
-  return (line ? `<div class="cls-need ${cls}"><i aria-hidden="true">${ico}</i><span>${line}</span></div>` : "") + clsAsksHtml(N.asks, row);
+  const asks = run ? N.asks.filter(a => a.how !== "like" || !run.ids.has(a.id)) : N.asks;      // the real one is in this same snap: nothing to ask
+  return (line ? `<div class="cls-need ${cls}"><i aria-hidden="true">${ico}</i><span>${line}</span></div>` : "") + clsAsksHtml(asks, row);
 }
 // ------------------------------------------------------------ the grade a set's missing pieces are priced for (11/29: approximate prices for what they don't have)
 const CLS_GRADES = { coins: ["Good (G)", "Fine (F)", "Very Fine (VF)", "Extremely Fine (XF)", "About Uncirculated (AU)", "Uncirculated (MS 60-63)", "Choice Uncirculated (MS 64-65)"],
