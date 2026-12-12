@@ -514,7 +514,7 @@ def main():
         check("a member: Identify & Value, and this month's credits from the relay (100 of 100, a scan uses 1)", "Identify & Value" in t and "100 of 100 AI credits left this month · a scan uses 1." in t, t)
         check("the balance is asked once (clcredits: the email + phone id, no Claude call)", len(asks(a, "clcredits")) == 1 and asks(a, "clcredits")[0].get("buyer") == "sam@example.com" and asks(a, "clcredits")[0].get("app") == "collectionhub")
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
-        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
+        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'snapcard'"); a.page.click("#clSheet [data-clsnapfix]"); wait(a)
         req = asks(a, "cscan")[-1] if asks(a, "cscan") else {}
         check("one scan request: task cscan, the app's name, the member's email + phone id (no passphrase), the photo as plain base64",
               len(asks(a, "cscan")) == 1 and req.get("app") == "collectionhub" and req.get("buyer") == "sam@example.com" and req.get("device") and not req.get("pass")
@@ -535,7 +535,7 @@ def main():
         click(a, {"cltab": "scan", "clroot": "1"})
         check("the Scan page now says 99 of 100", "99 of 100 AI credits left" in pane(a), pane(a))
         a.page.set_input_files("#clSheet form[data-clsnap] input[name=photo]", jpeg())
-        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'edit'"); wait(a)
+        submit(a, "#clSheet form[data-clsnap]"); a.page.wait_for_function("CL_TAB === 'snapcard'"); a.page.click("#clSheet [data-clsnapfix]"); wait(a)
         save_item(a, {"lo": "20", "hi": "25"})
         check("changing the AI's numbers saves them as YOUR estimate", a.js("Object.values(S.cl.items).find(x => x.vals[0].lo === 20).vals[0].src") == "me")
         a.ctx._st["left"] = 0                                          # used up on another phone: this phone still thinks 98
