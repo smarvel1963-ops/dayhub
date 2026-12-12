@@ -460,13 +460,12 @@ document.addEventListener("change", e => {
   rd.onerror = () => { AUTO_MSG = "Couldn't read that file."; autoMsgShow(); };
   rd.readAsText(file);
 }, true);
-// 12/11 Edit Car's Color box keeps the color with Car Facts (c.facts.color, one place). It doesn't stop the save: auto.js saves the rest.
-document.addEventListener("submit", e => {
-  if (typeof MODE === "undefined" || MODE !== "auto" || !atOn()) return;
-  const f = e.target; if (!f || !f.dataset || !f.dataset.aedit || !f.querySelector("[name=color]")) return;
-  const c = carById(f.dataset.aedit); if (!c) return;
-  const col = atPlain(new FormData(f).get("color"), 40); c.facts = { ...atFactsOf(c) }; if (col) c.facts.color = col; else delete c.facts.color;
-}, true);
+// 12/11 Edit Car's Color box keeps the color with Car Facts (c.facts.color, one place). auto.js calls this only once Edit Car's own checks pass
+// (reviewer 12/11: a refused save - a bad VIN - must not keep the color either).
+function atColorFromForm(c, data) {
+  if (typeof MODE === "undefined" || MODE !== "auto" || !atOn() || !c || !data || !("color" in data)) return;
+  const col = atPlain(data.color, 40); c.facts = { ...atFactsOf(c) }; if (col) c.facts.color = col; else delete c.facts.color;
+}
 // The forms that are new. Before ui.js's own submit handler.
 document.addEventListener("submit", e => {
   if (typeof MODE === "undefined" || MODE !== "auto" || !atOn()) return;

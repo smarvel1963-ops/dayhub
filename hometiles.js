@@ -257,6 +257,7 @@ function htProjects() {
     ["before", "after"].forEach(k => { if (typeof p[k] !== "string" || !HT_PHOTO_ID.test(p[k])) delete p[k]; });
     if (!htYmd(p.added)) p.added = today();
     if (p.status === "done") { if (!htYmd(p.doneOn)) p.doneOn = today(); } else delete p.doneOn;
+    if (p.status !== "done" || !HT_PSTAT.some(x => x[0] === p.was && x[0] !== "done")) delete p.was;   // what it was before the tick, so un-ticking puts it back
   });
   return h.projects;
 }
@@ -390,7 +391,7 @@ function htBudgetHtml() {
     + `<section class="ht-card ht-together"><h4>Home costs together</h4>
       <div class="ht-sumrow"><span>Bills each month</span><b>${esc(htMoney(bills))}</b></div>
       <div class="ht-sumrow"><span>Still to spend on open projects</span><b>${esc(htMoney(left))}</b></div>
-      <div class="ht-sumrow tot"><span>Together</span><b>${esc(htMoney(bills + left))}</b></div>
+      <div class="ht-sumrow tot"><span>This month's bills + projects left</span><b>${esc(htMoney(bills + left))}</b></div>
       <p class="ht-note">Bills come from Bills Due, each one once a month. Projects are your budgets minus what you've spent so far.</p></section>`
     + `<section class="ht-card"><h4>Projects</h4>${withCost.length ? withCost.map(bar).join("") : `<p class="ht-note">No project has a budget yet. Open a project and add one.</p>`}
       <button class="ht-more-link" data-htgo="projects">My Projects ${HT_CHEV}</button></section>`
@@ -443,7 +444,8 @@ document.addEventListener("click", e => {
   if (ds.htproj) { if (!ps.some(x => x.id === ds.htproj)) return; if (HT_SCREEN !== "projects") { HT_FROM = HT_SCREEN || null; HT_SCREEN = "projects"; }
     HT_PEDIT = ds.htproj; HT_PDEL = null; render(); window.scrollTo({ top: 0 }); return; }
   if (ds.htpdone) { const p = ps.find(x => x.id === ds.htpdone); if (!p) return;
-    p.status = p.status === "done" ? "doing" : "done"; htProjects(); save(); render(); toast(p.status === "done" ? `✅ ${p.name} - done` : `${p.name} - back in progress`); return; }
+    if (p.status === "done") { p.status = HT_PSTAT.some(x => x[0] === p.was && x[0] !== "done") ? p.was : "doing"; delete p.was; } else { p.was = p.status; p.status = "done"; }
+    htProjects(); save(); render(); toast(p.status === "done" ? `✅ ${p.name} - done` : `${p.name} - back to ${htPStat(p)[2].toLowerCase()}`); return; }
   if (ds.htpdel) { const p = ps.find(x => x.id === ds.htpdel); if (!p) return;
     if (HT_PDEL !== p.id) { HT_PDEL = p.id; render(); return; }
     htPhotoDel(p.before); htPhotoDel(p.after); house().projects = ps.filter(x => x !== p); HT_PEDIT = null; HT_PDEL = null; save(); render(); toast("Project removed"); return; }

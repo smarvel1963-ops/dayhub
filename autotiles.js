@@ -686,7 +686,7 @@ showCar = function (id, tab) {
   if (!same && !inJournalTab && !formPage) atPush();
   if (tab && tab !== AUTO_TAB) AT.sub = null;
   if (tab) AUTO_TAB = tab;
-  if (!inJournalTab) { AT.page = null; AT.car = id; }
+  if (!inJournalTab) { AT.page = null; if (AT.car !== id) AT.bcat = ""; AT.car = id; }   // 12/11 a Build My Ride group picked on one car doesn't follow to the next
   render(); if (!same || AUTO_VIEW) window.scrollTo({ top: 0 });
 };
 hideAutoSheet = function () { if (!atOn()) return AT_OLD.hideAutoSheet(); atReset(); AUTO_SCAN = null; };
@@ -717,7 +717,7 @@ document.addEventListener("click", e => {
   if (!atOn()) return;
   if (e.target.closest("#tabbar button[data-shellgo], .at-quick button[data-shellgo]")) { atReset(); return; }      // ui.js then changes the tab
   const b = e.target.closest("button, a"); if (!b || !b.dataset) return; const ds = b.dataset;
-  if (ds.aherocar && AT.car) { AT.car = ds.aherocar; AT.form = null; return; }    // the car chips on a car's own screen; auto.js then redraws
+  if (ds.aherocar && AT.car) { if (AT.car !== ds.aherocar) AT.bcat = ""; AT.car = ds.aherocar; AT.form = null; return; }    // the car chips on a car's own screen; auto.js then redraws
   if (ds.pulsego) { e.stopImmediatePropagation(); const ps = document.getElementById("pulseSheet"); if (ps) ps.classList.add("hidden"); atGo(`card:${ds.pulsego}`); return; }
   if (ds.atsheet) { const c = carById(ds.atsheet); if (!c) return; const box = document.getElementById("aVinShare"); shareText(atFullName(c), buildSheet({ ...c, nick: "" }, !!(box && box.checked)), "Build sheet copied"); return; }
   if (ds.atphoto) { S.photo = S.photo === false ? undefined : false; save(); render(); return; }

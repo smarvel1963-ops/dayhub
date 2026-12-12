@@ -110,6 +110,8 @@ def test_ideas(b, base):
     check("group chips: For Buddy, Play, Treats & Food, Gear, Health, Life Stage", chips == ["all", "play", "food", "gear", "health", "stage"], chips)
     tap(a, '#ptSheet [data-ptig="food"]')
     check("a chip shows that group only", a.js("[...document.querySelectorAll('#ptSheet .pt-idea')].every(x => x.dataset.g === 'food')") and a.js("document.querySelectorAll('#ptSheet .pt-idea').length") >= 3)
+    check("...the chips are plain pressed / not-pressed buttons (reviewer 12/11)", a.js("[...document.querySelectorAll('#ptSheet .pt-ichips button')].map(b => b.getAttribute('aria-pressed')).join()") == "false,false,true,false,false,false"
+          and not a.js("!!document.querySelector('#ptSheet .pt-ichips [role=tab]')"))
     tap(a, '#ptSheet [data-ptig="all"]')
     check("no products, prices, shop, cart, deals or made-up badges anywhere", not SHOP.search(sheet(a)), (SHOP.search(sheet(a)) or [""])[0])
     tap(a, '#ptSheet [data-ptidea="food-water"]')
@@ -200,6 +202,15 @@ def test_junk_and_team(b, base):
     check("a family phone's change comes in, cleaned; the allergy here stays", pet(a, "bd", "[p.size, p.play || null, JSON.stringify(p.favs), p.allergy]") == ["m", None, '{"treat":"Carrot"}', "Chicken"])
     a.js("ptsTakePet('bd', { name: 'Buddy', species: 'dog' }); 0")
     check("a phone without it sends none: ours stays", pet(a, "bd", "p.size + '|' + JSON.stringify(p.favs)") == 'm|{"treat":"Carrot"}')
+    pet(a, "bd", "(delete p.size, delete p.play, delete p.favs, ptAboutClean(p), 0)")
+    rec = a.js("ptsPetRec(ptPet('bd'), pt())")
+    check("clearing the last of them here still sends them, empty, so the family's phones clear too (reviewer 12/11)", rec.get("about") == {"size": "", "play": "", "favs": {}}, rec.get("about"))
+    pet(a, "bd", "(p.size = 's', p.favs = { toy: 'Ball' }, ptAboutClean(p), 0)")
+    a.js("ptsTakePet('bd', { name: 'Buddy', species: 'dog', about: { size: '', play: '', favs: {} } }); 0")
+    check("...and an empty one from a family phone clears ours", pet(a, "bd", "[p.size || null, p.favs || null, p.aboutOn]") == [None, None, True])
+    check("...a pet that never had any still sends none", a.js("JSON.stringify(ptsPetRec(ptPet('fi'), pt())).includes('about')") is False)
+    pet(a, "fi", "(p.aboutOn = 'yes', ptAboutClean(p), 0)")
+    check("...and a junk marker from a backup is dropped", pet(a, "fi", "'aboutOn' in p") is False)
     a.close()
 
 

@@ -953,6 +953,7 @@ function autoSubmit(f, data) {
       const changed = car.make !== c.make || car.model !== c.model || car.year !== c.year;
       Object.assign(c, { vin: car.vin, year: car.year, make: car.make, model: car.model, nick: car.nick }, car.trim ? { trim: car.trim, engine: car.engine, body: car.body } : {});
       if (changed) c.recalls = null;
+      if (typeof atColorFromForm === "function") atColorFromForm(c, data);   // 12/11 the new look's Color box (autotiles2.js), only on a save that went through
       save(); showCar(c.id); render(); toast("Saved ✓"); })();
     return true; }
   if (f.dataset.amiles) { const c = carById(f.dataset.amiles), m = toMiles(data.miles); if (!c || m == null) return true;
@@ -971,7 +972,7 @@ function autoSubmit(f, data) {
     const status = data.status === "wish" ? "wish" : "installed";
     c.extras.push({ id: uid(), name: name.slice(0, 80), cat: AUTO_EXTRA_CATS.some(x => x[0] === data.cat) ? data.cat : "other", cost: num(data.cost), status,
       date: status === "installed" ? today() : "", miles: status === "installed" ? c.miles : null, note: String(data.note || "").trim().slice(0, 120) });
-    save(); showCar(c.id, "extras"); render(); toast(`🔧 ${name} ${status === "wish" ? "on the wishlist" : "added"}`); return true; }
+    save(); showCar(c.id, "extras"); render(); toast(`🔧 ${name} ${status === "wish" ? (typeof atOn === "function" && atOn() ? "saved" : "on the wishlist") : "added"}`); return true; }   // 12/11 the new look calls it Saved
   if (f.dataset.avalue) { const c = carById(f.dataset.avalue); if (!c) return true; const paid = num(data.paid);
     if (!paid || !/^\d{4}-\d{2}-\d{2}$/.test(data.boughtOn || "")) { AUTO_MSG = "Add what you paid and the day you bought it."; autoMsgShow(); return true; }
     c.paid = paid; c.boughtOn = data.boughtOn; AUTO_MSG = ""; save(); showCar(c.id); render(); toast("💲 Value worked out"); return true; }

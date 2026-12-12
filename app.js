@@ -2739,6 +2739,9 @@ const UPKEEP_PRESETS = {
   auto: [["🛢️ Oil change", 3, "months"], ["🛞 Tire rotation", 6, "months"], ["📋 Registration renewal", 12, "months"], ["🛡️ Insurance renewal", 6, "months"],
          ["🔍 Inspection", 12, "months"], ["🧽 Car wash", 2, "weeks"], ["🌧️ Wiper blades", 12, "months"]],
 };
+// v2.05's three are Home Hub's own (reviewer 12/11: this list also feeds Day Hub's home upkeep, which stays as it was). Indexes are kept, so data-upreset still points right.
+const UPKEEP_HOME_ONLY = new Set(["🏠 Roof inspection", "🍂 Gutter cleaning", "🔥 Furnace service"]);
+const upkeepPresetShown = p => !UPKEEP_HOME_ONLY.has(p[0]) || (typeof MODE !== "undefined" && MODE === "home");
 const UNIT_WORD = { days: "day", weeks: "week", months: "month", years: "year" };
 function addEvery(day, n, unit) {
   const d = parseDay(day); n = Number(n);
@@ -2760,7 +2763,7 @@ const upkeepWhen = (x, day) => { const n = daysUntil(day);
 let UPKEEP_EDIT = null, UPKEEP_PRESET = null;
 function upkeepCard(area) {
   const list = S.upkeep.filter(x => x.area === area).map(x => ({ x, day: upkeepNext(x) })).sort((a, b) => a.day.localeCompare(b.day));
-  const chips = UPKEEP_PRESETS[area].filter(([n]) => !S.upkeep.some(x => x.area === area && x.name === n))
+  const chips = UPKEEP_PRESETS[area].filter(p => upkeepPresetShown(p) && !S.upkeep.some(x => x.area === area && x.name === p[0]))
     .map(([n], i) => `<button class="chip" data-upreset="${area}:${UPKEEP_PRESETS[area].findIndex(p => p[0] === n)}">${esc(n)}</button>`).join("");
   return (list.length ? list.map(({ x, day }) => { const n = daysUntil(day);
       return `<div class="row ${n < 0 ? "late" : ""}"><span class="grow"><b>${esc(x.name)}</b>

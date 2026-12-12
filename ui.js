@@ -1231,7 +1231,7 @@ function qaFields(type) {
       const o = (v, l, cur) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${l}</option>`;
       return `<div class="two"><select name="area">${o("home", "🏠 Home", x.area)}${o("auto", "🚗 Car", x.area)}</select>
           <input name="name" list="upList" placeholder="What? (e.g. HVAC filter)" value="${esc(x.name || "")}" required autocomplete="off"></div>
-        <datalist id="upList">${[...UPKEEP_PRESETS.home, ...UPKEEP_PRESETS.auto].map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>
+        <datalist id="upList">${[...UPKEEP_PRESETS.home, ...UPKEEP_PRESETS.auto].filter(upkeepPresetShown).map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>
         <div class="two"><label class="field">Every<input name="every" type="number" min="1" max="99" value="${esc(x.every || 1)}" required></label>
           <label class="field">&nbsp;<select name="unit">${["days", "weeks", "months", "years"].map(u => o(u, u, x.unit)).join("")}</select></label></div>
         <label class="field">${x.auto ? "Next pickup day" : "Next due (or leave blank and set Last done)"}<input name="next" type="date" value="${esc(x.next || (x.auto || !x.last ? (x.id ? upkeepNext(x) : "") : ""))}"></label>

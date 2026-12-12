@@ -72,6 +72,7 @@ function ptAboutClean(p) {           // the new optional fields: only known choi
   const keep = (v, ok) => { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const o = {}; Object.keys(v).forEach(k => { const x = ok(k, v[k]); if (x) o[k] = x; }); return Object.keys(o).length ? o : null; };
   if (p.favs != null) { const f = keep(p.favs, (k, v) => PT_FAVK.some(x => x[0] === k) && typeof v === "string" && v.trim() ? v.trim().slice(0, 40) : ""); if (f) p.favs = f; else delete p.favs; }
   if (p.ideas != null) { const f = keep(p.ideas, (k, v) => /^[a-z0-9-]{1,40}$/.test(k) && typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""); if (f) p.ideas = f; else delete p.ideas; }
+  if (p.size || p.play || p.favs) p.aboutOn = true; else if (p.aboutOn !== true) delete p.aboutOn;   // once a pet has had them, the Care Team keeps sending them (empty = cleared)
 }
 
 const PT_ASKS = ["When is each pet's next birthday?", "Which shots are due soon?", "What did the vet say last time?", "How has Biscuit's weight changed?"];
@@ -669,8 +670,8 @@ function ptIdeasHtml() {
       <button data-ptedit="${p.id}">${p.allergy ? "⚠️ Allergies" : p.noAllergy ? "💚 Allergies (None)" : "🩹 Allergies ?"}</button>
       <button data-ptedit="${p.id}">${pl ? `${pl[1]} ${pl[2]}` : "🎾 Play style ?"}</button>
       <button data-ptedit="${p.id}">📏 ${sz ? `${p.size ? "" : "≈ "}${ptSizeTxt(sz)}` : "Size ?"}</button></div>
-    <div class="pt-ichips" role="tablist" aria-label="Ideas">${PT_IGRP.map(([k, i, l]) => { const n = k === "all" ? all.length : all.filter(x => x.g === k).length; if (!n) return "";
-      return `<button class="${g === k ? "on" : ""}" data-ptig="${k}" role="tab" aria-selected="${g === k}"><span aria-hidden="true">${i}</span>${esc(l || "For " + p.name)}</button>`; }).join("")}</div>
+    <div class="pt-ichips" role="group" aria-label="Show ideas for">${PT_IGRP.map(([k, i, l]) => { const n = k === "all" ? all.length : all.filter(x => x.g === k).length; if (!n) return "";
+      return `<button class="${g === k ? "on" : ""}" data-ptig="${k}" aria-pressed="${g === k}"><span aria-hidden="true">${i}</span>${esc(l || "For " + p.name)}</button>`; }).join("")}</div>
     ${box.length ? `<p class="pt-iprog"><b>${done} of ${box.length}</b> checklist items done</p>` : ""}
     <div class="pt-ideas">${L.map(card).join("")}</div>
     <p class="fine pt-adv">Ideas from ${esc(p.name)}'s profile: species, age, size and play style. ${PT_ADV}</p>`;

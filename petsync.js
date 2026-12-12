@@ -117,7 +117,8 @@ function ptsPetRec(p, P) {
   return { name: ptsStr(p.name), species: ptsStr(p.species), color: ptsStr(p.color), breed: ptsStr(p.breed), sex: ptsStr(p.sex), look: ptsStr(p.look),
     bday: ptsStr(p.bday), est: !!p.est, gotcha: ptsStr(p.gotcha), passed: ptsStr(p.passed),
     world: typeof ptWorldClean === "function" ? ptWorldClean(p.world) : undefined,   // 12/05 My Pet's World (none = left out, so older records hash the same)
-    about: p.size || p.play || p.favs ? { size: p.size || "", play: p.play || "", favs: p.favs || {} } : undefined,   // 12/11 Spoil My Pet (allergies stay on this phone)
+    about: p.aboutOn === true || p.size || p.play || p.favs ? { size: p.size || "", play: p.play || "", favs: p.favs || {} } : undefined,   // 12/11 Spoil My Pet (allergies stay on this phone);
+    // never had any = left out (older records hash the same); had some = always sent, so clearing the last one reaches the family (reviewer 12/11)
     care: P.care.filter(c => c.pet === p.id && PTS_OKID.test(String(c.id))).map(c => ({ id: c.id, kind: ptsStr(c.kind), title: ptsStr(c.title), every: ptsStr(c.every) || "daily",
       times: (c.times || []).slice(), dow: +c.dow || 0, dom: +c.dom || 1, from: ptsStr(c.from), off: !!c.off })),
     meds: P.meds.filter(m => m.pet === p.id && PTS_OKID.test(String(m.id))).map(m => ({ id: m.id, name: ptsStr(m.name), dose: ptsStr(m.dose), times: (m.times || []).slice(), per: ptsPer(m),
@@ -166,7 +167,7 @@ function ptsTakePet(id, v) {
   p.breed = s(v.breed, 40); p.sex = ["m", "f"].includes(v.sex) ? v.sex : ""; p.look = s(v.look, 40);
   p.bday = ptIsD(v.bday) ? v.bday : ""; p.est = !!v.est; p.gotcha = ptIsD(v.gotcha) ? v.gotcha : ""; p.passed = ptIsD(v.passed) ? v.passed : "";
   if (v.world && typeof ptWorldClean === "function") { const w = ptWorldClean(v.world); if (w) p.world = w; }   // 12/05 - a phone without worlds yet sends none: ours stays
-  if (v.about && typeof v.about === "object" && typeof ptAboutClean === "function") { p.size = v.about.size; p.play = v.about.play; p.favs = v.about.favs; ptAboutClean(p); }   // 12/11 - none sent: ours stays
+  if (v.about && typeof v.about === "object" && typeof ptAboutClean === "function") { p.size = v.about.size; p.play = v.about.play; p.favs = v.about.favs; ptAboutClean(p); p.aboutOn = true; }   // 12/11 - none sent: ours stays
   const care = (Array.isArray(v.care) ? v.care : []).filter(c => c && typeof c === "object" && ok(c.id)).slice(0, 80);
   P.care = P.care.filter(c => c.pet !== id).concat(care.map(c => { const o = { id: c.id, pet: id, kind: PT_CARE.some(k => k[0] === c.kind) ? c.kind : "other", title: s(c.title, 50) || "Care",
     every: PT_EVERY.some(e => e[0] === c.every) ? c.every : "daily", times: (Array.isArray(c.times) ? c.times : []).filter(ptIsT).slice(0, 8),

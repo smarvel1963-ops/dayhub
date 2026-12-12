@@ -67,6 +67,9 @@ def test_color(b, base):
     check("the box shows the saved color", a.js("document.querySelector('form[data-aedit] [name=color]').value") == "Velocity Blue")
     a.page.fill("form[data-aedit] [name=color]", ""); a.page.click("form[data-aedit] button.at-big"); a.page.wait_for_timeout(150)
     check("clearing the box clears the color", c1(a, "c.facts && c.facts.color") is None)
+    page(a, "details")
+    a.page.fill("form[data-aedit] [name=color]", "Red"); a.page.fill("form[data-aedit] [name=vin]", "123"); a.page.click("form[data-aedit] button.at-big"); a.page.wait_for_timeout(250)
+    check("a refused save (a 3-letter VIN) keeps no color either (reviewer 12/11)", c1(a, "c.facts && c.facts.color") is None and "17 letters" in a.js("AUTO_MSG"))
     a.close()
 
 
