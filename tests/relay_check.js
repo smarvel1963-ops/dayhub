@@ -5,6 +5,7 @@
  * out of credits = refused before Claude is called; a failed answer gives the credit back; a new month starts fresh; the other Hubs,
  * Ask and the owner's passphrase are unchanged. v30 (11/30): the research tasks (web search, sources, paused turns, credits by cost, the
  * research day guard, photos) and the PCGS cert check (no token = not set up, cached, daily caps, prices only once allowed).
+ * v33 (12/12): the cheaper model, the cost log, the account watch + owner emails, the budget, aiuse / aistats, paused searches.
  * RUN:  node tests/relay_check.js      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
  */
 "use strict";
@@ -14,6 +15,7 @@ const check = (name, cond, extra) => { if (cond) { OK++; console.log("  PASS  " 
 
 let OFFSET = 0;                                   // shifts the relay's clock (a new month)
 const props = {}, cache = {}, calls = { claude: 0, whop: 0 };
+const mails = [], PAY = []; let claudeErr = { message: "busy" }, claudeRaw = null;   // v33: emails sent, Whop payments, Claude's error
 let claudeStatus = 200, claudeText = '{"name":"x"}';
 const claudeQueue = [], claudeBodies = [];          // v30: whole Claude answers, in order (research turns); every body sent
 const pcgsCalls = [];                               // v30: each PCGS request { url, auth }
@@ -61,8 +63,9 @@ const ctx = {
   UrlFetchApp: { fetch: (url, opts) => {
     if (url.startsWith("https://api.anthropic.com/")) {
       calls.claude++; ctx.__lastClaude = JSON.parse(opts.payload); claudeBodies.push(ctx.__lastClaude);
+      if (claudeRaw) { if (claudeRaw === "timeout") throw new Error("Timeout"); return { getResponseCode: () => claudeStatus, getContentText: () => claudeRaw }; }   // v33 an error page / no reply
       if (claudeStatus === 200 && claudeQueue.length) return resp(200, claudeQueue.shift());
-      return claudeStatus === 200 ? resp(200, { content: [{ type: "text", text: claudeText }], usage: { input_tokens: 900, output_tokens: 200 } }) : resp(claudeStatus, { error: { message: "busy" } });
+      return claudeStatus === 200 ? resp(200, { content: [{ type: "text", text: claudeText }], usage: { input_tokens: 900, output_tokens: 200 } }) : resp(claudeStatus, { error: claudeErr });
     }
     if (url.startsWith("https://api.pcgs.com/")) {            // v30 a fake PCGS
       pcgsCalls.push({ url, auth: (opts.headers || {}).authorization || "" });
@@ -84,6 +87,7 @@ const ctx = {
       const data = (who ? who.mems : []).filter(m => pids.includes(m.product_id) && (!st.length || st.includes(m.status))).map((m, i) => ({ id: "mem_" + uid + i, user_id: uid, product_id: m.product_id, status: m.status }));
       return resp(200, { data });
     }
+    if (u.pathname.endsWith("/payments")) return resp(200, { data: PAY.filter(p => (!q.get("user_id") || p.user_id === q.get("user_id")) && (!q.get("product_id") || p.product_id === q.get("product_id"))), page_info: { has_next_page: false } });   // v33
     return resp(404, {});
   } },
 };
@@ -181,7 +185,7 @@ r = ai("job@example.com", "jobhub", "xjob_cover", { input: JSON.stringify({ job:
 check("v27 xjob_cover: a Job Hub buyer gets a cover letter body (its prompt: resume facts only, no greeting / name / contact)", r.text !== undefined
   && /ONLY facts/.test(ctx.__lastClaude.system || "") && /No greeting, no sign-off, no name and no contact/.test(ctx.__lastClaude.system || ""), r);
 r = ai("job@example.com", "jobhub", "xjob_resume", { input: "EXPERIENCE\nPlant Manager\nRan the plant" });
-check("v27 xjob_resume: sorts a resume into fields, copying their words (never inventing)", r.text !== undefined && /COPY, don't write/.test(ctx.__lastClaude.system || "") && ctx.__lastClaude.max_tokens === 2500, r);
+check("v27 xjob_resume: sorts a resume into fields, copying their words (never inventing)", r.text !== undefined && /COPY, don't write/.test(ctx.__lastClaude.system || "") && ctx.__lastClaude.max_tokens === 5000, r);
 check("...and both stay Job Hub-plan or Day Hub Pro only (an Auto Hub buyer is refused in Job Hub)", ai("auto@example.com", "jobhub", "xjob_cover").error === "Day Hub Pro isn't active for this phone");
 r = ai("auto@example.com", "dayhub");
 check("a Hub's own plan gives the AI in THAT Hub only - Auto Hub Pro in Day Hub is refused", r.error === "Day Hub Pro isn't active for this phone", r);
@@ -399,6 +403,148 @@ r = post({ task: "xproject", app: "familyhub", buyer: "nobody@example.com", devi
 check("no plan and no passphrase: no project, Claude never called", !r.text && calls.claude === xpc0, r);
 r = post({ task: "xproject", app: "familyhub", buyer: "pro@example.com", device: DEV, input: "THOUGHT: plan the family reunion" });
 check("a Day Hub Pro buyer in Family Hub gets one (same plans as Ask)", r.text === claudeText, r);
+
+console.log("\n[v33 the cheaper model, the cost log, the account watch, the owner's numbers]");
+const own = (o = {}) => post(Object.assign({ pass: "owner words" }, o)), NOW = ctx.ctDay(), jprop = k => JSON.parse(props[k] || "null");
+ctx.MailApp = { getRemainingDailyQuota: () => 100, sendEmail: m => mails.push(m) };
+const buy = (o = {}) => post(Object.assign({ task: "ask", app: "dayhub", buyer: "pro@example.com", device: DEV, input: "What's on today?" }, o));
+Object.keys(props).filter(k => /^(N_|COST|AI_ACCOUNT|AI_BUDGET)/.test(k)).forEach(k => delete props[k]); mails.length = 0;
+claudeStatus = 200; claudeQueue.length = 0; claudeText = "Nothing on today.";
+r = own({ task: "ask", input: "What's on today?" });
+let b = ctx.__lastClaude;
+check("the Hubs ask Claude Haiku 5.5 at low effort, with room to think (500 -> 2,200)", b.model === "claude-haiku-5-5" && b.output_config.effort === "low" && b.max_tokens === 2200 && !("temperature" in b) && !("thinking" in b), b);
+check("the owner's answer uses no credit", r.used === 0 && !("plan_left" in r), r);
+check("its cost is logged: 900 in + 200 out = $0.00019, under the day, the job and the month", jprop("COSTD_" + NOW).u === 190 && jprop("COSTD_" + NOW).n === 1 && jprop("COSTD_" + NOW).t.ask[1] === 190 && jprop("COSTM_" + NOW.slice(0, 7)).u === 190, jprop("COSTD_" + NOW));
+check("the log holds counts and cost only: no words, no email", !/today\?|example\.com|owner words/.test(JSON.stringify(Object.keys(props).filter(k => /^COST/.test(k)).map(k => k + props[k]))));
+props.AI_MODEL = "claude-haiku-4-5"; own({ task: "ask", input: "x" }); b = ctx.__lastClaude;
+check("Script Property AI_MODEL goes back to 4.5 without a deploy: the old request, no effort", b.model === "claude-haiku-4-5" && b.max_tokens === 500 && !("output_config" in b), b);
+check("4.5 is counted at its own price (900 in + 200 out = $0.0019)", jprop("COSTD_" + NOW).u === 190 + 1900, jprop("COSTD_" + NOW));
+delete props.AI_MODEL; props.AI_MODEL_WEB = "claude-haiku-4-5";
+claudeQueue.push({ content: [{ type: "text", text: '{"what":"x"}' }], usage: { input_tokens: 1000, output_tokens: 100, server_tool_use: { web_search_requests: 3 } } });
+own({ task: "cresearch", input: '{"name":"1909-S VDB"}' });
+check("AI_MODEL_WEB moves only the research tasks", ctx.__lastClaude.model === "claude-haiku-4-5" && (own({ task: "top3", input: "{}" }), ctx.__lastClaude.model === "claude-haiku-5-5"));
+check("3 web searches add 3 cents", jprop("COSTD_" + NOW).t.cresearch[1] === 1000 + 500 + 30000, jprop("COSTD_" + NOW).t);
+delete props.AI_MODEL_WEB;
+
+claudeQueue.push({ stop_reason: "pause_turn", content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: {} }], usage: { input_tokens: 100, output_tokens: 10 } },
+  { stop_reason: "pause_turn", content: [{ type: "server_tool_use", id: "s2", name: "web_search", input: {} }], usage: { input_tokens: 100, output_tokens: 10 } },
+  { stop_reason: "end_turn", content: [{ type: "text", text: '{"what":"x"}' }], usage: { input_tokens: 100, output_tokens: 10 } });
+const u0 = (jprop("COSTD_" + NOW).t.cresearch || [0, 0])[1];
+own({ task: "cresearch", input: '{"name":"x"}' });
+check("a search that pauses twice keeps BOTH paused parts", ctx.__lastClaude.messages.length === 3 && ctx.__lastClaude.messages[1].content[0].id === "s1" && ctx.__lastClaude.messages[2].content[0].id === "s2", ctx.__lastClaude.messages);
+check("all three turns are in its cost", jprop("COSTD_" + NOW).t.cresearch[1] - u0 === 45, jprop("COSTD_" + NOW).t.cresearch);
+
+r = buy();
+check("a plan answer says 29 of 30 left, 0 credits used", r.used === 0 && r.plan_left === 29 && r.plan_cap === 30, r);
+claudeQueue.push({ stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "", signature: "x" }], usage: { input_tokens: 900, output_tokens: 2200 } });
+r = buy();
+check("thinking with no words = a plain error, never a blank answer", /couldn't answer/.test(r.error || "") && !("text" in r), r);
+claudeQueue.push({ content: [{ type: "thinking", thinking: "", signature: "x" }, { type: "text", text: "Two things." }], usage: { input_tokens: 900, output_tokens: 300 } });
+r = buy(); check("the answer is read past the thinking", r.text === "Two things.", r);
+claudeQueue.push({ content: [{ type: "text", text: 'Here you go: {"text":"First part.\n\nSecond \\"part\\".", " note":"ok"}' }], usage: {} });
+let jf = own({ task: "xjob_cover", input: "{}" });
+check("a letter with real line breaks inside the JSON, and a stray space in a field name, still reads on the phone", (() => { try { const o = JSON.parse(jf.text); return o.text === 'First part.\n\nSecond "part".' && o.note === "ok"; } catch (e) { return false; } })(), jf);
+check("the cover letter works a little harder (medium), research gets more room", ctx.__lastClaude.output_config.effort === "medium" && ctx.claudeBody("claude-haiku-5-5", { max: 1800, web: 3 }, "", "").max_tokens === 6020);
+check("an answer that can't be read as JSON is no answer", ctx.jsonFix("no braces") === "" && ctx.jsonFix('{"a":') === "" && ctx.jsonFix("{bad}") === "" && ctx.jsonFix("{}") === "" && ctx.jsonFix("Here: { }") === "" && ctx.jsonFix('{"a":[{"b":1},{"c":') === "");
+
+const pk = Object.keys(props).find(k => /^N_.*_K_/.test(k)), pn = props[pk];
+claudeStatus = 400; claudeErr = { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." };
+r = buy();
+check("the Claude account is empty: 'nothing was used', and the plan's count comes back", /nothing was used/.test(r.error || "") && props[pk] === pn, [r, props[pk], pn]);
+check("no OWNER_EMAIL yet: remembered, not mailed", jprop("AI_ACCOUNT").state === "empty" && mails.length === 0, jprop("AI_ACCOUNT"));
+props.OWNER_EMAIL = "owner@example.com"; delete props.AI_ACCOUNT; buy(); buy();
+check("with it: ONE email a day, however many customers hit it", mails.length === 1 && /out of money/.test(mails[0].subject) && mails[0].to === "owner@example.com", mails);
+r = own({ task: "aistats" });
+check("the owner page shows it in red: state empty, since when", r.account.state === "empty" && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(r.account.since), r.account);
+claudeStatus = 429; claudeErr = { type: "rate_limit_error", message: "This request would exceed your organization's rate limit of 50,000 input tokens per minute." };
+delete props.AI_ACCOUNT; r = buy(); check("an ordinary busy minute is not an account problem", /busy right now/.test(r.error || "") && !props.AI_ACCOUNT, r);
+claudeErr = { type: "rate_limit_error", message: "x", details: { error_code: "enforced_spend_limit_reached" } }; buy();
+check("the spending limit is", jprop("AI_ACCOUNT").state === "limit", jprop("AI_ACCOUNT"));
+claudeStatus = 401; claudeErr = { type: "authentication_error", message: "invalid x-api-key" }; buy(); check("a refused key is", jprop("AI_ACCOUNT").state === "key");
+claudeStatus = 400; claudeErr = { type: "invalid_request_error", message: "messages: text content blocks must be non-empty" }; delete props.AI_ACCOUNT; r = buy();
+check("one bad question isn't, and it still counts on the plan", /couldn't answer/.test(r.error || "") && !props.AI_ACCOUNT && Number(props[pk]) === Number(pn) + 1, r);
+claudeStatus = 200; claudeErr = { message: "busy" }; props.AI_ACCOUNT = '{"state":"empty","since":"x"}'; buy();
+check("the next good answer clears it, the owner's page says ok", jprop("AI_ACCOUNT").state === "ok" && own({ task: "aistats" }).account.state === "ok" && own({ task: "aistats" }).account.since === "");
+
+mails.length = 0;
+check("the budget and the numbers need the owner's passphrase", post({ task: "aistats", pass: "nope" }).error === "wrong passphrase" && post({ task: "aibudget", buyer: "pro@example.com", device: DEV, pass: "nope", start: 5 }).error === "wrong passphrase");
+check("a silly or blank balance is refused", !!own({ task: "aibudget", start: "abc" }).error && !!own({ task: "aibudget", start: " " }).error && !!own({ task: "aibudget" }).error && !props.AI_BUDGET);
+r = own({ task: "aibudget", start: 5.01, warn: 5 });
+check("the owner types $5.01, warn at $5", r.ok && r.budget.start === 5.01 && r.budget.warn === 5 && r.budget.left === 5.01, r);
+claudeQueue.push({ content: [{ type: "text", text: "ok" }], usage: { input_tokens: 90000, output_tokens: 12000 } });   // $0.015
+buy(); buy();
+check("spending counts down from it, and one email goes out under the warning", mails.length === 1 && /running low/.test(mails[0].subject) && own({ task: "aistats" }).budget.left < 5, [mails, jprop("AI_BUDGET")]);
+own({ task: "aibudget", start: 0 }); check("0 stops the watch", !props.AI_BUDGET && own({ task: "aistats" }).budget === null);
+
+props.AI_CREDIT_PRODUCTS = '{"prod_P100":100,"prod_P500":500}'; Object.keys(cache).forEach(k => delete cache[k]);
+PAY.push({ id: "pay_1", user_id: "user_2", status: "paid", substatus: "succeeded", product_id: "prod_P100", usd_total: 2.99 }, { id: "pay_2", user_id: "user_4", status: "paid", substatus: "succeeded", product_id: "prod_P500", usd_total: 9.99 },
+  { id: "pay_3", user_id: "user_4", status: "paid", substatus: "refunded", product_id: "prod_P500", usd_total: 9.99 });
+Object.keys(props).filter(k => k.startsWith("U_")).forEach(k => delete props[k]);
+const v33c = calls.claude;
+r = post({ task: "aiuse", buyer: "pro@example.com", device: DEV, app: "dayhub" });
+check("aiuse: the plan today + the credits bought, no Claude call", r.plan_cap === 30 && r.plan_left < 30 && r.credits_left === 100 && r.credits_total === 100 && r.cl_left === null && calls.claude === v33c, r);
+r = post({ task: "aiuse", buyer: "pro@example.com", device: DEV, app: "collectionhub" });
+check("aiuse in Collection Hub: its own month", r.cl_total === 100 && r.cl_left === 100, r);
+r = post({ task: "aiuse", buyer: "nobody@example.com", device: DEV, app: "dayhub" });
+check("aiuse for a stranger: nothing, and why", r.plan_left === null && r.credits_left === null && !!r.status, r);
+props[pk] = "30"; r = buy();
+check("the plan's 30 are gone: 1 Hub credit pays, 99 left", r.used === 1 && r.credits_left === 99 && !("plan_left" in r), r);
+r = own({ task: "aistats" });
+check("sold 600, used 1, owed 599, $12.98 taken; a refunded pack doesn't count", r.credits.sold === 600 && r.credits.used === 1 && r.credits.owed === 599 && r.credits.taken === 12.98 && r.credits.packs[0].sold === 1 && r.credits.packs[1].sold === 1, r.credits);
+check("today's answers, cost and jobs are there, and the model", r.days[0].d === NOW && r.days[0].n > 5 && r.days[0].tasks.ask.n > 0 && r.days[0].usd > 0 && r.days[0].fails > 0 && r.months.length === 1 && r.model === "claude-haiku-5-5", r.days[0]);
+check("no buyer anywhere in the owner's numbers", !/example\.com|user_\d/.test(JSON.stringify(r)));
+props["COSTD_2026-01-01"] = '{"n":1,"u":5,"f":0}'; delete props["COSTD_" + NOW]; buy();
+check("a new day drops cost days older than 40, months stay", !("COSTD_2026-01-01" in props) && ("COSTM_" + NOW.slice(0, 7)) in props);
+const keepLog = ctx.aiCost; props["COSTD_" + NOW] = "not json"; r = buy(); check("a broken cost log never costs anyone their answer", !!r.text, r); delete props["COSTD_" + NOW];
+
+// ---- v33, after the independent review (12/12): nobody pays for an answer they can't use, and nobody can burn the AI without a limit
+Object.keys(props).filter(k => /^(N_|COST|AI_ACCOUNT|AI_BUDGET|U_)/.test(k)).forEach(k => delete props[k]); mails.length = 0; claudeStatus = 200; claudeErr = { message: "busy" };
+const cred = () => { props[pk] = "30"; return buy(); }, used = () => Object.keys(props).filter(k => k.startsWith("U_")).reduce((n, k) => n + Number(props[k]), 0), all0 = () => Number(props[day()] || 0);
+r = cred(); check("a Hub credit pays for an answer", r.used === 1 && used() === 1, r);
+claudeRaw = "<html>502 Bad Gateway</html>"; claudeStatus = 502; let nEv = all0(); r = cred();
+check("an error PAGE from Claude: plain words, the credit and everyone's count go back", /busy right now/.test(r.error || "") && used() === 1 && all0() === nEv, r);
+claudeStatus = 200; r = cred(); check("a page that isn't an answer at all: the credit goes back, our count stays", /couldn't answer/.test(r.error || "") && used() === 1 && all0() === nEv + 1, r);
+claudeRaw = "timeout"; nEv = all0(); r = cred(); check("no reply at all: the credit goes back, our count stays", /went wrong/.test(r.error || "") && used() === 1 && all0() === nEv + 1, r); claudeRaw = null;
+props[pk] = "3"; nEv = all0(); claudeStatus = 529; for (let i = 0; i < 40; i++) buy();
+check("40 tries while Claude is busy use up nothing, for them or for everyone", props[pk] === "3" && all0() === nEv, [props[pk], all0(), nEv]); claudeStatus = 200;
+const L = () => Number(props[mkey] || 0), intel = (task, extra = {}) => post(Object.assign({ task, app: "collectionhub", buyer: "intel@example.com", device: DEV, input: "{}" }, extra));
+props[mkey] = "0"; props[day() + "_CR"] = "0"; props[day() + "_CL"] = "0";
+const cut = { stop_reason: "max_tokens", content: [{ type: "text", text: '{"name":"1909-S VDB","sales":[{"price":1' }], usage: { input_tokens: 900, output_tokens: 200 } };
+claudeQueue.push(cut); r = intel("cresearch");
+check("research cut off in the middle: all 5 credits go back, our research count stays", /couldn't answer/.test(r.error || "") && !("text" in r) && L() === 0 && props[day() + "_CR"] === "1" && props[day() + "_CL"] === "1", [r, L()]);
+for (let i = 0; i < 3; i++) claudeQueue.push({ stop_reason: "pause_turn", content: [{ type: "text", text: "Let me search..." }], usage: { input_tokens: 900, output_tokens: 20 } });
+r = intel("cresearch"); check("research that never finishes: the same", /couldn't answer/.test(r.error || "") && L() === 0 && props[day() + "_CR"] === "2", r);
+claudeQueue.push({ stop_reason: "pause_turn", content: [{ type: "text", text: "Let me search..." }], usage: { input_tokens: 900, output_tokens: 20 } }); const cr9 = props[day() + "_CR"];
+const keepFetch = ctx.UrlFetchApp.fetch; let hop = 0; ctx.UrlFetchApp.fetch = (u, o) => { if (u.includes("anthropic") && ++hop === 2) { claudeStatus = 500; } return keepFetch(u, o); }; r = intel("cresearch"); ctx.UrlFetchApp.fetch = keepFetch; claudeStatus = 200; claudeQueue.length = 0;
+check("Claude breaks halfway through research: the credits go back, the count stays (the first half cost us)", /busy right now/.test(r.error || "") && L() === 0 && Number(props[day() + "_CR"]) === Number(cr9) + 1, r);
+const l2 = L(); claudeQueue.push({ stop_reason: "end_turn", content: [{ type: "text", text: "{}" }], usage: { input_tokens: 900, output_tokens: 5 } }); r = intel("cresearch");
+check("an empty {} report is not charged", /couldn't answer/.test(r.error || "") && L() === l2, r);
+props[pk] = "3"; nEv = all0(); const miss0 = JSON.stringify(Object.keys(props).filter(k => /_X_/.test(k)).map(k => [k, props[k]])); claudeRaw = "<html>403 Forbidden</html>"; claudeStatus = 403; for (let i = 0; i < 20; i++) r = buy(); claudeRaw = null; claudeStatus = 200;
+check("20 tries at a blocked-page 403 use up nothing and nobody is stopped for the day", props[pk] === "3" && all0() === nEv && JSON.stringify(Object.keys(props).filter(k => /_X_/.test(k)).map(k => [k, props[k]])) === miss0 && !!buy().text, r);
+nEv = all0(); const cc = calls.claude; r = ["constructor", "toString", "__proto__", "hasOwnProperty"].map(task => buy({ task }).error);
+check("a made-up job name takes nothing and asks Claude nothing", r.every(e => e === "unknown task") && all0() === nEv && calls.claude === cc, r);
+for (let i = 0; i < 30; i++) claudeQueue.push({ stop_reason: "refusal", content: [], usage: { input_tokens: 900, output_tokens: 1 } });
+const calls0 = calls.claude; for (let i = 0; i < 30; i++) r = intel("cresearch"); claudeQueue.length = 0;
+check("the same person failing on purpose is stopped for the day, and still not charged", /try again tomorrow/.test(r.error || "") && calls.claude - calls0 === 11 && L() === 0, [r, calls.claude - calls0, L()]);
+r = buy(); check("and nobody else is", !!r.text, r);
+props.AI_MODEL = " Claude-Haiku-4-5 "; buy(); check("the go-back switch works however it's typed", ctx.__lastClaude.model === "claude-haiku-4-5" && !ctx.__lastClaude.output_config, ctx.__lastClaude.model); delete props.AI_MODEL;
+props.OWNER_EMAIL = "owner@example.com"; mails.length = 0; delete props.AI_ACCOUNT; props[pk] = "3"; nEv = all0();
+claudeStatus = 404; claudeErr = { type: "not_found_error", message: "model: claude-x" }; r = buy();
+check("a wrong model name is an account problem: told, mailed, nothing used", /resting right now/.test(r.error || "") && jprop("AI_ACCOUNT").state === "model" && mails.length === 1 && props[pk] === "3" && all0() === nEv, [r, mails]);
+for (let i = 0; i < 10; i++) { claudeStatus = 200; buy(); claudeStatus = 403; claudeErr = { type: "permission_error", message: "x" }; buy(); }
+check("on and off ten times in a day = still one email", mails.length === 1 && jprop("AI_ACCOUNT").state === "key", mails.length);
+claudeErr = { type: "forbidden", message: "x" }; claudeStatus = 200; buy(); claudeStatus = 403; buy(); check("some other 403 is not about our key", jprop("AI_ACCOUNT").state === "ok", props.AI_ACCOUNT);
+delete props.AI_ACCOUNT; delete props.OWNER_EMAIL; mails.length = 0; claudeStatus = 401; claudeErr = { type: "authentication_error", message: "x" }; buy(); const noMail = mails.length;
+props.OWNER_EMAIL = "owner@example.com"; buy(); check("the address added later the same day still gets the email", noMail === 0 && mails.length === 1, mails);
+const keepMail = ctx.MailApp; delete props.AI_ACCOUNT; ctx.MailApp = { getRemainingDailyQuota: () => 50, sendEmail: () => { throw new Error("down"); } }; buy(); ctx.MailApp = keepMail; mails.length = 0; buy();
+check("an email that failed is tried again", mails.length === 1, jprop("AI_ACCOUNT"));
+claudeStatus = 200; claudeErr = { message: "busy" }; buy();
+for (let i = 0; i < 25; i++) post({ task: "aiuse", buyer: "", device: DEV }); check("25 blank looks at the meter never lock the owner out", !own({ task: "aistats" }).error);
+PAY.push({ id: "pay_4", user_id: "user_9", status: "paid", substatus: "succeeded", product_id: "prod_PICKS", usd_total: 99 }); Object.keys(cache).forEach(k => delete cache[k]);
+const keepPay = ctx.whopGet; ctx.whopGet = (w, p, q) => p === "/payments" && !q.user_id ? { data: PAY.slice() } : keepPay(w, p, q); r = own({ task: "aistats" }).credits; ctx.whopGet = keepPay;
+check("even if Whop sends every sale, only our packs count", r.sold === 600 && r.taken === 12.98 && r.packs[0].sold === 1 && r.packs[1].sold === 1, r);
+PAY.push({ id: "pay_5", user_id: "user_9", status: "paid", substatus: "succeeded", product_id: "prod_P100", usd_total: null, promo_code_id: "promo_x" }); Object.keys(cache).forEach(k => delete cache[k]); r = own({ task: "aistats" }).credits;
+check("a promo-code pack is owed but shown as free, never as money", r.sold === 700 && r.taken === 12.98 && r.free === 1 && r.packs[0].sold === 2, r);
 
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

@@ -247,10 +247,30 @@
  *   sends one thought in the person's own words; the answer is a project name and 3-10 steps (JSON). Same caps and plans as Ask (any
  *   Hub with the AI helper), ~$0.002 on Haiku 4.5. Nothing else changed. Until this version is deployed the app says "This arrives with
  *   the next AI update".
+ * v33 AI CREDITS, STEPS 1-3 (Scott 12/12 "Yes, build it"; plan: C:/MarvelApps/docs/AI_CREDITS_PLAN_2026-12-12.md):
+ *   CHEAPER MODEL - Claude Haiku 5.5 ($0.10 in / $0.50 out per million tokens; 4.5 = $1 / $5). It thinks a little first and counts the same
+ *     words as ~30% more tokens, so each task gets more room (claudeBody) at effort "low". TO GO BACK WITHOUT A DEPLOY: Script Property
+ *     AI_MODEL = claude-haiku-4-5 (every task) or AI_MODEL_WEB = claude-haiku-4-5 (the research tasks only).
+ *   COST LOG - after each answer its real cost (token counts x the price, + $0.01 a web search) is added to the day, COSTD_<day> = {n, u, f,
+ *     t: {task: [answers, cost]}}, and the month, COSTM_<month>; costs in millionths of a dollar. Never who asked and never the words.
+ *     Days are kept COST_DAYS days, months stay.
+ *   ACCOUNT WATCH - Claude says the account is out of money / over its limit / refuses the key: remembered in AI_ACCOUNT, emailed to Script
+ *     Property OWNER_EMAIL at most once a day, and the customer is told nothing was used. The next answer that works clears it.
+ *   BUDGET - the owner types what is in the Claude account (task "aibudget"); the relay counts down from it and emails him once a day when
+ *     it is under his warning amount. It only sees ITS OWN spending, not other programs on the same Claude account.
+ *   New tasks, no Claude call: "aiuse" = what this buyer has left; "aistats" + "aibudget" = the owner's passphrase only.
+ *   Answers now also carry used, plan_left, plan_cap. FIXED: a search that paused twice was sent back without its first part.
+ *   NO USABLE ANSWER = NO CHARGE (independent review 12/12): an error page, an answer cut off or not finished, or no reply gives the person's credit
+ *     back (before, an error page kept it). When Claude was down and cost us nothing, the shared daily counts go back too; when it did cost us they
+ *     stay, and one person gets at most MISS_CAP of those a day. The photo scan also guesses a grade RANGE with why (gradeRange, gradeWhy).
  */
-const MODEL = "claude-haiku-4-5";
+const MODEL = "claude-haiku-5-5";   // v33 (was claude-haiku-4-5; Script Property AI_MODEL overrides it)
+// v33: dollars per million tokens [in, out] = millionths of a dollar per token (Anthropic's price page 12/12/2026); a prompt over 100K costs more on 5.5
+const PRICES = { "claude-haiku-5-5": [0.1, 0.5, 0.5, 2.5], "claude-haiku-4-5": [1, 5, 1, 5] };
+const SEARCH_MICRO = 10000, COST_DAYS = 40;   // $0.01 a web search; days of cost kept
 const DAILY_CAP = 1000;             // requests per day, all tasks together (v28: was 200)
 const BUYER_CAP = 30;               // per Pro buyer per day (inside DAILY_CAP)
+const MISS_CAP = 15;                // v33: a person's questions a day that Claude answered but nobody could use (given back to them, paid by us)
 const MAX_PHONES = 3;
 const MAGIC_PHONES = 12;            // v22: Marvel Magic is one membership for the household - TVs + phones, its own list; v26 12 = 6 people x (a phone + a TV)
 const MM_HOUSE_MAX = 5;             // v26: the owner + up to 5 more in the same home
@@ -338,11 +358,11 @@ Reply with ONLY this JSON (leave out what isn't there): {"kind":"...","merchant"
   cscan: { max: 900, img: true, imgs: CL_SNAP_PHOTOS, system:
 `You look at photos for Collection Hub, an app where people keep track of what they collect. Today is {today}. Each photo is numbered ("Photo 1 of 3:"). The text below may say what kind of item the owner thinks it is, and lists the categories.
 Usually the photos all show ONE piece (front, back, a label, close-ups). First decide "kind": "one" = one piece (the normal case; count 1, items empty); "lot" = several things clearly meant to be kept or sold TOGETHER as one (a stack of comics, a roll of coins) - name starts "Lot of N" when you can count them, count = how many, low/high = the WHOLE lot, items empty; "separate" = clearly different pieces (a coin in one photo, a comic in another) - name / low / high describe the FIRST piece, count = how many, items = each piece (up to 10) with its own name, category, low, high (0 if you can't tell) and photos = the photo numbers that show it. When unsure, say "one".
-Say what the item most likely is from what is really visible: name (e.g. "1964 Kennedy Half Dollar", "Amazing Spider-Man #300"), year, maker (mint, publisher, brand, manufacturer or artist), edition (variety, issue number, set, model or pressing) and grade or condition as it looks in the photo (e.g. "VF-20 looking", "near mint", "worn"). Never guess a year, mark, serial or certification number you cannot read - leave it out.
+Say what the item most likely is from what is really visible: name (e.g. "1964 Kennedy Half Dollar", "Amazing Spider-Man #300"), year, maker (mint, publisher, brand, manufacturer or artist), edition (variety, issue number, set, model or pressing) and grade or condition as it looks in the photo (e.g. "VF-20 looking", "near mint", "worn"). A coin's name carries its mint mark when you can read it ("1914-D Lincoln Cent"); a comic or card's name carries its number ("Nova #12"). gradeRange = the lowest to the highest grade the photo could support, in the words collectors of this kind use (e.g. "VF 20 to VF 35", "6.0 to 7.5"), wider when the photo is small, blurry or shows one side only; gradeWhy = what in the photo says so, under 15 words. Both are a guess from a photo, never a professional grade. Never guess a year, mark, serial or certification number you cannot read - leave it out.
 category = one of the category ids listed below the photo.
 low and high = a rough US dollar range a piece like this, in this apparent condition, has typically sold for (sold, not asking prices). Whole dollars. If you cannot tell, give a wide range and confidence "low". Never present it as an appraisal.
 confidence = "high", "medium" or "low" for how sure you are of what it is. note = what would change the value most (a key date, a variety, grading, damage), under 20 words. search = the words to search sold listings for, under 10 words.
-Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","low":0,"high":0,"confidence":"low","note":"","search":"","kind":"one","count":1,"items":[{"name":"","category":"","low":0,"high":0,"photos":[1]}]}` },
+Reply with ONLY this JSON (leave out what isn't there): {"category":"...","name":"","year":"","maker":"","edition":"","grade":"","gradeRange":"","gradeWhy":"","low":0,"high":0,"confidence":"low","note":"","search":"","kind":"one","count":1,"items":[{"name":"","category":"","low":0,"high":0,"photos":[1]}]}` },
 
   // v25 (Collection Hub VALUE REFRESH): up to 10 of the owner's pieces as text (no photos) -> a fresh rough range for each. 1 credit.
   // The phone saves each one as "AI estimate - not sold-price evidence"; where pieces are kept, notes, cert numbers and costs are never sent.
@@ -389,7 +409,7 @@ Reply with ONLY this JSON: {"items":[{"what":"","when":"e.g. around 64,000 mi or
 
   xmoney_month: { max: 300, system:
 `You explain someone's month in Money Hub, a budgeting app. Today is {today}. Below are their own numbers as JSON: this month so far and the 3 months before, money in, money out, by category, and their budget limits.
-Write exactly 3 short lines in plain words: 1) money in vs out so far, 2) the category that stands out compared with their usual, 3) one practical next step. Use only the numbers given - never invent or guess amounts. No investment, tax or legal advice.
+Write exactly 3 short lines in plain words: 1) money in vs out so far, 2) the category that stands out compared with their usual, 3) one practical next step. Use only the numbers given, written as money ($1,985) - never invent or guess amounts. No investment, tax or legal advice.
 Reply with ONLY this JSON: {"lines":["","",""]}` },
 
   xmoney_budget: { max: 500, system:
@@ -414,13 +434,14 @@ Reply with ONLY this JSON: {"qs":[{"q":"","use":"under 25 words"}],"ask":["",""]
 
   xjob_letter: { max: 400, system:
 `You write the opening of a cover letter in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume.
-Write 2-3 warm, specific sentences to open the letter, using ONLY facts from the resume - no claims, numbers or skills that are not in it, and no name (they add their own). Plain words, no clichés like "I am writing to express".
+Write 2-3 warm, specific sentences to open the letter, using ONLY facts from the resume - no claims, numbers or skills that are not in it, its numbers and lengths of time exactly as written, and no name (they add their own). Plain words, no clichés like "I am writing to express".
 Reply with ONLY this JSON: {"text":""}` },
 
-  xjob_cover: { max: 900, system:
+  xjob_cover: { max: 900, effort: "medium", system:
 `You write a cover letter in Job Hub. Today is {today}. Below, as JSON: the job (title, company, what it asks for) and the person's own resume (headline, summary, past jobs with what they did, skills).
 Write the BODY of the letter: 3 or 4 short paragraphs, about 220-320 words. First, why this role (name the job and company when given). Then the person's most relevant results and experience for THIS job, using ONLY facts, numbers, employers and skills that are in the resume - never invent anything, and leave out what the resume doesn't support. End with a short, confident close asking for a conversation. Plain, warm, specific words; no cliches like "I am writing to express my interest". No greeting, no sign-off, no name and no contact details (the app adds them).
-Reply with ONLY this JSON: {"text":"first paragraph\n\nsecond paragraph\n\n..."}` },
+Do not add a duty, result, training, date or length of time the resume does not state.
+Reply with ONLY this JSON, with \\n\\n between paragraphs inside the text: {"text":"first paragraph\\n\\nsecond paragraph\\n\\n..."}` },
 
   xjob_resume: { max: 2500, system:
 `You sort a resume someone brought into Job Hub into its fields. Today is {today}. Below is the resume's text (their name and contact lines were taken out on their phone).
@@ -444,7 +465,7 @@ Reply with ONLY this JSON: {"days":[{"day":"YYYY-MM-DD","dish":"","why":"under 1
 
   xproject: { max: 600, system:
 `You turn one thought into a small project in a planning app (Day Hub and the other Hubs). Today is {today}. Below is the thought in the person's own words - maybe spoken, so it can run on or skip punctuation.
-Give the project a short name (2-6 words) and 3-10 steps that get it done, in a sensible order. Each step starts with a verb, is under 12 words and is something one person can do. Put a date in "when" (YYYY-MM-DD) only on a step the thought gives a date or deadline for; otherwise leave it "". Use what the thought says plus common-sense steps; never invent names, prices, phone numbers, shops or dates. If the thought isn't something to do, still make the simplest helpful plan you can.
+Give the project a short name (2-6 words) and 3-10 steps that get it done, in a sensible order. Each step starts with a verb, is under 12 words and is something one person can do. Put a date in "when" (YYYY-MM-DD) only on a step the thought gives a date or deadline for; otherwise leave it "" - the only dates allowed in "when" are ones written in the thought, never one you worked out. Use what the thought says plus common-sense steps; never invent names, prices, phone numbers, shops or dates. If the thought isn't something to do, still make the simplest helpful plan you can.
 Reply with ONLY this JSON: {"name":"","steps":[{"step":"","when":""}],"note":"one short sentence, or empty"}` },
 };
 
@@ -482,6 +503,15 @@ function doPost(e) {
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
+    if (req.task === "aiuse" || req.task === "aistats" || req.task === "aibudget") {       // v33 no Claude call
+      if (req.task === "aiuse" && req.buyer && !req.pass) return out(aiUse(P, req));
+      if (!String(req.pass || "").trim()) return out({ error: "turn the AI helper on first" });   // nothing typed is not a wrong guess
+      const pass = prop(P, "PASS"), locked = passLocked(P);
+      if (locked) return out({ error: locked });
+      if (!pass || norm(req.pass) !== norm(pass)) { passFailed(P); return out({ error: "wrong passphrase" }); }
+      if (req.task === "aiuse") return out({ owner: true, plan_left: Math.max(0, DAILY_CAP - Number(P.getProperty(dayKey()) || 0)), plan_cap: DAILY_CAP, credits_left: null, credits_total: null, cl_left: null, cl_total: null });
+      return out(req.task === "aibudget" ? aiBudget(P, req) : aiStats(P));
+    }
     if (req.task === "mmhouse") return out(mmHouse(P, req.buyer, req.device, req.emails));   // v26 Marvel Magic household
     let keyCounter = null;                                       // set = this request is on a Pro buyer
     let credit = null;                                           // v7: set = this request is paid with a Hub AI Credit
@@ -490,7 +520,7 @@ function doPost(e) {
       if (!/^(1|true|yes|on)$/i.test(String(prop(P, "AI_PUBLIC") || "").trim())) return out({ error: "the AI helper for Pro isn't switched on yet" });
       const v = verifyBuyer(P, req.buyer, req.device, AI_OWN_PLAN.indexOf(String(req.app || "")) >= 0 ? String(req.app) : undefined);   // v24
       if (v.valid && String(req.app || "") === "collectionhub" && CL_METERED.indexOf(req.task) >= 0)
-        clMeter = { key: clMonthKey(v.who), total: clAllowance(P, req.buyer) };   // v25: the member's monthly credits, not the daily cap
+        clMeter = { key: clMonthKey(v.who), total: clAllowance(P, req.buyer), who: v.who };   // v25: the member's monthly credits, not the daily cap
       else {
         if (v.error && !creditProducts(P)) return out({ error: v.error });
         const proKey = v.valid ? dayKey() + "_K_" + v.who : null;
@@ -514,8 +544,8 @@ function doPost(e) {
     if (req.task === "ping") { let left = DAILY_CAP - Number(P.getProperty(dayKey()) || 0);
       if (keyCounter) left = Math.min(left, BUYER_CAP - Number(P.getProperty(keyCounter) || 0));
       if (credit) left = Math.min(left, credit.left);
-      return out({ ok: true, model: MODEL, left: left, credits_left: credit ? credit.left : null }); }
-    const t = TASKS[req.task];
+      return out({ ok: true, model: modelFor(P), left: left, credits_left: credit ? credit.left : null }); }
+    const t = Object.prototype.hasOwnProperty.call(TASKS, String(req.task)) ? TASKS[req.task] : null;   // v33: only a real job name ("constructor" took a credit, then crashed)
     if (!t) return out({ error: "unknown task" });
     const key = prop(P, "ANTHROPIC_KEY");
     if (!key) return out({ error: "relay has no API key yet" });
@@ -548,6 +578,8 @@ function doPost(e) {
       clUsed = Number(P.getProperty(clMeter.key) || 0);
       if (clUsed + cost > clMeter.total) { lock.releaseLock(); return out({ error: CL_EMPTY, cl_left: Math.max(0, clMeter.total - clUsed), cl_total: clMeter.total, cl_cost: cost }); }
     }
+    const missKey = credit ? dayKey() + "_X_" + credit.who : clMeter ? dayKey() + "_X_" + clMeter.who : null;   // v33: given-back questions that still cost us, today
+    if (missKey && Number(P.getProperty(missKey) || 0) >= MISS_CAP) { lock.releaseLock(); return out({ error: "the AI couldn't answer several of yours today - nothing was used for those, try again tomorrow" }); }
     const kn = keyCounter ? Number(P.getProperty(keyCounter) || 0) : 0;
     if (keyCounter && kn >= BUYER_CAP) { lock.releaseLock(); return out({ error: "your daily AI limit is used up — try again tomorrow" }); }
     let creditUsed = null;                                       // v13: reserve the credit now, under the lock
@@ -562,10 +594,16 @@ function doPost(e) {
     if (t.web) P.setProperty(dayKey() + "_CR", String(rn + 1));       // v30: every member's research today
     if (keyCounter) P.setProperty(keyCounter, String(kn + 1));
     lock.releaseLock();
-    const refund = () => { if (!credit && !clMeter) return;      // no answer came back: give the credit back
-      const l3 = LockService.getScriptLock(); l3.waitLock(5000);
+    // No usable answer: what was taken from the person goes back. free = Claude charged us nothing for it (it was down or refused the call), so the
+    // shared counts and the plan's count go back too. Not free = those stay, or failing on purpose would cost us without a limit.
+    const refund = free => {
+      const l3 = LockService.getScriptLock(); l3.waitLock(25000);   // long on purpose: giving up here would keep someone's credit
       const down = (k, by) => P.setProperty(k, String(Math.max(0, Number(P.getProperty(k) || 0) - (by || 1))));
-      try { if (credit) down("U_" + credit.who); if (clMeter) { down(clMeter.key, cost); down(dayKey() + "_CL"); } if (t.web) down(dayKey() + "_CR"); } finally { l3.releaseLock(); } };
+      try {
+        if (credit) down("U_" + credit.who); if (clMeter) down(clMeter.key, cost);
+        if (free) { down(clMeter ? dayKey() + "_CL" : dayKey()); if (t.web) down(dayKey() + "_CR"); if (keyCounter) down(keyCounter); }
+        else if (missKey) P.setProperty(missKey, String(Number(P.getProperty(missKey) || 0) + 1));
+      } finally { l3.releaseLock(); } };
 
     const today = /^\d{4}-\d{2}-\d{2}$/.test(req.today || "") ? req.today : Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd");
     const system = t.system.split("{today}").join(today).split("{weekday}").join(String(req.weekday || "").slice(0, 10));
@@ -574,30 +612,36 @@ function doPost(e) {
           .concat([{ type: "text", text: input.trim() || "Study these photos." }])
       : image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: input.trim() || "Read this photo." }]   // v15: the photo first, then the words
       : input;
-    const body = { model: MODEL, max_tokens: t.max, system: system, messages: [{ role: "user", content: content }] };
-    if (t.web) { const tool = { type: "web_search_20250305", name: "web_search", max_uses: t.web }; if (t.sites) tool.allowed_domains = t.sites; else if (t.blocked) tool.blocked_domains = t.blocked; body.tools = [tool]; }
-    let j = null, texts = [], searches = 0, found = [];
+    const body = claudeBody(modelFor(P, t), t, system, content);
+    let j = null, texts = [], searches = 0, found = [], micro = 0;
     for (let turn = 0; turn < (t.web ? RESEARCH_TURNS : 1); turn++) {   // v30: a paused search turn is sent back unchanged to resume
       let r;
       try { r = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
         method: "post", contentType: "application/json", muteHttpExceptions: true,
-        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" }, payload: JSON.stringify(body) }); } catch (fe) { refund(); throw fe; }
-      const code = r.getResponseCode(); j = JSON.parse(r.getContentText() || "{}");
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" }, payload: JSON.stringify(body) }); } catch (fe) { refund(false); aiCost(P, req.task, micro, false); throw fe; }   // a timeout may still be on our bill
+      const code = r.getResponseCode(); try { j = JSON.parse(r.getContentText() || "{}") || {}; } catch (pe) { j = {}; }   // v33: an error PAGE is not JSON
       if (code !== 200) {                                        // v13: details to the log, plain words to the phone
-        refund(); Logger.log("Claude " + code + ": " + (j.error && j.error.message || ""));
-        return out({ error: code === 429 || code >= 500 ? "the AI is busy right now — try again in a minute" : "the AI couldn't answer that one — try again" }); }
-      if (j.stop_reason === "refusal") { refund(); return out({ error: "Claude declined that one" }); }
+        const acct = accountTrouble(code, j), busy = code === 429 || code >= 500;   // v33
+        refund((!!acct || busy || code === 403) && !micro); Logger.log("Claude " + code + ": " + (j.error && j.error.message || ""));
+        aiCost(P, req.task, micro, false); if (acct) accountDown(P, acct);
+        if (acct) return out({ error: "the AI helper is resting right now - nothing was used, try again later" });
+        return out({ error: busy ? "the AI is busy right now — try again in a minute" : "the AI couldn't answer that one — try again" }); }
+      micro += microOf(body.model, j.usage);
+      if (j.stop_reason === "refusal") { refund(false); aiCost(P, req.task, micro, false); return out({ error: "Claude declined that one" }); }
       (j.content || []).forEach(function (b) {
         if (b.type === "text") { texts.push(b.text); (b.citations || []).forEach(function (c) { if (c && c.url) found.push({ url: String(c.url), title: String(c.title || ""), cited: String(c.cited_text || "").slice(0, 160) }); }); }
         if (b.type === "web_search_tool_result" && Array.isArray(b.content)) b.content.forEach(function (x) { if (x && x.url) found.push({ url: String(x.url), title: String(x.title || ""), age: String(x.page_age || "") }); });
       });
       searches += Number(j.usage && j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests || 0);
       if (j.stop_reason !== "pause_turn") break;
-      body.messages = [body.messages[0], { role: "assistant", content: j.content }];
+      body.messages = body.messages.concat([{ role: "assistant", content: j.content }]);   // v33: every paused part stays (a later part can point back at it)
     }
-    const text = texts.join("");
+    const text = !/ONLY this JSON/.test(t.system) ? texts.join("") : jsonFix(texts.join(""));   // "" = cut off or not finished: the phone couldn't read it
+    if (!text.trim()) { refund(false); aiCost(P, req.task, micro, false); return out({ error: "the AI couldn't answer that one — try again" }); }   // v33: no answer the phone can read
+    aiCost(P, req.task, micro, true);
     const creditsLeft = credit ? Math.max(0, credit.total - (creditUsed + 1)) : null;   // reserved above
-    const res = { text: text, usage: j.usage || null, credits_left: creditsLeft };
+    const res = { text: text, usage: j.usage || null, credits_left: creditsLeft, used: clMeter ? cost : credit ? 1 : 0 };
+    if (keyCounter) { res.plan_left = Math.max(0, BUYER_CAP - (kn + 1)); res.plan_cap = BUYER_CAP; }   // v33 for the meter
     if (clMeter) { res.cl_left = Math.max(0, clMeter.total - (clUsed + cost)); res.cl_total = clMeter.total; res.cl_cost = cost; }   // v25 (v30: its cost)
     if (t.web) { const seen = {}; res.searches = searches;             // v30: the pages it read, cited ones first, each once
       res.sources = found.filter(function (f) { return /^https?:\/\//i.test(f.url); }).sort(function (a, b) { return (b.cited ? 1 : 0) - (a.cited ? 1 : 0); })
@@ -607,6 +651,163 @@ function doPost(e) {
     Logger.log("relay error: " + (err && err.stack || err));   // v13: the real error stays in the log
     return out({ error: "something went wrong — try again in a minute" });
   }
+}
+
+// ---- v33 the model, the cost log, the account watch, the owner's numbers ----
+function modelFor(P, t) { return String((t && t.web && prop(P, "AI_MODEL_WEB")) || prop(P, "AI_MODEL") || MODEL).trim().toLowerCase(); }
+// One request body for either model. Haiku 5.5 thinks inside max_tokens and its tokens are smaller, so it gets 1.4x + 1,500 (research 3,500: a coin report used 3,928 on 12/12); 4.5 refuses "effort".
+function claudeBody(model, t, system, content) {
+  const old = /haiku-4-5/.test(model);
+  const body = { model: model, max_tokens: old ? t.max : Math.ceil(t.max * 1.4) + (t.web ? 3500 : 1500), system: system, messages: [{ role: "user", content: content }] };
+  if (!old) body.output_config = { effort: t.effort || "low" };
+  if (t.web) { const tool = { type: "web_search_20250305", name: "web_search", max_uses: t.web }; if (t.sites) tool.allowed_domains = t.sites; else if (t.blocked) tool.blocked_domains = t.blocked; body.tools = [tool]; }
+  return body;
+}
+// A JSON answer the phone can always read: real line breaks inside a text become \\n, a stray space in a field name is dropped. "" = it can't be read
+// (cut off, words instead of JSON, or an empty {}): the person gets their credit back.
+function jsonFix(text) {
+  const a = text.indexOf("{"), z = text.lastIndexOf("}"); if (a < 0 || z < a) return "";
+  const cut = text.slice(a, z + 1); let o = null;
+  try { o = JSON.parse(cut); } catch (e) {
+    let inside = false, esc = false, b = "";
+    for (let i = 0; i < cut.length; i++) { const c = cut[i];
+      if (inside && c < " ") { b += c === "\n" ? "\\n" : c === "\t" ? " " : ""; esc = false; continue; }
+      if (c === '"' && !esc) inside = !inside;
+      esc = c === "\\" && !esc; b += c; }
+    try { o = JSON.parse(b); } catch (e2) { return ""; }
+  }
+  const trim = function (x) { if (Array.isArray(x)) return x.map(trim); if (!x || typeof x !== "object") return x;
+    const r = {}; for (const k in x) { const t = k.trim(); if (!(t in r) || t === k) r[t] = trim(x[k]); } return r; };
+  o = trim(o); return Object.keys(o).length ? JSON.stringify(o) : "";   // {} is no answer either
+}
+// What one Claude reply cost, in millionths of a dollar. An unknown model is counted at the dearer price, never as free.
+function microOf(model, u) {
+  if (!u) return 0;
+  const p = PRICES[model] || PRICES["claude-haiku-4-5"], tin = Number(u.input_tokens || 0) + Number(u.cache_creation_input_tokens || 0) + Number(u.cache_read_input_tokens || 0), big = tin > 100000;
+  return Math.round(tin * p[big ? 2 : 0] + Number(u.output_tokens || 0) * p[big ? 3 : 1] + Number(u.server_tool_use && u.server_tool_use.web_search_requests || 0) * SEARCH_MICRO);
+}
+function ctDay(back) { return Utilities.formatDate(new Date(Date.now() - (back || 0) * 86400000), "America/Chicago", "yyyy-MM-dd"); }
+function readJson(P, k) { try { return JSON.parse(P.getProperty(k) || "null"); } catch (e) { return null; } }
+// Adds one answer (ok) or one failed try to today and this month. Counts and cost only. A problem here never costs anyone their answer.
+function aiCost(P, task, micro, ok) {
+  let low = null;
+  try {
+    const lock = LockService.getScriptLock(); lock.waitLock(5000);
+    try {
+      const day = ctDay(), dk = "COSTD_" + day, mk = "COSTM_" + day.slice(0, 7);
+      const add = function (o) { o = o || { n: 0, u: 0, f: 0 }; if (ok) o.n++; else o.f++; o.u += micro; return o; };
+      const d = readJson(P, dk), dd = add(d); dd.t = dd.t || {};
+      const row = dd.t[task] || [0, 0]; if (ok) row[0]++; row[1] += micro; dd.t[task] = row;
+      P.setProperty(dk, JSON.stringify(dd)); P.setProperty(mk, JSON.stringify(add(readJson(P, mk))));
+      if (!d) { const cut = ctDay(COST_DAYS), all = P.getProperties(); for (const k in all) if (/^COSTD_/.test(k) && k.slice(6) < cut) P.deleteProperty(k); }   // a new day: drop the oldest
+      const ac = ok ? readJson(P, "AI_ACCOUNT") : null;
+      if (ac && ac.state !== "ok") { ac.state = "ok"; ac.since = ""; P.setProperty("AI_ACCOUNT", JSON.stringify(ac)); }   // it answers again (the day it last mailed stays)
+      const b = readJson(P, "AI_BUDGET");
+      if (b) { b.spent = Number(b.spent || 0) + micro;
+        if (b.start - b.spent < b.warn && b.mailed !== day) low = b;
+        P.setProperty("AI_BUDGET", JSON.stringify(b)); }
+    } finally { lock.releaseLock(); }
+    if (low) mailOnce(P, "AI_BUDGET", "Claude account running low: about " + usd(low.start - low.spent) + " left",
+      "Your Hub apps have used about " + usd(low.spent) + " of the " + usd(low.start) + " you entered on " + low.set + ".\n\nAdd money here: https://platform.claude.com/settings/billing\nThen type the new balance on your owner page (Your AI).\n\nThis counts the Hub apps only, not your other programs on the same Claude account.");
+  } catch (e) { Logger.log("cost log: " + e); }
+}
+function usd(micro) { return "$" + (Number(micro || 0) / 1000000).toFixed(2); }
+// Is this failure about the Claude ACCOUNT (not this one question)? -> "empty" | "limit" | "key" | "model" | ""
+function accountTrouble(code, j) {
+  const er = (j && j.error) || {}, msg = String(er.message || ""), why = String(er.details && er.details.error_code || "");
+  if (code === 402 || er.type === "billing_error" || /credit balance/i.test(msg)) return "empty";
+  if (why === "enforced_spend_limit_reached" || /usage limits?|spend(ing)? (limit|cap)/i.test(msg)) return "limit";
+  if (code === 404 && er.type === "not_found_error") return "model";
+  return code === 401 || er.type === "permission_error" ? "key" : "";
+}
+function accountDown(P, state) {
+  try {
+    const lock = LockService.getScriptLock(); lock.waitLock(5000);
+    try { const a = readJson(P, "AI_ACCOUNT") || {};
+      if (a.state !== state) { a.state = state; a.since = Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd HH:mm"); P.setProperty("AI_ACCOUNT", JSON.stringify(a)); }
+    } finally { lock.releaseLock(); }
+    const what = { empty: "is out of money", limit: "hit its spending limit", key: "refused the relay's key", model: "doesn't know the model name in AI_MODEL" }[state];
+    mailOnce(P, "AI_ACCOUNT", "The Hub apps' AI is down: the Claude account " + what,
+      "The Claude account " + what + ", so the AI in every Hub has stopped. Customers are told to try again later and nothing is taken from them.\n\nFix it here: https://platform.claude.com/settings/billing\n\nIt starts again by itself once the account is good.");
+  } catch (e) { Logger.log("account watch: " + e); }
+}
+// At most one email a day to OWNER_EMAIL about each watch (k = "AI_ACCOUNT" | "AI_BUDGET"). The day is only used up by an email that went out.
+function mailOnce(P, k, subject, text) {
+  const to = String(prop(P, "OWNER_EMAIL") || "").trim(), day = ctDay();
+  if (!to || MailApp.getRemainingDailyQuota() < 10) return;      // the last few of the day are for customers' login codes
+  const mark = function (d) { const lock = LockService.getScriptLock(); lock.waitLock(5000);
+    try { const o = readJson(P, k); if (!o || o.mailed === d) return false; o.mailed = d; P.setProperty(k, JSON.stringify(o)); return true; } finally { lock.releaseLock(); } };
+  if (!mark(day)) return;
+  try { MailApp.sendEmail({ to: to, name: "Marvel Corp Hub apps", subject: subject, body: text }); } catch (e) { mark(""); throw e; }
+}
+// What this buyer has left: the plan's answers today, Hub AI Credits, Collection Hub's month. No Claude call.
+function aiUse(P, req) {
+  const r = { plan_left: null, plan_cap: null, credits_left: null, credits_total: null, cl_left: null, cl_total: null, status: "" };
+  const v = verifyBuyer(P, req.buyer, req.device, AI_OWN_PLAN.indexOf(String(req.app || "")) >= 0 ? String(req.app) : undefined);
+  if (v.valid) {
+    r.plan_cap = BUYER_CAP; r.plan_left = Math.max(0, BUYER_CAP - Number(P.getProperty(dayKey() + "_K_" + v.who) || 0));
+    if (String(req.app || "") === "collectionhub") { r.cl_total = clAllowance(P, req.buyer); r.cl_left = Math.max(0, r.cl_total - Number(P.getProperty(clMonthKey(v.who)) || 0)); }
+  } else r.status = v.status || "";
+  if (v.status !== NEEDS_CODE && creditProducts(P)) { const c = creditsFor(P, req.buyer, req.device);
+    if (c.error) { if (!v.valid) return { error: c.error }; } else if (c.total > 0) { r.credits_left = c.left; r.credits_total = c.total; } }
+  if (v.error && r.credits_left === null) return { error: v.error };
+  return r;
+}
+// The owner types what is in the Claude account now; spending is counted from here. start 0 = stop watching.
+function aiBudget(P, req) {
+  const start = Number(req.start), warn = Number(req.warn);
+  if (!String(req.start === undefined || req.start === null ? "" : req.start).trim() || !isFinite(start) || start < 0 || start > 100000) return { error: "type the balance in dollars" };
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  try {
+    if (!start) P.deleteProperty("AI_BUDGET");
+    else P.setProperty("AI_BUDGET", JSON.stringify({ start: Math.round(start * 1000000), warn: Math.round((isFinite(warn) && warn > 0 ? warn : 5) * 1000000), set: ctDay(), spent: 0 }));
+  } finally { lock.releaseLock(); }
+  return { ok: true, budget: budgetOut(P) };
+}
+function budgetOut(P) {
+  const b = readJson(P, "AI_BUDGET"), d = function (x) { return Math.round(x / 10000) / 100; };
+  return b ? { start: d(b.start), set: b.set, spent: d(b.spent || 0), left: d(b.start - (b.spent || 0)), warn: d(b.warn) } : null;
+}
+// The owner page: answers + real cost by day, job and month; credits sold / used / still owed; the account; the budget.
+function aiStats(P) {
+  const all = P.getProperties(), days = [], months = [], d4 = function (x) { return Math.round(x / 100) / 10000; }; let used = 0;
+  Object.keys(all).sort().reverse().forEach(function (k) {
+    if (/^U_/.test(k)) { used += Number(all[k]) || 0; return; }
+    const kind = /^COSTD_/.test(k) ? "d" : /^COSTM_/.test(k) ? "m" : ""; if (!kind) return;
+    let o = null; try { o = JSON.parse(all[k]); } catch (e) { o = null; } if (!o) return;
+    const row = { n: o.n, usd: d4(o.u), fails: o.f || 0 };
+    if (kind === "m") { row.m = k.slice(6); months.push(row); return; }
+    row.d = k.slice(6); row.tasks = {};
+    for (const t in o.t || {}) row.tasks[t] = { n: o.t[t][0], usd: d4(o.t[t][1]) };
+    days.push(row);
+  });
+  const a = readJson(P, "AI_ACCOUNT");
+  return { model: modelFor(P), days: days.slice(0, COST_DAYS), months: months, credits: creditSales(P, used), account: a && a.state ? { state: a.state, since: a.since } : { state: "ok", since: "" }, budget: budgetOut(P) };
+}
+// Every Hub AI Credits pack ever paid for (cached 10 min). -> {sold, used, owed, taken, free, packs: [{questions, sold}]} | {error}
+function creditSales(P, used) {
+  const packs = creditProducts(P), whop = prop(P, "WHOP_API_KEY");
+  if (!packs || !whop) return { error: "credits aren't set up" };
+  const co = prop(P, "WHOP_COMPANY_ID") || WHOP_COMPANY, cache = CacheService.getScriptCache(), hit = cache.get("CS_all"); let got = hit ? JSON.parse(hit) : null;
+  if (!got) {
+    got = { sold: 0, taken: 0, free: 0, packs: [] }; const seen = {};
+    for (const pid in packs) {
+      let n = 0, after = "";
+      for (let page = 0; page < 10; page++) {                     // 1,000 sales of one pack
+        const q = { account_id: co, product_id: pid, status: "paid", first: 100 }; if (after) q.after = after;
+        const list = whopGet(whop, "/payments", q);
+        if (list.error || list.notFound) return { error: list.error || "Whop didn't answer" };
+        (list.data || []).forEach(function (p) { if (!payPaid(p) || !payQuestions(p, { [pid]: 1 })) return; n++; if (seen[p.id]) return; seen[p.id] = 1;   // one payment can hold both packs
+          const paid = Number(p.usd_total !== undefined && p.usd_total !== null ? p.usd_total : p.total) || 0; got.sold += payQuestions(p, packs); got.taken += paid; if (!paid) got.free++; });   // free = a promo code paid for it (Whop sends no amount; 2 of those from 10/11)
+        after = list.page_info && list.page_info.has_next_page ? list.page_info.end_cursor : "";
+        if (!after) break;
+      }
+      got.packs.push({ questions: Number(packs[pid]) || 0, sold: n });
+    }
+    got.taken = Math.round(got.taken * 100) / 100; got.packs.sort(function (x, y) { return x.questions - y.questions; });
+    cache.put("CS_all", JSON.stringify(got), 600);
+  }
+  return { sold: got.sold, used: used, owed: Math.max(0, got.sold - used), taken: got.taken, free: got.free, packs: got.packs };
 }
 
 // Is this buyer's Day Hub Pro paid up, and may THIS phone use it?
