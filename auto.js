@@ -40,7 +40,9 @@ const AUTO_TABS = [["overview", "🚗", "Overview"], ["service", "🧰", "Servic
 // key, icon, name, months a renewal usually runs (the Renewed button adds this)
 const AUTO_PAPERS = [["insurance", "🛡️", "Insurance", 6], ["registration", "🪪", "Registration", 12], ["inspection", "📋", "Inspection sticker", 12],
   ["warranty", "🧾", "Warranty", 12], ["loan", "🏦", "Loan / lease", 1], ["roadside", "🚨", "Roadside plan", 12], ["other", "📁", "Other", 12]];
-const AUTO_EXTRA_CATS = [["performance", "🏁", "Performance"], ["interior", "💺", "Interior"], ["exterior", "✨", "Exterior"], ["other", "🔩", "Other"]];
+// 12/11 Build My Ride (Scott's board): his 7 upgrade groups. performance / interior / exterior / other are the old keys, so every Extra saved before still reads.
+const AUTO_EXTRA_CATS = [["wheels", "🛞", "Wheels & Tires"], ["suspension", "🔧", "Suspension & Handling"], ["exhaust", "💨", "Exhaust & Sound"], ["lighting", "💡", "Lighting & Electrical"],
+  ["interior", "💺", "Interior & Comfort"], ["performance", "🏁", "Performance & Power"], ["exterior", "✨", "Exterior & Style"], ["other", "🔩", "Other"]];
 const paper = k => AUTO_PAPERS.find(x => x[0] === k) || AUTO_PAPERS[AUTO_PAPERS.length - 1];
 const xcat = k => AUTO_EXTRA_CATS.find(x => x[0] === k) || AUTO_EXTRA_CATS[AUTO_EXTRA_CATS.length - 1];
 // A date with its year when it is not this year ("Jan 1, 2025").

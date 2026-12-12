@@ -277,3 +277,36 @@ body.at .at-csvlist { margin: 8px 0; padding: 0 0 0 16px; font-size: 13px; line-
 
 /* the call button shows what it will dial */
 body.at a.at-big span small.at-dial { display: block; font-size: 12.5px; font-weight: 600; color: inherit; opacity: .8; }
+
+/* 12/11 BUILD MY RIDE (Scott's board, the teal look kept): "by Marvel Corp" on Home, the bell, the My Ride Profile card, the 7 group tiles, View Build, Build Cost */
+body.at .at-logo b small { display: block; font-size: 8.5px; font-style: normal; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; margin-top: 2px; background: none; color: #cfe3f2; -webkit-text-fill-color: #cfe3f2; }
+body.at .at-home .at-logo b { white-space: nowrap; }
+body.at .at-bell .at-belldot { position: absolute; top: 6px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #f87171; box-shadow: 0 0 0 2px rgba(5, 13, 24, .9), 0 0 8px rgba(248, 113, 113, .8); }
+@media (max-width: 370px) { body.at .at-hero .at-top { gap: 5px; } body.at .at-hero .at-top .at-ic { width: 32px; height: 32px; } body.at .at-hero .at-top .at-ic svg { width: 17px; height: 17px; } body.at .at-hero .at-logo { gap: 5px; } body.at .at-hero .at-logo svg { width: 22px; } body.at .at-hero .at-logo b { font-size: 14px; letter-spacing: .06em; } body.at .at-hero .at-logo b small { letter-spacing: .12em; } }
+@media (max-width: 340px) { body.at .at-hero .at-logo svg { display: none; } }
+body.at .at-ride { border-color: rgba(34, 211, 238, .45); box-shadow: 0 0 18px rgba(34, 211, 238, .12) inset; }
+body.at .at-ride .at-cardhead .at-linky svg { width: 17px; height: 17px; }
+body.at .at-ridename { margin: 2px 0 6px; font-size: 19px; font-weight: 800; color: #fff; }
+body.at .at-ridekv { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(125, 211, 232, .12); font-size: 14px; }
+body.at .at-ridekv > span:nth-child(2) { color: var(--at-dim); min-width: 92px; } body.at .at-ridekv b { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+body.at .at-ridekv .at-ric { width: 28px; height: 28px; } body.at .at-ridekv .at-ric svg { width: 16px; height: 16px; }
+body.at .at-buildgo { margin-top: 10px; }
+body.at .at-buildtag { margin: -6px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--at-cy); }
+body.at .at-btiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+body.at .at-btile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 82px; padding: 8px 3px; border-radius: 14px; border: 1px solid var(--at-line); background: var(--at-card); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.15; text-align: center; cursor: pointer; }
+body.at .at-btile svg { width: 28px; height: 28px; color: var(--at-cy); filter: drop-shadow(0 0 6px rgba(34, 211, 238, .45)); }
+body.at .at-btile span { overflow-wrap: anywhere; }
+body.at .at-btile i { position: absolute; top: 5px; right: 6px; min-width: 18px; padding: 1px 5px; border-radius: 999px; background: rgba(34, 211, 238, .2); color: #cffafe; font-style: normal; font-size: 10.5px; }
+body.at .at-btile.on { border-color: var(--at-cy); background: rgba(34, 211, 238, .16); box-shadow: 0 0 14px rgba(34, 211, 238, .35); }
+body.at .at-buildbtns { margin: 4px 0 12px; } body.at .at-buildbtns button { min-height: 62px; } body.at .at-buildbtns button.hot { border-color: var(--at-cy); background: linear-gradient(180deg, rgba(43, 210, 234, .35), rgba(17, 149, 179, .3)); box-shadow: 0 0 16px rgba(34, 211, 238, .35); }
+body.at .at-bshow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+body.at .at-btic svg { color: var(--at-cy); } body.at .at-btic.big { display: inline-grid; place-items: center; width: 30px; height: 30px; } body.at .at-btic.big svg { width: 24px; height: 24px; }
+body.at .at-love { display: inline-grid; place-items: center; width: 26px; height: 26px; color: #fb7185; flex: none; } body.at .at-love svg { width: 19px; height: 19px; }
+body.at .at-vbhero { position: relative; margin: 0 0 10px; border-radius: 18px; overflow: hidden; border: 1px solid var(--at-line); min-height: 180px; background: var(--at-card); }
+body.at .at-vbimg { display: block; width: 100%; height: 200px; object-fit: cover; } body.at .at-vbhero .at-nopic { display: grid; place-items: center; height: 160px; } body.at .at-vbhero .at-nopic svg { width: 60px; height: 60px; color: var(--at-dim); }
+body.at .at-vbtxt { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; background: linear-gradient(180deg, transparent, rgba(4, 10, 18, .92)); display: flex; flex-direction: column; }
+body.at .at-vbtxt b { font-size: 22px; color: #fff; } body.at .at-vbtxt em { font-style: normal; font-size: 13px; color: var(--at-cy); }
+body.at .at-vbmod { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(125, 211, 232, .12); } body.at .at-vbmod small { display: block; }
+body.at .at-bcrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(125, 211, 232, .12); } body.at .at-bcrow:first-child { border-top: 0; }
+body.at .at-bcrow > .at-btic svg { width: 24px; height: 24px; } body.at .at-bcrow small { display: block; }
+body.at .at-bcbar { display: flex; height: 7px; margin-top: 5px; border-radius: 999px; background: rgba(148, 180, 205, .15); overflow: hidden; } body.at .at-bcbar i { display: block; height: 100%; background: var(--at-cy); } body.at .at-bcbar i.w { background: #fb7185; }

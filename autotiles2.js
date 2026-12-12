@@ -16,6 +16,16 @@ Object.assign(AI, {
   download: AT_SVG('<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M4 19h16"/>'),
   glove: AT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 11h18M10 11v2.500h4V11"/>'),
   heart: AT_SVG('<path d="M3 12h4l2-4 3 8 2-5 1 1h6"/>'),
+  // 12/11 Build My Ride: his 7 upgrade groups, drawn here (no photos, no brand art), and the Saved heart
+  b_wheels: AT_SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M12 3.500v6M12 14.500v6M4 10l5.600 1.200M14.400 12.800L20 14M6.700 18.800l3.600-4.900M13.700 10.100l3.600-4.900"/>'),
+  b_suspension: AT_SVG('<path d="M7 3h10M7 21h10M12 3v2M12 19v2M9 5l6 2-6 2 6 2-6 2 6 2-6 2"/>'),
+  b_exhaust: AT_SVG('<path d="M2 8.500h11M2 15.500h11"/><ellipse cx="16.500" cy="8.500" rx="3.500" ry="2.700"/><ellipse cx="16.500" cy="15.500" rx="3.500" ry="2.700"/><circle cx="16.500" cy="8.500" r="1"/><circle cx="16.500" cy="15.500" r="1"/>'),
+  b_lighting: AT_SVG('<path d="M3 9c3-4 10-4 11 0v6c-1 4-8 4-11 0z"/><path d="M17 8l4-1.500M17 12h4.500M17 16l4 1.500"/>'),
+  b_interior: AT_SVG('<path d="M8 3h4.500a1.500 1.500 0 0 1 1.500 1.700L13 13H8z"/><path d="M6 13h11.500l1 4H7zM9 17v4M16 17v4"/>'),
+  b_performance: AT_SVG('<path d="M3.500 17a8.500 8.500 0 1 1 17 0"/><path d="M12 17l4.500-6"/><circle cx="12" cy="17" r="1.300"/><path d="M6 12.500l1.200.7M12 8.500v1.400M18 12.500l-1.200.7"/>'),
+  b_exterior: AT_SVG('<path d="M2.500 8h19l-2.500 3.500H5z"/><path d="M7 11.500V17M17 11.500V17M4.500 17h5M14.500 17h5"/>'),
+  b_other: AT_SVG('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'),
+  love: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20.300s-7.400-4.600-9.300-9C1.300 8 3.400 4.600 6.800 4.600c2 0 3.500 1.100 5.200 3 1.700-1.900 3.200-3 5.200-3 3.400 0 5.500 3.400 4.100 6.700-1.900 4.400-9.300 9-9.300 9z"/></svg>',
 });
 const atNum = v => { const n = Number(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return n > 0 ? Math.round(n * 100) / 100 : 0; };
 const atIsDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
@@ -360,7 +370,48 @@ function atDataPage(c) {
 }
 
 // ---- the page for this name; autotiles.js atPage asks here for anything it doesn't draw itself
+// ---- BUILD MY RIDE's other pieces (12/11): the My Ride Profile card, View Build, Build Cost and the Home bell. Only the owner's own numbers.
+const atXCost = x => { const v = Number(x && x.cost); return isFinite(v) && v > 0 ? v : 0; };   // a cost typed as text or below zero counts as nothing
+const atInstalled = c => c.extras.filter(x => x && typeof x === "object" && x.status === "installed");
+const atSavedParts = c => c.extras.filter(x => x && typeof x === "object" && x.status !== "installed");
+function atModsLine(c, n) {
+  const L = atInstalled(c).map(x => atPlain(x.name, 60)).filter(Boolean);
+  return L.length ? L.slice(0, n).join(", ") + (L.length > n ? ` +${L.length - n} more` : "") : "";
+}
+function atRideCard(c, home) {
+  const f = atFactsOf(c), kv = (ic, l, v) => v ? `<div class="at-ridekv"><span class="at-ric">${AI[ic]}</span><span>${esc(l)}</span><b>${esc(v)}</b></div>` : "";
+  return `<section class="at-card at-ride"><div class="at-cardhead"><b class="grow">My Ride Profile</b><button class="at-linky" data-atgo="details" aria-label="Edit car details">${AI.pencil}</button></div>
+    <p class="at-ridename">${esc([c.make, c.model].filter(Boolean).join(" ") || atShort(c))}</p>
+    ${kv("cal", "Year", c.year)}${kv("tag", "Trim", c.trim)}${kv("palette", "Color", f.color)}${kv("gauge", "Mileage", c.miles != null ? `${miles(c.miles)} mi` : "")}${kv("wrench", "Current Mods", atModsLine(c, 4) || "None yet")}
+    ${home ? `<button class="at-big at-buildgo" ${atCarGo(c, "extras")}>${AI.b_performance}Build My Ride</button>` : ""}</section>`;
+}
+function atBellCount() {             // what the bell's dot counts: the same rows as Upcoming (service due soon or late, papers in 30 days, open recalls)
+  const t = today(); let n = 0;
+  garage().cars.forEach(c => { try { n += carDue(c, t).filter(d => d.late || d.soon).length + papersSoon(c, t).length + openRecalls(c).length; } catch (e) { /* a car this can't read counts nothing */ } });
+  return n;
+}
+function atViewBuild(c) {
+  const inst = atInstalled(c), f = atFactsOf(c), total = inst.reduce((n, x) => n + atXCost(x), 0), cat = x => (AUTO_EXTRA_CATS.some(k => k[0] === x.cat) ? x.cat : "other");
+  const pics = c.photos.filter(p => p && ["after", "car"].includes(p.tag)).slice(-6).reverse();
+  return atHead("View Build", "b_performance") + `<div class="at-vbhero">${atCarImg(c, "at-vbimg", true)}<div class="at-vbtxt"><small>${esc([atFullName(c), c.trim].filter(Boolean).join(" "))}</small><b>${esc(atShort(c))}</b>${f.color ? `<em>${esc(f.color)}</em>` : ""}</div></div>
+    <div class="at-stats plain"><div><b>${inst.length}</b><small>Mods</small></div><div><b>${m0(total)}</b><small>Spent</small></div><div><b>${c.miles != null ? miles(c.miles) : "–"}</b><small>Miles</small></div></div>
+    ${AUTO_EXTRA_CATS.map(([k, , l]) => { const L = inst.filter(x => cat(x) === k); if (!L.length) return "";
+      return `<section class="at-card at-vbcat"><div class="at-cardhead"><span class="at-btic big">${AI["b_" + k]}</span><b class="grow">${esc(l)}</b><small>${m0(L.reduce((n, x) => n + atXCost(x), 0))}</small></div>${L.map(x => `<div class="at-vbmod"><span class="grow"><b>${esc(x.name)}</b>${x.date || x.note ? `<small>${[x.date ? `Installed ${aDate(x.date)}` : "", x.note ? esc(x.note) : ""].filter(Boolean).join(" · ")}</small>` : ""}</span>${atXCost(x) ? `<b class="at-amt">${m0(atXCost(x))}</b>` : ""}</div>`).join("")}</section>`; }).join("")
+      || `<p class="at-note">No mods installed yet. Add what's on the car in Build My Ride and it shows here, by group, with what you spent.</p>`}
+    ${pics.length ? `<p class="at-seclabel">Build Photos</p><div class="at-grid">${pics.map(p => `<button data-atsubto="photos:" data-atcar="${esc(c.id)}" aria-label="Photo"><img data-aphoto="${esc(p.id)}" alt=""></button>`).join("")}</div>` : `<p class="at-note">Add photos tagged Car or After in Photos and they show here too.</p>`}
+    <button class="at-ghost" data-atsheet="${esc(c.id)}">${AI.send}Share My Build</button>${atRow("box", "Build My Ride", "Add mods and saved parts", atCarGo(c, "extras"))}`;
+}
+function atBuildCost(c) {
+  const inst = atInstalled(c), wish = atSavedParts(c), sum = l => l.reduce((n, x) => n + atXCost(x), 0), i = sum(inst), w = sum(wish), cat = x => (AUTO_EXTRA_CATS.some(k => k[0] === x.cat) ? x.cat : "other");
+  const rows = AUTO_EXTRA_CATS.map(([k, , l]) => ({ k, l, i: sum(inst.filter(x => cat(x) === k)), w: sum(wish.filter(x => cat(x) === k)), n: inst.concat(wish).filter(x => cat(x) === k).length })).filter(r => r.n);
+  const top = Math.max(1, ...rows.map(r => r.i + r.w)), noPrice = inst.concat(wish).filter(x => !atXCost(x)).length;
+  return atHead("Build Cost", "coin") + `<section class="at-card glow"><small class="at-k">If You Buy Everything Saved</small><b class="at-range">${m0(i + w)}</b><p class="at-note">${m0(i)} already in the car + ${m0(w)} saved.</p></section>
+    <div class="at-stats plain"><div><b>${m0(i)}</b><small>Installed</small></div><div><b>${m0(w)}</b><small>Saved</small></div><div><b>${inst.length + wish.length}</b><small>Parts</small></div></div>
+    ${rows.length ? `<section class="at-card">${rows.map(r => `<div class="at-bcrow"><span class="at-btic">${AI["b_" + r.k]}</span><span class="grow"><b>${esc(r.l)}</b><small>Installed ${m0(r.i)} · Saved ${m0(r.w)}</small><i class="at-bcbar" aria-hidden="true"><i style="width:${Math.round(r.i / top * 100)}%"></i><i class="w" style="width:${Math.round(r.w / top * 100)}%"></i></i></span><b class="at-amt">${m0(r.i + r.w)}</b></div>`).join("")}</section>` : `<p class="at-note">Nothing added yet. Mods and saved parts with a cost add up here.</p>`}
+    <p class="at-note">Only the costs you typed.${noPrice ? ` ${noPrice} part${noPrice === 1 ? " has" : "s have"} no cost yet and count as $0.` : ""}</p>${atRow("box", "Build My Ride", "Add mods and saved parts", atCarGo(c, "extras"))}`;
+}
 function atPage2(p, c) {
+  if (p === "viewbuild") return atViewBuild(c); if (p === "buildcost") return atBuildCost(c);
   const T = { cal: atCalendar, reminders: atRemindersPage, costing: atCosting, expenses: atExpenses, impex: atImpex, records: atRecords, sell: atSellPage, marksold: atMarkSold, facts: atCarFacts, tires: atTires, fuelstats: atFuelStats, compare: atCompare, allcars: atAllCars, warranty: atWarranty, health: atHealth, glovebox: atGlovebox, data: atDataPage };
   return T[p] ? T[p](c) : null;
 }
@@ -370,6 +421,7 @@ document.addEventListener("click", e => {
   if (!e.target.closest || typeof MODE === "undefined" || MODE !== "auto" || !atOn()) return;
   const b = e.target.closest("button, a"); if (!b || !b.dataset) return; const ds = b.dataset;
   const redraw = () => { render(); };
+  if (ds.atbcat !== undefined) { AT.bcat = AT.bcat === ds.atbcat ? "" : ds.atbcat; AT.form = null; redraw(); return; }   // 12/11 Build My Ride: a group tile picks it, again shows all
   if (ds.atpick) { AT.pick = ds.atpick; redraw(); return; }
   if (ds.atxkind) { AT.xkind = ds.atxkind; redraw(); return; }
   if (ds.athfilter) { AT.hfilter = ds.athfilter; redraw(); return; }
@@ -407,6 +459,13 @@ document.addEventListener("change", e => {
     AT.csv = { ...r, car: c.id }; AUTO_MSG = ""; render(); };
   rd.onerror = () => { AUTO_MSG = "Couldn't read that file."; autoMsgShow(); };
   rd.readAsText(file);
+}, true);
+// 12/11 Edit Car's Color box keeps the color with Car Facts (c.facts.color, one place). It doesn't stop the save: auto.js saves the rest.
+document.addEventListener("submit", e => {
+  if (typeof MODE === "undefined" || MODE !== "auto" || !atOn()) return;
+  const f = e.target; if (!f || !f.dataset || !f.dataset.aedit || !f.querySelector("[name=color]")) return;
+  const c = carById(f.dataset.aedit); if (!c) return;
+  const col = atPlain(new FormData(f).get("color"), 40); c.facts = { ...atFactsOf(c) }; if (col) c.facts.color = col; else delete c.facts.color;
 }, true);
 // The forms that are new. Before ui.js's own submit handler.
 document.addEventListener("submit", e => {

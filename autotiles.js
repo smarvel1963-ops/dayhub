@@ -109,7 +109,7 @@ const AT_TABS = [["home", AI.home, "Home"], ["garage", AI.car, "Garage"], ["scan
 
 // ---- where you are. A page (Roadside, Settings...) or a car's screen sits over the tab; ‹ goes back through what you opened.
 const AT = { page: null, car: null, sub: null, form: null, seg: {}, stack: [], tag: "all", jtag: "all", add: "vin", from: "", to: "", milesOk: null, ticks: {}, papersOpen: null };
-const atReset = () => { AT.page = null; AT.car = null; AT.sub = null; AT.form = null; AT.stack = []; AT.milesOk = null; AUTO_OPEN = null; AUTO_MSG = ""; AUTO_VIEW = null; };
+const atReset = () => { AT.page = null; AT.car = null; AT.bcat = ""; AT.sub = null; AT.form = null; AT.stack = []; AT.milesOk = null; AUTO_OPEN = null; AUTO_MSG = ""; AUTO_VIEW = null; };
 const atPush = () => { const t = AT.stack[AT.stack.length - 1]; if (t && t.page === AT.page && t.car === AT.car && t.sub === AT.sub && t.tab === AUTO_TAB) return; AT.stack.push({ page: AT.page, car: AT.car, sub: AT.sub, tab: AUTO_TAB }); };
 function atBack() {
   const f = AT.stack.pop(); AT.form = null; AUTO_MSG = ""; AUTO_VIEW = null; AT.milesOk = null;
@@ -194,8 +194,9 @@ function atRing(c, pct, val, a, b, tone, tab) {
 function atHome() {
   const c = atHero(), t = today(), due = carDue(c, t), late = due.filter(d => d.late), f = fuelStats(c), rc = openRecalls(c), n = atNext(c);
   const tracked = AUTO_SERVICES.filter(x => intervalOf(c, x[0])[0] || intervalOf(c, x[0])[1]).length, ok = due.length - late.length;
-  return `<section class="at-home"><div class="at-hero">${atCarImg(c, "at-heroimg", true)}<div class="at-top"><span class="at-logo">${AT_LOGO}<b>AUTO HUB</b></span><span class="grow"></span>
-      <button class="at-ic" data-atgo="log" aria-label="Log something">${AI.plus}</button><button class="at-ic warn" data-atgo="roadside" aria-label="Roadside Help">${AI.triangle}</button><button class="at-ic stm-hd" data-stm="1" aria-label="Share the Magic - share this app">✨</button><button class="at-ic" data-atgo="settings" aria-label="Settings">${AI.person}</button></div>
+  const bell = typeof atBellCount === "function" ? atBellCount() : 0;
+  return `<section class="at-home"><div class="at-hero">${atCarImg(c, "at-heroimg", true)}<div class="at-top"><span class="at-logo">${AT_LOGO}<b>AUTO HUB<small>by Marvel Corp</small></b></span><span class="grow"></span>
+      <button class="at-ic at-bell" data-atgo="reminders" aria-label="Reminders${bell ? `, ${bell} coming up` : ""}">${AI.bell}${bell ? `<i class="at-belldot"></i>` : ""}</button><button class="at-ic" data-atgo="log" aria-label="Log something">${AI.plus}</button><button class="at-ic warn" data-atgo="roadside" aria-label="Roadside Help">${AI.triangle}</button><button class="at-ic stm-hd" data-stm="1" aria-label="Share the Magic - share this app">✨</button><button class="at-ic" data-atgo="settings" aria-label="Settings">${AI.person}</button></div>
       <div class="at-herotxt"><small>${esc(atFullName(c))}</small><div class="at-heroname"><b>${esc(atShort(c))}</b><button class="at-pen" data-atgo="details" aria-label="Edit this car">${AI.pencil}</button></div>
       <span class="at-miles">${AI.gauge}${c.miles != null ? `${miles(c.miles)} mi` : "Miles not set"}</span></div></div>
     ${atCarPick(c)}${atNotices()}
@@ -204,7 +205,8 @@ function atHome() {
       ${atRing(c, f.mpg ? f.mpg / 40 * 100 : 0, f.mpg ? f.mpg.toFixed(1) : "–", "Avg MPG", "", "#38bdf8", "fuel")}
       ${atRing(c, c.recalls ? (rc.length ? 30 : 100) : 0, c.recalls ? String(rc.length) : "–", "Open", "Recalls", rc.length ? "#f87171" : "#34d399", "recalls")}</div>
     <div class="at-quick"><button data-shellgo="scan">${AI.scan}<span>Smart Scan</span></button><button data-atlog="service">${AI.wrench}<span>Add Service</span></button><button data-atlog="fuel">${AI.fuel}<span>Add Fill-Up</span></button></div>
-    <div class="at-quick two"><button ${atCarGo(c, "papers")}>${AI.doc}<span>Papers</span></button><button data-atsell="${esc(c.id)}">${AI.tag}<span>Sell</span></button></div></section>`;
+    <div class="at-quick two"><button ${atCarGo(c, "papers")}>${AI.doc}<span>Papers</span></button><button data-atsell="${esc(c.id)}">${AI.tag}<span>Sell</span></button></div>
+    ${typeof atRideCard === "function" ? atRideCard(c, true) : ""}</section>`;
 }
 
 // ---- GARAGE (his board): the cars, what's coming, weather, the other Hubs.
@@ -245,7 +247,7 @@ function atOverview(c) {
   if (seg === "value") return head + atValue(c);
   if (seg === "cost") return head + atCost(c);
   const f = fuelStats(c), spent = c.services.reduce((n, s) => n + (s.cost || 0), 0), own = ownCost(c, today()), v = carValue(c, today());
-  const tiles = [["service", "wrench", "Service"], ["fuel", "fuel", "Fuel"], ["papers", "doc", "Papers"], ["extras", "box", "Extras"], ["photos", "camera", "Photos"], ["mech", "chip", "AI Mechanic"], ["recalls", "triangle", "Recalls"], ["journal", "book", "Journal"]];
+  const tiles = [["service", "wrench", "Service"], ["fuel", "fuel", "Fuel"], ["papers", "doc", "Papers"], ["extras", "b_performance", "Build My Ride"], ["photos", "camera", "Photos"], ["mech", "chip", "AI Mechanic"], ["recalls", "triangle", "Recalls"], ["journal", "book", "Journal"]];
   return head + `<div class="at-stats"><div>${AI.gauge}<b>${c.miles != null ? miles(c.miles) : "–"}<i> mi</i></b><small>Mileage</small></div><div>${AI.fuel}<b>${f.mpg ? f.mpg.toFixed(1) : "–"}</b><small>Avg MPG</small></div><div>${AI.wrench}<b>${m0(spent)}</b><small>Service Spend</small></div></div>
     <button class="at-row" data-atseg="overview:cost"><span class="at-ric gold">${AI.coin}</span><span class="grow"><small>Cost to Own (Last 12 Months)</small><b class="at-bignum">${m0(own.total)}</b></span>${AI.chev}</button>
     <section class="at-card"><div class="at-cardhead">${AI.trend}<b>Value &amp; Selling</b></div>
@@ -292,6 +294,7 @@ function atForSale(c) {             // FOR SALE CARD (his board). Only what's tr
 function atDetails(c) {
   return atHead("Car Details", "pencil") + `<form class="at-card at-form" data-aedit="${esc(c.id)}"><label class="at-field">VIN<input name="vin" maxlength="17" autocapitalize="characters" spellcheck="false" placeholder="17 characters, optional" value="${esc(c.vin || "")}"></label>${"BarcodeDetector" in window ? `<label class="at-ghost">${AI.scan}Scan the VIN barcode<input type="file" accept="image/*" capture="environment" data-avinscan="1" hidden></label>` : ""}
       <div class="at-three"><label class="at-field">Year<input name="year" inputmode="numeric" maxlength="4" value="${esc(c.year || "")}"></label><label class="at-field">Make<input name="make" value="${esc(c.make || "")}"></label><label class="at-field">Model<input name="model" value="${esc(c.model || "")}"></label></div>
+      <label class="at-field">Color<input name="color" maxlength="40" placeholder="Optional, e.g. Velocity Blue" value="${esc((typeof atFactsOf === "function" ? atFactsOf(c).color : "") || "")}"></label>
       <label class="at-field">Nickname<input name="nick" maxlength="40" placeholder="Optional, e.g. Dad's truck" value="${esc(c.nick || "")}"></label><button class="at-big">Save Details</button>${atMsg()}</form>
     ${atRow("gauge", "Update Miles", c.miles != null ? `${miles(c.miles)} mi` : "Not set", 'data-atgo="miles"')}${atRow("info", "Car Facts", "Plate, tire size, oil type, battery, wipers", 'data-atgo="facts"')}
     ${c.body || c.engine ? `<p class="at-note">${esc([c.body, c.engine].filter(Boolean).join(" · "))}</p>` : ""}
@@ -416,15 +419,23 @@ function atPapers(c) {
     ${atRow("shield", "Warranty Tracker", "Coverage dates and mileage limits", 'data-atgo="warranty"')}${atRow("bell", "Reminders", "Alerts as the dates get close", 'data-atgo="reminders"')}`;
 }
 
-// ---- EXTRAS (his board)
+// ---- BUILD MY RIDE (12/11, Scott's "Build My Ride" board; it was Extras). His 7 upgrade groups as tiles over the same Extras list: Mods = installed,
+// Saved = the wishlist, each with a heart. Only what the owner typed: no parts list, no prices from anywhere, no "Compatible" guess, no shop.
 function atExtras(c) {
-  const seg = atSegOn("extras", "installed"), inst = c.extras.filter(x => x.status === "installed"), wish = c.extras.filter(x => x.status !== "installed"), sum = l => l.reduce((n, x) => n + (x.cost || 0), 0);
-  const list = seg === "wish" ? wish : inst;
-  return atHead("Extras", "box") + `<div class="at-stats plain"><div><b>${inst.length}</b><small>Installed</small></div><div><b>${m0(sum(inst))}</b><small>Invested</small></div><div><b>${m0(sum(wish))}</b><small>Wishlist</small></div></div>`
-    + atSeg("extras", [["installed", `Installed (${inst.length})`], ["wish", `Wishlist (${wish.length})`]])
-    + `<section class="at-list">${list.map(x => `<div class="at-svc"><span class="at-ric">${AI.box}</span><span class="grow"><b>${esc(x.name)}</b><small>${esc(xcat(x.cat)[2])}${x.status === "installed" && x.date ? ` · Installed ${aDate(x.date)}` : ""}${x.cost ? ` · ${m0(x.cost)}` : ""}${x.note ? ` · ${esc(x.note)}` : ""}</small></span>${x.status === "installed" ? "" : `<button class="at-chipb" data-ainstall="${esc(x.id)}">Installed</button>`}<button class="at-xb" data-adel="extra:${esc(x.id)}" aria-label="Remove">${AI.x}</button></div>`).join("") || `<p class="at-note">Wheels, tint, exhaust, dash cam, seat covers: everything you add or want to add, with what it cost.</p>`}</section>
+  const all = c.extras.filter(x => x && typeof x === "object"), inst = all.filter(x => x.status === "installed"), wish = all.filter(x => x.status !== "installed");
+  const seg = atSegOn("extras", "installed"), cat = AUTO_EXTRA_CATS.some(k => k[0] === AT.bcat) ? AT.bcat : "", catOf = x => (AUTO_EXTRA_CATS.some(k => k[0] === x.cat) ? x.cat : "other");
+  const list = (seg === "wish" ? wish : inst).filter(x => !cat || catOf(x) === cat), sum = l => l.reduce((n, x) => n + atXCost(x), 0);
+  const row = x => `<div class="at-svc"><span class="at-ric at-btic">${AI["b_" + catOf(x)]}</span><span class="grow"><b>${esc(x.name)}</b><small>${esc(xcat(x.cat)[2])}${x.status === "installed" && x.date ? ` · Installed ${aDate(x.date)}` : ""}${atXCost(x) ? ` · ${m0(atXCost(x))}` : ""}${x.note ? ` · ${esc(x.note)}` : ""}</small></span>${x.status === "installed" ? "" : `<span class="at-love" role="img" aria-label="Saved">${AI.love}</span><button class="at-chipb" data-ainstall="${esc(x.id)}">Installed</button>`}<button class="at-xb" data-adel="extra:${esc(x.id)}" aria-label="Remove">${AI.x}</button></div>`;
+  return atHead("Build My Ride", "b_performance") + `<p class="at-buildtag">Upgrades · Mods · Performance · Style</p>${atRideCard(c, false)}
+    <div class="at-btiles" role="group" aria-label="Upgrade groups">${AUTO_EXTRA_CATS.map(([k, , l]) => { const n = all.filter(x => catOf(x) === k).length;
+      return `<button class="at-btile ${cat === k ? "on" : ""}" data-atbcat="${k}" aria-pressed="${cat === k}">${AI["b_" + k]}<span>${esc(l)}</span>${n ? `<i>${n}</i>` : ""}</button>`; }).join("")}</div>
+    <div class="at-quick at-buildbtns"><button data-shellgo="garage">${AI.car}<span>My Garage</span></button><button class="hot" data-atgo="viewbuild">${AI.b_performance}<span>View Build</span></button><button data-atgo="buildcost">${AI.coin}<span>Build Cost</span></button></div>
+    <div class="at-stats plain"><div><b>${inst.length}</b><small>Installed</small></div><div><b>${m0(sum(inst))}</b><small>Invested</small></div><div><b>${m0(sum(wish))}</b><small>Saved</small></div></div>
+    ${atSeg("extras", [["installed", `Mods (${inst.length})`], ["wish", `Saved (${wish.length})`]])}
+    ${cat ? `<p class="at-note at-bshow">Showing ${esc(xcat(cat)[2])}. <button class="at-linky" data-atbcat="">Show all</button></p>` : ""}
+    <section class="at-list">${list.map(row).join("") || `<p class="at-note">${seg === "wish" ? "Nothing saved yet. Add a part you want and pick Saved: it stays here with a heart, and Build Cost adds it up." : "No mods yet. Add what's already on the car: it shows on View Build and your My Ride Profile."}</p>`}</section>
     ${AT.form === "extras" ? `<form class="at-card at-form" data-aextra="${esc(c.id)}"><div class="at-cardhead"><b>Add Upgrade</b><button type="button" class="at-linky" data-atform="">Cancel</button></div><input name="name" placeholder="Extra or upgrade, e.g. Window tint" required aria-label="Extra or upgrade">
-      <div class="at-three"><select name="cat" aria-label="Kind">${AUTO_EXTRA_CATS.map(([k, , l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select><input name="cost" inputmode="decimal" placeholder="Cost $" aria-label="Cost"><select name="status" aria-label="Installed or wishlist"><option value="installed">Installed</option><option value="wish">Wishlist</option></select></div>
+      <div class="at-three"><select name="cat" aria-label="Kind">${AUTO_EXTRA_CATS.map(([k, , l]) => `<option value="${k}" ${k === (cat || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><input name="cost" inputmode="decimal" placeholder="Cost $" aria-label="Cost"><select name="status" aria-label="Installed or saved"><option value="installed">Installed</option><option value="wish" ${seg === "wish" ? "selected" : ""}>Saved ♥</option></select></div>
       <input name="note" placeholder="Brand, shop, notes (optional)" aria-label="Notes"><button class="at-big">Add Upgrade</button>${atMsg()}</form>` : atBig("Add Upgrade", 'data-atform="extras"', "plus") + atMsg()}`;
 }
 
