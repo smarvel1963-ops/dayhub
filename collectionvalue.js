@@ -132,7 +132,7 @@ function clvItemBoxes(it) {
       <label class="field">Sold where (optional) <input name="to" maxlength="60" placeholder="e.g. UseMart, a show"></label>
       <p class="fine">It leaves your collection value and sets, and its profit shows on the Investment Dashboard. You can undo it.</p>
       <button class="cl-cta">${clIco("tag")} Mark as sold</button></form>` : `<button class="cl-ghost cls-wide" data-clvsoldform="${esc(it.id)}">${clIco("tag")} Mark as sold</button>`;
-  return costs + clvCompsBox("i:" + it.id, it.comps || [], it.grade) + sell;
+  return costs + clvCompsBox("i:" + it.id, it.comps || [], clGradeQ(it)) + sell;
 }
 
 // ------------------------------------------------------------ SELL OR HOLD (feature 7): their numbers, no forecast

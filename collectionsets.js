@@ -22,6 +22,11 @@
  * badge. A piece named for his own run on a number its checklist doesn't have (Captain Marvel (1968) #63 in a #1-#62 run) is counted
  * and named in the box's note. The set progress (have / total, rings, the Missing list) stays one per issue. The other run / group
  * money totals - Values "By group" and the Inventory pills - go by his tags and already counted every copy.
+ * 12/12 (Scott: "you should be able to take a pic then have it looked up graded maybel and added to collection and marked off need list"):
+ * THE NEED LIST AT SNAP TIME. "Need list" = what's missing from the tracked sets + the Watchlist. clsNeed(piece) says, before anything is
+ * saved, what adding it would mark off; clsTakeOff does it; clsPutBack (Undo) puts it all back as it was. Only a SURE match goes by
+ * itself: the same slot of a tracked set, or a watched piece whose whole name is in the new piece's name. Anything less sure is a
+ * question (Yes, mark it off / No), and a slot the person unticked by hand is always a question.
  * Every top-level name is cls / CLS.
  */
 "use strict";
@@ -559,6 +564,117 @@ function clsRadarNote(it) {        // the toast after adding a piece: what the r
   if (k) return `♛ ${k[0]}! ${clsFull(hit.s, hit.slot)} - ${on ? "counts toward your set" : "track " + hit.s.name + " on Sets"}`;
   if (on) { const p = clsProg(hit.s); return `🧩 Counts toward ${hit.s.name} (${p.have} of ${p.total})`; }
   return hit.s.custom ? "" : `🧩 Fits ${hit.s.name} - track the set to see what's missing`;
+}
+// ------------------------------------------------------------ 12/12 THE NEED LIST AT SNAP TIME (what's missing from the tracked sets + the Watchlist)
+const CLS_LIKE = /\b(reprint|facsimile|replica|reproduction|copy of|fake|lot of|annual)\b/i;     // in the new piece's name but not in the wanted one's: ask
+const CLS_FILLER = ["the", "a", "an", "of", "and", "in", "with", "comic", "comics", "coin", "coins", "card", "cards", "vol", "volume", "no"];
+const clsWordSet = t => new Set(clvNorm(t).split(" ").filter(z => z && !/\d/.test(z) && !CLS_FILLER.includes(z) && (z.length > 1 || z === "x")));
+// Is the new piece `p` the one named `w.t`? "same" = sure, "maybe" = ask, "" = no. Numbers decide: another issue, year or mint mark is another piece.
+function clsNameFit(p, w) {
+  const a = clsRead(p), b = clsRead({ t: w.t, ed: w.ed || "", maker: w.maker || "", year: w.year || "" }), coin = p.cat === "coins", ya = Number(a.y), yb = Number(b.y);
+  if (a.issue && b.issue && Number(a.issue) !== Number(b.issue)) return "";
+  if (ya && yb && (coin ? ya !== yb : p.cat === "comics" && !(w.year && p.year) ? ya < yb - 1 : Math.abs(ya - yb) > 1)) return "";   // a comic's "(1976)" is the year its run began
+  if (coin && a.m && b.m && a.m !== b.m) return "";
+  const x = clvNorm(w.t), names = [p.t, `${p.year || ""} ${p.t}`, `${p.t} ${p.year || ""}`].map(clvNorm), cats = !w.cat || w.cat === p.cat || w.cat === "antiques";   // "antiques" = no kind picked
+  const soft = (coin && (a.m !== b.m || a.vdb !== b.vdb)) || (a.issue && !b.issue) || (CLS_LIKE.test(p.t) && !CLS_LIKE.test(w.t));
+  if (x.length >= 6 && (names.includes(x) || (/\d/.test(x) && names.some(n => (" " + n + " ").includes(" " + x + " "))))) return cats && !soft ? "same" : "maybe";
+  if (!cats) return "";
+  if (names.some(n => clvSame(n, w.t))) return "maybe";         // the photo says less than the wanted piece ("Amazing Spider-Man", no number)
+  const A = clsWordSet(p.t), B = clsWordSet(w.t), both = [...A].filter(z => B.has(z));
+  return both.some(z => z.length >= 3) && both.length / Math.min(A.size, B.size) >= 0.75 ? "maybe" : "";
+}
+const clsByNumber = s => !s.custom || !!s.run || s.slots.every(x => /^#\d+$/.test(x));   // a slot is ONE piece (an issue, a date) - not "Rookie card"
+/* What adding the piece `p` ({ t, cat, year, maker, ed } - or a saved piece: it never counts itself) would do to the need list:
+ * marks = missing slots of tracked sets it fills · watch = watched pieces it is · asks = the less sure ones (how: "unticked" by hand, "set" =
+ * his own run's number under a shorter name, "watch") · have / maybe = copies already here · tick = ticked by hand, no piece behind it ·
+ * fit = a set in this app he doesn't track · key = why it's a key piece (the set's facts). `yes` / `no` = the questions already answered, by id. */
+function clsNeed(p, yes, no) {
+  yes = yes || {}; no = no || {};
+  const C = cl(), N = { marks: [], watch: [], asks: [], have: [], maybe: [], tick: "", fit: null, key: null };
+  if (!p || !clTxt(p.t)) return N;
+  const L = clItems().filter(it => it.id !== p.id), slots = {}, ms = {}, sets = {}, have = new Map(), all = clsAll();
+  for (const s of all) {
+    const m = clsMatcher(s), slot = m(p), st = C.sets[s.id] || {}; sets[s.id] = s; if (!slot) continue;
+    slots[s.id] = slot; ms[s.id] = m;
+    const id = s.id + "|" + slot, mine = L.filter(it => m(it) === slot), name = clsFull(s, slot);
+    if (clsByNumber(s)) mine.forEach(it => have.set(it.id, it));
+    if (s.keys[slot]) N.key = s.keys[slot];
+    if (st.on !== true) { if (!N.fit && !s.custom && !mine.length) N.fit = s; continue; }
+    if ((st.not || {})[slot]) { if (yes[id]) N.marks.push({ s, slot, id, name, untick: true }); else if (!no[id]) N.asks.push({ id, t: name, how: "unticked", n: 1 }); }
+    else if (!mine.length && !(st.have || {})[slot]) N.marks.push({ s, slot, id, name });
+    else if (!mine.length) N.tick = name;
+  }
+  // His own runs are often named by year - "Captain Marvel (1968)" - and a photo says "Captain Marvel #17": the number fits, the name is shorter. Ask.
+  const r = clsRead(p), base = clsBase(clSeriesOf(p)); let near = [];
+  if (r.issue && base) for (const s of all) {
+    if ((C.sets[s.id] || {}).on !== true || slots[s.id] || !s.custom || s.cat !== p.cat || !clsByNumber(s) || clsBase(s.name) !== base) continue;
+    const m = clsMatcher(s), ann = /\bannual\b/i.test(p.t) && !/\bannual\b/i.test(s.name) ? "Annual " : "", y0 = Number((s.name.match(/\b(1[89]\d\d|20\d\d)\b/) || [])[1]) || 0, y = Number(r.y) || 0;
+    const slot = m({ ...p, t: `${s.name} ${ann}#${Number(r.issue)}` }); if (!slot || (y0 && y && y < y0 - 1)) continue;
+    const t = clsFull(s, slot); if (m({ ...p, t }) !== slot) continue;
+    near.push({ s, slot, t, y0, id: s.id + "|" + slot, mine: L.filter(it => m(it) === slot) });
+  }
+  if (near.length > 1 && Number(r.y)) near = near.filter(x => x.y0 === Math.max(...near.map(z => z.y0)));       // two runs of one name: the one its year points to
+  for (const x of near) { const st = C.sets[x.s.id] || {};
+    if (x.mine.length) N.maybe.push(...x.mine); else if (!(st.have || {})[x.slot] && !no[x.id]) N.asks.push({ id: x.id, t: x.t, how: "set", n: 1 }); }
+  const asked = new Set(N.asks.map(x => x.id));
+  for (const [id, w] of Object.entries(C.watch)) {
+    const k = id.indexOf("|"), s = k > 0 ? sets[id.slice(0, k)] : null, slot = s ? id.slice(k + 1) : ""; let fit = "";
+    if (s && slots[s.id]) { if (slots[s.id] !== slot) continue; fit = ((C.sets[s.id] || {}).not || {})[slot] ? "maybe" : "same"; } else fit = clsNameFit(p, w);
+    if (fit === "same" || (fit && yes[id])) N.watch.push({ id, t: w.t });
+    else if (fit && !no[id] && !asked.has(id)) { const b = clsRead({ t: w.t, ed: "", maker: "", year: "" }); N.asks.push({ id, t: w.t, how: "watch", n: (r.issue && b.issue) || (r.y && b.y) ? 1 : 0 }); }
+  }
+  if (N.asks.length > 2) N.asks = N.asks.filter(x => x.n).slice(0, 2);                     // too little to go on: no guessing game
+  for (const it of L) {
+    if (have.has(it.id) || it.cat !== p.cat || Object.keys(slots).some(id => { const z = ms[id](it); return z && z !== slots[id]; })) continue;
+    const fit = clsNameFit(p, it); if (!fit) continue; const b = clsRead(it);
+    if (fit === "same" && (/\d/.test(it.t) || it.year)) have.set(it.id, it); else if (((r.issue && b.issue) || (r.y && b.y)) && !N.maybe.includes(it)) N.maybe.push(it);
+  }
+  N.have = [...have.values()]; if (N.have.length) N.maybe = [];
+  return N;
+}
+// The marking off itself, as the piece is saved. U remembers what it changed (the watched pieces whole, their order, the hand unticks) for Undo.
+function clsTakeOff(p, yes, no, U) {
+  const N = clsNeed(p, yes, no), W = cl().watch;
+  if (!U.order) U.order = Object.keys(W);
+  for (const m of N.marks) if (m.untick) { delete clsSt(m.s.id).not[m.slot]; U.not.push([m.s.id, m.slot]); }
+  for (const x of N.watch) { const w = W[x.id]; if (!w) continue; U.watch[x.id] = JSON.parse(JSON.stringify(w));
+    if ((w.comps || []).length) p.comps = clComps([...w.comps, ...(p.comps || [])]);          // the sales he saved for it stay with the piece
+    delete W[x.id]; }
+  return N;
+}
+const clsOffNames = N => [...N.marks.map(m => { const p = clsProg(clsSet(m.s.id) || m.s); return `${m.name} (${p.have} of ${p.total})`; }),
+  ...N.watch.filter(x => !N.marks.some(m => m.id === x.id)).map(x => `${x.t} (watchlist)`)];
+function clsPutBack(U) {
+  const W = cl().watch, now = { ...W };
+  for (const [sid, slot] of U.not) if (clsSet(sid)) clsSt(sid).not[slot] = 1;
+  if (!Object.keys(U.watch).length) return;
+  for (const k of Object.keys(W)) delete W[k];                  // in place, in the order it had; what he added since goes after
+  for (const k of U.order) { const w = U.watch[k] || now[k]; if (w) W[k] = w; }
+  for (const [k, w] of Object.entries(now)) if (!W[k]) W[k] = w;
+}
+const clsCopiesTxt = L => { const g = [...new Set(L.map(it => it.grade).filter(Boolean))].slice(0, 3); return `${L.length === 1 ? "1 copy" : L.length + " copies"}${g.length ? ` (${g.join(", ")})` : ""}`; };
+// The ONE need-list line + its questions. row = "" (the result card), a row number (several pieces), or "@<piece id>" (already added: only the
+// questions). run = { n: { set id: pieces already counted }, ids } - rows above this one in the same snap.
+function clsAsksHtml(asks, row) {
+  return asks.map(a => `<div class="cls-need ask"><span>${a.how === "unticked" ? `You unticked <b>${clsE(a.t)}</b> by hand. Is this the one?` : a.how === "set" ? `Is this <b>${clsE(a.t)}</b>, missing from your set?`
+    : `Is this the one on your watchlist: <b>${clsE(a.t)}</b>?`}</span><span class="cls-nbtn"><button type="button" class="cl-chip gold" data-clneed="${clsE(`yes:${row}:${a.id}`)}">Yes, mark it off</button>
+      <button type="button" class="cl-chip" data-clneed="${clsE(`no:${row}:${a.id}`)}">No</button></span></div>`).join("");
+}
+function clsNeedHtml(N, row, run) {
+  const ids = [...N.marks, ...N.watch].map(x => x.id), twin = run && ids.length && ids.every(id => run.ids.has(id)); let line = "", cls = "have", ico = "📚";
+  if (twin) line = "A second copy - the one above marks it off";
+  else if (N.marks.length || N.watch.length) { cls = "yes"; ico = "🎯";
+    const bits = N.marks.map(m => { const p = clsProg(m.s), h = p.have + (run ? run.n[m.s.id] || 0 : 0); return `${clsE(m.s.run && m.s.run.length > 1 ? m.name + "," : m.s.name)} ${h} → ${h + 1} of ${p.total}`; });   // several volumes: say which one
+    line = `<b>On your need list</b> - adding it ${N.marks.length ? `marks it off (${bits.join("; ")})${N.watch.length ? " and takes it off your watchlist" : ""}` : `takes ${N.watch.map(x => clsE(x.t)).join(" and ")} off your watchlist`}`
+      + (N.have.length ? `. You already have ${clsE(clsCopiesTxt(N.have))}` : ""); }
+  else if (N.have.length) line = `You already have ${clsE(clsCopiesTxt(N.have))}`;
+  else if (!N.asks.length) {
+    if (N.maybe.length) line = `You may already have this one: ${N.maybe.slice(0, 2).map(it => clsE(it.t + (it.grade ? ` (${it.grade})` : ""))).join(", ")}`;
+    else if (N.tick) line = `You already ticked ${clsE(N.tick)} as yours`;
+    else if (N.fit) { cls = "fit"; ico = "🧩"; line = `Fits ${clsE(N.fit.name)} - track the set?</span><span class="cls-nbtn"><button type="button" class="cl-chip gold" data-clneed="${clsE(`track:${row}:${N.fit.id}`)}">Track it</button>`; }
+  }
+  if (run && !twin) { ids.forEach(id => run.ids.add(id)); N.marks.forEach(m => { run.n[m.s.id] = (run.n[m.s.id] || 0) + 1; }); }
+  return (line ? `<div class="cls-need ${cls}"><i aria-hidden="true">${ico}</i><span>${line}</span></div>` : "") + clsAsksHtml(N.asks, row);
 }
 // ------------------------------------------------------------ the grade a set's missing pieces are priced for (11/29: approximate prices for what they don't have)
 const CLS_GRADES = { coins: ["Good (G)", "Fine (F)", "Very Fine (VF)", "Extremely Fine (XF)", "About Uncirculated (AU)", "Uncirculated (MS 60-63)", "Choice Uncirculated (MS 64-65)"],
