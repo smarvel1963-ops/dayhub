@@ -38,6 +38,8 @@ the other apps: Scott Hub, Marvel Magic, the hubs site and Photo Hub's web copy 
 app list, `<div data-appsend="<app id>">`). Photo Hub's phone build and UseMart keep a COPY (another address) - change the original here, then
 copy it there. A NEW APP gets both: the script tags above, or, on the Hub engine, nothing to do. Tests: `python tests/test_voicefill.py`,
 `python tests/test_appsend.py`.
+v2.07: `sheets.js` (the Google Sheet, switch `GOOGLE_SHEET`) is loaded the same way, in Day, Money and Home Hub only, and sits in dayhub's SHELL.
+Its rules are at the top of the file (one tab = one Hub, fixed tab ids, one way). Test: `python tests/test_google_sheet.py` (a stand-in for Google).
 
 ## Releasing an update (since v0.11)
 0. **Run the tests first:** `python tests/run_tests.py` - drives the real app in a headless browser (frozen clock,

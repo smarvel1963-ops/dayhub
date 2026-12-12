@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.06";
+const VERSION = "2.07";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -66,6 +66,21 @@ const GCAL_CLIENT_ID = "750311262064-354vjd8mkh07cpg1576p07qj2ifmb0d2.apps.googl
 const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";      // read-only; reading happens on the phone   // a hidden Day Hub folder in the user's own Drive
+
+// v2.07 THE GOOGLE SHEET (Scott 11/25 "Link the apps to Google Sheets", 12/12 "Yes, start it"): Day, Money and Home Hub each fill in their own
+// tabs of one "My Hubs" spreadsheet in the person's own Drive. The work is sheets.js; here is only what start-up, sign-in and Erase need.
+// drive.file = the sheet this app made and no other file of theirs. The link is this phone's own (APP_ID.sheet), never in S or a backup.
+const SHEET_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const SHEET_HUBS = ["dayhub", "moneyhub", "homehub"], SHEET_KEY = APP_ID + ".sheet";
+const sheetHas = () => SHEET_HUBS.includes(APP_ID) && switchOn("GOOGLE_SHEET");
+const sheetRead = (hub = APP_ID) => { try { const o = JSON.parse(localStorage.getItem(hub + ".sheet") || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+const sheetOnIn = hub => switchOn("GOOGLE_SHEET") && sheetRead(hub).on === true;      // the kill switch off = no sheet anywhere, whatever this phone had on
+const sheetOn = () => sheetHas() && sheetOnIn(APP_ID);
+// Adds to what this phone remembers. Turned off in the meantime = nothing is written back (start = the Connect tap).
+function sheetSet(o, start) { const st = sheetRead(); if (!st.on && !start) return; try { localStorage.setItem(SHEET_KEY, JSON.stringify({ ...st, ...o })); } catch (e) { /* private mode */ } }
+const sheetAsks = () => { if (!sheetOn() || !syncOk("sync")) return ""; const st = sheetRead(); return st.gone ? "gone" : st.ask ? "ask" : ""; };   // a question only the person can answer
+const sheetFills = () => sheetOn() && syncOk("sync") && !sheetAsks() && !sheetRead().follow;                                                        // this phone keeps the sheet up to date
+function sheetTouch() { if (!sheetOn()) return; const st = sheetRead(); if (!st.dirty && !st.follow) sheetSet({ dirty: true }); if (typeof sheetSoon === "function") sheetSoon(); }
 
 // ------------------------------------------------------------ free / pro
 // Scott 2026-10-01: "no ads, just better everything when go pro". NO ADS, EVER.
@@ -163,7 +178,7 @@ async function verifyPro(buyer) {                   // throws when the check can
     if (j.status !== "not found" || Date.now() - noAt < 7 * DAY_MS) { setProState({ ...prev, checked: Date.now(), noAt }); return true; }
   }
   setProState({ buyer, ok: j.valid, checked: Date.now(), status: j.status || "", until: j.until || null, product: j.product || src.product || "" });
-  if (switchOn("PRO_LAPSE") && !was && isPro() && (S.gcal.connected || S.sync.on)) PRO_BACK = had ? "back" : "new";   // v1.58b: sync picks up now
+  if (switchOn("PRO_LAPSE") && !was && isPro() && (S.gcal.connected || S.sync.on || sheetOn())) PRO_BACK = had ? "back" : "new";   // v1.58b: sync picks up now
   return j.valid;
 }
 let PRO_TRIED = 0;
@@ -299,6 +314,8 @@ let LAST_DAY = null;        // today() at the last render - spots midnight
 let QA_TYPE = "event";
 let UNDO = null, toastTimer = null;
 let GTOKEN = null, GTOKEN_EXP = 0, gisLoading = null;
+let STOKEN = null, STOKEN_EXP = 0, SYNC_BUSY = 0;   // v2.07 the Google Sheet's sign-in; SYNC_BUSY = a backup may be coming in, the sheet waits for it
+const sReady = () => STOKEN && Date.now() < STOKEN_EXP;
 
 function load() {
   let s, raw = null;
@@ -397,6 +414,7 @@ function save() {
   if (S.sync && S.sync.on) { S.sync.dirty = true; scheduleBackup(); }
   scheduleGcalPush();
   saveLocal();
+  sheetTouch();                                                        // v2.07 the Google Sheet too, a moment after backup
 }
 
 // ---------------------------------------------------------------- dates
@@ -676,7 +694,7 @@ async function gcalPush() {
 // run out, ONE tap ("🔄 Tap to sync") renews all three Google links together.
 const TOK_KEY = "dayhub.gtok";
 function saveTokens() {
-  try { localStorage.setItem(TOK_KEY, JSON.stringify({ g: [GTOKEN, GTOKEN_EXP], d: [DTOKEN, DTOKEN_EXP], m: [MTOKEN, MTOKEN_EXP] })); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(TOK_KEY, JSON.stringify({ g: [GTOKEN, GTOKEN_EXP], d: [DTOKEN, DTOKEN_EXP], m: [MTOKEN, MTOKEN_EXP], s: [STOKEN, STOKEN_EXP] })); } catch (e) { /* private mode */ }
 }
 function loadTokens() {
   try {
@@ -684,10 +702,17 @@ function loadTokens() {
     if (ok(t.g)) [GTOKEN, GTOKEN_EXP] = t.g;
     if (ok(t.d)) [DTOKEN, DTOKEN_EXP] = t.d;
     if (ok(t.m)) [MTOKEN, MTOKEN_EXP] = t.m;
+    if (ok(t.s)) [STOKEN, STOKEN_EXP] = t.s;
   } catch (e) { /* none kept */ }
 }
+// Calendar, backup or Gmail turned off: tell Google to drop the sign-in, as always. Google's "revoke" drops EVERY permission the person gave the Hubs, so
+// v2.07 doesn't send it while a Google Sheet is on here: that would cut the sheet off too, and a new sign-in might not reach the same file again.
+function googleDrop(tok) {
+  if (!tok || SHEET_HUBS.some(sheetOnIn)) return;
+  try { if (window.google) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) { /* already gone */ }
+}
 // Which Google links are on but signed out (they need the one tap).
-const needTap = () => [S.gcal.connected && !gReady() && syncOk("gcal") && "gcal", S.sync.on && !dReady() && syncOk("sync") && "sync", S.mail.on && !mReady() && can("mail") && "mail"].filter(Boolean);
+const needTap = () => [S.gcal.connected && !gReady() && syncOk("gcal") && "gcal", S.sync.on && !dReady() && syncOk("sync") && "sync", S.mail.on && !mReady() && can("mail") && "mail", sheetFills() && !sReady() && "sheet"].filter(Boolean);
 let LAST_SYNC = 0;
 async function syncDrive() {
   if (!syncOk("sync")) return;                       // v1.58b: Pro ended = backup paused (data stays on the phone; restore still works)
@@ -708,8 +733,12 @@ async function syncOnOpen(force) {
   LAST_SYNC = Date.now();
   if (Date.now() - WX_AT > 15 * 60000) loadWeather();
   checkUpdate();
-  if (S.gcal.connected && gReady() && syncOk("gcal")) { await gcalFetch(true); await gcalPush(); gcalDates(); }   // v1.58b: re-checks Pro every open
-  if (S.sync.on && dReady() && syncOk("sync")) { await syncDrive(); famDriveRefresh(); }
+  const wait = S.sync.on && dReady() && syncOk("sync") ? 1 : 0; SYNC_BUSY += wait;      // v2.07: from here, not from syncDrive: Calendar can be slow, and the sheet must not go before a newer backup
+  try {
+    if (S.gcal.connected && gReady() && syncOk("gcal")) { await gcalFetch(true); await gcalPush(); gcalDates(); }   // v1.58b: re-checks Pro every open
+    if (S.sync.on && dReady() && syncOk("sync")) { await syncDrive(); famDriveRefresh(); }
+  } finally { SYNC_BUSY -= wait; }
+  if (typeof sheetOpened === "function") sheetOpened();                   // v2.07: after backup, so a newer copy from another phone is in first
   if (S.mail.on && mReady() && can("mail")) scanMail();
   // v1.57 (Play review): only where a Top 3 card is on the screen - Home / Health / Money / Auto / Universe have none, so nothing goes to the AI there
   if (!TRAVEL && S.top3.day !== today() && new Date().getHours() >= 4 && (S.name || hasData(S)) && !S.hidden.includes("top3") && cardOrder().includes("top3")) top3Pick();
@@ -730,7 +759,7 @@ const setAutoState = st => { try { localStorage.setItem(AUTO_KEY, JSON.stringify
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
 function autoScopes() {
   return [S.gcal.connected && S.gcal.scope === GCAL_SCOPE && !gReady() && syncOk("gcal") && GCAL_SCOPE, S.sync.on && !dReady() && syncOk("sync") && DRIVE_SCOPE,
-          S.mail.on && !mReady() && can("mail") && GMAIL_SCOPE].filter(Boolean);
+          S.mail.on && !mReady() && can("mail") && GMAIL_SCOPE, sheetFills() && !sReady() && !sheetRead().noscope && SHEET_SCOPE].filter(Boolean);   // noscope: not allowed any more. Asking quietly would fail for Calendar and backup too
 }
 function autoRenew() {
   if (!GCAL_CLIENT_ID || navigator.onLine === false || !/^https?:/.test(location.protocol)) return false;
@@ -782,13 +811,14 @@ function takeRedirectToken() {
   if (got.includes(GCAL_SCOPE)) { GTOKEN = tok; GTOKEN_EXP = exp; }
   if (got.includes(DRIVE_SCOPE)) { DTOKEN = tok; DTOKEN_EXP = exp; }
   if (got.includes(GMAIL_SCOPE)) { MTOKEN = tok; MTOKEN_EXP = exp; }
+  if (got.includes(SHEET_SCOPE) && SHEET_HUBS.some(sheetOnIn)) { STOKEN = tok; STOKEN_EXP = exp; }
   saveTokens(); setAutoState({ at: st.at || 0, off: false });
 }
 
 // The one tap: a single Google window for every link that is on.
 async function syncTap() {
   const want = needTap(); if (!want.length) { syncOnOpen(true); return; }
-  const scopes = { gcal: GCAL_SCOPE, sync: DRIVE_SCOPE, mail: GMAIL_SCOPE };
+  const scopes = { gcal: GCAL_SCOPE, sync: DRIVE_SCOPE, mail: GMAIL_SCOPE, sheet: SHEET_SCOPE };
   try { await loadGis(); } catch (e) { toast("Couldn't reach Google — check your connection"); return; }
   google.accounts.oauth2.initTokenClient({
     client_id: GCAL_CLIENT_ID, scope: want.map(k => scopes[k]).join(" "), prompt: "", include_granted_scopes: true,
@@ -798,7 +828,9 @@ async function syncTap() {
       if (has(GCAL_SCOPE)) { GTOKEN = r.access_token; GTOKEN_EXP = exp; }
       if (has(DRIVE_SCOPE)) { DTOKEN = r.access_token; DTOKEN_EXP = exp; }
       if (has(GMAIL_SCOPE)) { MTOKEN = r.access_token; MTOKEN_EXP = exp; }
-      saveTokens(); setAutoState({ at: 0, off: false }); toast("Syncing…"); syncOnOpen(true);
+      if (has(SHEET_SCOPE) && SHEET_HUBS.some(sheetOnIn)) { STOKEN = r.access_token; STOKEN_EXP = exp; }
+      const noSheet = want.includes("sheet") && !has(SHEET_SCOPE); if (want.includes("sheet")) sheetSet({ noscope: noSheet });   // its box was left unticked
+      saveTokens(); setAutoState({ at: 0, off: false }); toast("Syncing…"); syncOnOpen(true).then(() => { if (noSheet) toast("Your Google Sheet needs its box ticked. Tap 🔄 again and tick it"); });
     },
     error_callback: () => toast("Sign-in window closed"),
   }).requestAccessToken();
@@ -900,7 +932,7 @@ function speakBrief() {
 }
 
 function gcalDisconnect() {
-  try { if (GTOKEN && window.google) google.accounts.oauth2.revoke(GTOKEN, () => {}); } catch (e) { /* already gone */ }
+  googleDrop(GTOKEN);
   GTOKEN = null; saveTokens(); S.gcal = { connected: false, events: [], fetched: null }; save(); drawSettings(); render();
   toast("Google Calendar disconnected");
 }
@@ -1096,7 +1128,7 @@ function restoreFrom(cloud, file, quiet) {
     toast(`Nothing changed. That backup has something ${APP_NAME} can't open.`);
     return;
   }
-  saveLocal(); drawSyncBox(); loadWeather();
+  saveLocal(); drawSyncBox(); loadWeather(); sheetTouch();
   // Or closing Settings writes the old name and city back over this. It's already saved, so a problem here must not read as a failed restore.
   if (!quiet) try { if (!document.getElementById("sheet").classList.contains("hidden")) drawSettings(); } catch (e) { console.warn("Could not redraw Settings", e); }
   const said = `Restored from ${new Date(cloud.savedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${remindOffHere && !quiet ? ". Reminders are off on this phone: turn them on in \u2699" : ""}`;
@@ -1104,8 +1136,8 @@ function restoreFrom(cloud, file, quiet) {
   addBackPhotos(listed, S, quiet ? "" : said).catch(e => console.warn("Could not add photos back", e));
 }
 function syncOff() {
-  try { if (DTOKEN && window.google) google.accounts.oauth2.revoke(DTOKEN, () => {}); } catch (e) { /* gone */ }
-  DTOKEN = null; CLOUD_PENDING = null; S.sync = { on: false, last: null, dirty: false }; saveLocal(); drawSyncBox();
+  googleDrop(DTOKEN);
+  DTOKEN = null; saveTokens(); CLOUD_PENDING = null; S.sync = { on: false, last: null, dirty: false }; saveLocal(); drawSyncBox();
   toast("Backup turned off — your Drive copy stays until you delete it");
 }
 function drawSyncBox(delArmed) {
@@ -2391,10 +2423,12 @@ function forgetBuyerHere(buyer) {
     .map(x => { try { localStorage.removeItem(x.key); } catch (e) { /* private mode */ } return x; });
 }
 function forgetPhone() {
-  try { if (window.google && google.accounts && google.accounts.oauth2) [GTOKEN, DTOKEN, MTOKEN].filter(Boolean)
+  const toks = [GTOKEN, DTOKEN, MTOKEN, STOKEN];
+  if (typeof sheetForget === "function") sheetForget();                  // v2.07 this phone forgets the Google Sheet (and its sign-in, so the list above comes first); the sheet stays in their Drive
+  try { if (window.google && google.accounts && google.accounts.oauth2) toks.filter(Boolean)
     .filter((t, i, l) => l.indexOf(t) === i).forEach(t => google.accounts.oauth2.revoke(t, () => {})); } catch (e) { /* offline */ }
-  GTOKEN = DTOKEN = MTOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = 0;
-  [TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
+  GTOKEN = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
+  [SHEET_KEY, "hub.sheet", TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
     .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* private mode */ } });
 }
 // v1.29: delete the backup copy in the person's own Google Drive (before, the app said "stays until you delete it"
@@ -2418,7 +2452,7 @@ function drawDataBox(armed) {
       <button class="btn sm ghost" data-data="import">⬆️ Load a backup file</button>
       <button class="btn sm ${armed ? "" : "ghost"}" data-data="erase" style="${armed ? "background:var(--red);color:#fff" : ""}">🗑️ ${armed ? "Tap again to erase" : "Erase everything"}</button></div>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none">
-    <p class="fine" style="margin-top:6px">The download is a file you keep anywhere (email it to yourself, save it to Drive). Erase also signs this phone out of Google and forgets saved purchase emails ${iosAlone() ? "for this app" : "for every Hub app on this phone, so Calendar sync and backup pause in those apps until you type the email again"}. Your plans can be undone right after; sign-ins are just typed again. A Drive backup is deleted in Backup & sync.</p>`;
+    <p class="fine" style="margin-top:6px">The download is a file you keep anywhere (email it to yourself, save it to Drive). Erase also signs this phone out of Google and forgets saved purchase emails ${iosAlone() ? "for this app" : "for every Hub app on this phone, so Calendar sync and backup pause in those apps until you type the email again"}. Your plans can be undone right after; sign-ins are just typed again. A Drive backup is deleted in Backup & sync.${sheetOn() ? " Your Google Sheet stays in your Drive until you delete it there." : ""}</p>`;
 }
 
 // ------------------------------------------------------------- the day
@@ -3360,12 +3394,13 @@ function heroHtml() {
   if (cd) chips.push(`<span class="chip">⏳ ${esc(cd.title)} ${daysUntil(cd.date) === 0 ? "today!" : inDays(daysUntil(cd.date))}</span>`);
   if (CLOUD_PENDING) chips.unshift(`<button class="chip warn" data-cloudask="1">☁️ Backup is waiting: tap to choose</button>`);
   if (!TRAVEL && MODE !== "health" && !S.sync.on && backupHasData(S) && can("sync")) chips.unshift(`<button class="chip warn" data-sync="on">☁️ Not backed up — tap to turn on</button>`);
-  if (needTap().length) chips.push(`<button class="chip" data-syncall="1">🔄 Tap to sync${S.gcal.dirty || S.sync.dirty ? " · changes waiting" : ""}</button>`);
+  if (sheetAsks()) chips.unshift(`<button class="chip warn" data-cloudask="sheet">📊 ${sheetAsks() === "gone" ? "Your Google Sheet is missing: tap to choose" : "Google Sheet: which phone fills it in?"}</button>`);   // v2.07
+  if (needTap().length) chips.push(`<button class="chip" data-syncall="1">🔄 Tap to sync${S.gcal.dirty || S.sync.dirty || (sheetFills() && sheetRead().dirty) ? " · changes waiting" : ""}</button>`);
   // v1.58b (Scott 11/01 "Yes, fix it"): Pro ended on a phone that had Calendar sync / backup on - both pause, nothing is deleted.
   // A week before a plan set not to renew ends, one quiet heads-up. Play app: no Pro wording (only for phones that sync).
   if (syncPaused()) chips.unshift(`<button class="chip warn" data-open="sheet" data-prolapse="1">⏸ ${esc(pausedLine())} · ⚙</button>`);
-  else { const d = proEndsIn(), uses = S.gcal.connected || S.sync.on;
-    if (d >= 0 && (uses || !STORE_MODE)) chips.unshift(`<button class="chip" data-open="sheet" data-prolapse="1">⏳ ${STORE_MODE ? `Calendar sync and backup end ${proEndsWhen(d)} on this phone` : `${esc(lapsedName(proEndsRec()))} ends ${proEndsWhen(d)}${uses ? " · renew to keep automatic syncing" : ""}`} · ⚙</button>`); }
+  else { const d = proEndsIn(), uses = S.gcal.connected || S.sync.on || sheetOn(), w = syncWhat();
+    if (d >= 0 && (uses || !STORE_MODE)) chips.unshift(`<button class="chip" data-open="sheet" data-prolapse="1">⏳ ${STORE_MODE ? `${w.say} ${w.many ? "end" : "ends"} ${proEndsWhen(d)} on this phone` : `${esc(lapsedName(proEndsRec()))} ends ${proEndsWhen(d)}${uses ? " · renew to keep automatic syncing" : ""}`} · ⚙</button>`); }
   if (!TRAVEL && h >= 4 && h < 12 && (S.name || hasData(S))) chips.push(`<button class="chip" data-brief="open">☀️ Morning brief</button>`);
   // v1.50 (Scott 10/17: "when needed it should flash and draw attention to it"): the update chip pulses until tapped.
   // v1.58.15: an update waiting is no longer a chip here - one big bar sits on every screen instead (paintUpd)

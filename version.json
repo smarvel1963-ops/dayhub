@@ -1,6 +1,11 @@
 {
- "version": "2.06",
+ "version": "2.07",
  "notes": {
+  "2.07": [
+   "📊 Money Hub: Google Sheet - your bills, subscriptions, budget and spending in a spreadsheet in your own Google Drive, kept up to date while the app is open. Turn it on in ⚙ → Google Sheet.",
+   "📊 Day Hub: Google Sheet - your bills, spending, lists and to-dos in a spreadsheet in your own Google Drive, kept up to date while the app is open. Turn it on in ⚙ → Google Sheet.",
+   "📊 Home Hub: Google Sheet - your bills and home projects in a spreadsheet in your own Google Drive, kept up to date while the app is open. Turn it on in ⚙ → Google Sheet."
+  ],
   "2.06": [
    "✈️ Trip Hub: My Adventure - My Trip now counts down in days, hours and minutes on a round dial and shows who's going. Under the tiles: search your own trips, bookings and notes, My Itinerary at a Glance, a My Trip Planner checklist, and Explore Destinations to start a trip in one tap. Heart anything to keep it in Favorites, use the header bell for what's due, and pick a navy and gold Night look in More or Settings."
   ],

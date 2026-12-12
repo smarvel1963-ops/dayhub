@@ -1494,7 +1494,8 @@ document.addEventListener("click", e => {
   if (!t) return;
   const ds = t.dataset;
   if (t.id === "fab") { const T = qaTypes().map(x => x[0]); openQA(T.includes("event") ? "event" : T.find(k => k !== "dump") || "todo"); return; }
-  if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById("syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
+  if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
+  if (ds.gsheet) { if (typeof sheetAct === "function") sheetAct(ds.gsheet); return; }   // v2.07 the Google Sheet box
   if (ds.stm) { openShareMagic(); return; }                                  // v1.67 Share the Magic (every Hub)
   if (ds.tour) { openTour(); return; }                                       // v1.68 How it works (every Hub)
   if (ds.tipset) { tipToggle(); return; }                                    // v1.74 Tiny Tipster on / off (Settings, every Hub)
@@ -1550,7 +1551,7 @@ document.addEventListener("click", e => {
   if (ds.addfound) { addFound(ds.addfound); return; }
   if (ds.dropfound) { snap(); S.mail.found = S.mail.found.filter(x => x.key !== ds.dropfound); save(); render(); toast("Dismissed", true); return; }
   if (ds.mail === "scan") { scanMail(); return; }
-  if (ds.mail === "off") { try { if (MTOKEN && window.google) google.accounts.oauth2.revoke(MTOKEN, () => {}); } catch (e) { /* gone */ }
+  if (ds.mail === "off") { googleDrop(MTOKEN);
     MTOKEN = null; S.mail = { on: false, last: null, seen: {}, found: [] }; save(); drawMailBox(); render(); toast("Gmail disconnected"); return; }
   if (ds.tripremove) { snap(); S.trips = S.trips.filter(x => x.id !== ds.tripremove); S.tripSel = null; TRIP_EDIT = null; closeQA(); save(); render(); toast("Trip deleted", true); return; }
   if (ds.notepin) { const n = S.notes.find(x => x.id === ds.notepin); if (n) { n.pinned = !n.pinned; save(); render(); } return; }
@@ -1706,7 +1707,7 @@ document.addEventListener("click", e => {
     if (a === "on") syncOn(); else if (a === "now") backupNow(); else if (a === "restore") restoreNow(); else if (a === "off") syncOff();
     else if (a === "delete") deleteBackup();
     else if (a === "use" && CLOUD_PENDING) restoreFrom(CLOUD_PENDING);
-    else if (a === "keep") { CLOUD_PENDING = null; backupNow(); }
+    else if (a === "keep") { CLOUD_PENDING = null; backupNow(); sheetTouch(); }
     return;
   }
 });
@@ -1774,7 +1775,7 @@ function openSettings() {
 // v0.63 settings jump tiles (the hub navigation)
 function drawSetJump() {
   const g = document.getElementById("setJump"); if (!g) return;
-  const want = [["proBox", "⭐", "Pro"], ["remindBox", "🔔", "Reminders"], ["syncBox", "☁️", "Backup"], ["aiBox", "🤖", "AI helper"], ["simpleBox", "👓", "Display"], ["sceneBox", "🖼️", "Background"],
+  const want = [["proBox", "⭐", "Pro"], ["remindBox", "🔔", "Reminders"], ["syncBox", "☁️", "Backup"], ["sheetBox", "📊", "Google Sheet"], ["aiBox", "🤖", "AI helper"], ["simpleBox", "👓", "Display"], ["sceneBox", "🖼️", "Background"],
     ["famBox", "🌐", "Hub family"], ["installBox", "📲", "Install"], ["cardList", "🗂️", "Cards"], ["dataBox", "💾", "My data"]];
   const items = want.filter(([id]) => { const el = document.getElementById(id); return el && !el.hidden && el.innerHTML.trim(); })
     .map(([id, ic, l]) => ({ icon: ic, label: l, attrs: `data-setjump="${id}"` }));
@@ -1858,6 +1859,9 @@ function drawSettings() {
   let sb = document.getElementById("syncBox");
   if (!sb) { sb = document.createElement("div"); sb.id = "syncBox"; document.getElementById("cardList").before(sb); }
   drawSyncBox();
+  let gsb = document.getElementById("sheetBox");                           // v2.07 the Google Sheet, next to Backup (sheets.js; Day, Money and Home Hub)
+  if (!gsb && sheetHas()) { gsb = document.createElement("div"); gsb.id = "sheetBox"; sb.after(gsb); }
+  if (typeof drawSheetBox === "function") drawSheetBox();
   let alb = document.getElementById("alarmBox");
   if (!alb) { alb = document.createElement("div"); alb.id = "alarmBox"; document.getElementById("cardList").before(alb); }
   drawAlarmBox();
@@ -1900,7 +1904,12 @@ function drawSettings() {
 // doubles; backup keeps the "changed on another device" choice). The 14-day grace (GRACE_DAYS) is unchanged.
 const proUntil = p => { const u = p && p.until; if (u == null || u === "") return 0;
   const n = Number(u), t = Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(u); return Number.isFinite(t) ? t : 0; };
-const syncPaused = () => (S.gcal.connected && !syncOk("gcal")) || (S.sync.on && !syncOk("sync"));
+const syncPaused = () => (S.gcal.connected && !syncOk("gcal")) || (S.sync.on && !syncOk("sync")) || (sheetOn() && !syncOk("sync"));
+// v2.07 what to call the syncing this phone has on: the words stay as they were on a phone without a Google Sheet.
+function syncWhat() {
+  const other = S.gcal.connected || S.sync.on;
+  return !sheetOn() ? { say: "Calendar sync and backup", many: true } : other ? { say: "Calendar sync, backup and Google Sheet", many: true } : { say: "Google Sheet", many: false };
+}
 const proEndsRec = () => proGood(proState()) ? proState() : proViaDayHub() ? readPro(DAY_PRO_KEY) : null;   // the unlock in use
 function proEndsIn() {                  // days left on a plan set NOT to renew (Whop "canceling"), 0-7; else -1
   if (!switchOn("PRO_GATE") || !switchOn("PRO_LAPSE") || ownerPhone()) return -1;
@@ -1914,18 +1923,20 @@ const proEndsWhen = d => d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} day
 const lapsedRec = () => { const own = proState(), day = readPro(DAY_PRO_KEY); return own.buyer || !dayRides() || !day.buyer ? own : day; };
 const lapsedName = r => r && r.product === "dayhub" ? PLAN.NAME : proName();
 function pausedLine() {                 // the home-screen chip while paused (Play app: no Pro wording)
-  if (STORE_MODE) return "Your info is safe · Calendar sync and backup are off on this phone";
+  const w = syncWhat(), are = w.many ? "are" : "is";
+  if (STORE_MODE) return `Your info is safe · ${w.say} ${are} off on this phone`;
   const r = lapsedRec();
   // never Pro on this phone: sync turned on before Pro existed, or a backup file from another phone
-  if (!r.buyer) return `Calendar sync and backup are part of ${proName()} · your info is safe`;
+  if (!r.buyer) return `${w.say} ${are} part of ${proName()} · your info is safe`;
   const why = r.ok ? "needs a quick check" : /not found|no .*purchase/i.test(r.status || "") ? "ended" : "is off on this phone";
-  return `Your info is safe · Calendar sync and backup paused (${lapsedName(r)} ${why})`;
+  return `Your info is safe · ${w.say} paused (${lapsedName(r)} ${why})`;
 }
 let PRO_BACK = "";                      // set by verifyPro: "back" = Pro returned on a phone that had it, "new" = first unlock
 function proWelcomeBack() {             // -> true when it said welcome back (the caller then skips its "unlocked" toast)
   const how = PRO_BACK; if (!how) return false;
   PRO_BACK = "";
-  const what = [S.gcal.connected && "Calendar sync", S.sync.on && "backup"].filter(Boolean).join(" and ") || "sync";
+  const on = [S.gcal.connected && "Calendar sync", S.sync.on && "backup", sheetOn() && "Google Sheet"].filter(Boolean);
+  const what = (on.length > 2 ? `${on[0]}, ${on[1]} and ${on[2]}` : on.join(" and ")) || "sync";
   if (how === "back") toast("👋 Welcome back!");
   syncOnOpen(true).finally(() => { if (how === "back") toast(needTap().length   // Google's sign-in ran out during the pause
     ? `👋 Welcome back! Tap 🔄 Tap to sync to turn your ${what} back on` : `👋 Welcome back! Your ${what} ${what.includes(" and ") ? "are" : "is"} on again`); });
@@ -1941,6 +1952,7 @@ function drawProBox() {
   // v0.97: Trip Hub has no product of its own yet - Day Hub Pro unlocks it (the relay checks Day Hub Pro for any app but Cruise Hub).
   const famNote = familyPass() && typeof fhProNote === "function" ? fhProNote() : "";   // v1.59.1: a phone the family's purchase already covers, or someone else's to make
   if (famNote) { g.innerHTML = `<h3>⭐ ${proName()}</h3>` + famNote; return; }
+  const sheetLi = sheetHas() ? `<li>📊 ${{ day: "Your bills, spending and lists", money: "Your bills, budget and spending", home: "Your bills and home projects" }[MODE]} in your own Google Sheet</li>` : "";   // v2.07
   const what = familyPass()
     ? `<p class="fine" style="margin-top:0"><b>One purchase, your whole family.</b> Everyone you invite uses it free. Nothing to renew.</p>
        <ul class="pro-list"><li>🤖 The AI helper — on the phones you unlock with your email</li></ul>
@@ -1955,7 +1967,7 @@ function drawProBox() {
        <p class="fine" style="margin-top:4px">No ads, ever. Job Hub never applies for you or signs in to job sites.</p>`
     : moneyPass()
     ? `<p class="fine" style="margin-top:0"><b>All your money in one place.</b> Free Money Hub keeps 3 accounts with bills, budget, debt payoff, subscriptions and the payday planner. Already have ${PLAN.NAME}? It includes Money Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🏦 Unlimited accounts</li><li>📥 Import your bank's CSV - duplicates skipped</li><li>📊 Reports - this month vs the last 3</li><li>🤖 The AI helper - Ask and Add by Photo</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🏦 Unlimited accounts</li><li>📥 Import your bank's CSV - duplicates skipped</li><li>📊 Reports - this month vs the last 3</li><li>🤖 The AI helper - Ask and Add by Photo</li><li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Money Hub never asks for a bank password.</p>`
     : autoPass()
     ? `<p class="fine" style="margin-top:0"><b>Every car you own, looked after.</b> Free Auto Hub keeps 1 car with everything in it. Already have ${PLAN.NAME}? It includes Auto Hub: enter that email below.</p>
@@ -1977,7 +1989,7 @@ function drawProBox() {
        ${switchOn("GMAIL") ? "<li>📬 Your cruise booking found in your email</li>" : ""}<li>☁️ Backup to your own Google Drive</li></ul>
        <p class="fine" style="margin-top:4px">Everything else — countdown, payments, ports and all-aboard alarms, onboard spending, perks, lists, tips — is free forever. No ads, ever.</p>`
     : `<ul class="pro-list"><li>🤖 AI helper — Brain dump, Ask Day Hub, Top 3</li><li>🗓️ Two-way Google Calendar sync</li>
-    ${switchOn("GMAIL") ? "<li>📬 Plans found in your email</li>" : ""}<li>☁️ Backup to your own Google Drive</li></ul>
+    ${switchOn("GMAIL") ? "<li>📬 Plans found in your email</li>" : ""}<li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
     <p class="fine" style="margin-top:4px">Everything else — every card, reminders, budget, lists, trips — is free forever. No ads, ever.</p>`;
   const price = familyPass() ? `<p class="fine"><b>${PLAN.FAMILY_PRICE}</b> for your whole family — renews once a year, cancel any time on Whop.</p>`
     : cookingPass() ? `<p class="fine"><b>${PLAN.COOKING_MONTHLY}</b> or <b>${PLAN.COOKING_YEARLY}</b> after your 2 free weeks — cancel any time on Whop.</p>`
@@ -1989,10 +2001,10 @@ function drawProBox() {
     : tripPass() ? `<p class="fine"><b>${PLAN.TRIP_YEARLY}</b> — every trip you take that year.</p>` : `<p class="fine"><b>${PLAN.MONTHLY}</b> or <b>${PLAN.YEARLY}</b>.</p>`;
   const buyUrl = STORE_MODE ? "" : familyPass() ? PLAN.FAMILY_CHECKOUT_URL : cookingPass() ? PLAN.COOKING_CHECKOUT_URL : jobPass() ? PLAN.JOB_CHECKOUT_URL : collectionPass() ? PLAN.COLLECTION_CHECKOUT_URL : moneyPass() ? PLAN.MONEY_CHECKOUT_URL : autoPass() ? PLAN.AUTO_CHECKOUT_URL : cruisePass() ? PLAN.CRUISE_CHECKOUT_URL : tripPass() ? PLAN.TRIP_CHECKOUT_URL : PLAN.WHOP_CHECKOUT_URL;
   // v1.58b: where Calendar sync / backup stand - paused (this phone isn't Pro now) or ending soon (plan set not to renew)
-  const ends = proEndsIn(), uses = S.gcal.connected || S.sync.on, r = lapsedRec();
-  const syncLine = syncPaused() ? `<p class="fine" style="margin-top:0">⏸ <b>Calendar sync and backup are paused.</b> Your info is safe — on this phone and in your Google Drive, and restoring a backup still works. ${!STORE_MODE && r.buyer && !r.ok ? `Renew ${esc(lapsedName(r))}, then tap Unlock below` : "Tap Unlock below"} and they pick up where they left off.</p>`
-    : ends < 0 ? "" : STORE_MODE ? (uses ? `<p class="fine" style="margin-top:0">⏳ Calendar sync and backup end ${proEndsWhen(ends)} on this phone.</p>` : "")
-    : `<p class="fine" style="margin-top:0">⏳ <b>Ends ${proEndsWhen(ends)}</b> — it's set not to renew. Renew on Whop to keep ${uses ? "automatic Calendar sync and backup" : "it"}.</p>`;
+  const ends = proEndsIn(), uses = S.gcal.connected || S.sync.on || sheetOn(), r = lapsedRec(), w = syncWhat();
+  const syncLine = syncPaused() ? `<p class="fine" style="margin-top:0">⏸ <b>${w.say} ${w.many ? "are" : "is"} paused.</b> Your info is safe — on this phone${w.many ? " and in your Google Drive, and restoring a backup still works" : ", and the sheet stays in your Google Drive"}. ${!STORE_MODE && r.buyer && !r.ok ? `Renew ${esc(lapsedName(r))}, then tap Unlock below` : "Tap Unlock below"} and ${w.many ? "they pick up where they left off" : "it picks up where it left off"}.</p>`
+    : ends < 0 ? "" : STORE_MODE ? (uses ? `<p class="fine" style="margin-top:0">⏳ ${w.say} ${w.many ? "end" : "ends"} ${proEndsWhen(ends)} on this phone.</p>` : "")
+    : `<p class="fine" style="margin-top:0">⏳ <b>Ends ${proEndsWhen(ends)}</b> — it's set not to renew. Renew on Whop to keep ${uses ? (w.many ? `automatic ${w.say}` : "your Google Sheet up to date") : "it"}.</p>`;
   g.innerHTML = `<h3>⭐ ${proName()}</h3>` + syncLine + (ownerPhone()
     ? `<div class="leg"><span>✅ Pro — this is the owner's phone</span></div>`
     : proViaDayHub() || proCopyOfDay()
@@ -2200,8 +2212,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.j
 // switch APP_SEND): appsend.js fills the last row of the Hub family list (appSendSlot in hubRows), shared with the other apps' lists too.
 (function voiceFillLoad() {
   try {
-    for (const [sw, file, ready] of [["VOICE_FILL", "voicefill.js", "__voiceFill"], ["APP_SEND", "appsend.js", "appSend"]]) {
-      if (typeof switchOn !== "function" || !switchOn(sw) || window[ready]) continue;
+    for (const [sw, file, ready] of [["VOICE_FILL", "voicefill.js", "__voiceFill"], ["APP_SEND", "appsend.js", "appSend"], ["GOOGLE_SHEET", "sheets.js", "__sheets"]]) {
+      if (typeof switchOn !== "function" || !switchOn(sw) || window[ready] || (file === "sheets.js" && !sheetHas())) continue;   // v2.07 the Google Sheet: Day, Money and Home Hub only
       const s = document.createElement("script"); s.src = new URL(file + "?v=" + VERSION, BASE_URL).href; s.async = true;
       document.head.appendChild(s);
     }

@@ -56,6 +56,7 @@ def answer(a, text):
 
 
 def ask(a, thought):
+    a.page.wait_for_timeout(120)                           # showAsk puts the cursor in its own box after 60 ms: typed before that, the words land there
     a.page.fill("#askSheet [data-bxproj] textarea", thought)
     a.page.click("#askSheet [data-bxproj] button:not([data-bxprojmic])")
     a.page.wait_for_function("!BX_PROJ || !BX_PROJ.busy"); a.page.wait_for_timeout(100)

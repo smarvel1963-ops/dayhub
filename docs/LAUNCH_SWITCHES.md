@@ -27,6 +27,7 @@ don't see "Connect Gmail" (see GMAIL below).
 | `AUTO_PASS` | **Auto Hub Pro, $2.99/month** (Scott 10/14), 30-day free trial: free Auto Hub keeps 1 car (Scott 11/18 "only allow 1 for free pay for more"; 2 from 11/09, 1 before), Pro keeps every car. OFF = Auto Hub all free | **ON 2026-10-14** - Whop prod_JZvlJLr71aVz4, relay v14 (deploy 19; default id in code, Script Property AUTO_PRODUCT_ID overrides) |
 | `HOME_VALUE` | Home Hub's **💲 Hub Predicted Value** card (v1.33, `homevalue.js`): ZIP + sq ft + beds/baths/year/condition → a value and likely range from Redfin Data Center ZIP sales (`hpv/`, rebuilt by `python tools/build_hpv_data.py`; data through May 2026). 🤖 Explain uses the AI (credits) | **ON 2026-10-14** (Scott: "get it done") |
 | `TINY_TIPSTER` | **Tiny Tipster** in every Hub (v1.74, `tipster.js`): a small character in Home's bottom corner with at most one bubble a day - what's new after an update, a reminder from that Hub's own saved dates, or a "Did you know?" tip. Never on a Hub's first day on a phone (the tour's day). Hush turns him off in that app; ⚙ Settings → Tiny Tipster turns him back on. No AI, no network, no cost. OFF = no character and no Settings row | **ON 2026-11-21** (Scott: "Yes, build it") |
+| `GOOGLE_SHEET` | **Google Sheet** (v2.07, `sheets.js`) in ⚙ next to Backup, in Day, Money and Home Hub only: one "My Hubs" spreadsheet in the person's own Google Drive, each Hub filling in its own tabs, one way (app to sheet). Part of Pro, pauses with backup. Nothing happens until they tap Connect. Scope `drive.file` only. OFF = no box and nothing is sent; sheets already made stay in their Drives | **ON 2026-12-12** (Scott 11/25: "Link the apps to Google Sheets"; 12/12: "Yes, start it") |
 | `WEB_VISIT_COUNT` | **Hub website visit count** (ui.js `webVisit`): a Hub WEBSITE opened in a web browser on the real github.io address adds one to UseMart's anonymous visit counter (usemart.net/api/visit - site name, page path and referrer only; no cookies, no account, no IP kept), so Scott Hub's traffic graph can show how popular each Hub is. NEVER in an installed app (Play apps say MarvelHubApp in the user agent; a home-screen Hub runs standalone) - the apps' "no analytics in the app" promise stays true; each Hub's privacy page says so. No version bump: website only, nothing changes inside the apps | **ON 2026-11-21** (Scott: "like to know how popular all our stuff is" -> "Yes, publish both") |
 
 ## How to flip a switch
@@ -49,11 +50,19 @@ don't see "Connect Gmail" (see GMAIL below).
 - **Verify:** open both links on the phone. If a data flow ever changes, change `privacy.html` first.
 
 ## Step 2: Google verification (Scott submits; Google decides)
-Google Calendar sync and Drive backup work today for Scott and anyone who taps **Continue** on the "Google
-hasn't verified this app" screen. For strangers that screen scares them off, and unverified apps are capped
-at 100 users. Gmail is a **restricted** scope and needs the full review, usually including a paid yearly
-security assessment (CASA). Decide whether Gmail is worth that before submitting it. Calendar and backup
-can be verified without Gmail.
+**Where it stands (corrected 2026-12-12).** This step used to say Calendar sync and Drive backup worked for anyone who
+tapped **Continue**. That was wrong: from 10/2 to 12/12 the Google project was in **Testing**, so only its 2 test
+accounts (Scott and the Play reviewer) could connect and everyone else was turned away.
+- **Published 2026-12-12 (In production).** The home, privacy and terms links are saved, the Google Sheets API is on, and
+  all 14 Hub addresses are accepted for sign-in (`collectionhub/` was added the same day).
+- **Calendar approval is the part still to do** (the Google Calendar line below).
+- **Drive backup and the Google Sheet** (`drive.appdata`, `drive.file`) are non-sensitive scopes, so they are open to everyone.
+  No outside Google account has been tested yet.
+- **Google Calendar** (`calendar.events`) is a **sensitive** scope. It still shows "Google hasn't verified this app", and the
+  project is capped at 100 people for it until Google approves it (steps 5 to 8 below).
+- The name and logo are not verified yet, so Google's sign-in screen may not show "Day Hub".
+- **Gmail** is a **restricted** scope and needs the full review, usually including a paid yearly security assessment
+  (CASA). Decide whether Gmail is worth that before submitting it. Calendar can be verified without Gmail.
 
 Click by click:
 1. Open https://console.cloud.google.com/ → top bar → project **day-hub-510322**.
@@ -61,17 +70,17 @@ Click by click:
 3. **App name:** Day Hub · **Support email:** smarvel1963@gmail.com · **App logo:** `icon-192.png` from the repo is fine.
 4. **App home page:** `https://smarvel1963-ops.github.io/dayhub/`
    **Privacy policy:** `https://smarvel1963-ops.github.io/dayhub/privacy.html`
-   **Terms of service:** `https://smarvel1963-ops.github.io/dayhub/terms.html`
+   **Terms of service:** `https://smarvel1963-ops.github.io/dayhub/terms.html` (all three saved 12/12)
 5. **Authorized domains:** `smarvel1963-ops.github.io`. Google asks you to prove you own it in Google Search
    Console. Search Console gives you a small `googleXXXX.html` file. **It goes in the
    `smarvel1963-ops.github.io` repo, which also hosts the /join link.** Add ONLY that one file, change
    nothing else, then click Verify. (Claude can do this with you, but only on your go.)
-6. **Data access / Scopes:** confirm the list shows `calendar.events` and `drive.appdata` (and
-   `gmail.readonly` only if you are doing Gmail). Google shows each scope's class on that page. Trust it over this doc.
-7. **Audience → Publish app** (from "Testing" to "In production"), then **Prepare for verification**.
+6. **Data access / Scopes:** add `calendar.events`, `drive.appdata` and `drive.file` (the Google Sheet), and
+   `gmail.readonly` only if you are doing Gmail. The list was empty on 12/12. Never add the `spreadsheets` scope: the app doesn't ask for it. Google shows each scope's class on that page. Trust it over this doc.
+7. **Audience → Publish app** (from "Testing" to "In production": DONE 12/12), then **Prepare for verification**.
    Google asks for a short YouTube video (it can be unlisted) showing the Google sign-in and what Day Hub does with each
    scope. Record: ⚙ → Connect Google Calendar → the consent screen → an event appearing in the phone calendar.
-8. Submit. Google emails smarvel1963@gmail.com with questions or the approval. Calendar and backup usually take days to a few weeks.
+8. Submit. Google emails smarvel1963@gmail.com with questions or the approval. Calendar usually takes days to a few weeks.
    Gmail takes longer and needs the assessment.
 
 **After approval:** for Gmail, flip `GMAIL` (owner switch first on your phone, then `features.js`).
