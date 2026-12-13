@@ -121,7 +121,7 @@ function ttNoticesHtml() {
   const was = CHIPS_ALL; CHIPS_ALL = true; let html = "";
   try { html = heroHtml(); } finally { CHIPS_ALL = was; }
   const box = document.createElement("template"); box.innerHTML = html;
-  const keep = [...box.content.querySelectorAll(".chips > [data-update], .chips > [data-install], .chips > [data-prolapse], .chips > [data-cloudask]")];
+  const keep = [...box.content.querySelectorAll(".chips > [data-update], .chips > [data-install], .chips > [data-prolapse], .chips > [data-cloudask]" + (needTap().includes("sheet") ? ", .chips > [data-syncall]" : ""))];   // v2.12: and the sheet's "Tap to sync"
   return keep.length ? `<div class="tt-notices">${keep.map(c => c.outerHTML).join("")}</div>` : "";
 }
 

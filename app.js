@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.11";
+const VERSION = "2.12";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -73,18 +73,19 @@ const GCAL_ALL = [GCAL_SEND, GCAL_LIST, GCAL_READ, GCAL_OLD];
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";      // read-only; reading happens on the phone   // a hidden Day Hub folder in the user's own Drive
 
-// v2.07 THE GOOGLE SHEET (Scott 11/25 "Link the apps to Google Sheets", 12/12 "Yes, start it"): Day, Money and Home Hub each fill in their own
+// v2.07 THE GOOGLE SHEET (Scott 11/25 "Link the apps to Google Sheets", 12/12 "Yes, start it"): Day, Money and Home Hub, and since v2.12 Auto, Trip, Collection and Job Hub, each fill in their own
 // tabs of one "My Hubs" spreadsheet in the person's own Drive. The work is sheets.js; here is only what start-up, sign-in and Erase need.
 // drive.file = the sheet this app made and no other file of theirs. The link is this phone's own (APP_ID.sheet), never in S or a backup.
 const SHEET_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const SHEET_HUBS = ["dayhub", "moneyhub", "homehub"], SHEET_KEY = APP_ID + ".sheet";
+const SHEET_HUBS = ["dayhub", "moneyhub", "homehub", "autohub", "triphub", "collectionhub", "jobhub"], SHEET_KEY = APP_ID + ".sheet";
 const sheetHas = () => SHEET_HUBS.includes(APP_ID) && switchOn("GOOGLE_SHEET");
 const sheetRead = (hub = APP_ID) => { try { const o = JSON.parse(localStorage.getItem(hub + ".sheet") || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
 const sheetOnIn = hub => switchOn("GOOGLE_SHEET") && sheetRead(hub).on === true;      // the kill switch off = no sheet anywhere, whatever this phone had on
 const sheetOn = () => sheetHas() && sheetOnIn(APP_ID);
 // Adds to what this phone remembers. Turned off in the meantime = nothing is written back (start = the Connect tap).
 function sheetSet(o, start) { const st = sheetRead(); if (!st.on && !start) return; try { localStorage.setItem(SHEET_KEY, JSON.stringify({ ...st, ...o })); } catch (e) { /* private mode */ } }
-const sheetAsks = () => { if (!sheetOn() || !syncOk("sync")) return ""; const st = sheetRead(); return st.gone ? "gone" : st.ask ? "ask" : ""; };   // a question only the person can answer
+const sheetAsks = () => { if (!sheetOn() || !syncOk("sync")) return ""; const st = sheetRead(); return st.gone ? "gone" : st.ask ? "ask" : st.hold === 2 && !st.follow ? "hold" : ""; };   // a question only the person can answer
+const sheetAskSay = () => ({ gone: "Your Google Sheet is missing: tap to choose", hold: "Google Sheet still holds an older list: tap to look" })[sheetAsks()] || "Google Sheet: which phone fills it in?";
 const sheetFills = () => sheetOn() && syncOk("sync") && !sheetAsks() && !sheetRead().follow;                                                        // this phone keeps the sheet up to date
 function sheetTouch() { if (!sheetOn()) return; const st = sheetRead(); if (!st.dirty && !st.follow) sheetSet({ dirty: true }); if (typeof sheetSoon === "function") sheetSoon(); }
 
@@ -329,7 +330,7 @@ function load() {
   HUB_FIRST_OPEN = raw === null;                                  // v1.68: nothing of this Hub on this phone yet = its first open (the tour)
   if (raw === null && MODE === "cruise") return normalize(adoptFromDayHub());
   try { s = JSON.parse(raw || "{}"); }
-  catch (e) { s = {}; }
+  catch (e) { s = {}; if (sheetOn()) sheetSet({ hold: 1, sent: "" }); }        // v2.12: what was saved can't be read, so this Hub starts empty: its Google Sheet stays as it is
   return normalize(s);
 }
 // Start-up AND restore/import both come through here (v0.17 restore skipped it,
@@ -3600,7 +3601,7 @@ function heroHtml() {
   if (cd) chips.push(`<span class="chip">⏳ ${esc(cd.title)} ${daysUntil(cd.date) === 0 ? "today!" : inDays(daysUntil(cd.date))}</span>`);
   if (CLOUD_PENDING) chips.unshift(`<button class="chip warn" data-cloudask="1">☁️ Backup is waiting: tap to choose</button>`);
   if (!TRAVEL && MODE !== "health" && !S.sync.on && backupHasData(S) && can("sync")) chips.unshift(`<button class="chip warn" data-sync="on">☁️ Not backed up — tap to turn on</button>`);
-  if (sheetAsks()) chips.unshift(`<button class="chip warn" data-cloudask="sheet">📊 ${sheetAsks() === "gone" ? "Your Google Sheet is missing: tap to choose" : "Google Sheet: which phone fills it in?"}</button>`);   // v2.07
+  if (sheetAsks()) chips.unshift(`<button class="chip warn" data-cloudask="sheet">📊 ${sheetAskSay()}</button>`);   // v2.07
   if (gcalAsks()) chips.unshift(gAskChip());                                                                                                // v2.08
   if (needTap().length) chips.push(`<button class="chip" data-syncall="1">🔄 Tap to sync${S.gcal.dirty || S.sync.dirty || (sheetFills() && sheetRead().dirty) ? " · changes waiting" : ""}</button>`);
   // v1.58b (Scott 11/01 "Yes, fix it"): Pro ended on a phone that had Calendar sync / backup on - both pause, nothing is deleted.
@@ -3619,7 +3620,7 @@ function heroHtml() {
               <div class="hl">H ${Math.round(w.day.hi)}° · L ${Math.round(w.day.lo)}°</div></div>`; })()
     : S.city && !WXDATA ? `<div class="hero-wx"><div class="skel" style="width:84px;height:74px"></div></div>` : "";
   // Cruise Hub's top line is about the cruise only (Day Hub's chips stay in Day Hub).
-  const keep = !TRAVEL ? chips : chips.filter(c => /forgetting|Final payment|🚢|✈️|[Rr]ain|data-update|Install|⚓|data-cwx|data-gohome|data-prolapse|data-cloudask/.test(c));   // v1.58b: + the Pro-lapse notices
+  const keep = !TRAVEL ? chips : chips.filter(c => (MODE === "trip" && needTap().includes("sheet") && c.includes("data-syncall")) || /forgetting|Final payment|🚢|✈️|[Rr]ain|data-update|Install|⚓|data-cwx|data-gohome|data-prolapse|data-cloudask/.test(c));   // v1.58b: + the Pro-lapse notices
   // v0.54 (Scott 10/4: "across the top of the apps to signify app you're on - DAY HUB, CRUISE HUB"):
   // every hub shows its own name + icon at the top.
   return `<div class="hero-top"><div class="brand"><img src="icon-192.png" alt="" width="24" height="24"><span>${esc(APP_NAME.toUpperCase())}</span>${navigator.onLine === false ? `<span class="offline-pill" title="No connection - your plans still work; weather may be old">🟠 Offline</span>` : ""}</div>

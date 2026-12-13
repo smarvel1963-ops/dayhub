@@ -1,6 +1,10 @@
 {
- "version": "2.11",
+ "version": "2.12",
  "notes": {
+  "2.12": [
+   "📊 Four more Hubs can fill in your Google Sheet: Auto Hub (cars and their records), Trip Hub (trips and what they cost), Collection Hub (your pieces and their values) and Job Hub (saved jobs and their dates). Connect it in each Hub: ⚙ → Google Sheet.",
+   "🔒 They share the one sheet in your own Google Drive, and each keeps to its own tabs. Photos, VINs, confirmation numbers and Job Hub's pay never go in it."
+  ],
   "2.11": [
    "🏢 Money Hub: have a business or a side job? Add it under More → Businesses, then pick it on a bill or on money in and out. Each one gets its own page: what came in, what went out and what's left.",
    "📊 Money Hub: if your Google Sheet is on, those entries also get a tab of their own, Money Businesses."

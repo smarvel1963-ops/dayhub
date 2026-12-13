@@ -75,8 +75,11 @@ class Google:
             fid = re.match(r"/v4/spreadsheets/([^/:]+)", path).group(1); f = self.files.get(fid)
             if not f: raise Bad(404, "notFound")
             if "/values/" in path:
-                assert m == "GET" and path.endswith("/values/A1:Z500"), path
-                c = f["sheets"][0]["cells"]; return {"values": [["x"]]} if c else {}                          # Google leaves "values" out when the range is empty
+                assert m == "GET", path; rg = path.split("/values/")[1]
+                if rg == "A1:Z500": c = f["sheets"][0]["cells"]; return {"values": [["x"]]} if c else {}      # Google leaves "values" out when the range is empty
+                title, col, end = re.fullmatch(r"'(.*)'!A3:([A-Z])(\d+)", rg).groups(); end = int(end); s = next(x for x in f["sheets"] if x["title"] == title.replace("''", "'")); n = ord(col) - 64
+                if n > s["cols"] or s["rows"] < end: raise Bad(400, msg="exceeds grid limits")
+                v = [x for (row, k), x in s["cells"].items() if 2 <= row < end and k < n and x != ""]; return {"values": [v]} if v else {}
             if kind == "batch": return self.batch(f, body["requests"])
             return {"sheets": [{"properties": {"sheetId": s["id"], "title": s["title"], "gridProperties": {"rowCount": s["rows"], "columnCount": s["cols"]}}} for s in f["sheets"]]}
         if path == "/drive/v3/files" and m == "GET":
@@ -248,8 +251,8 @@ def t_before(b, base):
         check(f"{hub}: nothing is asked or sent before Connect", not G.log and not a.js("window.__gis.asked.length") and a.js("localStorage.getItem(SHEET_KEY)") is None, G.log)
         check(f"{hub}: Settings' fine print doesn't talk about a sheet that isn't there", "Google Sheet" not in a.page.inner_text("#dataBox"))
         a.close()
-    a = T.App(b, base, path=T.AUTOP, at=AT); a.page.wait_for_timeout(300); a.js("openSettings(); 0")
-    check("Auto Hub (and the rest): no box, no file fetched", not a.js("!!document.getElementById('sheetBox')") and a.js("typeof sheetPush") == "undefined")
+    a = T.App(b, base, path=T.HEALTHP, at=AT); a.page.wait_for_timeout(300); a.js("openSettings(); 0")       # Auto, Trip, Collection and Job Hub: test_sheet_hubs.py
+    check("Health Hub (and the rest): no box, no file fetched", not a.js("!!document.getElementById('sheetBox')") and a.js("typeof sheetPush") == "undefined")
     a.close()
     G = Google(); a = phone(b, base, G, "money", seed=False)
     a.ctx.route("**/features.js*", lambda r: r.fulfill(body=open(os.path.join(T.ROOT, "features.js"), encoding="utf-8").read().replace("GOOGLE_SHEET: true", "GOOGLE_SHEET: false"), content_type="application/javascript"))
@@ -442,7 +445,7 @@ def t_phones(b, base):
 
     G = Google(); a = phone(b, base, G, "money"); connect(a); rows = G.rows(4202); w = G.writes()
     c = phone(b, base, G, "money", seed=False); c.js("localStorage.setItem('dayhub.device', %s)" % json.dumps(a.js("deviceId()"))); said = connect(c); settle(c, 60000)
-    check("an empty phone (storage cleared, started over) never blanks the sheet", G.rows(4202) == rows and G.writes() == w and "nothing on this phone yet" in said and "Update now would clear" in box(c), (said, box(c)))
+    check("an empty phone (storage cleared, started over) never blanks the sheet", G.rows(4202) == rows and G.writes() == w and "nothing for the sheet on this phone yet" in said and "Update now would clear" in box(c), (said, box(c)))
     tap(c, "now")
     check("...unless Update now is tapped", G.rows(4202) == [])
     a.close(); c.close()

@@ -779,7 +779,7 @@ function render() {
     document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + whatsNewHtml() : "") + shellHtml(cardHtml);
     mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
-  document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
+  document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + sheetNote() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
     (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
   mbSlot(); aiPaint(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
 }
@@ -1989,7 +1989,7 @@ function drawSettings() {
   let sb = document.getElementById("syncBox");
   if (!sb) { sb = document.createElement("div"); sb.id = "syncBox"; document.getElementById("cardList").before(sb); }
   drawSyncBox();
-  let gsb = document.getElementById("sheetBox");                           // v2.07 the Google Sheet, next to Backup (sheets.js; Day, Money and Home Hub)
+  let gsb = document.getElementById("sheetBox");                           // v2.07 the Google Sheet, next to Backup (sheets.js; the Hubs in SHEET_HUBS)
   if (!gsb && sheetHas()) { gsb = document.createElement("div"); gsb.id = "sheetBox"; sb.after(gsb); }
   if (typeof drawSheetBox === "function") drawSheetBox();
   let alb = document.getElementById("alarmBox");
@@ -2097,6 +2097,13 @@ function proWelcomeBack() {             // -> true when it said welcome back (th
   return how === "back";
 }
 let PRO_MSG = "";
+// v2.12 Job and Collection Hub's Home has no row of chips, so a sheet that waits for an answer, or for Google's sign-in, says so here.
+function sheetNote() {
+  if ((MODE !== "job" && MODE !== "collection") || !sheetOn()) return "";
+  const ask = sheetAsks(), out = !ask && needTap().includes("sheet"); if (!ask && !out) return "";
+  return `<div class="chips" style="margin:0 0 12px">${ask ? `<button class="chip warn" data-cloudask="sheet">📊 ${sheetAskSay()}</button>`
+    : `<button class="chip" data-syncall="1">🔄 Tap to sync${sheetRead().dirty ? " · changes waiting" : ""}</button>`}</div>`;
+}
 function drawProBox() {
   const g = document.getElementById("proBox"); if (!g) return;
   g.hidden = !switchOn("PRO_GATE"); if (g.hidden) { g.innerHTML = ""; return; }
@@ -2106,18 +2113,19 @@ function drawProBox() {
   // v0.97: Trip Hub has no product of its own yet - Day Hub Pro unlocks it (the relay checks Day Hub Pro for any app but Cruise Hub).
   const famNote = familyPass() && typeof fhProNote === "function" ? fhProNote() : "";   // v1.59.1: a phone the family's purchase already covers, or someone else's to make
   if (famNote) { g.innerHTML = `<h3>⭐ ${proName()}</h3>` + famNote; return; }
-  const sheetLi = sheetHas() ? `<li>📊 ${{ day: "Your bills, spending and lists", money: "Your bills, budget and spending", home: "Your bills and home projects" }[MODE]} in your own Google Sheet</li>` : "";   // v2.07
+  const sheetLi = sheetHas() ? `<li>📊 ${{ day: "Your bills, spending and lists", money: "Your bills, budget and spending", home: "Your bills and home projects", auto: "Your cars and their records", trip: "Your trips and what they cost",
+    collection: "Your collection and what it's worth", job: "Your saved jobs and their dates" }[MODE]} in your own Google Sheet</li>` : "";   // v2.07, v2.12
   const what = familyPass()
     ? `<p class="fine" style="margin-top:0"><b>One purchase, your whole family.</b> Everyone you invite uses it free. Nothing to renew.</p>
        <ul class="pro-list"><li>🤖 The AI helper — on the phones you unlock with your email</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. No location tracking.</p>`
     : collectionPass()
     ? `<p class="fine" style="margin-top:0"><b>Every piece you collect, tracked and valued.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Collection Hub: enter that email below.</p>
-       <ul class="pro-list"><li>📷 ${PLAN.COLLECTION_AI_CREDITS} AI credits a month - Snap &amp; Value and value refreshes</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ ${PLAN.COLLECTION_CLOUD_GB} GB cloud photo backup</li><li>💾 Backup of your list to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>📷 ${PLAN.COLLECTION_AI_CREDITS} AI credits a month - Snap &amp; Value and value refreshes</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ ${PLAN.COLLECTION_CLOUD_GB} GB cloud photo backup</li><li>💾 Backup of your list to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Every value is labeled - yours, a real sale, or the AI helper's guess.</p>`
     : jobPass()
     ? `<p class="fine" style="margin-top:0"><b>Your whole job search in one place.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Job Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>🤖 The AI helper - Ask Job Hub</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>🤖 The AI helper - Ask Job Hub</li><li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Job Hub never applies for you or signs in to job sites.</p>`
     : moneyPass()
     ? `<p class="fine" style="margin-top:0"><b>All your money in one place.</b> Free Money Hub keeps 3 accounts with bills, budget, debt payoff, subscriptions and the payday planner. Already have ${PLAN.NAME}? It includes Money Hub: enter that email below.</p>
@@ -2125,16 +2133,16 @@ function drawProBox() {
        <p class="fine" style="margin-top:4px">No ads, ever. Money Hub never asks for a bank password.</p>`
     : autoPass()
     ? `<p class="fine" style="margin-top:0"><b>Every car you own, looked after.</b> Free Auto Hub keeps 1 car with everything in it. Already have ${PLAN.NAME}? It includes Auto Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🚗 Unlimited cars - the whole family's, plus the truck and the boat trailer</li><li>🤖 The AI helper - AI Mechanic and Smart Scan</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🚗 Unlimited cars - the whole family's, plus the truck and the boat trailer</li><li>🤖 The AI helper - AI Mechanic and Smart Scan</li><li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">Service, fuel, recalls, papers, extras, journal and the build sheet are free on your first car. No ads, ever.</p>`
     : tripPass()
     ? `<p class="fine" style="margin-top:0"><b>One price for the whole year — plan as many trips as you like.</b> Already have ${PLAN.NAME}? It includes Trip Hub: enter that email below.</p>
-       <ul class="pro-list"><li>🤖 Trip Hub AI — things to do, plan tonight, ask about your trip</li><li>🗓️ Your trip, flights, hotels and plans on your phone's calendar</li><li>☁️ Backup to your own Google Drive</li></ul>
+       <ul class="pro-list"><li>🤖 Trip Hub AI — things to do, plan tonight, ask about your trip</li><li>🗓️ Your trip, flights, hotels and plans on your phone's calendar</li><li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">Everything else — bookings, map, Fix my trip, leave times, split the cost, packing, diary — is free forever. No ads, ever.</p>`
     : MODE === "trip"
     ? `<p class="fine" style="margin-top:0">Trip Hub's extras come with ${PLAN.NAME} — one purchase unlocks Day Hub, Cruise Hub and Trip Hub.</p>
        <ul class="pro-list"><li>🤖 Trip Hub AI — things to do, plan tonight, ask about your trip</li><li>🗓️ Your trip and plans on your phone's calendar</li>
-       <li>☁️ Backup to your own Google Drive</li></ul>
+       <li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">Everything else — countdown, timeline, payments, packing and documents lists, reservations — is free forever. No ads, ever.</p>`
     : TRAVEL
     ? (cruisePass() ? `<p class="fine" style="margin-top:0"><b>One price for the whole year — plan as many cruises as you like.</b> Already have ${PLAN.NAME}? It includes Cruise Hub: enter that email below.</p>`
@@ -2330,7 +2338,7 @@ catch (e) {
   document.getElementById("bootSave").onclick = () => { const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([localStorage.getItem(STORE) || ""], { type: "application/json" }));
     a.download = `${APP_ID}-saved-data.json`; document.body.appendChild(a); a.click(); };
-  document.getElementById("bootReset").onclick = () => { S = blank(); saveLocal(); location.reload(); };
+  document.getElementById("bootReset").onclick = () => { S = blank(); saveLocal(); if (sheetOn()) sheetSet({ hold: 1, sent: "" }); location.reload(); };   // v2.12: the Google Sheet may be the only copy left
 }
 hcLoad();
 mfLoad();
@@ -2372,7 +2380,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.j
 (function voiceFillLoad() {
   try {
     for (const [sw, file, ready] of [["VOICE_FILL", "voicefill.js", "__voiceFill"], ["APP_SEND", "appsend.js", "appSend"], ["GOOGLE_SHEET", "sheets.js", "__sheets"]]) {
-      if (typeof switchOn !== "function" || !switchOn(sw) || window[ready] || (file === "sheets.js" && !sheetHas())) continue;   // v2.07 the Google Sheet: Day, Money and Home Hub only
+      if (typeof switchOn !== "function" || !switchOn(sw) || window[ready] || (file === "sheets.js" && !sheetHas())) continue;   // v2.07 the Google Sheet: only in the Hubs that have one (SHEET_HUBS)
       const s = document.createElement("script"); s.src = new URL(file + "?v=" + VERSION, BASE_URL).href; s.async = true;
       document.head.appendChild(s);
     }

@@ -1,8 +1,8 @@
 /* SAVE AS: sheets.js · LOCATION: C:/MarvelApps/dayhub/sheets.js
  * THE GOOGLE SHEET (v2.07; Scott 11/25 "Link the apps to Google Sheets: bills, budgets, projects", 12/12 "Yes, start it").
- * Day Hub, Money Hub and Home Hub only. One spreadsheet called "My Hubs" in the person's OWN Google Drive. Nothing passes through us.
- * Plan: C:/MarvelApps/docs/hub_improvement/GOOGLE_SHEETS_PLAN_2026-12-12.md (its step 2; step 3, Money Hub's Businesses tab, is v2.11).
- * Loaded by ui.js in those three Hubs while the GOOGLE_SHEET switch is on. app.js keeps the few pieces start-up needs (the token, sheetOn, the scope).
+ * Day, Money and Home Hub; since v2.12 (step 4) Auto, Trip, Collection and Job Hub too. One spreadsheet called "My Hubs" in the person's OWN Google Drive. Nothing passes through us.
+ * Plan: C:/MarvelApps/docs/hub_improvement/GOOGLE_SHEETS_PLAN_2026-12-12.md (its step 2; step 3, Money Hub's Businesses tab, is v2.11; step 4, Auto, Trip, Collection and Job Hub, is v2.12).
+ * Loaded by ui.js in those Hubs (SHEET_HUBS in app.js) while the GOOGLE_SHEET switch is on. app.js keeps the few pieces start-up needs (the token, sheetOn, the scope).
  *
  * THE RULES
  *  1. Nothing happens until the person taps Connect. Scope drive.file only: the app can open the sheet it made and no other file of theirs.
@@ -14,15 +14,20 @@
  *  5. Typed words go in as stringValue, never formulaValue, so "=1+1" stays words. Money and dates go in as real numbers.
  *  6. A sheet in the trash, or deleted, is said out loud and never made again without a tap. Same for a tab the person deleted.
  *  7. One phone at a time fills in a Hub's tabs, unless Backup keeps the phones the same. The file's private mark w_<hub> says which phone.
- *  8. Never sent: Health, Family, the photo vaults, account balances, Day Hub's work hours and pay, Job Hub. Calendar plans aren't either.
+ *  8. Never sent: Health, Family, photos and the photo vaults, account balances, Day Hub's work hours and pay, a car's VIN and policy numbers, a trip's
+ *     confirmation numbers and who's going, where a collected piece is kept, and Job Hub's pay, resume, letters and notes. Calendar plans aren't either.
  * This phone's link lives in localStorage APP_ID.sheet, never in S: a backup, a restore, an Undo or another phone can't switch it on.
  */
 "use strict";
 const SH_DRIVE = "https://www.googleapis.com/drive/v3/files", SH_API = "https://sheets.googleapis.com/v4/spreadsheets";
 const SH_MIME = "application/vnd.google-apps.spreadsheet", SH_NAME = "My Hubs", SH_MARK = "hubsSheet", SH_SHARED = "hub.sheet";
-const SH_BASE = { day: 4100, money: 4200, home: 4300 }, SH_TOPIC = { summary: 1, bills: 2, budget: 3, spending: 4, projects: 5, businesses: 6 };
-const SH_HUB = { day: "Day", money: "Money", home: "Home" }[MODE] || "Day";
-const SH_COLOR = { day: { red: .23, green: .51, blue: .96 }, money: { red: .13, green: .7, blue: .37 }, home: { red: .96, green: .62, blue: .04 } }[MODE] || {};
+const SH_BASE = { day: 4100, money: 4200, home: 4300, auto: 4400, trip: 4500, collection: 4600, job: 4700 };
+const SH_TOPIC = { summary: 1, bills: 2, budget: 3, spending: 4, projects: 5, businesses: 6, cars: 7, records: 8, trips: 9, money: 10, items: 11, jobs: 12 };
+const SH_HUB = { day: "Day", money: "Money", home: "Home", auto: "Auto", trip: "Trip", collection: "Collection", job: "Job" }[MODE] || "Day";
+const SH_NAMES = { trips: "Trips", jobs: "Jobs" };                        // these say whose they are without the Hub's name in front
+const shTitle = k => SH_NAMES[k] || `${SH_HUB} ${k[0].toUpperCase()}${k.slice(1)}`;
+const SH_COLOR = { day: { red: .23, green: .51, blue: .96 }, money: { red: .13, green: .7, blue: .37 }, home: { red: .96, green: .62, blue: .04 },
+  auto: { red: .86, green: .15, blue: .15 }, trip: { red: .05, green: .58, blue: .63 }, collection: { red: .79, green: .59, blue: .16 }, job: { red: .12, green: .2, blue: .42 } }[MODE] || {};
 const SH_LAYOUT = 1;                     // raise it when the tabs' columns change: every phone then rewrites its tabs once
 const SH_ROWS = 5000;                    // the newest rows a Spending tab gets; the tab's first line says so when there are more
 const SH_MONTHS = 24;                    // how many past months the Budget tab goes back
@@ -34,7 +39,7 @@ let SH_CHECKED = false;                  // this open has looked at the file onc
 // ------------------------------------------------------------ what goes in
 const shDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : "";
 const shNum = v => { if (v === "" || v == null) return null; const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
-const shSum = (l, f) => l.reduce((n, x) => n + (shNum(f(x)) || 0), 0);
+const shCent = n => Math.round(n * 100) / 100, shSum = (l, f) => shCent(l.reduce((n, x) => n + (shNum(f(x)) || 0), 0));   // whole cents: 0.1 + 0.2 isn't 0.30000000000000004 in a cell
 const shMonth = m => parseDay(m + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric" });
 // Google keeps a day as the number of days since Dec 30, 1899.
 const shSerial = day => { const [y, m, d] = day.split("-").map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000); };
@@ -90,9 +95,103 @@ function shProjects() {
   return { cols: [["Project", "text"], ["Kind", "text"], ["Status", "text"], ["Due", "date"], ["Steps done", "num"], ["Steps", "num"], ["Still to do", "text"]],
     rows: [...L, ...T.map(({ t, done }) => [t.title, isRep(t) ? "Repeating to-do" : "To-do", done ? (isRep(t) ? "Done today" : "Done") : "Open", t.due, "", "", ""])] };
 }
-// Each Hub's own Summary: this month's numbers, then what's due in the next 7 days (late ones too). Never pay, balances or calendar plans.
+// ------------------------------------------------------------ v2.12 Auto, Trip, Collection and Job Hub (step 4 of the plan)
+// Each fills in its own list(s) and a Summary. These read the Hub's own helpers (auto.js, trip.js, collection.js, job.js), so a number here is the number in the app.
+const SH_SUM = [["What", "text"], ["Amount", "money"], ["Date", "date"], ["Note", "text"]], shSoon = d => !!shDay(d) && daysUntil(d) <= 7;
+// rows = this Hub's numbers; next = what's due in the next 7 days, late ones too (leave it out where nothing is ever due)
+const shSumTab = (rows, next) => ({ cols: SH_SUM, rows: !next ? rows : [...rows, [], ["Next 7 days"], ...(next.length ? next.sort((a, b) => String(a[2]).localeCompare(String(b[2]))) : [["Nothing due"]])] });
+const shNewest = rows => { const a = rows.sort((x, y) => (shDay(y[0]) || "0").localeCompare(shDay(x[0]) || "0")); return { a: a.slice(0, SH_ROWS), more: a.length > SH_ROWS }; };   // rows that start with their day; the ones without a day go last
+const shCount = n => ["", "", String(n)];
+// A job's follow-up day, as Job Hub's own reminders count it: the day they picked, or a week after applying.
+const shFollow = x => x.fuDone ? "" : x.fu || (x.st === "applied" && shDay(x.appl) ? addDays(x.appl, 7) : "");
+const SH_OWN = {
+  // AUTO HUB. Never the VIN, plate, policy numbers, what the car cost, or the journal. A wish-list extra isn't bought yet, so it stays out and Cost adds up to what was paid.
+  auto: {
+    summary() {
+      const t = today(), m = t.slice(0, 7), cars = garage().cars, next = [];
+      const spent = cars.reduce((n, c) => n + shSum([...c.services, ...c.fuel].filter(x => String(x.date || "").slice(0, 7) === m), x => x.cost) + shSum(c.papers.filter(x => String(x.paid || "").slice(0, 7) === m), x => x.cost), 0);
+      cars.forEach(c => { const n = carName(c);
+        carDue(c, t).filter(d => d.late || d.days <= 7).forEach(d => next.push([`${svc(d.key)[2]}: ${n}`, "", shSoon(d.dueDate) ? d.dueDate : "", (d.late ? "Service, late" : "Service") + (shSoon(d.dueDate) && !(d.late && d.leftMi != null && d.leftMi <= 0) ? "" : `: ${dueWords(d).split(" or ")[0]}`)]));
+        c.papers.forEach(x => { if (shSoon(x.expires)) next.push([`${x.name || paper(x.kind)[2]}: ${n}`, "", x.expires, daysUntil(x.expires) < 0 ? "Paper, ran out" : "Paper runs out"]); }); });
+      const what = "Service, fuel and papers. Extras aren't counted";            // ownCost's own rule, as the app says it
+      return shSumTab([["Cars", ...shCount(cars.length)], [`Spent on your cars in ${shMonth(m)}`, shCent(spent), "", what], ["Spent on your cars in the last 12 months", shSum(cars, c => ownCost(c, t).total), "", what]], next);
+    },
+    cars() {
+      const t = today();
+      return { cols: [["Car", "text"], ["Year", "text"], ["Make", "text"], ["Model", "text"], ["Miles", "num"], ["Service, 12 months", "money"], ["Fuel, 12 months", "money"], ["Papers, 12 months", "money"], ["Total, 12 months", "money"],
+          ["Miles per gallon", "num"], ["Next service", "text"], ["Due by", "date"], ["Miles left", "num"]],
+        rows: garage().cars.map(c => { const o = ownCost(c, t), d = carDue(c, t)[0] || null, g = fuelStats(c).mpg;
+          return [carName(c), c.year, c.make, c.model, c.miles, o.service, o.fuel, o.papers, o.total, g ? Math.round(g * 10) / 10 : "", d ? svc(d.key)[2] : "", d ? d.dueDate : "", d ? d.leftMi : ""]; }) };
+    },
+    records() {
+      const R = [];
+      garage().cars.forEach(c => { const n = carName(c);
+        c.services.forEach(x => R.push([x.date, n, "Service", svc(x.kind)[2], x.miles, "", x.cost || "", "", x.note]));
+        c.fuel.forEach(x => R.push([x.date, n, "Fill-up", "Fuel", x.miles, x.gal, x.cost || "", "", ""]));
+        c.papers.forEach(x => R.push([x.paid, n, "Paper", x.name || paper(x.kind)[2], "", "", x.cost || "", x.expires, ""]));
+        c.extras.filter(x => x.status === "installed").forEach(x => R.push([x.date, n, "Extra", x.name, x.miles, "", x.cost || "", "", x.note])); });
+      const c = shNewest(R);
+      return { cols: [["Date", "date"], ["Car", "text"], ["Type", "text"], ["What", "text"], ["Miles", "num"], ["Gallons", "num"], ["Cost", "money"], ["Good until", "date"], ["Note", "text"]], note: shMore(c), rows: c.a };
+    },
+  },
+  // TRIP HUB. Its own trips only (a trip Day Hub shows here stays Day Hub's). Never confirmation numbers, phone numbers, who is going, who paid, the diary or the day plans.
+  trip: {
+    summary() {
+      const m = today().slice(0, 7), T = myTrips(), next = [], ahead = T.filter(tr => shDay(tr.start) && daysUntil(shDay(tr.end) || tr.start) >= 0), open = [...ahead, ...T.filter(tr => !shDay(tr.start))];   // open: the ones with no day yet too, their final payment is due all the same
+      open.forEach(tr => { const n = tr.name || "My trip", left = tripLeft(tr);
+        if (shSoon(tr.start) && daysUntil(tr.start) >= 0) next.push([n, "", tr.start, "Trip starts"]);
+        if (left && shSoon(tr.finalDue)) next.push([`${n}: final payment`, left, tr.finalDue, daysUntil(tr.finalDue) < 0 ? "Payment, late" : "Payment"]); });
+      T.forEach(tr => tripRefunds(tr).forEach(r => { if (!r.got && shSoon(r.expect)) next.push([`${r.what || "Refund"}: ${tr.name || "My trip"}`, r.amt, r.expect, daysUntil(r.expect) < 0 ? "Refund, late" : "Refund"]); }));
+      return shSumTab([["Trips coming up", ...shCount(ahead.length)], ["Left to pay on trips", shSum(open, tr => tripWallet(tr).left)],
+        [`Logged spending on trips in ${shMonth(m)}`, shSum(T.flatMap(tr => tr.spends || []).filter(x => x && String(x.day || "").slice(0, 7) === m), x => x.amt)]], next);
+    },
+    trips() {
+      const when = tr => !shDay(tr.start) ? "No date yet" : daysUntil(tr.start) > 0 ? "Coming up" : daysUntil(shDay(tr.end) || tr.start) >= 0 ? "On now" : "Done";
+      return { cols: [["Trip", "text"], ["Where", "text"], ["From", "date"], ["To", "date"], ["Nights", "num"], ["Cost", "money"], ["Paid", "money"], ["Left to pay", "money"], ["Spent on the trip", "money"], ["Final payment due", "date"], ["Status", "text"]],
+        rows: myTrips().slice().sort((a, b) => (shDay(b.start) || "9").localeCompare(shDay(a.start) || "9")).map(tr => { const W = tripWallet(tr);
+          return [tr.name || "My trip", tr.port ? placeName(tr.port) : "", tr.start, tr.end, shDay(tr.start) && shDay(tr.end) ? tripNights(tr) : "", W.total || "", W.paid || "", W.total ? W.left : "", tripSpent(tr) || "", tr.finalDue, when(tr)]; }) };
+    },
+    // The app's own money list (moneyRows), in two columns that add up: what's paid (a refund that came back is minus) and what isn't yet (a refund still owed is minus).
+    money() {
+      const c = shNewest(myTrips().flatMap(tr => moneyRows(tr).map(r => { const done = r[5] === "paid" || r[5] === "back"; return [r[0], tr.name || "My trip", r[1], r[2] === "fare" ? "Fare" : r[2], r[3], done ? r[4] : "", done ? "" : r[4]]; })));
+      return { cols: [["Date", "date"], ["Trip", "text"], ["Type", "text"], ["Kind", "text"], ["What", "text"], ["Paid", "money"], ["Not paid yet", "money"]], note: shMore(c), rows: c.a };
+    },
+  },
+  // COLLECTION HUB. Never photos, where a piece is kept, certificate numbers, notes or who bought it.
+  collection: {
+    summary() {
+      const L = clItems(), T = clTotals(L), y = today().slice(0, 4), sold = clSoldItems().filter(it => String(it.sold.d || "").slice(0, 4) === y);
+      return shSumTab([["Pieces you own", ...shCount(L.length)], ["What you paid, with costs", T.invested], ["What they're worth (middle of your values)", T.value, "", T.unvalued ? `${T.unvalued} not valued yet` : ""],
+        ["Insured for", shSum(L, it => it.ins)], [`Sold in ${y}`, shSum(sold, it => it.sold.price), "", String(sold.length)]]);
+    },
+    items() {
+      const all = clAllItems(), more = all.length > SH_ROWS, L = (more ? all.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, SH_ROWS) : all.slice()).sort((a, b) => a.t.localeCompare(b.t));
+      const from = { ai: "AI estimate (not sold-price evidence)", sold: "Sale price found", me: "Your estimate" };
+      return { cols: [["Item", "text"], ["Category", "text"], ["Year", "text"], ["Maker or brand", "text"], ["Edition or issue", "text"], ["Grade or condition", "text"], ["Paid", "money"], ["Other costs", "money"], ["Bought", "date"], ["Value, low", "money"], ["Value, high", "money"],
+          ["Value from", "text"], ["Valued on", "date"], ["Insured for", "money"], ["Sold on", "date"], ["Sold for", "money"], ["Fees and shipping", "money"]], note: shMore({ more }),
+        rows: L.map(it => { const v = clLast(it), s = it.sold || null;
+          return [it.t, clCat(it.cat)[1], it.year, it.maker, it.ed, it.grade, it.cost || "", shCent(clInvested(it) - (it.cost || 0)) || "", it.bought, v ? v.lo : "", v ? v.hi : "", v ? from[v.src] || from.me : "", v ? v.d : "", it.ins || "", s ? s.d : "", s ? s.price : "", s ? shCent((s.fees || 0) + (s.ship || 0)) : ""]; }) };
+    },
+  },
+  // JOB HUB. Never pay of any kind (a job's posted pay, the lowest they'd take, what they earn now), the resume, letters or notes.
+  job: {
+    summary() {
+      const J = Object.values(jh().jobs), n = st => J.filter(x => x.st === st).length, next = [];
+      J.forEach(x => { const who = `${x.t}${x.co ? ", " + x.co : ""}`, iv = String(x.iv || "").slice(0, 10), fu = ["applied", "interview"].includes(x.st) ? shFollow(x) : "";
+        if (x.st === "interview" && shSoon(iv) && daysUntil(iv) >= 0) next.push([who, "", iv, "Interview"]);
+        if (fu && shSoon(fu)) next.push([who, "", fu, daysUntil(fu) < 0 ? "Follow up, late" : "Follow up"]); });
+      return shSumTab(JH_STAGES5.map(([k, , l]) => [l, ...shCount(n(k))]), next);
+    },
+    jobs() {
+      const word = Object.fromEntries(JH_STAGES5.map(([k, , l]) => [k, l]));
+      const c = shNewest(Object.values(jh().jobs).map(x => [x.add, x.t, x.co, x.loc, word[x.st], x.appl, String(x.iv || "").slice(0, 10), shFollow(x), x.url]));
+      return { cols: [["Saved on", "date"], ["Job", "text"], ["Company", "text"], ["Place", "text"], ["Stage", "text"], ["Applied on", "date"], ["Interview", "date"], ["Follow up", "date"], ["Link", "text"]], note: shMore(c), rows: c.a };
+    },
+  },
+}[MODE];
+// Day, Money and Home Hub's Summary: this month's numbers, then what's due in the next 7 days (late ones too). Never pay, balances or calendar plans.
 function shSummary() {
-  const m = today().slice(0, 7), mon = shMonth(m), rows = [], next = [], soon = d => shDay(d) && daysUntil(d) <= 7;
+  const m = today().slice(0, 7), mon = shMonth(m), rows = [], next = [], soon = shSoon;
   rows.push([`Bills in ${mon}`, shSum(S.bills, b => b.amount)], ["Bills still to pay", shSum(S.bills.filter(b => !shPaid(b)), b => b.amount)]);
   S.bills.forEach(b => { const d = nextDue(b); if (soon(d)) next.push([b.name, b.amount, d, daysUntil(d) < 0 ? "Bill, late" : "Bill"]); });
   if (MODE === "money") {
@@ -111,15 +210,14 @@ function shSummary() {
       ["Left on open projects", shSum(ps.filter(p => p.status !== "done"), p => Math.max(0, (p.budget || 0) - (p.spent || 0)))]);
     homeUpcoming(200).forEach(({ sp, t }) => { if (soon(t.due)) next.push([t.title, "", t.due, `${sp.name}${daysUntil(t.due) < 0 ? ", late" : ""}`]); });   // the upkeep jobs with a date
   }
-  next.sort((a, b) => a[2].localeCompare(b[2]));
-  return { cols: [["What", "text"], ["Amount", "money"], ["Date", "date"], ["Note", "text"]],
-    rows: [...rows, [], ["Next 7 days"], ...(next.length ? next : [["Nothing due"]])] };
+  return shSumTab(rows, next);
 }
 // This Hub's tabs, filled in. -> [{ key, id, title, cols: [[heading, kind]], rows, note }]
 function sheetTabs() {
-  const T = { summary: ["Summary", shSummary], bills: ["Bills", shBills], budget: ["Budget", shBudget], spending: ["Spending", shSpending], projects: ["Projects", shProjects], businesses: ["Businesses", shBusinesses] };
-  return { day: ["summary", "bills", "spending", "projects"], money: ["summary", "bills", "budget", "spending", ...(MODE === "money" && bizOn() ? ["businesses"] : [])], home: ["summary", "bills", "projects"] }[MODE]
-    .map(k => ({ key: k, id: SH_BASE[MODE] + SH_TOPIC[k], title: `${SH_HUB} ${T[k][0]}`, note: "", ...T[k][1]() }));
+  const T = SH_OWN || { summary: shSummary, bills: shBills, budget: shBudget, spending: shSpending, projects: shProjects, businesses: shBusinesses };
+  return { day: ["summary", "bills", "spending", "projects"], money: ["summary", "bills", "budget", "spending", ...(MODE === "money" && bizOn() ? ["businesses"] : [])], home: ["summary", "bills", "projects"],
+    auto: ["summary", "cars", "records"], trip: ["summary", "trips", "money"], collection: ["summary", "items"], job: ["summary", "jobs"] }[MODE]
+    .map(k => ({ key: k, id: SH_BASE[MODE] + SH_TOPIC[k], title: shTitle(k), note: "", ...T[k]() }));
 }
 function shHash(tabs) {                                                    // the rows only, never the time: the same rows are never sent twice
   const s = SH_LAYOUT + JSON.stringify(tabs); let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -178,6 +276,13 @@ async function shFetch(url, opt = {}) {
   if (r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimit|RESOURCE_EXHAUSTED|quota/i.test(txt))) throw shErr("slow");
   throw shErr("err");
 }
+// Is there a list of ours in the sheet already? = one of the first 50 lines under the headings of one of our list tabs holds something. Asked only before a hold.
+async function shFull(id, tabs, have) {
+  for (const t of tabs.slice(1)) { const p = have.find(x => x.sheetId === t.id), g = (p && p.gridProperties) || {}; if (!p || (g.rowCount || 0) < 3) continue;
+    const to = String.fromCharCode(64 + Math.max(1, Math.min(26, t.cols.length, g.columnCount || 1))), range = `'${String(p.title).replace(/'/g, "''")}'!A3:${to}${Math.min(52, g.rowCount)}`;
+    if (((await shFetch(`${SH_API}/${encodeURIComponent(id)}/values/${encodeURIComponent(range)}?fields=values`)).values || []).length) return true; }
+  return false;
+}
 const SH_FIELDS = "id,trashed,createdTime,appProperties";
 async function shMeta(id) { try { return await shFetch(`${SH_DRIVE}/${encodeURIComponent(id)}?fields=${SH_FIELDS}`); } catch (e) { if (e.kind === "404") return null; throw e; } }
 async function shFind(trashed) {                                            // the sheets our Hubs made, the oldest first
@@ -218,7 +323,7 @@ const shStale = () => { try { return String((JSON.parse(localStorage.getItem(STO
 const shTyping = () => { const el = document.activeElement; return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
 
 // ------------------------------------------------------------ one update
-// how: "" = by itself · "connect" · "tap" = Update now · "new" = Make a new one · "here" = this phone fills it in. -> a word for what happened (shSay)
+// how: "" = by itself · "connect" · "tap" = Update now · "check" = Check again · "new" = Make a new one · "here" = this phone fills it in. -> a word for what happened (shSay)
 async function sheetPush(how = "") {
   if (!sheetOn()) return "off";
   if (SH_BUSY) { SH_AGAIN = true; return "busy"; }
@@ -226,8 +331,15 @@ async function sheetPush(how = "") {
   if (shStale()) return "old";
   let st = sheetRead();
   if (!how && SH_CHECKED && (st.ask || st.follow || st.gone)) return st.ask ? "ask" : st.follow ? "follow" : "gone";
-  const tabs = sheetTabs(), hash = shHash(tabs);
-  if (!how && SH_CHECKED && st.id && hash === st.sent) { if (st.dirty) { sheetSet({ dirty: false }); drawSheetBox(); } return "same"; }
+  let tabs; try { tabs = sheetTabs(); } catch (e) {                         // v2.12 a saved record that can't be read: the sheet stays as it was, and the box says so
+    console.warn("Google Sheet", e); sheetSet({ dirty: true, err: "data" }); drawSheetBox(); return "data"; }
+  const hash = shHash(tabs);
+  // hold: this phone started over while its tabs in the sheet still hold an older list. 1 = nothing here for the sheet yet, 2 = there is now. Only Update now
+  // (or "This one", with something to show) lifts it, so what someone adds after a fresh start never takes the place of the old list by itself.
+  const bare = () => tabs.slice(1).every(t => !t.rows.length) && (!st.sent || !backupHasData(S)), holdAt = () => bare() ? 1 : 2;
+  if (!how && SH_CHECKED && st.id && st.hold) { const h = holdAt();
+    if (h !== st.hold || st.dirty || st.err) { sheetSet({ hold: h, dirty: false, err: "" }); drawSheetBox(); if (h !== st.hold && !shTyping()) try { render(); } catch (e) { /* the next draw shows it */ } } return "empty"; }
+  if (!how && SH_CHECKED && st.id && hash === st.sent) { if (st.dirty || st.err === "data") { sheetSet({ dirty: false, err: "" }); drawSheetBox(); } return "same"; }
   if (navigator.onLine === false) return "net";
   if (!sReady()) return "out";
   if (S.sync.on && CLOUD_PENDING) return "cloud";                           // which copy of the data is right is still a question
@@ -254,11 +366,14 @@ async function sheetPush(how = "") {
       if (!dReady()) return "wait";                                         // backup keeps both phones the same, once it's signed in
     }
     if (mine && st.follow) { sheetSet({ follow: false }); st = sheetRead(); }   // the other phone let go of it
-    if (!how && mine && hash === st.sent) { if (!signed) await shClaim(id, sign); sheetSet({ dirty: false, ask: false }); return "same"; }   // not signed: backup was turned on or off here since
+    if (!how && mine && hash === st.sent) { if (!signed) await shClaim(id, sign); sheetSet({ dirty: false, ask: false, err: "" }); return "same"; }   // not signed: backup was turned on or off here since
     const book = await shFetch(`${SH_API}/${encodeURIComponent(id)}?fields=${encodeURIComponent("sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))")}`);
     const have = (book.sheets || []).map(x => ({ sheetId: 0, ...x.properties })), ids = new Set(have.map(p => p.sheetId));
-    // A phone with nothing in this Hub (a fresh start, storage cleared) never blanks a sheet that has something in it. Update now does.
-    if (how !== "tap" && !backupHasData(S) && tabs.some(t => ids.has(t.id))) { sheetSet({ hold: true, dirty: false }); return "empty"; }
+    // A phone with nothing in this Hub (a fresh start, storage cleared) never blanks a sheet that has something in it. Update now does, once the box has said so.
+    // v2.12: nor one that was just set up or erased and has no rows to show yet (a to-do or a setting isn't a row in most Hubs).
+    if ((st.hold ? how !== "tap" && (how !== "here" || bare()) : bare()) && await shFull(id, tabs, have)) {
+      if (how === "here") await shClaim(id, sign);                          // the answer counts all the same: this phone fills it in from here on
+      sheetSet({ hold: holdAt(), sent: "", dirty: false, ask: false, follow: false, err: "" }); return "empty"; }
     const left = how ? [] : [...new Set([...(st.left || []), ...(st.made || [])])].filter(k => tabs.some(t => t.key === k && !ids.has(t.id)));   // ours, and deleted by the person
     let fresh = !!f.fresh;                                                  // made in an earlier try that failed before it was filled in: the starter tab still goes, but only if nobody typed in it
     if (!fresh && st.blank && have.length === 1) fresh = !((await shFetch(`${SH_API}/${encodeURIComponent(id)}/values/A1:Z500?fields=values`)).values || []).length;
@@ -273,9 +388,10 @@ async function sheetPush(how = "") {
     const kind = e && e.kind || "err";
     if (!e || !e.kind) console.warn("Google Sheet", e);
     if (kind === "out") return "out";
-    if (kind === "404") SH_CHECKED = false;                                 // it went away between two calls: look again
+    const none = !st.hold && bare();                                        // nothing here yet, and no answer on what the sheet holds: the next try looks before it writes
+    if (kind === "404" || none) SH_CHECKED = false;                         // 404: it went away between two calls: look again
     SH_FAILS++; SH_SLOW = kind === "slow"; SH_NEXT = Date.now() + Math.min(30000 * 2 ** (SH_FAILS - 1), 600000) + Math.round(Math.random() * 1000);   // 30 s, 1 min, 2 min ... 10 min
-    sheetSet({ dirty: true, err: kind }); sheetSoon();
+    sheetSet({ dirty: true, err: kind, ...(none ? { hold: 1 } : {}) }); sheetSoon();
     return kind === "404" ? "err" : kind;
   } finally {
     SH_BUSY = false; drawSheetBox();
@@ -309,9 +425,9 @@ function shSay(r, first) {                                                  // o
   const st = sheetRead(), m = { ok: first ? `Your sheet is ready in your Google Drive: ${SH_NAME} ✓` : "Your Google Sheet is updated ✓", busy: "Updating your sheet…", out: "Sign in to Google to update your sheet",
     net: "No connection. Your sheet updates when you're back online", slow: "Google asked us to wait a moment. Your sheet updates by itself",
     cloud: "First choose which backup to use, in ⚙ Backup", wait: "Your sheet updates once backup is signed in. Tap 🔄 Tap to sync", full: "Your Google Drive is full, so the sheet couldn't be updated",
-    empty: `${APP_NAME} has nothing on this phone yet, so your sheet was left as it was`, ask: "Which phone should fill in the sheet? Choose below", follow: `Your other ${st.who === "computer" ? "device" : "phone"} fills in the sheet`,
+    empty: st.hold === 2 ? `Your sheet still holds an older list. Look in ⚙ → Google Sheet` : `${APP_NAME} has nothing for the sheet on this phone yet, so your sheet was left as it was`, ask: "Which phone should fill in the sheet? Choose below", follow: `Your other ${st.who === "computer" ? "device" : "phone"} fills in the sheet`,
     gone: "Your sheet isn't in your Drive any more. Choose below",
-    old: `${APP_NAME} is open in another window with newer changes. Use that one, or close this one and open it again`, paused: "Your Google Sheet is paused on this phone", err: "Google didn't take the update. It tries again by itself" }[r];
+    old: `${APP_NAME} is open in another window with newer changes. Use that one, or close this one and open it again`, paused: "Your Google Sheet is paused on this phone", data: `Something saved in ${APP_NAME} couldn't be read, so your sheet was left as it was`, err: "Google didn't take the update. It tries again by itself" }[r];
   if (m) toast(m);
 }
 async function shTap(how, first) {
@@ -328,7 +444,8 @@ async function shTap(how, first) {
 function sheetAct(a) {
   if (!sheetHas()) return;
   if (a === "on") shTap("connect", true);
-  else if (a === "now" || a === "check") shTap("tap");
+  else if (a === "now") { const s = sheetRead(); shTap(s.hold && s.id ? "tap" : "check"); }   // a hold is lifted only by a tap made while the box said what goes
+  else if (a === "check") shTap("check");
   else if (a === "new") shTap("new", true);
   else if (a === "here") shTap("here");
   else if (a === "there") { sheetSet({ ask: false, follow: true, dirty: false }); drawSheetBox(); render(); toast("OK. The other one keeps filling in the sheet"); }
@@ -351,7 +468,8 @@ function sheetForget() {                                                     // 
 }
 
 // ------------------------------------------------------------ the box in Settings, next to Backup
-const SH_WHAT = { day: "bills, spending, lists and to-dos", money: "bills, subscriptions, budget, spending and businesses", home: "bills and home projects" }[MODE];
+const SH_WHAT = { day: "bills, spending, lists and to-dos", money: "bills, subscriptions, budget, spending and businesses", home: "bills and home projects",
+  auto: "cars and their service, fuel and paper records", trip: "trips and what they cost", collection: "collection and what it's worth", job: "saved jobs, the stage each one is at and its dates" }[MODE];
 function drawSheetBox(busy) {
   const g = document.getElementById("sheetBox"); if (!g) return;
   if (!sheetHas()) { g.innerHTML = ""; return; }
@@ -359,22 +477,24 @@ function drawSheetBox(busy) {
   const btn = (a, l, ghost) => `<button class="btn sm${ghost ? " ghost" : ""}" data-gsheet="${a}">${l}</button>`, off = btn("off", "Turn off", true), kind = st.who === "computer" ? "device" : "phone";
   const open = /^[\w-]{10,100}$/.test(st.id || "") ? `<a class="btn sm" href="https://docs.google.com/spreadsheets/d/${st.id}/edit" target="_blank" rel="noopener">Open my sheet</a>` : "";
   const leg = t => `<div class="leg"><span>${t}</span></div>`, acts = (...b) => `<div class="foot-actions">${b.filter(Boolean).join("")}</div>`;
-  const last = st.last ? `last updated ${when(st.last)}` : "not filled in yet", names = k => `${SH_HUB} ${k[0].toUpperCase()}${k.slice(1)}`;
+  const last = st.last ? `last updated ${when(st.last)}` : "not filled in yet", names = shTitle;
   g.innerHTML = `<h3>Google Sheet</h3>` + (busy ? leg(`📊 ${esc(busy)}`)
     : !on ? `<p class="fine" style="margin-top:0">See your ${SH_WHAT} in a spreadsheet in <b>your own</b> Google Drive, kept up to date while ${APP_NAME} is open.</p>
        <ol class="steps"><li>Tap <b>Connect Google Sheet</b>.</li><li>Pick your Google account, then <b>Continue</b> or <b>Allow</b>.</li><li>Open the sheet called <b>${SH_NAME}</b>.</li></ol>
        ${btn("on", "📊 Connect Google Sheet")}
-       <p class="fine" style="margin-top:8px">It goes one way, from the app to the sheet, so change things in the app. Your Hubs share the one sheet, and each fills in its own tabs. Add tabs of your own for notes, totals and charts: the app never touches those. It can open the sheet it made and none of your other files.</p>`
+       <p class="fine" style="margin-top:8px">It goes one way, from the app to the sheet, so change things in the app. Your Hubs share the one sheet, and each fills in its own tabs. Add tabs of your own for notes, totals and charts: the app never touches those. It can open the sheet it made and none of your other files. Connected before? What's on this phone takes the place of the old list in ${APP_NAME}'s tabs.</p>`
     : !syncOk("sync") ? leg(`⏸ Paused — ${STORE_MODE ? "not turned on for this phone" : `part of ${esc(lapsedName(lapsedRec()))}`}. Your sheet stays in your Drive${st.last ? ` · ${last}` : ""}`) + acts(open, off)
     : st.gone ? leg(st.gone === "trash" ? "🗑️ Your sheet is in your Google Drive trash, so it isn't being filled in." : "📊 Your sheet isn't in this Google Drive any more, so it isn't being filled in.")
        + `<p class="fine">${st.gone === "trash" ? "Want it back? Restore it in Google Drive, then tap Check again." : "It was deleted, this app was removed from your Google account, or you're signed in to a different account."}</p>` + acts(btn("new", "Make a new one"), btn("check", "Check again", true), off)
     : st.ask ? leg(`📱 Another ${esc(st.who || "phone")} filled in ${APP_NAME}'s tabs last, and backup is off, so the two can hold different things. <b>Which one should fill in the sheet?</b>`)
        + acts(btn("here", "This one"), btn("there", "The other one", true)) + `<p class="fine">This one means the tabs get what's on this ${isIOS() || /Android/i.test(navigator.userAgent) ? "phone" : "device"} now. You can change it here any time.</p>`
     : st.follow ? leg(`📱 Your other ${kind} fills in ${APP_NAME}'s tabs. What you change here stays here.`) + acts(open, btn("here", "Use this one", true), off)
+       + `<p class="fine">Use this one means the tabs get what's on this ${isIOS() || /Android/i.test(navigator.userAgent) ? "phone" : "device"} instead.</p>`
     : leg(`📊 On — ${last}${st.dirty ? " · <b style='color:var(--orange)'>new changes</b>" : ""}`) + acts(open, btn("now", "Update now", !!open), off)
-       + (st.hold ? `<p class="fine">${APP_NAME} has nothing on this phone yet, so the sheet was left as it was. Update now would clear ${APP_NAME}'s tabs.</p>` : "")
-       + (!sReady() ? `<p class="fine">Signed out of Google. Tap Update now to sign back in.</p>` : "")
-       + (st.err && st.dirty && SH_FAILS > 1 ? `<p class="fine">${st.err === "full" ? "Your Google Drive is full, so Google can't save the sheet." : "Google isn't taking updates right now."} It tries again by itself.</p>` : "")
+       + (st.hold && st.id ? `<p class="fine">${st.hold === 2 ? `<b>${APP_NAME}'s tabs still hold an older list.</b> Update now puts what's on this phone there instead.` : `${APP_NAME} has nothing for the sheet on this phone yet, so the sheet was left as it was. Update now would clear ${APP_NAME}'s tabs.`} To keep the old list, make a copy of the sheet first.</p>` : "")
+       + (!sReady() && !(st.hold && st.id) ? `<p class="fine">Signed out of Google. Tap Update now to sign back in.</p>` : "")
+       + (st.err === "data" ? `<p class="fine">Something saved in ${APP_NAME} couldn't be read, so your sheet was left as it was.</p>` : "")
+       + (st.err && st.err !== "data" && st.dirty && SH_FAILS > 1 ? `<p class="fine">${st.err === "full" ? "Your Google Drive is full, so Google can't save the sheet." : "Google isn't taking updates right now."} It tries again by itself.</p>` : "")
        + ((st.left || []).length ? `<p class="fine">You deleted ${st.left.map(k => `<b>${esc(names(k))}</b>`).join(", ")}, so ${st.left.length === 1 ? "it stays" : "they stay"} out. Update now brings ${st.left.length === 1 ? "it" : "them"} back.</p>` : "")
        + `<p class="fine">Change things in the app, not in the sheet. Turning this off leaves the sheet in your Drive.</p>`);
 }
