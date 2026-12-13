@@ -312,6 +312,14 @@ def t_fit(b, base):
             low = a.js("s => [...document.querySelectorAll(s + ' a, ' + s + ' button')].filter(x => x.getBoundingClientRect().height < 38).map(x => x.textContent.slice(0, 30)).slice(0, 5)", box)
             check(f"{STORE[path]} {look} {w}", shown(a, sel) and not bad and not low, (shown(a, sel), bad, low)); a.close()
 
+    print("\n-- Hub Universe's title, its count and the Share button never touch (12/13)")
+    row = """() => { const T = document.querySelector('.uni-top'), b = [...T.children].map(x => { const r = document.createRange(); r.selectNodeContents(x); const q = x.matches('button') ? x.getBoundingClientRect() : r.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; }), t = T.getBoundingClientRect();
+      const gap = (p, q) => Math.max(q[0] - p[2], p[0] - q[2], q[1] - p[3], p[1] - q[3]); return { title: gap(b[0], b[2]), count: gap(b[1], b[2]), lines: gap(b[0], b[1]), inside: b.every(q => q[0] >= t.left - 1 && q[2] <= t.right + 1), oneLine: T.children[0].getClientRects().length === 1 }; }"""
+    for w in (320, 360, 390, 412):
+        for big in (False, True):
+            a = phone(b, base, UNI, {"simple": big} if big else {}, {}, width=w, wait=False); a.js("big => document.body.classList.toggle('simple', big)", big); a.page.wait_for_timeout(80); r = a.js(row)
+            check(f"{w} px{', big letters' if big else ''}: 8 px or more on both sides of the button", r["title"] >= 8 and r["count"] >= 8 and r["lines"] >= 0 and r["inside"] and r["oneLine"], r); a.close()
+
 
 SECTIONS = {"car": t_car, "sit": t_sit, "groc": t_groc, "share": t_share, "worth": t_worth, "uni": t_uni, "off": t_off, "crafted": t_crafted, "fit": t_fit}
 def main():
