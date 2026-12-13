@@ -1,6 +1,10 @@
 {
- "version": "2.14",
+ "version": "2.15",
  "notes": {
+  "2.15": [
+   "🔗 Money Hub: Use Trip Hub, Cruise Hub, Home Hub or Collection Hub on the same phone? What you paid there can show in Transactions, under From your other hubs: trip payments, home projects and your pieces. Money Hub asks once for each one. Change it any time in ⚙ → Hub family.",
+   "🧾 Money Hub: It only reads those Hubs on the same phone. A cost with a date that's already in your Money Hub isn't shown again. A cost with no date stays out of the month's total."
+  ],
   "2.14": [
    "🔗 Day Hub: Use Trip Hub, Job Hub, Family Hub or Pet Hub on the same phone? Their dates can show on your day now: trips with flights and stays, interviews, family events, vet visits and shots. Day Hub asks once for each one. Change it any time in ⚙ → Hub family.",
    "🔒 Day Hub: It only reads those Hubs on the same phone, and never changes them. Adults-only events stay in Family Hub. The AI helper sees trips, like the rest of your planner. It never gets dates from Job, Family or Pet Hub."

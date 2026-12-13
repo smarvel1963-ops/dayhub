@@ -2323,7 +2323,7 @@ function hcLoad() {
 }
 // v2.14 LINKS BETWEEN THE HUBS (hublinks.js, Scott 12/13 "build both of those plans too"): a Hub that can show another Hub's dates fetches it,
 // and only where one of those Hubs has been used on this phone. HL_KEYS = which records each Hub can read.
-const HL_KEYS = { day: ["triphub.v1", "jobhub.v1", "familyhub.v1", "pethub.v1"] };
+const HL_KEYS = { day: ["triphub.v1", "jobhub.v1", "familyhub.v1", "pethub.v1"], money: ["triphub.v1", "cruisehub.v1", "homehub.v1", "collectionhub.v1"] };
 let HL_LOAD = null;
 function hlLoad() {
   if (HL_LOAD || !HL_KEYS[MODE] || !S || S.family === false) return;

@@ -914,16 +914,18 @@ function mvWelcomeTop() {
 // paper costs and Auto / Home Hub's bills are READ from their own saved data on this phone (same web address), tagged with their hub,
 // never copied. Shown once: a cost Money Hub already has (same day + amount) or a bill with the same name is skipped.
 // Off with Settings -> Hub family (S.family === false), same switch as the other hubs.
+// v2.15 + what was paid in Trip, Cruise, Home (projects) and Collection Hub, each behind its own switch (hublinks.js hlPaid). loose = paid, but the
+// other Hub has no date for it: own lines, never in the month.
 const MV_FAM = [["autohub.v1", "🚗", "Auto Hub"], ["homehub.v1", "🏡", "Home Hub"]];
 function mvFamily(m) {
-  const out = { costs: [], bills: [] };
+  const out = { costs: [], bills: [], loose: [], hid: [] };                     // hid = every line (of any month) not shown because Money Hub has it: that entry is spoken for
   if (S.family === false || typeof localStorage === "undefined") return out;
   const mine = new Set(S.bills.map(b => String(b.name || "").toLowerCase().trim())), have = new Set(mh().tx.map(x => `${x.date}|${Math.abs(x.amt).toFixed(2)}`));
   MV_FAM.forEach(([key, ic, hub]) => {
     let d = null; try { d = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { d = null; }
     if (!d || typeof d !== "object") return;
     const cost = (date, what, a, cat) => { a = Math.round((+a || 0) * 100) / 100;
-      if (a > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date || "") && ym(date) === m && !have.has(`${date}|${a.toFixed(2)}`)) out.costs.push({ hub, ic, date, what: String(what).slice(0, 60), amt: a, cat }); };
+      if (a > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date || "") ) { const in2 = have.has(`${date}|${a.toFixed(2)}`); if (in2 || ym(date) === m) (in2 ? out.hid : out.costs).push({ hub, ic, date, what: String(what).slice(0, 60), amt: a, cat }); } };
     (d.garage && Array.isArray(d.garage.cars) ? d.garage.cars : []).forEach(c => { if (!c || typeof c !== "object") return;
       const cn = c.nick || [c.year, c.make, c.model].filter(Boolean).join(" ") || "Car";
       (Array.isArray(c.fuel) ? c.fuel : []).forEach(f => cost(f.date, `⛽ Gas · ${cn}`, f.cost, "transport"));
@@ -932,18 +934,23 @@ function mvFamily(m) {
     (Array.isArray(d.bills) ? d.bills : []).forEach(b => { const n = String(b && b.name || "").trim();
       if (n && !mine.has(n.toLowerCase()) && +b.amount > 0) { mine.add(n.toLowerCase()); out.bills.push({ hub, ic, name: n.slice(0, 60), amount: +b.amount, day: Math.min(31, Math.max(1, Math.round(+b.day) || 1)) }); } });
   });
+  if (typeof hlPaid === "function") hlPaid(m, out);
   out.costs.sort((a, b) => b.date.localeCompare(a.date));
   return out;
 }
 function mvFamilyHtml(kind) {
-  const F = mvFamily(ym(today())), L = kind === "bills" ? F.bills : F.costs;
-  if (!L.length) return "";
+  const F = mvFamily(ym(today())), L = kind === "bills" ? F.bills : F.costs, N = kind === "bills" ? [] : F.loose;
+  if (!L.length && !N.length) return "";
+  const HUB = { "Auto Hub": ["#f97316", AUTOHUB_URL], "Home Hub": ["#22c55e", HOMEHUB_URL], "Trip Hub": ["#38bdf8", TRIP_URL], "Cruise Hub": ["#38bdf8", CRUISE_URL], "Collection Hub": ["#e9b949", COLLECTIONHUB_URL] };
+  const sign = n => n < 0 ? `−${usd(-n)}` : usd(n);                            // money back on a trip
+  const row = (x, name, sub, amt) => `<a class="mv-tx" href="${esc(hubHref(HUB[x.hub][1]))}" data-famopen="1">${mvIc(x.ic, HUB[x.hub][0], "sm")}<div class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small></div><strong>${sign(amt)}</strong></a>`;
   const tot = L.reduce((n, x) => n + (kind === "bills" ? x.amount : x.amt), 0);
-  return `<section class="mv-fam"><div class="mv-grp"><h4>🔗 From your other hubs</h4><span>${usd(tot)}${kind === "bills" ? " a month" : " this month"}</span></div>
-    ${L.slice(0, 12).map(x => `<div class="mv-tx">${mvIc(x.ic, x.hub === "Auto Hub" ? "#f97316" : "#22c55e", "sm")}<div class="grow"><b>${esc(kind === "bills" ? x.name : x.what)}</b>
-        <small>${x.hub} · ${kind === "bills" ? `due the ${esc(x.day)}${["th", "st", "nd", "rd"][x.day % 10 > 3 || [11, 12, 13].includes(x.day) ? 0 : x.day % 10]}` : mvRel(x.date)}</small></div>
-        <strong>${usd(kind === "bills" ? x.amount : x.amt)}</strong></div>`).join("")}
-    <p class="fine">Read from ${[...new Set(L.map(x => x.hub))].join(" and ")} on this phone - not copied, so nothing counts twice. ${kind === "bills" ? "They're in your Cash Forecast." : "Change them in their own hub."}</p></section>`;
+  const names = [...new Set(L.concat(N).map(x => x.hub))], said = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join(" and ");
+  return `<section class="mv-fam"><div class="mv-grp"><h4>🔗 From your other hubs</h4>${L.length ? `<span>${sign(tot)}${kind === "bills" ? " a month" : " this month"}</span>` : ""}</div>
+    ${L.slice(0, 12).map(x => kind === "bills" ? row(x, x.name, `${x.hub} · due the ${x.day}${["th", "st", "nd", "rd"][x.day % 10 > 3 || [11, 12, 13].includes(x.day) ? 0 : x.day % 10]}`, x.amount) : row(x, x.what, `${x.hub} · ${mvRel(x.date)}`, x.amt)).join("")}
+    ${L.length > 12 ? `<p class="fine">And ${L.length - 12} more, counted in the total above.</p>` : ""}
+    ${N.length ? `<div class="mv-grp mv-loose"><h4>Paid, with no date</h4></div>${N.map(x => row(x, x.what, [x.hub, x.sub].filter(Boolean).join(" · "), x.amt)).join("")}${F.more ? `<p class="fine">And ${F.more.n} more, ${usd(F.more.amt)} in all.</p>` : ""}<p class="fine">These are totals so far. They aren't in any month's total. With no date, Money Hub can't tell if they're in your own entries too.</p>` : ""}
+    <p class="fine">Read from ${said} on this phone - not copied into your own entries. ${kind === "bills" ? "They're in your Cash Forecast." : "Change them in their own hub."}</p></section>`;
 }
 
 // ------------------------------------------------------------ hooks money.js calls
