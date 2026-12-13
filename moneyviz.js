@@ -581,7 +581,7 @@ function mvAccountsHtml() {
           <small>${esc(a.src ? mvSrcName(a.src) : macct(a.kind)[2])}${debt ? " · owed" : ""}${a.apr ? ` · ${esc(a.apr)}% APR` : ""}${a.min ? ` · min ${usd(a.min)}` : ""}${a.imp ? ` · 📥 file ${mDate(a.imp)}` : a.at ? ` · updated ${mDate(a.at)}` : ""}</small>
           <form class="mv-balf" data-mhbal="${a.id}"><span>$</span><input name="bal" inputmode="decimal" value="${esc(a.bal)}" aria-label="Balance for ${esc(a.name)}"><button class="btn sm ghost">Save</button>${mhGate() ? "" : mvFileBtn("📥", a.id, "btn sm ghost")}</form></div>
         <strong class="${debt ? "neg" : ""}">${debt ? "−" : ""}${usd(+a.bal || 0)}</strong><button class="mv-x" data-mhdel="acct:${a.id}" aria-label="Remove ${esc(a.name)}">✕</button></article>`; }).join("")}</div>
-    ${mvRetireLink()}${/* 11/28 (Scott: "just work your way through them") - Retirement, beside the investment accounts */ ""}
+    ${typeof hlWorthHtml === "function" ? hlWorthHtml() : ""}${mvRetireLink()}${/* 11/28 (Scott: "just work your way through them") - Retirement, beside the investment accounts */ ""}
     ${mhCanAddAcct() ? `<h3 class="mv-h">＋ Add an account</h3><form class="qa-form" data-mhacct="1"><div class="two"><select name="kind" aria-label="Kind">${MH_ACCTS.map(([k, i, l]) => `<option value="${k}">${i} ${l}</option>`).join("")}</select>
           <input name="name" placeholder="Name, e.g. Chase" required aria-label="Account name"></div>
         <div class="hpv-row"><input name="bal" inputmode="decimal" placeholder="Balance $" aria-label="Balance"><input name="apr" inputmode="decimal" placeholder="APR %" aria-label="Interest rate">

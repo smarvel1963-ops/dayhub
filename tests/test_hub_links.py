@@ -263,7 +263,7 @@ def t_parity(b, base):
         a = phone(b, base, ALL, on); go(a, T.UNIP); t = a.page.inner_text("#cards"); seen.append([t.count(w) for w in ("Warehouse Lead", "Family dinner", "Orlando", "vet visit")])
         if on != ON: a.close()
     check("its page is the same with Day Hub's links on or off", seen[0] == seen[1] and seen[0][0] > 0, seen)
-    check("it doesn't fetch the links file", not loaded(a)); a.close()
+    check("none of Day Hub's links is on there (it loads the links file for its own planets, v2.16)", a.js("Object.keys(HL_LINKS).filter(hlOn)") == [], a.js("Object.keys(HL_LINKS).filter(hlOn)")); a.close()
 
 
 def t_off(b, base):

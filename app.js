@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.15";
+const VERSION = "2.16";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -410,6 +410,7 @@ function normalize(raw) {
   if (!Array.isArray(s.money.spends)) s.money.spends = [];
   s.family = s.family !== false;
   s.adopted = (Array.isArray(s.adopted) ? s.adopted : []).filter(x => typeof x === "string");
+  if (s.hlSkip) s.hlSkip = Array.isArray(s.hlSkip) ? s.hlSkip.filter(x => typeof x === "string" && x.length <= 120).slice(-40) : [];   // v2.16 "Hide for this trip" (hublinks.js)
   s.links = Object.fromEntries(Object.entries(obj(s.links) ? s.links : {}).filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === 1 || v === 0)));   // v2.14 which Hubs this one shows dates from: 1 = yes, 0 = not now (hublinks.js)
   s.mail = Object.assign(blank().mail, obj(s.mail) ? s.mail : {});
   if (!obj(s.mail.seen)) s.mail.seen = {};
@@ -2580,7 +2581,7 @@ function eraseAll() {
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
   CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; document.getElementById("sheet").classList.add("hidden");
-  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); } catch (e) { /* the same; .calx = the closed to-do notes */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
+  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); (MODE === "cooking" ? ["familyhub", "dayhub"] : [APP_ID]).forEach(k => localStorage.removeItem(k + ".wait.v1")); } catch (e) { /* the same; .calx = the closed to-do notes, .wait = groceries on their way (v2.16) */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();
   toast(`Erased${keepName ? ", " + keepName : ""}`, true);

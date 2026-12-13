@@ -1,6 +1,13 @@
 {
- "version": "2.15",
+ "version": "2.16",
  "notes": {
+  "2.16": [
+   "🚗 Trip Hub: Use Auto Hub on the same phone? Before a road trip, Home can say what's due on your car before you're back: an oil change, the insurance, the registration. It asks once, and it only reads.",
+   "🧺 Cooking Hub: Use Family Hub or Day Hub on the same phone? Your Grocery List can have a button that adds your items to its shopping list. Nothing is added until you tap it, and what's already there isn't added twice.",
+   "🧾 Pet Hub: Use Trip Hub or Cruise Hub on the same phone? Three weeks before a trip, Home can offer to make the sitter sheet.",
+   "🪙 Money Hub: Use Collection Hub on the same phone? What your pieces are worth can show on the Accounts page, on its own line. It's an estimate, so it's never added to your cash or net worth.",
+   "🌌 Hub Universe: Use Pet Hub, Cooking Hub or Collection Hub on the same phone? They can be planets too, with what's due in each."
+  ],
   "2.15": [
    "🔗 Money Hub: Use Trip Hub, Cruise Hub, Home Hub or Collection Hub on the same phone? What you paid there can show in Transactions, under From your other hubs: trip payments, home projects and your pieces. Money Hub asks once for each one. Change it any time in ⚙ → Hub family.",
    "🧾 Money Hub: It only reads those Hubs on the same phone. A cost with a date that's already in your Money Hub isn't shown again. A cost with no date stays out of the month's total."

@@ -133,8 +133,8 @@ const BX_OWN = {
     if (typeof hhRefill === "function") H.meds.filter(m => !m.off).forEach(m => { const r = hhRefill(m); if (r.by) add(r.by, `Refill ${m.name || "medicine"}`, "💊", "refill", { sub: `about ${r.days} day${r.days === 1 ? "" : "s"} of doses left` }); });
   },
   pet(from, to, add) {
-    if (!S.pt || typeof pt !== "function") return;
-    bxPetDates(pt(), from, to, add);
+    if (!S.pt) return;
+    bxPetDates(typeof pt === "function" ? pt() : bxPetRaw(S.pt), from, to, add);   // v2.16 Hub Universe reads it without pet.js
   },
   job(from, to, add) {
     bxJobDates(S.jh && S.jh.jobs, add);
@@ -200,7 +200,7 @@ function bxItems(from, to) {
   if (MODE !== "universe") return bxCollect(MODE, from, to);
   const all = bxCollect("universe", from, to);
   if (typeof UNI_HUBS !== "undefined" && typeof uniPeek === "function")
-    UNI_HUBS.forEach(h => (uniPeek(h[1], () => bxCollect(h[0], from, to)) || []).forEach(i => all.push({ ...i, del: "", sub: [i.sub, h[2]].filter(Boolean).join(" · ") })));
+    (typeof uniHubs === "function" ? uniHubs() : UNI_HUBS).forEach(h => (uniPeek(h[1], () => bxCollect(h[0], from, to)) || []).forEach(i => all.push({ ...i, del: "", sub: [i.sub, h[2]].filter(Boolean).join(" · ") })));
   const g = new Set();                                                       // the same Google event in Day Hub and here is one event
   return all.filter(i => { const k = `${i.date}|${i.time}|${i.title}`; if (i.kind !== "g") return true; if (g.has(k)) return false; g.add(k); return true; })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ? 1 : 0) - (b.time ? 1 : 0) || a.time.localeCompare(b.time));

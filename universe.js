@@ -33,6 +33,9 @@ const UNI_HUBS = [
 const UNI_SOON = ["🐾 Pet Hub", "🍳 Cooking Hub", "🪙 Collection Hub"];    // shown faint under the orbits: more planets coming
 // v1.65.1 (Scott 11/15: "yes list usemart same as the other apps"): Marvel Corp apps at their own web address - Universe can't read
 // their phone storage, so they're a tap away under the planets instead of a planet. [icon, name, what it is, address]
+// v2.16 Pet, Cooking and Collection Hub are planets once the person says yes (hublinks.js hlPlanets); the rest stay faint.
+const uniHubs = () => typeof hlPlanets === "function" ? UNI_HUBS.concat(hlPlanets()) : UNI_HUBS;
+const uniSoon = () => { const on = uniHubs().map(h => h[2]); return UNI_SOON.filter(x => !on.some(n => x.endsWith(n))); };
 const UNI_MORE = [["🛒", "UseMart", "buy and sell near you", "https://usemart.net/#getapp"]];
 let UNI_OPEN = null, UNI_CACHE = null;
 if (typeof document !== "undefined" && typeof MODE !== "undefined" && MODE === "universe") document.body.classList.add("uniapp");   // hides the Day Hub ＋ button
@@ -148,7 +151,7 @@ function uniJob(t) {
 // Every hub's summary, once per render.
 function uniScan() {
   const t = today();
-  UNI_CACHE = UNI_HUBS.map(([id, key, name, icon, tone, url, group, fn]) => {
+  UNI_CACHE = uniHubs().map(([id, key, name, icon, tone, url, group, fn]) => {
     MODE_PEEK = id;
     const r = uniPeek(key, () => fn(t)) || { set: false };
     return { id, key, name, icon, tone, url: url(), group, ...r, items: r.items || [], branches: r.branches || [] };
@@ -157,7 +160,7 @@ function uniScan() {
 }
 const uniNeeds = H => H.flatMap(h => h.items).sort((a, b) => (b.late - a.late) || a.day.localeCompare(b.day));
 
-const UNI_GROUP_IC = { Everyday: "🏠", Travel: "🧳", Wellness: "💚" };                // a new group without an icon gets a star
+const UNI_GROUP_IC = { Everyday: "🏠", Travel: "🧳", Wellness: "💚", "Home life": "🐾" };                // a new group without an icon gets a star
 function uniOrbitHtml(group, H, first) {
   const me = first ? `<div class="hos-core uni-me"><span class="uni-sun" aria-hidden="true"></span><b>${esc(S.name || "You")}</b></div>`
     : `<div class="hos-core uni-gcore"><span>${UNI_GROUP_IC[group] || "⭐"}</span><b>${esc(group)}</b></div>`;
@@ -169,25 +172,25 @@ function uniOrbitHtml(group, H, first) {
 function uniNeedsHtml(N) {
   if (!N.length) return `<p class="hos-hint">✨ Nothing needs you right now across your hubs.</p>`;
   const top = N.slice(0, 6), core = `<div class="hos-core uni-count"><b>${N.length}</b><small>need${N.length === 1 ? "s" : ""} you</small></div>`;
-  const hub = id => UNI_HUBS.find(x => x[0] === id);
+  const hub = id => uniHubs().find(x => x[0] === id);
   return `<div class="uni-orbit uni-needs">${hosOrbit(core, top.map(x => ({ attr: `data-uniplanet="${x.hub}"`, icon: x.icon, label: x.text.length > 14 ? x.text.slice(0, 13) + "…" : x.text,
       val: x.sub, tone: x.late ? "#ff6b6b" : hub(x.hub)[4], badge: x.late ? "!" : "" })))}</div>
     <div class="uni-list">${N.slice(0, 10).map(x => `<button class="uni-row${x.late ? " late" : ""}" data-uniplanet="${x.hub}" style="--tone:${x.tone}"><span class="uni-ic">${esc(x.icon)}</span>
       <span class="grow"><b>${esc(x.text)}</b><small>${esc(hub(x.hub)[2])} · ${esc(x.sub)}</small></span><em>${x.late ? "Late" : esc(uniWhen(x.day))}</em></button>`).join("")}</div>`;
 }
 function uniHomeHtml() {
-  const H = uniScan(), N = uniNeeds(H), t = today(), groups = [...new Set(UNI_HUBS.map(x => x[6]))];
+  const H = uniScan(), N = uniNeeds(H), t = today(), groups = [...new Set(uniHubs().map(x => x[6]))];
   const used = H.filter(h => h.set).length, todayL = N.filter(x => x.day === t || x.late);
   return `<section class="card uni-home" aria-label="Hub Universe">
     <div class="uni-top"><span class="uni-brand">🌌 HUB <b>UNIVERSE</b></span><small>${used} of ${H.length} hubs in use</small><button class="uni-share" data-stm="1" aria-label="Share the Magic - share Hub Universe">✨ Share</button></div>
     ${groups.map((g, i) => uniOrbitHtml(g, H.filter(h => h.group === g), i === 0)).join("")}
-    <div class="uni-soon">${UNI_SOON.map(x => `<span>${esc(x)}</span>`).join("")}<em>more planets coming</em></div>
+    ${uniSoon().length ? `<div class="uni-soon">${uniSoon().map(x => `<span>${esc(x)}</span>`).join("")}<em>more planets coming</em></div>` : ""}
     <div class="uni-more"><em>Also from Marvel Corp:</em>${UNI_MORE.map(([ic, n, w, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><span aria-hidden="true">${ic}</span> <b>${esc(n)}</b> - ${esc(w)} ›</a>`).join("")}</div>
     ${typeof appSendSlot === "function" ? appSendSlot() : ""}<!-- v1.78 the bottom of the app list: Send an app to someone (appsend.js, Whop links) -->
     <div class="mv-sec"><h3>Needs you</h3><small class="uni-sm">across every hub</small></div>
     ${uniNeedsHtml(N)}
     <div class="mv-sec"><h3>Today across everything</h3></div>
-    ${todayL.length ? `<div class="uni-list">${todayL.map(x => `<div class="uni-row" style="--tone:${x.tone}"><span class="uni-ic">${esc(x.icon)}</span><span class="grow"><b>${esc(x.text)}</b><small>${esc(UNI_HUBS.find(h => h[0] === x.hub)[2])}</small></span><em>${esc(x.sub)}</em></div>`).join("")}</div>`
+    ${todayL.length ? `<div class="uni-list">${todayL.map(x => `<div class="uni-row" style="--tone:${x.tone}"><span class="uni-ic">${esc(x.icon)}</span><span class="grow"><b>${esc(x.text)}</b><small>${esc(uniHubs().find(h => h[0] === x.hub)[2])}</small></span><em>${esc(x.sub)}</em></div>`).join("")}</div>`
       : `<p class="hos-hint">Nothing dated today in any hub.</p>`}
     ${typeof bxUniTools === "function" ? bxUniTools() : ""}
     ${uniProHtml()}
@@ -223,6 +226,6 @@ if (typeof document !== "undefined") document.addEventListener("click", e => {
   if (typeof MODE === "undefined" || MODE !== "universe") return;
   const b = e.target.closest && e.target.closest("[data-uniplanet],[data-uniclose],[data-unigo]"); if (!b) return;
   if (b.dataset.uniclose) { hidePlanet(); return; }
-  if (b.dataset.unigo) { const h = UNI_HUBS.find(x => x[0] === b.dataset.unigo); if (h) location.href = hubHref(h[5]()); return; }
+  if (b.dataset.unigo) { const h = uniHubs().find(x => x[0] === b.dataset.unigo); if (h) location.href = hubHref(h[5]()); return; }
   showPlanet(b.dataset.uniplanet);
 });

@@ -1145,6 +1145,15 @@ button.mv-ic { cursor: pointer; font: inherit; font-size: 1.15rem; padding: 0; }
 .mv-welcome { background: linear-gradient(160deg, #142a6b, #0a1640) !important; border-color: #2a4796 !important; color: #f4f8ff; }
 body.mvapp .fab { display: none; }
 .mv-hello-in p { max-width: 58%; }
+/* v2.16 links 4 to 8 (hublinks.js): the car before a road trip, the sitter sheet, groceries, the collection's worth */
+.hl-card .hl-car { margin-top: 8px; } .hl-card .hl-car > b { display: block; } .hl-car ul { margin: 4px 0 0; padding-left: 18px; } .hl-car li { margin: 3px 0; overflow-wrap: anywhere; } .hl-car li.late { color: var(--red); font-weight: 700; }
+.hl-card .foot-actions { margin-top: 12px; } .hl-card .foot-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+body.ptapp :is(.hl-ask, .hl-card) { background: #fff; border: 1px solid var(--pt-line); border-radius: 18px; color: var(--pt-ink); box-shadow: 0 6px 16px rgba(60, 40, 10, .08); } body.ptapp.ptn :is(.hl-ask, .hl-card) { background: var(--ptn-card); }
+body.ptapp :is(.hl-ask, .hl-card) :is(h3, b) { color: var(--pt-navy); } body.ptapp :is(.hl-ask, .hl-card) .fine { color: inherit; opacity: .85; }
+body.ptapp :is(.hl-ask, .hl-card) .btn { background: #d63a2c; color: #fff; border: 0; border-radius: 999px; } body.ptapp :is(.hl-ask, .hl-card) .btn.ghost { background: transparent; color: var(--pt-navy); border: 1.5px solid currentColor; }
+body.ckapp .hl-ask { background: var(--ck-paper); border: 2px solid var(--ck-line); border-radius: 18px; color: var(--ck-ink); } body.ckapp .hl-ask h3 { color: var(--ck-title); } body.ckapp :is(.hl-ask, .hl-groc) .fine { color: var(--ck-ink); }
+body.ckapp .hl-ask .btn { background: var(--ck-red2); color: #fff; border: 0; border-radius: 999px; } body.ckapp .hl-ask .btn.ghost { background: transparent; color: var(--ck-title); border: 1.5px solid currentColor; }
+.hl-card .foot-actions { flex-wrap: wrap; } .hl-groc { margin: 10px 0; display: grid; gap: 8px; } .hl-groc p { margin: 0; } .hl-worth { margin-top: 10px; }
 a.mv-tx { color: inherit; text-decoration: none; min-height: 44px; } .mv-loose { margin-top: 12px; }   /* v2.15 a row from another Hub opens it */
 .mv-fam { margin-top: 14px; padding: 4px 12px 8px; border-radius: 18px; border: 1px dashed #2f6bff; background: rgba(16,32,84,.45); }
 /* v1.46 debt payoff chart + the payday planner as a two-column grid */

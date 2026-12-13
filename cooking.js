@@ -63,7 +63,7 @@ function ck() {
   ["hol", "holOff"].forEach(k => { if (!o(C[k])) C[k] = {};   // 11/27 holiday window: { holidayId: [recipe ids] } - checked in place (the lists stay the same objects)
     Object.keys(C[k]).forEach(h => { const v = C[k][h]; if (!CK_HOLS.some(x => x.id === h) || !Array.isArray(v)) delete C[k][h];
       else if (v.length > 200 || v.some(x => typeof x !== "string")) C[k][h] = v.filter(x => typeof x === "string").slice(0, 200); }); });
-  C.groc = C.groc.map(g => ({ id: String(g.id || uid()), t: ckTxt(g.t, 120), from: ckTxt(g.from, 80), done: !!g.done })).filter(g => g.t);
+  C.groc = C.groc.map(g => ({ id: String(g.id || uid()), t: ckTxt(g.t, 120), from: ckTxt(g.from, 80), done: !!g.done, ...(g.sent === "gfam" || g.sent === "gday" ? { sent: g.sent } : {}) })).filter(g => g.t);   // v2.16 sent = handed to Family or Day Hub (hublinks.js)
   if (!["kitchen", "vintage"].includes(C.look)) C.look = "kitchen";
   if (C.setup && !ckIsD(C.setupDay)) C.setupDay = today();
   // A backup file or Drive copy is outside data: shapes and numbers are checked before they reach the page.
@@ -849,6 +849,7 @@ function ckGrocHtml() {
     <form class="ck-addhave" data-ckgrocadd="1"><input name="t" placeholder="Add an item" maxlength="120" autocomplete="off" aria-label="Add an item"><button class="ck-mini">Add</button></form>
     <div class="ck-glist">${open.map(g => `<button class="ck-tick" data-ckgroc="${esc(g.id)}"><span class="box" aria-hidden="true"></span><span>${esc(g.t)}${g.from ? `<small>${esc(g.from)}</small>` : ""}</span></button>`).join("") || `<p class="ck-hint">Nothing to buy yet. Plan dinners on This Week's Table, then tap Fill.</p>`}</div>
     ${got.length ? `<h3 class="ck-h3">In the cart</h3><div class="ck-glist">${got.map(g => `<button class="ck-tick on" data-ckgroc="${esc(g.id)}"><span class="box" aria-hidden="true"></span><span>${esc(g.t)}</span></button>`).join("")}</div><button class="ck-ghost" data-ckgrocclear="1">Clear what's in the cart</button>` : ""}
+    ${typeof hlGrocHtml === "function" ? hlGrocHtml(open) : ""}
     ${C.groc.length ? `<button class="ck-ghost" data-ckshare="list">↗ Share the list</button>` : ""}
     <p class="fine">Fill skips what's already in your pantry and the basics (salt, pepper, oil, water).</p>`;
 }

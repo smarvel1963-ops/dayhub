@@ -2323,9 +2323,13 @@ function hcLoad() {
 }
 // v2.14 LINKS BETWEEN THE HUBS (hublinks.js, Scott 12/13 "build both of those plans too"): a Hub that can show another Hub's dates fetches it,
 // and only where one of those Hubs has been used on this phone. HL_KEYS = which records each Hub can read.
-const HL_KEYS = { day: ["triphub.v1", "jobhub.v1", "familyhub.v1", "pethub.v1"], money: ["triphub.v1", "cruisehub.v1", "homehub.v1", "collectionhub.v1"] };
+const HL_KEYS = { day: ["triphub.v1", "jobhub.v1", "familyhub.v1", "pethub.v1", "dayhub.wait.v1"], money: ["triphub.v1", "cruisehub.v1", "homehub.v1", "collectionhub.v1"],
+  trip: ["autohub.v1"], pet: ["triphub.v1", "cruisehub.v1"], cooking: ["familyhub.v1", "dayhub.v1"], universe: ["pethub.v1", "cookinghub.v1", "collectionhub.v1"],   // v2.16
+  family: ["familyhub.wait.v1"] };                                            // groceries sent from Cooking Hub (Day Hub's: dayhub.wait.v1)
 let HL_LOAD = null;
+const HL_OPEN = Date.now();                                             // when this window opened (hublinks.js may come much later)
 function hlLoad() {
+  if (typeof hlPickup === "function") hlPickup();                              // v2.16 groceries waiting from Cooking Hub
   if (HL_LOAD || !HL_KEYS[MODE] || !S || S.family === false) return;
   try { if (!HL_KEYS[MODE].some(k => localStorage.getItem(k))) return; } catch (e) { return; }
   HL_LOAD = new Promise(ok => { const s = document.createElement("script"); s.src = new URL("hublinks.js?v=" + VERSION, BASE_URL).href; s.onload = s.onerror = () => ok(); document.head.appendChild(s); })
@@ -2334,7 +2338,7 @@ function hlLoad() {
       try { render(); const g = document.getElementById("sheet"); if (g && !g.classList.contains("hidden")) drawFamBox(); } catch (e) { /* the next draw shows it */ } });   // a failed load tries again next time
 }
 // What's new, then (once that is put away) the question about another Hub on this phone.
-const homeNews = () => { const n = whatsNewHtml(); return n || (typeof hlAskHtml === "function" ? hlAskHtml() : ""); };
+const homeNews = () => { const n = whatsNewHtml(); return (n || (typeof hlAskHtml === "function" ? hlAskHtml() : "")) + (typeof hlHomeHtml === "function" ? hlHomeHtml() : ""); };   // v2.16 + the car before a road trip, the sitter sheet
 // v1.62 NEW ON TV - FROM MARVEL MAGIC (Scott 11/14: shows plugged in any of our apps come from Marvel Magic): magicfeed.js, fetched for
 // Day, Family and Money Hub only and never in the Google Play apps (store mode: Marvel Magic has its own membership).
 let MF_LOAD = null;
@@ -2387,7 +2391,7 @@ setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
 if (!RENEWING) { syncOnOpen(true); maybeBrief(); hubPanOpen(); tourMaybe(); }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";
