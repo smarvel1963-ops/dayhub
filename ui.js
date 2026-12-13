@@ -17,7 +17,7 @@ const CARDS = {
         <button class="dn" data-day="0"><b>${dayName(VIEW)}</b><span>${longDate(VIEW)}</span></button>
         <button class="nav" data-day="1" aria-label="Next day">›</button></div>`;
       if (S.gcal.connected && !gReady() && syncOk("gcal")) html += `<button class="sync" data-gsync="1">🔄 Tap to sync Google Calendar${S.gcal.pushed || S.gcal.fetched ? ` · last ${fmtTime(S.gcal.pushed || S.gcal.fetched)}` : ""}</button>`;
-      if (!items.length) return html + `<div class="tl-empty">Nothing scheduled ${isToday ? "today" : "this day"}.<br>Tap <b>+</b> to add something.</div>`;
+      if (!items.length) return html + `<div class="tl-empty">Nothing scheduled ${isToday ? "today" : "this day"}.<br>Tap <b>+</b> to add something.</div>` + (isToday && typeof hlAheadHtml === "function" ? hlAheadHtml() : "");
       let nowDone = !isToday;
       const rows = [];
       for (const i of items) {
@@ -28,11 +28,11 @@ const CARDS = {
         rows.push(`<div class="ti k-${i.kind} ${past ? "past" : ""} ${i.done ? "done" : ""}">
           <div class="tt">${i.t ? hm(i.t) : "All day"}${i.end ? `<small>${hm(i.end)}</small>` : ""}</div>
           <div class="dot"></div>
-          <div class="tc"><div class="tn">${i.icon} ${esc(i.title)}${i.kind === "g" ? ` <span class="gbadge">Google</span>` : ""}</div>
+          <div class="tc"><div class="tn">${i.icon} ${esc(i.title)}${i.kind === "g" ? ` <span class="gbadge">Google</span>` : i.hub && typeof hlBadge === "function" ? hlBadge(i.hub) : ""}</div>
             ${i.sub ? `<div class="ts">${esc(i.sub)}</div>` : ""}</div><span class="ctl">${i.cal ? `<button class="x" data-ics="${esc(i.cal)}" aria-label="Add to phone calendar">📲</button>` : ""}${ctrl}</span></div>`);
       }
       if (!nowDone) rows.push(`<div class="now-line"><span>${hm(t)}</span></div>`);
-      return html + `<div class="tl">${rows.join("")}</div>`;
+      return html + `<div class="tl">${rows.join("")}</div>` + (isToday && typeof hlAheadHtml === "function" ? hlAheadHtml() : "");
     } },
 
   // v0.8 (Scott 10/1 "next Day Hub feature"): the evening look at tomorrow.
@@ -505,19 +505,21 @@ function welcomeHtml() {
 // the Trips card - read only, with a button that opens the other app.
 const famUpcoming = () => famTrips().filter(tr => tr.end ? tr.end >= addDays(today(), -7) : true)
   .sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999"));
-function famTripRows() {
-  const f = famUpcoming(); if (!f.length) return "";
-  return `<div class="fam-trips" style="margin-top:12px"><span class="sub"><b>${SIB.icon} From ${SIB.name}</b></span>` + f.map(tr => {
+// v2.14 and Trip Hub's, in a group of their own, when that link is on (hublinks.js).
+const hubTripGroups = () => [[SIB, famUpcoming()]].concat(typeof hlTripGroup === "function" ? hlTripGroup() : []).filter(g => g[1].length);
+const famTripRows = () => hubTripGroups().map(([H, f]) => famTripGroup(H, f)).join("");
+function famTripGroup(H, f) {
+  return `<div class="fam-trips" style="margin-top:12px"><span class="sub"><b>${H.icon} From ${H.name}</b></span>` + f.map(tr => {
     const n = tr.start ? daysUntil(tr.start) : null;
     const when = n === null ? "no dates yet" : n > 0 ? `in ${n} day${n === 1 ? "" : "s"}` : daysUntil(tr.end || tr.start) >= 0 ? "happening now" : "just back";
     return `<div class="row"><div class="grow">${isCruise(tr) ? "🚢" : "✈️"} <b>${esc(tr.name || "Trip")}</b>
-      <span class="sub">${when}${tr.start ? ` · ${prettyDate(tr.start)}` : ""} · planned in ${SIB.name}</span></div>
-      <a class="btn sm ghost" href="${esc(hubHref(SIB.url))}" data-famopen="1">Open ${SIB.name}</a></div>`; }).join("") + `</div>`;
+      <span class="sub">${when}${tr.start ? ` · ${prettyDate(tr.start)}` : ""} · planned in ${H.name}</span></div>
+      <a class="btn sm ghost" href="${esc(hubHref(H.url))}" data-famopen="1">Open ${H.name}</a></div>`; }).join("") + `</div>`;
 }
 { const ownBody = CARDS.trips.body, ownMeta = CARDS.trips.meta;
   CARDS.trips.body = () => { const fam = famTripRows();
     return !curTrip() && fam ? fam + `<button class="btn sm" data-qa="trip" style="margin-top:10px">${MODE === "trip" ? "✈️" : "🚢"} Plan a trip</button>` : ownBody() + fam; };
-  CARDS.trips.meta = () => ownMeta() || (famUpcoming().length ? `in ${SIB.name}` : ""); }
+  CARDS.trips.meta = () => ownMeta() || (g => g.length ? `in ${g[0][0].name}` : "")(hubTripGroups()); }
 
 // ------------------------------------------------------------ cruise countdown
 // v0.50 (Scott 10/4 "build the countdown next", from the Hub Experience plan:
@@ -701,7 +703,7 @@ function packExtrasHtml(tr) {
 }
 
 const MINI = {
-  trips:      [() => !TRAVEL && !curTrip() && !famUpcoming().length, 'data-qa="trip"', "Plan a trip"],
+  trips:      [() => !TRAVEL && !curTrip() && !hubTripGroups().length, 'data-qa="trip"', "Plan a trip"],
   top3:       [() => !TOP3_BUSY && !(S.top3.day === today() && S.top3.items.length), 'data-top3="pick"', "Pick my top 3"],
   payday:     [() => !S.payday.freq, "open", "Set up payday"],
   budget:     [() => !budget().income, 'data-qa="pay"', "Set income"],
@@ -776,10 +778,10 @@ function render() {
   futureDue();
   if (typeof paintTabs === "function") paintTabs();
   if (typeof shellOn === "function" && shellOn()) {                         // v0.58 the 5-tab shell (shell.js)
-    document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + whatsNewHtml() : "") + shellHtml(cardHtml);
+    document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + homeNews() : "") + shellHtml(cardHtml);
     mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
-  document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + sheetNote() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
+  document.getElementById("cards").innerHTML = futureBanner() + homeNews() + sheetNote() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
     (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
   mbSlot(); aiPaint(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
 }
@@ -1824,6 +1826,7 @@ document.addEventListener("change", e => {
     // redraw after this event finishes: redrawing the sheet while its input is still blurring throws
     if (pt) { pt.backMin = Math.max(0, Math.min(240, Number(t.value) || 0)); save(); setTimeout(() => { render(); showGuard(); }, 0); } return; }
   if (ds.fam) { S.family = t.checked; FAM_RAW = null; save(); drawSettings(); render(); hcLoad();
+    if (t.checked) hlLoad();   // v2.14
     toast(t.checked ? `Linked with ${SIB.name} ✓` : `${APP_NAME} on its own — ${SIB.name} trips hidden`); if (t.checked) famDriveRefresh(); return; }
   if (ds.owner) { setOwnerSwitch(ds.owner, t.checked); drawSettings(); render(); toast(`${ds.owner} ${t.checked ? "on" : "off"} — this phone only`); return; }
   if (ds.dkind !== undefined) { const x = DUMP[Number(ds.dkind)]; x.kind = t.value;
@@ -2226,7 +2229,7 @@ function drawFamBox() {
   const famLink = MODE !== "money" ? FAM_TRIPS(state, sd) : `<ul class="card-list"><li><span>Count my other Hubs here</span><input type="checkbox" data-fam="1" ${S.family ? "checked" : ""} aria-label="Count my other Hubs"></li></ul>
     <p class="fine" style="margin-top:6px">Money Hub reads Auto Hub and Home Hub costs and Day Hub trip payments from this phone. It never changes them.</p>`;
   g.innerHTML = `<h3>${SIB.icon} Hub family</h3>
-    ${famLink}
+    ${famLink}${typeof hlSettingsHtml === "function" ? hlSettingsHtml() : ""}
     <a class="btn sm ghost" href="${esc(hubHref(SIB.url))}" data-famopen="1">Open ${SIB.name}</a>
     ${typeof hcShow !== "function" ? "" : MODE === "auto" ? `<button class="btn sm" data-hcopen="1" style="margin-left:6px">🔗 Hub Connections</button>`
       : `<p class="fine" style="margin-top:6px">On this phone the switch above also lets ${APP_NAME} read your car records from Auto Hub.</p>`}
@@ -2318,6 +2321,20 @@ function hcLoad() {
   HC_LOAD = (typeof carDue === "function" ? Promise.resolve() : add("auto.js")).then(() => typeof carDue === "function" ? add("hubconnect.js") : null)
     .then(() => { if (typeof hcShow !== "function") HC_LOAD = null; try { render(); } catch (e) { /* the next draw shows it */ } });   // a failed load tries again next time
 }
+// v2.14 LINKS BETWEEN THE HUBS (hublinks.js, Scott 12/13 "build both of those plans too"): a Hub that can show another Hub's dates fetches it,
+// and only where one of those Hubs has been used on this phone. HL_KEYS = which records each Hub can read.
+const HL_KEYS = { day: ["triphub.v1", "jobhub.v1", "familyhub.v1", "pethub.v1"] };
+let HL_LOAD = null;
+function hlLoad() {
+  if (HL_LOAD || !HL_KEYS[MODE] || !S || S.family === false) return;
+  try { if (!HL_KEYS[MODE].some(k => localStorage.getItem(k))) return; } catch (e) { return; }
+  HL_LOAD = new Promise(ok => { const s = document.createElement("script"); s.src = new URL("hublinks.js?v=" + VERSION, BASE_URL).href; s.onload = s.onerror = () => ok(); document.head.appendChild(s); })
+    .then(() => { if (typeof hlOn !== "function") { HL_LOAD = null; return; } const a = document.activeElement;
+      if (a && a.closest && a.closest("#cards") && a.matches("input, textarea, select")) return;                       // never empty a half-filled form: the next draw shows it
+      try { render(); const g = document.getElementById("sheet"); if (g && !g.classList.contains("hidden")) drawFamBox(); } catch (e) { /* the next draw shows it */ } });   // a failed load tries again next time
+}
+// What's new, then (once that is put away) the question about another Hub on this phone.
+const homeNews = () => { const n = whatsNewHtml(); return n || (typeof hlAskHtml === "function" ? hlAskHtml() : ""); };
 // v1.62 NEW ON TV - FROM MARVEL MAGIC (Scott 11/14: shows plugged in any of our apps come from Marvel Magic): magicfeed.js, fetched for
 // Day, Family and Money Hub only and never in the Google Play apps (store mode: Marvel Magic has its own membership).
 let MF_LOAD = null;
@@ -2341,6 +2358,7 @@ catch (e) {
   document.getElementById("bootReset").onclick = () => { S = blank(); saveLocal(); if (sheetOn()) sheetSet({ hold: 1, sent: "" }); location.reload(); };   // v2.12: the Google Sheet may be the only copy left
 }
 hcLoad();
+hlLoad();                                                              // v2.14 the links between the Hubs (hublinks.js)
 mfLoad();
 mbLoad();                                                              // v2.09 the Marvel Bar's own file (marvelbar.js)
 loadWeather();
@@ -2369,7 +2387,7 @@ setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
 if (!RENEWING) { syncOnOpen(true); maybeBrief(); hubPanOpen(); tourMaybe(); }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";

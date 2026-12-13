@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.13";
+const VERSION = "2.14";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -248,7 +248,8 @@ function famTrips() {
   const mine = new Set(myTrips().map(t => t.id));
   return sd.trips.filter(t => !mine.has(t.id)).map(t => ({ ...t, fam: SIB.name }));
 }
-const allTrips = () => myTrips().concat(famTrips());
+// v2.14 and Trip Hub's, when that link is on (hublinks.js). A trip typed in both shows once.
+const allTrips = () => { const l = myTrips().concat(famTrips()); return typeof hlTrips === "function" ? l.concat(hlTrips(l)) : l; };
 // What Cruise Hub takes from a Day Hub save: your name, city and your CRUISES.
 // Nothing is removed from Day Hub's data.
 function cruiseSlice(d) {
@@ -310,7 +311,7 @@ const blank = () => ({
   mail: { on: false, last: null, seen: {}, found: [] },
   notes: [],
   trips: [], tripSel: null, tripTab: "money", tripList: "packing",
-  family: true, adopted: [],
+  family: true, adopted: [], links: {},
   money: { type: "hourly", salary: 0, spends: [] },
   work: { rate: 0, taxPct: 20, otAfter: 40, shifts: [], clockIn: null },
 });
@@ -409,6 +410,7 @@ function normalize(raw) {
   if (!Array.isArray(s.money.spends)) s.money.spends = [];
   s.family = s.family !== false;
   s.adopted = (Array.isArray(s.adopted) ? s.adopted : []).filter(x => typeof x === "string");
+  s.links = Object.fromEntries(Object.entries(obj(s.links) ? s.links : {}).filter(([k, v]) => /^[a-z]{2,12}$/.test(k) && (v === 1 || v === 0)));   // v2.14 which Hubs this one shows dates from: 1 = yes, 0 = not now (hublinks.js)
   s.mail = Object.assign(blank().mail, obj(s.mail) ? s.mail : {});
   if (!obj(s.mail.seen)) s.mail.seen = {};
   if (!Array.isArray(s.mail.found)) s.mail.found = [];
@@ -1307,7 +1309,7 @@ function restoreFrom(cloud, file, quiet) {
   snap();
   const keepCal = S.gcal, keepSync = S.sync, keepFired = S.remind.fired, keepUI = { collapsed: S.collapsed, briefDay: S.briefDay, briefAuto: S.briefAuto };
   // 11/04: these belong to THIS phone too. Reminders can only ring with this phone's permission, and the AI reading notes is this phone's privacy choice.
-  const was = S, wasPending = CLOUD_PENDING, keepRemind = S.remind.on, keepAi = S.aiNotes, keepPics = phonePhotos(), keepHanded = S.remind.handed || {};   // v1.60 the Play app's alarms are this phone's
+  const was = S, wasPending = CLOUD_PENDING, keepRemind = S.remind.on, keepAi = S.aiNotes, keepPics = phonePhotos(), keepHanded = S.remind.handed || {}, keepLinks = S.links;   // v1.60 the Play app's alarms are this phone's; v2.14 so is each Yes to another Hub on this phone
   let remindOffHere = false, listed = null;
   try {
   S = normalize(cloud.data);
@@ -1324,6 +1326,7 @@ function restoreFrom(cloud, file, quiet) {
   S.remind.on = keepRemind;
   S.remind.handed = keepHanded;   // another phone's backup must not silence reminders this phone's alarms never had
   if (keepAi === undefined) delete S.aiNotes; else S.aiNotes = keepAi;
+  S.links = keepLinks || {};      // v2.14
   // 11/04: draw BEFORE saving. A file that can't be drawn must not replace what's saved here.
   CLOUD_PENDING = null; render();
   } catch (e) {
@@ -1394,7 +1397,7 @@ function reminderList() {
     add(`tm:${T1}`, atMs(today(), "23:59"), at, "🌙 Tomorrow",
         [f ? `First up ${hm(f.t)} ${f.title}` : `${plans.length} planned`, w1 && w1.rain >= 50 ? `rain ${w1.rain}%` : ""].filter(Boolean).join(" · "));
   }
-  allTrips().forEach(tr => {
+  allTrips().filter(tr => !tr.hl).forEach(tr => {                        // v2.14 not Trip Hub's: it sends its own
     if (tr.finalDue && tripLeft(tr) !== 0) [14, 3, 1, 0].forEach(n => { const d = addDays(tr.finalDue, -n);
       if (inWin(d)) { const at = atMs(d, R.billHour); add(`tf:${tr.id}:${n}`, atMs(d, "23:59"), at,
         `💳 Final payment ${n === 0 ? "due TODAY" : `due in ${n} day${n === 1 ? "" : "s"}`}`,
@@ -2117,7 +2120,7 @@ async function updCheckNow() {
   toast(UPDATE ? "✨ Update ready: tap Update now" : ok ? `✓ You have the newest ${APP_NAME} (${VERSION})` : "No connection: try again in a bit");
 }
 // What's New reaches back over old releases, and the Play app shows no Pro or price words outside the unlock box.
-const playOk = x => !STORE_MODE || !/\bPro\b|whop|trial|\bsubscribe\b|\bupgrade to\b|\$\d/i.test(x);
+const playOk = x => !STORE_MODE || !/\bPro\b|whop|trial|\bsubscribe\b|\bupgrade to\b|\$\d|Hubs? on the same phone/i.test(x);   // v2.14: the links between Hubs aren't offered in the Play apps yet
 function whatsNewHtml() {
   // Brand-new user: nothing is "new". Someone who used Day Hub before this
   // feature existed (has data, no mark yet) sees this release's notes once.
@@ -2577,7 +2580,7 @@ function eraseAll() {
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
   CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; document.getElementById("sheet").classList.add("hidden");
-  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); } catch (e) { /* the same */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
+  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); } catch (e) { /* the same; .calx = the closed to-do notes */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();
   toast(`Erased${keepName ? ", " + keepName : ""}`, true);
@@ -2695,7 +2698,7 @@ function dayItems(day) {
     it.push({ t: null, title: x.auto ? x.name : `${x.name} due`, sub: x.auto ? "" : upkeepWhen(x, upkeepNext(x)), kind: "upkeep", icon: x.area === "auto" ? "🚗" : "🏠" }));
   S.people.filter(p => personOn(p, day)).forEach(p => it.push({ t: null, title: personLabel(p, day), sub: giftDue(p, day) ? "🎁 gift?" : "", kind: "person", icon: PKIND[p.kind] || "⭐" }));
   S.countdowns.filter(c => c.date === day).forEach(c => it.push({ t: null, title: c.title, sub: "The day is here", kind: "cd", icon: "🎉" }));
-  allTrips().forEach(tr => {
+  allTrips().forEach(tr => { const from = it.length; try {
     if (tr.start && day >= tr.start && day <= (tr.end || tr.start)) {
       const n = Math.round((parseDay(day) - parseDay(tr.start)) / 86400000) + 1;
       const pt = portOn(tr, day);
@@ -2713,7 +2716,10 @@ function dayItems(day) {
     if (typeof bookingItems === "function") it.push(...bookingItems(tr, day));          // v0.98 flights, hotels, cars (trip.js)
     if (typeof funItems === "function") it.push(...funItems(tr, day));                  // v1.04 Fun Finder picks (trip.js)
     if (typeof driveItems === "function") it.push(...driveItems(tr, day));              // v1.16 drives (trip.js)
+    } catch (e) { if (!tr.hl) throw e; it.length = from; }                                // v2.14 an odd record in Trip Hub hides that trip, never the day
+    if (tr.hl) for (let k = from; k < it.length; k++) it[k].hub = tr.hl;                 // v2.14 where it came from
   });
+  if (typeof hlDayItems === "function") hlDayItems(day, it);                             // v2.14 Job, Family and Pet Hub's dates (hublinks.js)
   S.packages.filter(p => !p.delivered && p.eta === day).forEach(p => it.push({ t: null, title: `${p.name} arriving`, sub: (CARRIERS[p.carrier] || CARRIERS.other)[0], kind: "pkg", icon: "📦" }));
   const w = WXDATA && WXDATA.here;
   if (w && day === today()) {
@@ -2723,7 +2729,7 @@ function dayItems(day) {
   }
   return it.sort((a, b) => (a.t ? 1 : 0) - (b.t ? 1 : 0) || String(a.t).localeCompare(String(b.t)));
 }
-const isPlan = i => ["event", "g", "loads", "jobs", "work", "exc"].includes(i.kind);
+const isPlan = i => ["event", "g", "loads", "jobs", "work", "exc"].includes(i.kind) || (i.kind === "hub" && !!i.plan);   // hub: v2.14 an interview, a vet visit, a family event of yours
 
 function nextPlan() {
   const t = nowT();
@@ -2845,7 +2851,7 @@ function resetData() {
     else if (todoShown(x) && !todoDone(x)) open.push({ k: "todos", id: x.id, title: x.title, rep: isRep(x) }); });
   ["loads", "jobs"].forEach(k => S[k].filter(x => x.day === t).forEach(x => x.done ? done.push(`${k === "loads" ? "🚚" : "🔧"} ${x.title}`)
     : open.push({ k, id: x.id, title: `${k === "loads" ? "🚚" : "🔧"} ${x.title}` })));
-  const appts = dayItems(t).filter(i => (i.kind === "event" || i.kind === "g") && (!i.t || i.t <= nowT())).length;
+  const appts = dayItems(t).filter(i => (i.kind === "event" || i.kind === "g" || (i.kind === "hub" && i.plan)) && (!i.t || i.t <= nowT())).length;
   if (appts) done.push(`📅 ${appts} appointment${appts === 1 ? "" : "s"}`);
   const hrs = S.work.shifts.filter(x => x.day === t).reduce((n, x) => n + shiftHours(x), 0);
   if (hrs) done.push(`💼 ${fmtH(hrs)} worked`);
@@ -2879,7 +2885,7 @@ function resetHtml() {
       + (open.some(o => o.k === "todos" && !o.rep) ? `<p class="fine" style="margin-top:6px">Open to-dos stay on your list for tomorrow. ✕ drops one.</p>` : "")
       : `<div class="today-line">Nothing left over 🎉</div>`}
     <div class="rs-h">Tomorrow</div><div class="today-line">${esc(tomorrowLine())}</div>
-    ${dayItems(T1).filter(i => !["sun", "rain"].includes(i.kind)).slice(0, 10).map(i => `<div class="row"><span class="time">${i.t ? hm(i.t) : "All day"}</span><span class="grow">${i.icon} ${esc(i.title)}${i.kind === "g" ? ` <span class="gbadge">Google</span>` : ""}</span></div>`).join("")}
+    ${dayItems(T1).filter(i => !["sun", "rain"].includes(i.kind)).slice(0, 10).map(i => `<div class="row"><span class="time">${i.t ? hm(i.t) : "All day"}</span><span class="grow">${i.icon} ${esc(i.title)}${i.kind === "g" ? ` <span class="gbadge">Google</span>` : i.hub ? ` <span class="gbadge hl">${esc(i.hub.name)}</span>` : ""}</span></div>`).join("")}
     ${(n => n ? `<div class="today-line">${esc(n)} <button class="add-link" data-qa="alarm" style="display:inline;margin:0">${alarmsOn(T1).length ? "change" : "＋ add alarm"}</button></div>` : `<div class="today-line"><button class="add-link" data-qa="alarm" style="margin:0">⏰ ＋ Add your alarm</button></div>`)(alarmNote(T1))}
     <form data-remember class="rs-mem"><input name="text" placeholder="Anything to remember tomorrow?" autocomplete="off" maxlength="200"><button class="btn sm">Add</button></form>
     ${mem.map(r => `<div class="row"><span class="grow">📌 ${esc(r.text)}</span><button class="x" data-rmdel="${r.id}" aria-label="Remove">✕</button></div>`).join("")}
@@ -2953,7 +2959,7 @@ function leaveExtras() {
     if (w.day.lo <= 45) add("jacket", "🧥 Jacket", `low ${Math.round(w.day.lo)}°`);
     if (w.day.hi >= 92) add("water", "💧 Water bottle", `high ${Math.round(w.day.hi)}°`);
   }
-  const plans = dayItems(t).filter(isPlan).map(i => `${i.title} ${i.sub || ""}`).join(" | ");
+  const plans = dayItems(t).filter(i => isPlan(i) && i.kind !== "hub").map(i => `${i.title} ${i.sub || ""}`).join(" | ");
   if (/\b(gym|workout|lift|yoga|swim|crossfit|practice)\b/i.test(plans)) add("gym", "👟 Gym bag", "on today's plan");
   if (/\b(doctor|dentist|dr\.?|clinic|hospital|appointment|vet|eye exam|physical)\b/i.test(plans)) add("ins", "🪪 Insurance card", "appointment today");
   if (allTrips().some(tr => tr.start === t || tr.start === addDays(t, 1))) add("id", "🛂 ID / passport + travel docs", "trip");
@@ -3221,7 +3227,9 @@ function showPulse() {
 // or drop. The question goes to Claude with a SUMMARY of your own planner
 // (next two weeks, open to-dos, bills, upkeep, dates, payday...), nothing else.
 // Without the AI helper, Top 3 is picked on the phone from the Life pulse.
-function aiContext() {
+// v2.14 dates that only show here because a link is on (Job, Family, Pet Hub) are left out of everything below, also when Top 3 runs by itself.
+const aiContext = () => typeof hlWithout === "function" ? hlWithout(aiPlanner) : aiPlanner();
+function aiPlanner() {
   const t = today(), d = n => addDays(t, n), out = { today: t, now: hm(nowT()), name: S.name || null };
   out.schedule = []; for (let i = -1; i <= 14; i++) { const day = d(i);
     dayItems(day).filter(x => !["sun", "rain"].includes(x.kind)).forEach(x => out.schedule.push({ day, time: x.t ? hm(x.t) : null, what: x.title, note: x.kind === "book" ? undefined : x.sub || undefined, kind: x.kind })); }   // v1.79: a booking's line carries its confirmation number - never sent
@@ -3243,6 +3251,7 @@ function aiContext() {
   out.weatherToday = WXDATA && WXDATA.here && WXDATA.here.day ? { hi: Math.round(WXDATA.here.day.hi), lo: Math.round(WXDATA.here.day.lo), rainFrom: WXDATA.here.day.rainFrom ? fmtTime(WXDATA.here.day.rainFrom) : null } : null;
   out.alerts = pulseItems().map(x => x.text);
   out.futureMe = S.future.map(f => ({ saved: f.created.slice(0, 10), note: f.text }));
+  { const H = typeof hlNames === "function" ? hlNames() : []; if (H.length) out.otherHubs = "Dates from other Hub apps also show on the screen, but they are not in this list. If asked about something that isn't here, say to look on the day."; }   // v2.14
   { const tr = curTrip(); if (tr) out.trip = tripContext(tr); }          // v0.53: the trip / cruise, for Ask Cruise Hub
   if (S.prefs && !S.prefs.skipped) out.travelStyle = { travelingWith: S.prefs.with || undefined, loves: S.prefs.loves, top3: S.prefs.top3 };   // v0.60
   const pack = () => JSON.stringify(MODE === "auto" && typeof autoContext === "function" ? { garage: autoContext(), ...out }
@@ -3338,7 +3347,8 @@ async function askDayHub(q) {
   ASK_LOG = ASK_LOG.slice(0, 6); ASK_BUSY = false; showAsk();
 }
 // Top 3: AI pick once a day (when on), else a quick pick from the Life pulse + today's plan.
-function top3Quick() {
+const top3Quick = () => typeof hlWithout === "function" ? hlWithout(top3Own) : top3Own();   // v2.14 the Top 3 is saved here, and nothing from another Hub is copied
+function top3Own() {
   const out = pulseItems().slice(0, 3).map(x => ({ title: x.text, why: "needs you today" }));
   const nx = dayItems(today()).filter(i => isPlan(i) && i.t && i.t >= nowT()).slice(0, 3 - out.length);
   nx.forEach(i => out.push({ title: `${i.title} at ${hm(i.t)}`, why: "on today's schedule" }));

@@ -153,7 +153,7 @@ function homeHtml() {
 function dayHubHomeHtml(order) {
   const t = today(), now = nowT();
   const rows = dayItems(t).filter(i => i.kind !== "sun" && !i.done && (!i.t || i.t >= now)).slice(0, 3)
-    .map(i => ({ icon: i.icon, text: i.title, sub: i.t ? hm(i.t) + (i.end ? ` – ${hm(i.end)}` : "") : "All day", act: 'data-bubble="schedule"' }));
+    .map(i => ({ icon: i.icon, text: i.title, sub: (i.t ? hm(i.t) + (i.end ? ` – ${hm(i.end)}` : "") : "All day") + (i.hub ? ` · ${i.hub.name}` : ""), act: 'data-bubble="schedule"' }));
   let nx = "";
   for (let n = 1; n <= 30 && !nx; n++) { const d = addDays(t, n), x = dayItems(d).filter(isPlan)[0];
     if (x) nx = `${x.icon || "📅"} ${n === 1 ? "Tomorrow" : `${dayName(d)} ${prettyDate(d)}`}${x.t ? ` · ${hm(x.t)}` : ""} — ${esc(x.title)}`; }

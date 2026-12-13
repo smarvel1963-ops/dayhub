@@ -121,7 +121,7 @@ const dtTop3Html = () => `<section class="card dt-top3" data-card="top3"><h3><sp
 // The rest of today (shell.js goingOnHtml - the same band the classic home has), less the plan the card above names.
 function dtTodayHtml(skip) {
   const rows = dayItems(today()).filter(i => i.kind !== "sun" && !i.done && (!i.t || i.t >= nowT()) && !dtSame(i, skip)).slice(0, 3)
-    .map(i => ({ icon: i.icon, text: i.title, sub: i.t ? hm(i.t) + (i.end ? ` – ${hm(i.end)}` : "") : "All day", act: 'data-dtgo="today" data-dtcard="schedule"' }));
+    .map(i => ({ icon: i.icon, text: i.title, sub: (i.t ? hm(i.t) + (i.end ? ` – ${hm(i.end)}` : "") : "All day") + (i.hub ? ` · ${i.hub.name}` : ""), act: 'data-dtgo="today" data-dtcard="schedule"' }));
   return goingOnHtml(rows, "", "Nothing else on today's schedule.");
 }
 // Crisis Mode is Cruise Hub's (Scott 11/01) - while a cruise is on (or 2 days out) Day Hub points there. Cruises can

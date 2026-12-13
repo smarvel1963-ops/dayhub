@@ -234,19 +234,7 @@ function fhCan(act, x) {
 }
 
 // ------------------------------------------------------------ CALENDAR: does an event happen on day d?
-function fhOccurs(e, d) {
-  if (!fhIsD(e.date) || d < e.date || (e.until && d > e.until) || e.skip.includes(d)) return false;
-  const A = parseDay(e.date), D = parseDay(d), n = Math.round((D - A) / 864e5);
-  switch (e.rep || "none") {
-    case "daily": return true;
-    case "weekdays": return D.getDay() > 0 && D.getDay() < 6;
-    case "weekly": return n % 7 === 0;
-    case "2weeks": return n % 14 === 0;
-    case "monthly": return D.getDate() === A.getDate();
-    case "yearly": return D.getDate() === A.getDate() && D.getMonth() === A.getMonth();
-    default: return n === 0;
-  }
-}
+const fhOccurs = (e, d) => bxOccurs(e, d);                                    // v2.14 the rule lives in basics.js: Day Hub shows these dates too
 // Everything on day d the person using this phone may see (adults-only hidden from kids and guests), birthdays included.
 function fhDay(d, who) {
   const all = !who || who === "all";

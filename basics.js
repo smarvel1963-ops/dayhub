@@ -72,6 +72,58 @@ function bxDayType(hub, from, to, add) {
     }
   });
 }
+// Does a repeating thing happen on day d? (Family Hub's calendar rule: family.js fhOccurs asks here, and so does a Hub that shows its dates.)
+function bxOccurs(e, d) {
+  if (!bxIsD(e.date) || d < e.date || (e.until && d > e.until) || (Array.isArray(e.skip) && e.skip.includes(d))) return false;
+  const A = parseDay(e.date), D = parseDay(d), n = Math.round((D - A) / 864e5);
+  switch (e.rep || "none") {
+    case "daily": return true;
+    case "weekdays": return D.getDay() > 0 && D.getDay() < 6;
+    case "weekly": return n % 7 === 0;
+    case "2weeks": return n % 14 === 0;
+    case "monthly": return D.getDate() === A.getDate();
+    case "yearly": return D.getDate() === A.getDate() && D.getMonth() === A.getMonth();
+    default: return n === 0;
+  }
+}
+// v2.14 THE DATES OF A HUB'S SAVED RECORD, for that Hub itself (BX_OWN) and for one that shows them through a link (hublinks.js).
+// P = Pet Hub's record, checked: pt() in Pet Hub, bxPetRaw() anywhere else.
+const bxObjs = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object" && !Array.isArray(x));
+const bxPetRaw = P => { const p = P && typeof P === "object" && !Array.isArray(P) ? P : {}; return { pets: bxObjs(p.pets).filter(x => x.id && x.name), shots: bxObjs(p.shots), visits: bxObjs(p.visits), meds: bxObjs(p.meds) }; };
+function bxPetDates(P, from, to, add) {
+  const pet = id => P.pets.find(p => p.id === id && !p.passed);
+  P.pets.filter(p => !p.passed).forEach(p => {
+    [[p.est ? "" : p.bday, `${p.name}'s birthday`, "🎂"], [p.gotcha, `${p.name}'s Gotcha Day`, "🏡"]].forEach(([d, title, ic]) => {
+      if (!bxIsD(d)) return;
+      for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) { const on = bxMd(y, d.slice(5)); if (on > d) add(on, title, ic, "pbday"); }
+    });
+  });
+  P.shots.forEach(s => { const p = pet(s.pet); if (p && bxIsD(s.due)) add(s.due, `${p.name}: ${s.name || "shot"} due`, "💉", "shot"); });
+  P.visits.forEach(v => { const p = pet(v.pet); if (p) add(v.date, `${p.name}: vet visit`, "🩺", "visit", { time: bxIsT(v.time) ? v.time : "", sub: [v.reason, v.vet].filter(Boolean).join(" · ") }); });
+  P.meds.filter(m => !m.off).forEach(m => { const p = pet(m.pet); if (p && bxIsD(m.end)) add(m.end, `${p.name}: last day of ${m.name || "medicine"}`, "💊", "med"); });
+}
+// Job Hub's saved jobs: interviews and follow-ups only, never pay or answers. co = the company alone (a follow-up's note stays in Job Hub).
+function bxJobDates(jobs, add) {
+  Object.values(jobs && typeof jobs === "object" ? jobs : {}).forEach(x => {
+    if (!x || typeof x !== "object" || !x.t) return;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(x.iv || ""))) add(x.iv.slice(0, 10), `Interview: ${x.t}`, "👥", "iv", { time: x.iv.slice(11, 16), sub: x.co || "", co: x.co || "" });
+    if (bxIsD(x.fu) && !x.fuDone && x.st !== "closed") add(x.fu, `Follow up: ${x.t}`, "📨", "fu", { sub: x.fuNote || x.co || "", co: x.co || "" });
+  });
+}
+// Family Hub's calendar as ANOTHER Hub may show it: only what the whole family sees. An adults-only event never leaves Family Hub, whoever
+// holds the phone (the other Hubs have no kid view and no parent PIN), and a birthday only when its owner shares it with everyone.
+function bxFamilyDates(F, from, to, add) {
+  if (!F || typeof F !== "object" || Array.isArray(F)) return;
+  const rec = v => !!v && typeof v === "object" && !Array.isArray(v), M = bxObjs(F.members), share = rec(F.share) ? F.share : {};
+  const me = M.find(m => m.id === F.me) || M.find(m => m.role === "owner") || M[0] || {}, name = id => bxTxt((M.find(m => m.id === id) || {}).name, 24);
+  const E = bxObjs(F.events).filter(e => e.vis !== "adults" && bxIsD(e.date) && bxTxt(e.title)).map(e => ({ ...e, who: (Array.isArray(e.who) ? e.who : []).filter(name) }));
+  const B = M.filter(m => bxIsD(m.bday) && bxTxt(m.name)).filter(m => { const s = (rec(share[m.id]) ? share[m.id] : {}).bday; return !s || (rec(s) && s.to === "all"); });
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    E.filter(e => bxOccurs(e, d)).forEach(e => add(d, e.title, e.kind, "fevent", { time: bxIsT(e.time) ? e.time : "",
+      sub: [e.who.map(name).join(", "), bxTxt(e.where, 80)].filter(Boolean).join(" · "), mine: !e.who.length || e.who.includes(me.id) }));
+    B.filter(m => d > m.bday && bxMd(Number(d.slice(0, 4)), m.bday.slice(5)) === d).forEach(m => add(d, `${bxTxt(m.name, 24)}'s birthday`, "🎂", "fbday"));
+  }
+}
 // Each Hub's own data. Read only - nothing here writes.
 const BX_OWN = {
   health(from, to, add) {
@@ -82,24 +134,10 @@ const BX_OWN = {
   },
   pet(from, to, add) {
     if (!S.pt || typeof pt !== "function") return;
-    const P = pt(), pet = id => P.pets.find(p => p.id === id && !p.passed);
-    P.pets.filter(p => !p.passed).forEach(p => {
-      [[p.est ? "" : p.bday, `${p.name}'s birthday`, "🎂"], [p.gotcha, `${p.name}'s Gotcha Day`, "🏡"]].forEach(([d, title, ic]) => {
-        if (!bxIsD(d)) return;
-        for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) { const on = bxMd(y, d.slice(5)); if (on > d) add(on, title, ic, "pbday"); }
-      });
-    });
-    P.shots.forEach(s => { const p = pet(s.pet); if (p && bxIsD(s.due)) add(s.due, `${p.name}: ${s.name || "shot"} due`, "💉", "shot"); });
-    P.visits.forEach(v => { const p = pet(v.pet); if (p) add(v.date, `${p.name}: vet visit`, "🩺", "visit", { time: bxIsT(v.time) ? v.time : "", sub: [v.reason, v.vet].filter(Boolean).join(" · ") }); });
-    P.meds.filter(m => !m.off).forEach(m => { const p = pet(m.pet); if (p && bxIsD(m.end)) add(m.end, `${p.name}: last day of ${m.name || "medicine"}`, "💊", "med"); });
+    bxPetDates(pt(), from, to, add);
   },
   job(from, to, add) {
-    const J = S.jh && S.jh.jobs && typeof S.jh.jobs === "object" ? S.jh.jobs : {};
-    Object.values(J).forEach(x => {
-      if (!x || typeof x !== "object" || !x.t) return;
-      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(x.iv || ""))) add(x.iv.slice(0, 10), `Interview: ${x.t}`, "👥", "iv", { time: x.iv.slice(11, 16), sub: x.co || "" });
-      if (bxIsD(x.fu) && !x.fuDone && x.st !== "closed") add(x.fu, `Follow up: ${x.t}`, "📨", "fu", { sub: x.fuNote || x.co || "" });
-    });
+    bxJobDates(S.jh && S.jh.jobs, add);
   },
   auto(from, to, add) {
     if (!S.garage || typeof garage !== "function") return;
@@ -195,7 +233,8 @@ function bxCrossCheck(todos, dayList, o = {}) {
   const load = d => bxLoad(list(d));
   todos.forEach(x => { if (!x || !x.title) return;
     for (let k = 0; k < days; k++) { const d = addDays(from, k), hit = list(d).find(i => i.kind !== "todo" && bxSameThing(x.title, i.title));
-      if (hit) { out.push({ key: `dup|${x.id}|${d}|${[...bxWords(hit.title)].join("-")}`, icon: "📅", day: d,
+      if (hit) { const w = [...bxWords(hit.title)].join("-");               // another Hub's words (v2.14) are never saved here, only a number made from them
+        out.push({ key: `dup|${x.id}|${d}|${hit.kind === "hub" ? "h" + [...w].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) : w}`, icon: "📅", day: d,
         text: `“${x.title}” is on your calendar too: ${hit.title}, ${bxWhen(d, hit.t)}. Tick it off here when it's done.` }); break; } }
     if (bxIsD(x.due) && x.due >= from) { const L = load(x.due);
       if (bxFull(L)) { let best = null; for (let d = from; d < x.due; d = addDays(d, 1)) { const l = load(d); if (!bxFull(l) && l.n <= 2 && (!best || l.n < best.l.n)) best = { d, l }; }
@@ -223,7 +262,7 @@ function bxTodoNotes() {
   if (typeof dayItems !== "function" || !S || !Array.isArray(S.todos) || typeof todoShown !== "function") return "";
   const open = S.todos.filter(x => todoShown(x) && !todoDone(x) && !(typeof isRep === "function" && isRep(x))).map(x => ({ id: x.id, title: x.title, due: x.due }));
   if (!open.length) return "";
-  try { return bxCalxHtml(bxCrossCheck(open, d => dayItems(d).filter(i => !BX_SKIP.includes(i.kind)).map(i => ({ t: i.t, end: i.end, title: i.title, kind: i.kind })), { today: true })); }
+  try { return bxCalxHtml(bxCrossCheck(open, d => dayItems(d).filter(i => !BX_SKIP.includes(i.kind)).map(i => ({ t: i.t, end: i.end, title: i.title, kind: i.hub ? "hub" : i.kind })), { today: true })); }
   catch (e) { return ""; }                                                   // a note never blanks the to-do list
 }
 if (typeof document !== "undefined") document.addEventListener("click", e => {

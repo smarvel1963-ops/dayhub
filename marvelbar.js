@@ -303,7 +303,7 @@ const MB_COMMON = [
   ["data", "💾", "My data", "download, export, copy of my data, erase, delete everything, start over", mbSet("dataBox"), mbGrown],
   ["gcal", "🗓️", "Google Calendar", "phone calendar, samsung calendar, connect calendar, my hubs calendar", mbSet("gcalBox"), mbGrown],
   ["gsheet", "📊", "Google Sheet", "spreadsheet, excel, sheets", mbSet("sheetBox"), () => mbGrown() && typeof sheetHas === "function" && sheetHas()],
-  ["fam", "🌐", "Hub family", "other apps, other hubs, more apps, send an app", mbSet("famBox"), () => mbHubsOn()],
+  ["fam", "🌐", "Hub family", "other apps, other hubs, more apps, send an app, link my hubs, connect my hubs" + (typeof HL_KEYS !== "undefined" && HL_KEYS[MODE] && !STORE_MODE ? ", show dates from my other hubs" : ""), mbSet("famBox"), () => mbHubsOn()],
   ["share", "✨", "Share the Magic", "tell a friend, share this app, recommend", { stm: "1" }, mbGrown],
   ["tour", "🎓", "How it works", "tour, tutorial, help, guide, learn", { tour: "1" }],
   ["upd", "🔄", "Check for updates", "update, version, new version", { updcheck: "1" }, mbGrown],

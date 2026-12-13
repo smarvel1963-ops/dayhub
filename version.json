@@ -1,6 +1,10 @@
 {
- "version": "2.13",
+ "version": "2.14",
  "notes": {
+  "2.14": [
+   "🔗 Day Hub: Use Trip Hub, Job Hub, Family Hub or Pet Hub on the same phone? Their dates can show on your day now: trips with flights and stays, interviews, family events, vet visits and shots. Day Hub asks once for each one. Change it any time in ⚙ → Hub family.",
+   "🔒 Day Hub: It only reads those Hubs on the same phone, and never changes them. Adults-only events stay in Family Hub. The AI helper sees trips, like the rest of your planner. It never gets dates from Job, Family or Pet Hub."
+  ],
   "2.13": [
    "💼 Job Hub: Say what you need: vacation days, health insurance, a 401(k), parental leave. Each job now shows what its posting says. Jobs that don't say stay in your list, marked \"not said\". It's in What I'm Looking For.",
    "💼 Job Hub: Found a job on LinkedIn, Indeed or any other site? Tap Share there and pick Job Hub. It opens with what that app sent filled in. (Android, with Job Hub on your home screen.)",
