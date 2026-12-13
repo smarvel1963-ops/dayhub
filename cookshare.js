@@ -116,7 +116,7 @@ async function cksRefresh(force) {
       const list = (j.documents || []).map(cksDoc);
       try { localStorage.setItem(CKS_CACHE_KEY, JSON.stringify({ at: Date.now(), list })); } catch (e) { /* too big or blocked: the list still shows this visit */ }
       CKS_LIST = list.map(cksShape);
-      if (typeof render === "function" && typeof MODE !== "undefined" && MODE === "cooking") { render(); if (CK_OPEN) showCk(); }
+      if (typeof render === "function" && typeof MODE !== "undefined" && MODE === "cooking") { render(); if (CK_OPEN && !document.querySelector("#ckSheet :is([data-ckwrite], [data-ckshareform], [data-ckreportform], [data-ckrateform], [data-ckpform])")) showCk(); }   // never redraw a form someone is filling in (v2.09: a tick or a typed recipe was lost)
     } catch (e) { /* offline, or the rules aren't published yet: keep what we had */ }
     finally { CKS_LOADING = null; }
     return cksCached();
