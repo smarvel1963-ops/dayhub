@@ -224,6 +224,9 @@ function mbClose(fromPop, then) {
 }
 function mbThen() { clearTimeout(MB.then_t); const f = MB.then; MB.then = null; if (!f) return;
   try { f(); } catch (e) { toast("That isn't here any more"); }
+  mbSyncBack();
+}
+function mbSyncBack() {                                                         // yourai.js opens pages the same way
   mbTry(() => { if (MODE === "health" && typeof hwSyncSoon === "function") hwSyncSoon(); else if (MODE === "family" && typeof fhSyncSoon === "function") fhSyncSoon(); else if (MODE === "money" && typeof mtSyncSoon === "function") mtSyncSoon();
     else if (MODE === "cruise" && typeof ctSyncSoon === "function") ctSyncSoon(); else if (MODE === "trip" && typeof ttSyncSoon === "function") ttSyncSoon(); else if (MODE === "home" && typeof htSyncSoon === "function") htSyncSoon(); else if (MODE === "auto" && typeof atSyncHistory === "function") setTimeout(atSyncHistory, 0); }); }   // each Hub's own Back steps
 function mbPop() {                                                              // app.js's first Back listener asks this before any Hub's: true = it was ours
@@ -294,6 +297,7 @@ const MB_COMMON = [
   ["calc", "🧮", "Calculator", "math, add up, percent, tip", { bx: "calc" }],
   ["dump", "🧠", "Brain dump", "everything on my mind, sort my thoughts, quick add", { dump: "1" }, () => mbWhere() === "dump"],
   ["ask", "💡", "Ask the AI helper", "ai, question, assistant", { ask: "open" }, () => aiOn() && !!mbT().ask && (!mbT().askWhen || mbT().askWhen())],
+  ["yourai", "✨", "Your AI", "ai credits, credits, how many answers left, ai usage, what can ai do", () => yaGo(), () => mbGrown() && (aiOn() || creditsOn())],
   ["remind", "⏰", "Reminders", "alerts, notifications, reminder settings", mbSet("remindBox"), mbGrown],
   ["backup", "☁️", "Backup", "back up, save my data, google drive, sync, restore, new phone", mbSet("syncBox"), mbGrown],
   ["data", "💾", "My data", "download, export, copy of my data, erase, delete everything, start over", mbSet("dataBox"), mbGrown],

@@ -43,7 +43,7 @@ def main():
         print("\n[1. a Hub's own things count as data]")
         a = open_hub(b, base, "")
         for label, d in [("cars", "{garage:{cars:[{id:'c'}]}}"), ("money accounts", "{mh:{accounts:[{id:'a'}]}}"), ("transactions", "{mh:{tx:[{id:'t'}]}}"), ("subscriptions", "{mh:{subs:[{id:'s'}]}}"),
-                         ("a room with something in it", "{house:{spaces:[{items:[{id:'i'}]}]}}"), ("a room with a note", "{house:{spaces:[{items:[],tasks:[],notes:'paint'}]}}"), ("meds", "{hh:{meds:[{id:'m'}]}}"), ("upkeep", "{upkeep:[{id:'u'}]}"), ("birthdays", "{people:[{id:'p'}]}"), ("a payday", "{payday:{freq:'weekly'}}"), ("a budget", "{mh:{budgets:{food:100}}}"),
+                         ("a room with something in it", "{house:{spaces:[{items:[{id:'i'}]}]}}"), ("a home project and nothing else (v2.10)", "{house:{spaces:[],projects:[{id:'p'}]}}"), ("a room with a note", "{house:{spaces:[{items:[],tasks:[],notes:'paint'}]}}"), ("meds", "{hh:{meds:[{id:'m'}]}}"), ("upkeep", "{upkeep:[{id:'u'}]}"), ("birthdays", "{people:[{id:'p'}]}"), ("a payday", "{payday:{freq:'weekly'}}"), ("a budget", "{mh:{budgets:{food:100}}}"),
                          ("the emergency card", "{hh:{card:{allergies:'peanuts',contacts:[]}}}"), ("water logged", "{hh:{water:{'2026-10-01':3}}}"), ("routines", "{routines:[{id:'r'}]}"), ("alarms", "{alarms:[{id:'a'}]}"),
                          ("family members (v1.65)", "{fh:{setup:'2026-10-01',members:[{id:'m'}]}}"), ("a family event", "{fh:{events:[{id:'e'}]}}"), ("a family tree", "{fh:{tree:[{id:'t'}]}}"), ("emergency contacts", "{fh:{card:{contacts:[{n:'Mom'}]}}}")]:
             check(f"{label}: not empty to backup", a.js(f"backupHasData({d})") is True)

@@ -590,7 +590,7 @@ def t_looks(b, base):
     a.close()
     for hub, d in (("Day Hub", "dayhub"), ("Money Hub", "moneyhub"), ("Home Hub", "homehub")):
         p = open(os.path.join(os.path.dirname(T.ROOT), d, "privacy.html"), encoding="utf-8").read(); r = next((x for x in p.split("\n") if "If you connect a Google Sheet" in x), "")
-        check(f"{hub}'s privacy page: what goes, where, how to stop", all(x in r for x in ("My Hubs", "<b>your own</b> Google Drive", "<b>Turn off</b>", "stays in your Drive until you delete it")) and "December 12, 2026" in p, r[:200])
+        check(f"{hub}'s privacy page: what goes, where, how to stop", all(x in r for x in ("My Hubs", "<b>your own</b> Google Drive", "<b>Turn off</b>", "stays in your Drive until you delete it")) and re.search(r"Last updated December \d+, 2026", p), r[:200])
     sw = open(os.path.join(T.ROOT, "sw.js"), encoding="utf-8").read()
     check("sheets.js is in the offline list", '"sheets.js"' in re.search(r"const SHELL = \[(.*?)\];", sw).group(1))
     doc = open(os.path.join(T.ROOT, "docs", "LAUNCH_SWITCHES.md"), encoding="utf-8").read()

@@ -29,7 +29,12 @@ function hxBlock(id, key, extra) {
 }
 function hxNeedHtml() {
   const web = !(typeof STORE_MODE !== "undefined" && STORE_MODE), plan = typeof proName === "function" ? proName() : "the plan";
-  return `<p class="hx-need">✨ The AI helpers come with ${hxE(plan)}.${web ? ` <button type="button" class="hx-link" data-open="sheet">See what's included</button>` : " Turn on the AI helper in ⚙ Settings."}</p>`;
+  // v2.10: the $2.99 and $9.99 packs work here too, so the web card says so (the same two links as Settings). The Play app shows none of it.
+  const packs = web && typeof creditsOn === "function" && creditsOn() ? PLAN.AI_PACKS.filter(p => p.url) : [];
+  if (packs.length) return `<div class="hx-need"><p>✨ The AI helpers come with ${hxE(plan)}. <button type="button" class="hx-link" data-open="sheet">See what's included</button></p><p>No plan? Buy just the answers. They never expire and work in every Hub.</p>
+    <div class="hx-packs">${packs.map(p => `<a class="btn sm" href="${hxE(p.url)}" target="_blank" rel="noopener">${p.n} for ${hxE(p.price)}</a>`).join("")}</div></div>`;
+  if (!web) return `<p class="hx-need">✨ This uses the AI helper. Turn it on in ⚙ Settings.</p>`;
+  return `<p class="hx-need">✨ The AI helpers come with ${hxE(plan)}.${web ? ` <button type="button" class="hx-link" data-open="sheet">See what's included</button>` : ""}</p>`;
 }
 function hxCardHtml(id, key) {
   const A = HX_ANS[hxK(id, key)], F = HX[id]; if (!A || !F) return "";

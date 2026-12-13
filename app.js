@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.09";
+const VERSION = "2.10";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -117,7 +117,7 @@ function openShareMagic() {
   const s = document.createElement("script"); s.src = new URL("share.js?v=" + VERSION, BASE_URL).href;
   s.onload = () => { if (typeof stmOpen === "function") stmOpen(); }; s.onerror = () => { s.remove(); toast("Couldn't open sharing - check your connection"); };
   document.head.appendChild(s);
-}   if (typeof window !== "undefined") window.addEventListener("popstate", e => { if ((typeof mbPop === "function" && mbPop()) || (typeof bxPop === "function" && bxPop())) e.stopImmediatePropagation(); });   // v2.09 the Marvel Bar first (marvelbar.js), then v1.73 basics.js: the back button closes Tools first, and only Tools (this runs before every Hub's own back handler)
+}   if (typeof window !== "undefined") window.addEventListener("popstate", e => { if ((typeof yaPop === "function" && yaPop()) || (typeof mbPop === "function" && mbPop()) || (typeof bxPop === "function" && bxPop())) e.stopImmediatePropagation(); });   // v2.09 the Marvel Bar first (marvelbar.js), then v1.73 basics.js: the back button closes Tools first, and only Tools (this runs before every Hub's own back handler)
 // v1.68 HOW IT WORKS (Scott 11/18: "do we want tutorial in all apps" -> "Yes, build it"): a 4-card tour, each Hub its own (tour.js,
 // fetched only when it opens). On its own it opens ONCE, on a Hub's very first open on this phone; Settings -> How it works opens it any time.
 const TOUR_KEY = APP_ID + ".tour";
@@ -1158,7 +1158,7 @@ const backupHasData = d => hasData(d) || (!!d && hubDataCount(d) > 0);
 function hubDataCount(d) {
   const M = d.mh || {}, H = d.hh || {}, n = v => (Array.isArray(v) ? v.length : 0), o = v => (v && typeof v === "object" ? Object.keys(v).length : 0);
   return n((d.garage || {}).cars) + n((d.garage || {}).sold) + n(M.accounts) + n(M.tx) + n(M.subs) + o(M.budgets) + ((d.payday || {}).freq ? 1 : 0)
-    + n(d.upkeep) + n(d.people) + n(d.goals) + n(d.routines) + n(d.alarms) + n(d.future)
+    + n((d.house || {}).projects) + n(d.upkeep) + n(d.people) + n(d.goals) + n(d.routines) + n(d.alarms) + n(d.future)
     + ((d.house || {}).spaces || []).filter(sp => n(sp.items) + n(sp.tasks) > 0 || sp.notes).length                // a room only counts once something is in it
     + ["meds", "workouts", "sleep", "vitals", "appts", "vault", "medlog"].reduce((c, k) => c + n(H[k]), 0)
     + ["doses", "water", "steps", "checkins"].reduce((c, k) => c + o(H[k]), 0) + Object.values(H.card || {}).filter(v => v && v.length).length
@@ -2045,7 +2045,7 @@ function drawMailBox() {
 // skipped it, so no phone was told about any of them (Scott 11/03: "show on front screen update ready").
 let UPDATE = null, NOTES = null;
 // v1.41: one version.json serves every hub. A note that starts with another hub's name ("🚗 Auto Hub: ...") shows only in that hub.
-const noteForMe = x => { const m = String(x).match(/^[^A-Za-z]*((?:Day|Cruise|Trip|Home|Auto|Money|Health|Family|Pet|Cooking|Job|Collection) Hub|Hub Universe):/); return !m || m[1] === APP_NAME; };   // v1.53 + Health Hub   // v1.52 + Hub Universe   // v1.45 + Money Hub (its notes were showing in every hub)
+const noteForMe = x => { const m = String(x).match(/^[^A-Za-z]*((?:Day|Cruise|Trip|Home|Auto|Money|Health|Family|Pet|Cooking|Job|Collection) Hub|Hub Universe):/); return (!m || m[1] === APP_NAME) && !(MODE === "family" && /Also show my Google events here/.test(x)) && !(typeof aiKid === "function" && aiKid() && /Your AI/.test(x)); };   // v2.10 Family Hub's own button says something else   // v1.53 + Health Hub   // v1.52 + Hub Universe   // v1.45 + Money Hub (its notes were showing in every hub)
 let UPD_ASKED = 0;
 async function checkUpdate() {
   UPD_ASKED = Date.now();
@@ -2631,7 +2631,7 @@ function forgetPhone() {
   try { if (window.google && google.accounts && google.accounts.oauth2) toks.filter(Boolean)
     .filter((t, i, l) => l.indexOf(t) === i).forEach(t => google.accounts.oauth2.revoke(t, () => {})); } catch (e) { /* offline */ }
   GTOKEN = GCANS = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
-  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
+  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.aimeter", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
     .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* private mode */ } });
 }
 // v1.29: delete the backup copy in the person's own Google Drive (before, the app said "stays until you delete it"
@@ -3287,8 +3287,10 @@ function tripContext(tr) {
     if (H) o.departurePortInfo = { port: H.name, checked: H.verified, facts: H.facts.map(f => f.text) }; }
   return o;
 }
-let ASK_BUSY = false, ASK_LOG = [];
+let ASK_BUSY = false, ASK_LOG = [], ASK_WHO = "";
+function askWho() { const w = MODE === "family" && typeof fh === "function" ? String(fh().me || "") : ""; if (w !== ASK_WHO) { ASK_WHO = w; ASK_LOG = []; } }   // v2.10 Family Hub: the next person doesn't see the last one's questions
 function showAsk() {
+  askWho();
   let el = document.getElementById("askSheet");
   if (!el) { el = document.createElement("div"); el.id = "askSheet"; el.className = "sheet"; el.setAttribute("role", "dialog"); document.body.appendChild(el); }
   const tr = TRAVEL ? curTrip() : null, away = tr && tr.start && daysUntil(tr.start) <= 0;
@@ -3302,6 +3304,7 @@ function showAsk() {
       <div class="chips up-chips">${ex.map(q => `<button class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       <div id="askOut">${ASK_LOG.map(a => `<div class="ask-q">${esc(a.q)}</div><div class="ask-a">${esc(a.a)}</div>`).join("")}</div>
       ${typeof bxProjHtml === "function" ? bxProjHtml() : ""}`
+    : typeof aiKid === "function" && aiKid() ? `<p class="fine" style="margin-top:4px">Ask a grown-up to turn on the AI helper. Then you can ask what everyone is doing tomorrow.</p>`
     : `<p class="fine" style="margin-top:4px">${TRAVEL ? `Ask in plain words — ${MODE === "cruise" ? `"When do we need to be back on the ship?"` : `"What time is our hotel check-in?"`} — and ${APP_NAME} answers from your own ${TW}.` : MODE === "money" ? `Ask in plain words — "Can I afford a $2,000 vacation in December?" — and Money Hub answers from your own numbers, with the math.`
        : MODE === "auto" ? `Ask in plain words — "When did I last change the oil?" — and Auto Hub answers from your own garage.`
        : MODE === "family" ? `Ask in plain words — "What's everyone doing tomorrow?" — and Family Hub answers from your own family calendar, chores and lists.`
@@ -3319,7 +3322,7 @@ function showAsk() {
 }
 async function askDayHub(q) {
   q = String(q || "").trim(); if (!q || ASK_BUSY) return;
-  ASK_BUSY = true; ASK_LOG.unshift({ q, a: "…thinking" }); showAsk();
+  askWho(); const row = { q, a: "…thinking" }; ASK_BUSY = true; ASK_LOG.unshift(row); showAsk();
   // Cruise Hub: the relay's "ask" job answers only from the JSON; the trip block holds the cruise facts.
   const lead = TRAVEL ? `(Asked in ${APP_NAME} - answer about my ${TW}, using the "trip" section first.) ` : MODE === "auto" ? `(Asked in Auto Hub - answer about my cars, using the "garage" section first. Say plainly when something isn't logged.) `
     : MODE === "collection" ? `(Asked in Collection Hub - answer from the "collection" section first: the person's own pieces, what they paid and the values they recorded with where each value came from. Never invent prices or say what something is "worth" as fact; an AI estimate is not sold-price evidence - suggest checking recent sold prices. Where pieces are kept is private and not included.) `
@@ -3329,8 +3332,8 @@ async function askDayHub(q) {
     : MODE === "family" ? `(Asked in Family Hub - answer from the "family" section first: this family's own calendar, chores, lists and to-do board, first names only. Say plainly when something isn't on it.) `
     : MODE === "health" ? `(Asked in Health Hub - answer ONLY from the "health" section: the person's own logged data. Never give medical advice, a diagnosis or dosing, and never suggest starting, stopping or changing a medicine or a dose - for those say to ask their doctor or pharmacist. If a logged reading looks worrying, say to contact their doctor, and to call 911 in an emergency. Say plainly when something isn't logged.) `
     : MODE === "money" ? `(Asked in Money Hub - answer from the "money" section first. Show the math, say which numbers are estimates, and say plainly when something isn't logged. For "can I afford" questions use "next60Days" and "lastAffordCheck". Never recommend buying or selling any investment.) ` : "";
-  try { ASK_LOG[0].a = String((await aiCall("ask", `QUESTION: ${lead}${q}\n\nMY PLANNER (JSON):\n${aiContext()}`)).text || "").trim() || `I couldn't find that in your ${TRAVEL ? TW : "planner"}.`; }
-  catch (e) { ASK_LOG[0].a = `⚠️ ${/passphrase/.test(e.message) ? "The AI helper's passphrase changed — set it again in ⚙" : "Couldn't reach the AI helper right now. Try again in a minute."}`; }
+  try { row.a = String((await aiCall("ask", `QUESTION: ${lead}${q}\n\nMY PLANNER (JSON):\n${aiContext()}`)).text || "").trim() || `I couldn't find that in your ${TRAVEL ? TW : "planner"}.`; }
+  catch (e) { row.a = `⚠️ ${/passphrase/.test(e.message) ? "The AI helper's passphrase changed — set it again in ⚙" : aiSaid(e) || "Couldn't reach the AI helper right now. Try again in a minute."}`; }
   ASK_LOG = ASK_LOG.slice(0, 6); ASK_BUSY = false; showAsk();
 }
 // Top 3: AI pick once a day (when on), else a quick pick from the Life pulse + today's plan.
@@ -3349,7 +3352,7 @@ async function top3Pick(force) {
   // (whose daily questions are included) uses the AI for it. Tapping "Pick my top 3" still can.
   const autoAi = force || !!aiPass() || (typeof proAi === "function" && proAi());
   if (aiOn() && autoAi) {
-    try { const j = aiJSON((await aiCall("top3", aiContext())).text);
+    try { const j = aiJSON((await aiCall("top3", aiContext(), undefined, { quiet: !force })).text);
       items = (j && Array.isArray(j.top) ? j.top : []).filter(x => x && String(x.title || "").trim()).slice(0, 3)
         .map(x => ({ title: String(x.title).trim().slice(0, 100), why: String(x.why || "").trim().slice(0, 60) }));
       ai = !!items.length; if (!ai) items = null;

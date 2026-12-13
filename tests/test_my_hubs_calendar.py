@@ -28,7 +28,7 @@ A = "https://www.googleapis.com/auth/"
 SEND, LIST, READ, OLD = A + "calendar.app.created", A + "calendar.calendarlist.readonly", A + "calendar.events.owned.readonly", A + "calendar.events"
 DRIVE, FILE, MAIL = A + "drive.appdata", A + "drive.file", A + "gmail.readonly"
 AT = "2026-10-01T14:00:00"                                                     # a Thursday
-PATH = {"day": "/", "money": T.MONEYP, "home": T.HOMEP, "cruise": T.CRUISE}
+PATH = {"day": "/", "money": T.MONEYP, "home": T.HOMEP, "cruise": T.CRUISE, "universe": T.UNIP, "family": T.FAMILYP}
 MARK = "my-hubs-calendar-1"
 
 
@@ -397,6 +397,15 @@ def t_read(b, base):
     q = len(asked(a)); tap(a, "[data-gread]"); a.page.wait_for_timeout(100); check("back on: no Google page, it's allowed already", len(asked(a)) == q and a.js("S.gcal.events.length") == 2, (len(asked(a)), q))
     phone(b, base, G, "money", keep=a); connect(a)
     check("another Hub on this phone doesn't start showing them by itself", a.js("S.gcal.events.length") == 0 and "Also show my Google events here" in box(a) and "verified" not in box(a), box(a))
+    tap(a, "[data-gread]"); a.page.wait_for_timeout(200); bx = "bxItems(today(), addDays(today(), 60)).filter(i => i.kind === 'g').map(i => [i.title, i.time])"      # v2.10: "here" means here
+    check("turned on in Money Hub: they are on Money Hub's own Calendar page", ["Dinner with Pat", "18:00"] in a.js(bx), (a.js(bx), a.js("S.gcal.events")))
+    a.js("closeSettings(); bxOpen('cal'); 0"); a.page.wait_for_timeout(150); d = a.js("S.gcal.events.find(e => e.title === 'Dinner with Pat').day"); a.js(f"BX.day = '{d}'; bxDraw(); 0"); a.page.wait_for_timeout(100)
+    check("...and that day lists it", "Dinner with Pat" in a.page.inner_text("#bxSheet"), a.page.inner_text("#bxSheet")[:300]); a.js("bxClose(); openSettings(); 0"); a.page.wait_for_timeout(100)
+    tap(a, '[data-gread="0"]'); check("Stop showing them: off the Calendar page too", a.js(bx) == [], a.js(bx))
+    phone(b, base, G, "universe", pro=PRO.replace("'dayhub.pro'", "PRO_KEY"), seed=False, keep=a); connect(a); tap(a, "[data-gread]"); a.page.wait_for_timeout(200)
+    check("Hub Universe, with Day Hub showing them too: each Google event once", sorted(a.js(bx)) == sorted(a.js("S.gcal.events.filter(e => e.day >= today()).map(e => [e.title, e.time || ''])")) and len(a.js(bx)) > 0, (a.js(bx), a.js("S.gcal.events")))
+    tap(a, '[data-gread="0"]'); phone(b, base, G, "family", seed=False, keep=a); a.js("openSettings(); 0"); a.page.wait_for_timeout(100)
+    check("Family Hub says what it does with them: reminders, never the family calendar", "Also remind me about my Google events" in a.js("gReadHtml()") and "stay off the family calendar" in a.js("(() => { S.gcal.read = true; const h = gReadHtml(); S.gcal.read = false; return h; })()"))
     reopen(a, b, base, G, "day"); settle(a, 1500); hand(a, SEND, LIST); a.page.evaluate("async () => { await gcalFetch(true); await gcalPush(); }")
     check("Google stops allowing it: said once, nothing old left on the day, sending goes on", "Google events stopped showing" in chips(a) and a.js("S.gcal.events.length") == 0 and "Show them again" in box(a) and a.js("gReady()"), chips(a))
     tap(a, '[data-gread="1"]'); a.page.wait_for_timeout(100); check("Show them again brings them back", a.js("S.gcal.events.length") == 2 and a.js("gcalAsks()") == "", (a.js("S.gcal"), asked(a)))

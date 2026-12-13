@@ -1664,3 +1664,21 @@ body.mb-on.tt .tt-hero::before { content: ""; position: absolute; left: 0; right
   body.mb-on.tt .tt-main .tt-tile { min-height: 80px; padding: 3px 4px 4px; } body.mb-on.tt .tt-main .tt-tile .tt-ic { width: 40px; height: 40px; }
 }
 @media print { #mbBar, #mbPanel { display: none !important; } }
+
+/* ------------------------------------------------------------------ v2.10 the AI meter: what an AI button costs (ui.js aiPaint sets --aic), the pill in the Marvel Bar, the one quiet line after an answer */
+html[data-aic] .hx-btn::after, html[data-aic] #askSheet .ask-form::after, html[data-aic] form[data-mvaskf]::after, html[data-aic] [data-dumpsort]::after, html[data-aic] [data-top3="pick"]::after, html[data-aic] form[data-amech] button:not([type="button"])::after,
+html[data-aic] label:has(> input[data-ascan])::after, html[data-aic] label:has(> input[data-hhscan])::after, html[data-aic] [data-jhkitmake]::after, html[data-aic] [data-jhletai]::after, html[data-aic] [data-jhimportai]::after,
+html[data-aic] form[data-bxproj] button:not([type="button"])::after, html[data-aic] [data-hpv="explain"]::after { content: var(--aic); margin-left: 8px; font-size: 12px; font-weight: 600; opacity: .85; white-space: nowrap; }
+html[data-aic] :is(#askSheet .ask-form, form[data-mvaskf]) { flex-wrap: wrap; } html[data-aic] :is(#askSheet .ask-form, form[data-mvaskf])::after { flex: 1 0 100%; margin: 0 2px; }
+.hx-packs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .hx-need p { margin: 0 0 4px; }
+.mb-ai { flex: none; min-width: 40px; padding: 0 6px !important; font-size: 14px !important; font-weight: 800 !important; border-left: 1px solid #e3e1ec !important; white-space: nowrap; }
+.mb-pill:has(.mb-ai) .mb-say { font-size: 15px !important; padding-left: 12px !important; gap: 7px; } body.simple .mb-pill:has(.mb-ai) .mb-say, body.fh-big .mb-pill:has(.mb-ai) .mb-say { font-size: 18px !important; }
+/* a narrow phone: the question keeps its last word beside the number */
+@media (max-width: 400px) { .mb-pill:has(.mb-ai) .mb-mic { width: 42px; } .mb-pill:has(.mb-ai) .mb-ai { padding: 0 5px !important; } .mb-pill:has(.mb-ai) .mb-say { gap: 6px; padding: 0 2px 0 11px !important; }
+  body.simple .mb-pill:has(.mb-ai) .mb-say svg, body.fh-big .mb-pill:has(.mb-ai) .mb-say svg { display: none; } body.simple .mb-pill:has(.mb-ai) .mb-say, body.fh-big .mb-pill:has(.mb-ai) .mb-say { font-size: 16px !important; } }
+@media (max-width: 374px) { .mb-pill:has(.mb-ai) .mb-say { font-size: 14.5px !important; } }
+html[data-aic] label:has(> input[data-hhscan]) { flex-direction: column; align-items: center; } html[data-aic] label:has(> input[data-hhscan])::after { display: block; margin: 2px 0 0; }
+/* Pet and Cooking Hub colour their page dark on light, but the sheets every Hub shares (Ask, Quick add, Settings) stay dark there: light words on them */
+body.ptapp .sheet-body:not(.pt-sheet), body.ckapp .sheet-body:not(.ck-sheet) { color: var(--text); }
+#aiLine { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 60px); transform: translate(-50%, -14px); z-index: 9400; max-width: calc(100vw - 32px); min-height: 40px; padding: 8px 16px; border: 0; border-radius: 20px; background: #1d1b2e; color: #fff; font: 600 14px/1.35 Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+#aiLine.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; } @media (prefers-reduced-motion: reduce) { #aiLine { transition: none; } } @media print { #aiLine { display: none; } }

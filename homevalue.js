@@ -67,7 +67,7 @@ async function hpvRun(home) {
 }
 async function hpvExplain() {
   const v = hpvState(); if (!v || HPV_BUSY) return;
-  if (!aiOn()) { HPV_AI = "The AI explanation uses Hub AI Credits. Add them in ⚙ → AI helper."; hpvDraw(); return; }
+  if (!aiOn()) { HPV_AI = STORE_MODE ? "The AI explanation uses the AI helper. Turn it on in ⚙ → AI helper." : "The AI explanation uses Hub AI Credits. Add them in ⚙ → AI helper."; hpvDraw(); return; }
   HPV_BUSY = true; HPV_AI = "…thinking"; hpvDraw();
   const facts = { home: { zip: v.zip, type: house().type, sqft: v.sqft, beds: v.beds, baths: v.baths, yearBuilt: v.year || null, condition: (HPV_COND.find(c => c[0] === v.cond) || [])[1] },
     estimate: { value: v.est, low: v.low, high: v.high }, localData: { source: "Redfin Data Center", medianPricePerSqft: Math.round(v.ppsf),

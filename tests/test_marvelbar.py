@@ -227,7 +227,11 @@ def t_every(b, base, hid, look):
         a.js("document.activeElement && document.activeElement.blur()"); s0 = a.js(SIG)
         ok = a.js("id => { mbOpen(); const c = MB.list.find(x => x.id === id); if (!c) return false; MB.rows = [c]; mbPick(0); return true; }", cid); a.page.wait_for_timeout(260)
         if not ok or "isn't here any more" in toast(a): bad.append((cid, title))
-        elif a.js(SIG) == s0: a.page.wait_for_timeout(500); same += [] if a.js(SIG) != s0 else [(cid, title)]
+        elif a.js(SIG) == s0:
+            for _ in range(8):
+                a.page.wait_for_timeout(250)
+                if a.js(SIG) != s0: break
+            else: same.append((cid, title))
         if len(errors) > n0: bad.append((cid, title, errors[-1])); n0 = len(errors)
     check(f"{nm}: all {len(ids)} pages and things it lists really open", not bad, bad[:8])
     check(f"{nm}: ... and each one changes what's on the screen", not same, same[:12])

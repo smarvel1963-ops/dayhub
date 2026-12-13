@@ -50,7 +50,8 @@ const bxTxt = (v, n = 120) => String(v == null ? "" : v).trim().slice(0, n);
 
 // ------------------------------------------------------------ THE DATES: each Hub's own, from its own data
 // The Day-type items every Hub keeps in S (events, birthdays, shifts, upkeep, countdowns, packages, paydays, its OWN trips) come from
-// app.js dayItems, minus the weather, alarms and the other Hub's trips (S.family off for the moment). Google's own events only in Day Hub.
+// app.js dayItems, minus the weather, alarms and the other Hub's trips (S.family off for the moment). Google's own events show
+// in the Hub where the person tapped "Also show my Google events here" (v2.10).
 // Bills are every month here (dayItems shows only the next one).
 const BX_SKIP = ["sun", "rain", "alarm"];
 function bxDayType(hub, from, to, add) {
@@ -59,7 +60,7 @@ function bxDayType(hub, from, to, add) {
   try {
     for (let d = from; d <= to; d = addDays(d, 1))
       dayItems(d).forEach(i => {
-        if (BX_SKIP.includes(i.kind) || (i.kind === "g" && hub !== "day") || String(i.cal || "").startsWith("bill:")) return;
+        if (BX_SKIP.includes(i.kind) || (i.kind === "g" && hub !== "day" && hub !== MODE) || String(i.cal || "").startsWith("bill:")) return;
         add(d, i.title, i.icon || "📅", i.kind, { time: bxIsT(i.t) ? i.t : "", sub: i.sub || "", del: i.kind === "event" ? i.del || "" : "" });
       });
   } finally { S.family = keep; }
@@ -162,7 +163,9 @@ function bxItems(from, to) {
   const all = bxCollect("universe", from, to);
   if (typeof UNI_HUBS !== "undefined" && typeof uniPeek === "function")
     UNI_HUBS.forEach(h => (uniPeek(h[1], () => bxCollect(h[0], from, to)) || []).forEach(i => all.push({ ...i, del: "", sub: [i.sub, h[2]].filter(Boolean).join(" · ") })));
-  return all.sort((a, b) => a.date.localeCompare(b.date) || (a.time ? 1 : 0) - (b.time ? 1 : 0) || a.time.localeCompare(b.time));
+  const g = new Set();                                                       // the same Google event in Day Hub and here is one event
+  return all.filter(i => { const k = `${i.date}|${i.time}|${i.title}`; if (i.kind !== "g") return true; if (g.has(k)) return false; g.add(k); return true; })
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ? 1 : 0) - (b.time ? 1 : 0) || a.time.localeCompare(b.time));
 }
 
 // ------------------------------------------------------------ TO-DOS x CALENDAR (v1.99, AI Projects 821be377: "tie the calendars into the

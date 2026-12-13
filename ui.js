@@ -754,7 +754,7 @@ function render() {
   paintHero();
   const LOCK = hubLockHtml();                                                 // v1.65 the lock screen, and nothing else
   document.body.classList.toggle("hub-locked", !!LOCK);
-  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; mbSlot(); tipMaybe(); return; }
+  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; mbSlot(); aiPaint(); tipMaybe(); return; }
   const hr = new Date().getHours();
   let order = cardOrder().filter(k => !S.hidden.includes(k) && !(k === "tomorrow" && hr < 15) && !(k === "reset" && hr < 18) && !(k === "errands" && !errandStops().length) && !(k === "inbox" && !S.mail.on && !S.mail.found.length));
   // Smart jumps only until the user arranges the screen (Scott 10/2: "order the
@@ -777,11 +777,11 @@ function render() {
   if (typeof paintTabs === "function") paintTabs();
   if (typeof shellOn === "function" && shellOn()) {                         // v0.58 the 5-tab shell (shell.js)
     document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + whatsNewHtml() : "") + shellHtml(cardHtml);
-    mbSlot(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
+    mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
   document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
     (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
-  mbSlot(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
+  mbSlot(); aiPaint(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
 }
 
 function tick() {
@@ -847,16 +847,101 @@ const proBuyer = () => (proGood(proState()) ? proState() : readPro(DAY_PRO_KEY))
 const aiBuyer = () => (proAi() && proBuyer()) || (creditsOn() && readCredits().buyer) || "";
 const aiByKey = () => !aiPass() && switchOn("AI_PUBLIC") && !!aiBuyer();
 const aiOn = () => !!aiPass() || aiByKey();
-async function aiCall(task, input, pass = aiPass(), extra = {}) {   // v1.40 extra: { image } for Auto Hub's scan / mech
-  const t = today(), body = { ...extra, task, input, app: APP_ID, today: t, weekday: parseDay(t).toLocaleDateString("en-US", { weekday: "long" }) };   // v1.79 app: relay v24 checks Collection Hub's own plan for its AI (other apps unchanged)
+async function aiCall(task, input, pass = aiPass(), extra = {}) {   // v1.40 extra: { image } for Auto Hub's scan / mech. v2.10 quiet: a pick nobody tapped for says nothing
+  const { quiet, ...more } = extra, t = today(), body = { ...more, task, input, app: APP_ID, today: t, weekday: parseDay(t).toLocaleDateString("en-US", { weekday: "long" }) };   // v1.79 app: relay v24 checks Collection Hub's own plan for its AI (other apps unchanged)
   if (pass) body.pass = pass; else { body.buyer = aiBuyer(); body.device = deviceId(); }
   const r = await fetch(AI_URL, { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
   if (typeof j.credits_left === "number") setCredits({ ...readCredits(), left: j.credits_left, checked: Date.now() });
-  if (j.error) throw new Error(j.error);
+  if (j.error) { try { aiOut(j.error); } catch (e) { /* only the number */ } throw new Error(aiErr(j.error)); }
+  if (task !== "ping" && typeof j.text === "string") try { aiNote(task, j, quiet); } catch (e) { console.warn("AI meter", e); }   // v2.10: the count is never in the way of the answer
   return j;
 }
 const aiJSON = text => { const m = String(text || "").match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; };
+// v2.10 THE AI METER (Scott 12/12: "Yes, build it"): every AI answer says what it cost and what is left; this keeps the last word of it, and a short list of
+// uses, so the buttons can say "1 credit · 81 left". The page itself is yourai.js, fetched the first time it is opened. Nothing new is sent anywhere.
+// "hub.aimeter" (this phone, every Hub): { by: who it is about, d: the day pl is for, pl / pc: the plan's answers left / a day, cr / ct: credits left / bought, at: when the relay was asked (atc: from Collection Hub), low / lowc: told about 10 left }
+// S.aiu (this Hub, in its backup): { log: the last 50 [time, job, credits], m: { "2026-12": { job: [answers, credits] } } }. Never a question, never an answer.
+const AI_METER = "hub.aimeter", AI_LOG = 50;
+function readMeter() { const m = readPro(AI_METER); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; }
+function writeMeter(m) { try { localStorage.setItem(AI_METER, JSON.stringify(m)); } catch (e) { /* private mode */ } }
+const aiDay = () => { try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); } catch (e) { return today(); } };   // the relay counts a day by Central Time, wherever the phone is
+const aiWho = () => aiPass() ? "own" : aiBuyer();
+function aiLeft() {                                              // what the next answer is paid from, as far as this phone knows -> { kind: own | plan | credits | cl, n (null = not told yet), cap, more } or null (no AI here)
+  if (!aiOn()) return null;
+  if (aiPass()) return { kind: "own", n: null, cap: 0, more: 0 };
+  const m = readMeter(), mine = m.by === aiBuyer(), c = readCredits(), num = v => typeof v === "number" && isFinite(v) ? Math.max(0, v) : null;
+  const cr = c.buyer && c.buyer === aiBuyer() ? num(c.left) : mine ? num(m.cr) : null;
+  if (MODE === "collection" && proAi() && typeof clCred === "function") { const x = clCred(); return { kind: "cl", n: x ? num(x.left) : null, cap: x ? num(x.total) || 0 : 0, more: 0 }; }
+  if (!proAi()) return { kind: "credits", n: cr, cap: 0, more: 0 };
+  const n = mine && m.d === aiDay() ? num(m.pl) : null;
+  return n === 0 && cr ? { kind: "credits", n: cr, cap: 0, more: 0 } : { kind: "plan", n, cap: mine ? num(m.pc) || 0 : 0, more: cr || 0 };   // the plan's answers go first, credits after
+}
+function aiUse() {
+  const U = S.aiu && typeof S.aiu === "object" && !Array.isArray(S.aiu) ? S.aiu : (S.aiu = {});
+  U.log = (Array.isArray(U.log) ? U.log : []).filter(x => Array.isArray(x) && x.length > 1); if (!U.m || typeof U.m !== "object" || Array.isArray(U.m)) U.m = {};
+  return U;
+}
+function aiNote(task, j, quiet) {                                // after a real answer only: an error uses nothing and counts as nothing
+  const by = aiWho(), old = readMeter(), m = old.by === by ? old : { by }, cl = typeof j.cl_left === "number";
+  const used = typeof j.used === "number" ? j.used : cl ? Number(j.cl_cost) || 1 : typeof j.credits_left === "number" ? 1 : 0;
+  if (typeof j.plan_left === "number") { m.pl = j.plan_left; m.pc = Number(j.plan_cap) || m.pc || 0; m.d = aiDay(); }
+  else if (used > 0 && !cl && typeof j.credits_left === "number" && proAi()) { m.pl = 0; m.d = aiDay(); }   // a credit paid, so the plan's answers are gone for today (another phone may have used them)
+  if (typeof j.credits_left === "number") m.cr = j.credits_left;
+  if (cl && typeof clCredSet === "function") clCredSet(j.cl_left, j.cl_total);
+  const U = aiUse(), k = today().slice(0, 7), M = U.m[k] && typeof U.m[k] === "object" ? U.m[k] : (U.m[k] = {}), r = Array.isArray(M[task]) ? M[task] : (M[task] = [0, 0]);
+  U.log.unshift([Date.now(), task, used]); U.log.length = Math.min(U.log.length, AI_LOG); r[0] = (Number(r[0]) || 0) + 1; r[1] = (Number(r[1]) || 0) + used;
+  Object.keys(U.m).sort().reverse().slice(13).forEach(x => delete U.m[x]);   // a year of months
+  writeMeter(m); saveLocal(); aiPaint();                         // saveLocal, not save: asking a question is no change to their things, so it starts no backup (an old phone would write over a newer one)
+  const L = aiLeft(); if (!L || L.kind === "own" || quiet || aiKid()) return;
+  if (!cl && used > 0 && typeof j.credits_left === "number") { L.kind = "credits"; L.n = j.credits_left; }   // a credit paid, whatever comes first here
+  const left = L.n === null ? "" : `, ${L.n.toLocaleString()} left${L.kind === "cl" ? " this month" : ""}`;
+  let say = used ? `Used ${used} credit${used === 1 ? "" : "s"}${left}` : L.kind === "plan" && L.n !== null ? `${L.n}${L.cap ? ` of ${L.cap}` : ""} AI answers left today` : "", low = false; const lk = L.kind === "cl" ? "lowc" : "low";        // Collection's monthly credits are told on their own
+  if (used > 0 && L.kind !== "plan" && L.n !== null) { if (L.n > 10) { if (m[lk]) { delete m[lk]; writeMeter(m); } } else if (!m[lk]) { m[lk] = 1; writeMeter(m); low = true; say += `. Everything else in ${APP_NAME} works without them.`; } }
+  if (say) aiSay(say, low);
+}
+// One quiet line at the top after an answer. Not a toast: it never wipes an Undo, and a tap on it opens Your AI.
+function aiSay(text, long) {
+  let el = document.getElementById("aiLine"); if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "aiLine"; el.setAttribute("aria-live", "polite"); el.addEventListener("click", e => { e.stopPropagation(); el.classList.remove("on"); yaGo(); }); document.body.appendChild(el); }
+  el.textContent = "✨ " + text; void el.offsetWidth; el.classList.add("on"); clearTimeout(aiSay.t); aiSay.t = setTimeout(() => el.classList.remove("on"), long ? 8000 : 3500);
+}
+// What a button costs is drawn by the stylesheet from one variable on <html>, so no page is redrawn and no Hub's own button changes.
+function aiCostWords() {
+  const L = aiLeft(); if (!L || L.kind === "own" || MODE === "collection" || aiKid()) return "";   // Collection Hub's own buttons already say their cost
+  if (L.kind === "plan") return L.n === null ? (L.cap ? `${L.cap} a day` : "") : L.n ? `${L.n}${L.cap ? ` of ${L.cap}` : ""} left today` : "more tomorrow";
+  return L.n === 0 ? "no credits left" : `1 credit${L.n === null ? "" : ` · ${L.n.toLocaleString()} left`}`;
+}
+const aiKid = () => MODE === "family" && typeof fhAdult === "function" && !fhAdult();   // a child or a guest: no pill, no counts, and nothing about buying
+const aiPays = () => { const L = aiKid() ? null : aiLeft(); return L && L.kind === "credits" ? " (1 credit)" : ""; };
+// The relay says there is none left: the number follows, so no button goes on saying "3 left". "or add Hub AI Credits" = it looked for credits too, and found none.
+function aiOut(msg) {
+  const day = /daily AI limit is used up/i.test(msg), none = /no AI questions left|or add Hub AI Credits/i.test(msg), by = aiWho(); if ((!day && !none) || by === "own" || !by) return;
+  const old = readMeter(), m = old.by === by ? old : { by }, c = readCredits(); m.pl = 0; m.d = aiDay(); if (none) { m.cr = 0; if (c.buyer === by) setCredits({ ...c, left: 0, checked: Date.now() }); }
+  writeMeter(m); aiPaint();
+}
+// The relay's own words are fine on the web. The Play app, and a child in Family Hub, get the same without a plan's name or anything to buy.
+const aiErr = msg => { const s = String(msg || ""); return !STORE_MODE && !aiKid() ? s : /no AI questions left/i.test(s) ? "no AI answers left" : /daily AI limit is used up/i.test(s) ? "your daily AI limit is used up, try again tomorrow"
+  : /isn't active for this phone/i.test(s) ? "the AI helper isn't on for this phone" : /isn't switched on yet/i.test(s) ? "the AI helper isn't switched on yet" : s; };
+// Words from the relay worth showing as they are (Ask, the brain dump), or "" = say it couldn't be reached
+const aiSaid = e => { const s = String(e && e.message || ""); return /daily AI limit|no AI (questions|answers|credits) left|resting right now|couldn't answer (several|that)|isn't (active|on) for this phone|confirm your email|daily limit reached/i.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : ""; };
+function aiPaint() {
+  const r = document.documentElement, t = aiCostWords(), L = aiLeft(); if (t) { r.dataset.aic = "1"; r.style.setProperty("--aic", JSON.stringify(t)); } else if (r.dataset.aic) { delete r.dataset.aic; r.style.removeProperty("--aic"); }
+  const bar = document.querySelector("#mbBar .mb-pill"); if (!bar) return; let b = bar.querySelector(".mb-ai"); if (!L || aiKid()) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "mb-ai"; b.dataset.mbopen = "ai"; bar.querySelector(".mb-mic").before(b); }
+  const n = L.n !== null ? L.n.toLocaleString() : ""; if (b.dataset.n === n) return; b.dataset.n = n; b.textContent = "✨" + n; b.setAttribute("aria-label", n ? `Your AI, ${n} left` : "Your AI");
+}
+function aiUseSet(by, j) {                                       // the relay's answer to "what's left" (yourai.js asks when its page opens)
+  const old = readMeter(), m = old.by === by ? old : { by }, n = k => typeof j[k] === "number" ? j[k] : undefined; m.at = Date.now(); if (MODE === "collection") m.atc = m.at;
+  if (n("plan_left") !== undefined) { m.pl = j.plan_left; m.pc = n("plan_cap") || m.pc || 0; m.d = aiDay(); } if (n("credits_left") !== undefined) { m.cr = j.credits_left; m.ct = n("credits_total") || 0; }   // not told = what was known stays
+  writeMeter(m); const c = readCredits(); if (c.buyer && c.buyer === by && m.cr !== undefined) setCredits({ ...c, left: m.cr, checked: Date.now() });
+  if (n("cl_left") !== undefined && MODE === "collection" && typeof clCredSet === "function") clCredSet(j.cl_left, j.cl_total);
+}
+function yaGo() {                                                // open Your AI (its file comes the first time)
+  if (window.__yourAi === true) { yaOpen(); return; } if (yaGo.busy) return; yaGo.busy = true;
+  const s = document.createElement("script"); s.src = new URL("yourai.js?v=" + VERSION, BASE_URL).href; s.async = true;
+  s.onload = () => { yaGo.busy = false; yaOpen(); }; s.onerror = () => { s.remove(); yaGo.busy = false; toast("That didn't open. Check your connection and tap again"); };
+  document.head.appendChild(s);
+}
 function aiNotesHtml() {                                         // v1.30 (S10)
   return aiOn() ? `<label class="fine" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ainotes="1" ${S.aiNotes === true ? "checked" : ""}>
     Let the AI read my notes (off = your notes, codes and passwords are never sent)</label>` : "";
@@ -865,8 +950,9 @@ function aiNotesHtml() {                                         // v1.30 (S10)
 const aiPlanName = () => { const p = proState(); return proGood(p) && p.product === APP_ID ? proName() : PLAN.NAME; };
 function drawAiBox(msg) {
   const g = document.getElementById("aiBox"); if (!g) return;
-  g.innerHTML = `<h3>🤖 AI helper</h3>` + creditsHtml() + (aiByKey() && !proAi() ? "" : aiByKey()
-    ? `<div class="leg"><span>✅ ${STORE_MODE ? "On for this phone" : `Included with ${aiPlanName()}`} — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
+  if (aiKid() && !aiOn()) { g.innerHTML = `<h3>🤖 AI helper</h3><p class="fine" style="margin-top:0">A grown-up can turn this on.</p>`; return; }
+  g.innerHTML = `<h3>🤖 AI helper</h3>${aiKid() ? "" : `<button type="button" class="btn sm ghost" data-ya="1" style="margin:0 0 8px">✨ Your AI: ${aiOn() ? "what's left, what it can do" : "what it can do here"}</button>`}` + creditsHtml() + (aiByKey() && !proAi() ? "" : aiByKey()
+    ? `<div class="leg"><span>✅ ${STORE_MODE || aiKid() ? "On for this phone" : `Included with ${aiPlanName()}`} — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
        <div class="foot-actions"><button class="btn sm" data-ai="test">Test it</button></div>`
     : aiOn()
     ? `<div class="leg"><span>✅ On — Brain dump, 💡 Ask and 🎯 Top 3 use AI${msg ? ` · ${esc(msg)}` : ""}</span></div>
@@ -881,7 +967,7 @@ function drawAiBox(msg) {
 // v1.24 Hub AI Credits block (top of the AI helper box) - pay as you go, any hub, on its own data.
 let CRED_MSG = "";
 function creditsHtml() {
-  if (!creditsOn() || aiPass()) return "";
+  if (!creditsOn() || aiPass() || aiKid()) return "";
   const c = readCredits(), packs = PLAN.AI_PACKS.map(p => `${p.n} questions ${p.price}`).join(" · ");
   if (STORE_MODE && !c.buyer) return "";                           // v1.50 Play Store app: no packs for sale here
   const buy = STORE_MODE ? "" : PLAN.AI_PACKS.filter(p => p.url).map(p => `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">${p.n} for ${p.price}</a>`).join("");
@@ -1062,7 +1148,7 @@ async function dumpSort() {
         time: x.kind === "event" ? (/^\d{1,2}:\d{2}$/.test(x.time || "") ? x.time.padStart(5, "0") : "09:00") : null,
         rep: x.kind === "event" && REPEATS[x.rep] ? x.rep : "none" }));
       if (!items.length) items = null;
-    } catch (e) { toast("AI helper didn't answer — used the quick sorter"); }
+    } catch (e) { toast(aiSaid(e) ? aiSaid(e) + ". Used the quick sorter" : "AI helper didn't answer — used the quick sorter"); }
     if (b) { b.disabled = false; b.textContent = "🧠 Sort it"; }
   }
   DUMP = items || dumpParse(ta.value).map(x => x.kind === "event" ? x : { ...x, day: null, time: null });
@@ -1528,6 +1614,7 @@ document.addEventListener("click", e => {
     const c = document.querySelector(`[data-card="${ds.goto}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (ds.day !== undefined) { const n = Number(ds.day); VIEW = n === 0 ? today() : addDays(VIEW, n); render(); return; }
   if (ds.update) { applyUpdate(); return; }
+  if (ds.ya) { yaGo(); return; }                                        // v2.10 Your AI
   if (ds.updcheck) { updCheckNow(); return; }                          // v1.58.15 ⚙ Check for updates
   if (ds.seen) { S.seenVersion = VERSION; saveLocal(); render(); if (typeof hubPanStart === "function" && !window.scrollY) hubPanStart(500); return; }   // v1.59.4 the note read: on to the glide
   if (ds.tact) { const f = TOAST_ACT; TOAST_ACT = null; if (f) f(); return; }
@@ -1605,7 +1692,7 @@ document.addEventListener("click", e => {
   if (ds.rmdel) { S.remember = S.remember.filter(r => r.id !== ds.rmdel); save(); render(); return; }
   if (ds.syncall) { syncTap(); return; }
   if (ds.ai === "off") { try { localStorage.removeItem(AI_KEY); } catch (e) { /* ok */ } drawAiBox(); toast("AI helper off — the quick sorter takes over"); return; }
-  if (ds.ai === "test") { drawAiBox("testing…"); aiCall("ping", "").then(j => drawAiBox(`working · ${j.left} left today`)).catch(e => drawAiBox("problem: " + e.message)); return; }
+  if (ds.ai === "test") { drawAiBox("testing…"); aiCall("ping", "").then(j => drawAiBox(`working${aiKid() ? "" : ` · ${j.left} left today`}`)).catch(e => drawAiBox("problem: " + e.message)); return; }
   if (ds.fadd) { snap(); const keys = ds.fadd === "__all" ? (S.gcal.dates || []).map(b => b.key) : [ds.fadd];
     const n = addFoundDates(keys); save(); render(); buzz(); toast(`🎂 Added ${n} date${n === 1 ? "" : "s"} — ✏️ to add gift ideas`, true); return; }
   if (ds.fno) { S.gcal.datesNo = [...new Set([...(S.gcal.datesNo || []), ...(S.gcal.dates || []).map(b => b.key)])]; S.gcal.dates = []; saveLocal(); render(); return; }
@@ -1838,12 +1925,12 @@ function mbSlot() {
   el = document.createElement("div"); el.id = "mbBar"; el.style.setProperty("--mba", mbColor());
   el.innerHTML = `<div class="mb-pill"><button type="button" class="mb-say" data-mbopen="1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>What would you like to do?</span></button><button type="button" class="mb-mic" data-mbopen="mic" aria-label="Say what you'd like to do"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></div>`;
   const h = document.getElementById("hero") || document.getElementById("cards"); h.before(el);
-  el.addEventListener("click", e => { const b = e.target.closest("[data-mbopen]"); if (b) mbGo(b.dataset.mbopen === "mic"); });
+  el.addEventListener("click", e => { const b = e.target.closest("[data-mbopen]"); if (b && b.dataset.mbopen === "ai") yaGo(); else if (b) mbGo(b.dataset.mbopen === "mic"); });
 }
 function mbLoad() {
   if (!switchOn("MARVEL_BAR") || window.__marvelBar || mbLoad.busy) return;
   mbLoad.busy = true; const s = document.createElement("script"); s.src = new URL("marvelbar.js?v=" + VERSION, BASE_URL).href; s.async = true;
-  s.onload = () => { mbLoad.busy = false; const w = mbGo.want; mbGo.want = null; if (w) mbGo(w.talk); };
+  s.onload = () => { mbLoad.busy = false; if (typeof yaDraw === "function") yaDraw(); const w = mbGo.want; mbGo.want = null; if (w) mbGo(w.talk); };
   s.onerror = () => { s.remove(); mbLoad.busy = false; if (mbGo.want) { mbGo.want = null; toast("That didn't open. Check your connection and tap again"); } };
   document.head.appendChild(s);
 }
@@ -1960,8 +2047,8 @@ function gReadHtml() {
   const G = S.gcal, can = gCan(GCAL_READ) || gCan(GCAL_OLD), on = (label, main) => `<button class="btn sm${main ? "" : " ghost"}" data-gread="1">${label}</button>`;
   const warn = can ? "" : `<p class="fine">Optional. Google may say <i>"Google hasn't verified this app"</i>: tap <b>Continue</b> (or <b>Advanced</b>, then <b>Go to</b>), then tick the box.</p>`;
   if (G.read && G.lost) return `<p class="fine">⚠️ Your Google events stopped showing here: Google ended that permission.</p><div class="foot-actions" style="flex-wrap:wrap">${on("Show them again", true)}<button class="btn sm ghost" data-gread="0">Leave it off</button></div>${warn}`;
-  if (G.read) return `<p class="fine">👀 Your Google events show in ${APP_NAME} too. <button class="add-link" data-gread="0">Stop showing them</button></p>`;
-  return `<div class="foot-actions">${on("👀 Also show my Google events here")}</div>${warn}`;
+  if (G.read) return `<p class="fine">👀 ${MODE === "family" ? "Family Hub reminds you about your Google events too. They stay off the family calendar." : `Your Google events show in ${APP_NAME} too.`} <button class="add-link" data-gread="0">${MODE === "family" ? "Stop" : "Stop showing them"}</button></p>`;
+  return `<div class="foot-actions">${on(MODE === "family" ? "👀 Also remind me about my Google events" : "👀 Also show my Google events here")}</div>${warn}`;
 }
 
 // v0.40 - Day Hub Pro (shown only while PRO_GATE is on; everything is free while it's off).

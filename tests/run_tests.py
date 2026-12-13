@@ -5092,7 +5092,7 @@ def t_v128_safe_input(b, base):
 def t_v129_erase_all(b, base):
     print("\n[v1.29 store audit L-M1: Erase forgets every sign-in on the phone; Drive backup can be deleted]")
     a = App(b, base); setup(a)
-    keys = ["dayhub.gtok", "dayhub.autoauth", "dayhub.authnonce", "dayhub.pro", "dayhub.family", "dayhub.aipass", "hub.aicredits", "hub.geo"]
+    keys = ["dayhub.gtok", "dayhub.autoauth", "dayhub.authnonce", "dayhub.pro", "dayhub.family", "dayhub.aipass", "hub.aicredits", "hub.aimeter", "hub.geo"]
     a.js("ks => { ks.forEach(k => localStorage.setItem(k, JSON.stringify({x: 1}))); GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; }", keys)
     dev = a.js("deviceId()")
     a.js("eraseAll(); eraseAll()"); a.page.wait_for_timeout(200)

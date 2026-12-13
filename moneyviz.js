@@ -156,7 +156,7 @@ function mvAddHtml() {
       <p>${{ receipt: "Snap the whole receipt - we read the store, total and date.", bill: "Snap the bill - we read who, how much and when it's due.", paystub: "Snap your pay stub - we read the take-home pay and the date.", document: "Snap any money paper - it goes in your Document Vault." }[MV_KIND]}</p></div>
     <div class="mv-shoot"><label class="btn">📷 Take a photo<input type="file" accept="image/*" capture="environment" data-mvphoto="1" hidden></label>
       <label class="btn ghost">🖼️ Choose a photo<input type="file" accept="image/*" data-mvphoto="1" hidden></label></div>
-    <p class="fine">${aiOn() ? "✨ The AI reads it (1 AI credit), then you check every number before anything is saved." : "Reading the photo uses Hub AI Credits (⚙ Settings). Without them you still get the photo and type what it says."}</p>`;
+    <p class="fine">${aiOn() ? `✨ The AI reads it${aiPays()}, then you check every number before anything is saved.` : STORE_MODE ? "Reading the photo uses the AI helper (⚙ Settings). Without it you still get the photo and type what it says." : "Reading the photo uses Hub AI Credits (⚙ Settings). Without them you still get the photo and type what it says."}</p>`;
   if (MV_ADD === "voice") return head + `<div class="mv-voice"><button class="mv-mic" data-mvmic="1" aria-label="Start talking">🎤</button>
       <p>Tap and say it like you'd tell a friend:<br><b>“45 dollars at Kroger”</b> · <b>“got paid 1,200”</b> · <b>“12.50 for lunch”</b></p><p class="fine" id="mvHeard"></p></div>` + mvManualForm();
   return head + mvManualForm();
