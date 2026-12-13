@@ -55,11 +55,19 @@ tapped **Continue**. That was wrong: from 10/2 to 12/12 the Google project was i
 accounts (Scott and the Play reviewer) could connect and everyone else was turned away.
 - **Published 2026-12-12 (In production).** The home, privacy and terms links are saved, the Google Sheets API is on, and
   all 14 Hub addresses are accepted for sign-in (`collectionhub/` was added the same day).
-- **Calendar approval is the part still to do** (the Google Calendar line below).
+- **One button still needs Google's approval: "Also show my Google events here"** (the Google Calendar lines below). Everything else is open.
 - **Drive backup and the Google Sheet** (`drive.appdata`, `drive.file`) are non-sensitive scopes, so they are open to everyone.
   No outside Google account has been tested yet.
-- **Google Calendar** (`calendar.events`) is a **sensitive** scope. It still shows "Google hasn't verified this app", and the
-  project is capped at 100 people for it until Google approves it (steps 5 to 8 below).
+- **Google Calendar, the sending part** (v2.08: `calendar.app.created` and `calendar.calendarlist.readonly`) is non-sensitive, so
+  Connect is open to everyone with no approval. Hub items go on their own **My Hubs** calendar, which every Hub shares. The app only
+  finds that calendar again, or makes it. It can't open any other.
+- **Google Calendar, the reading part** (`calendar.events.owned.readonly`) is a **sensitive** scope. Only the button "Also show my
+  Google events here" asks for it. Until Google approves it, that button still shows "Google hasn't verified this app", and the
+  project is capped at 100 people for it (steps 5 to 8 below).
+- **Phones connected before v2.08** hold the old `calendar.events`. They go on as they were until one tap moves them to My Hubs
+  ("Move them to My Hubs", or the next "Tap to sync"). The other Hubs on that phone follow by themselves.
+  The app never asks for `calendar.events` again. The one exception is the quiet hourly renewal on a phone that hasn't moved yet,
+  which shows no screen.
 - The name and logo are not verified yet, so Google's sign-in screen may not show "Day Hub".
 - **Gmail** is a **restricted** scope and needs the full review, usually including a paid yearly security assessment
   (CASA). Decide whether Gmail is worth that before submitting it. Calendar can be verified without Gmail.
@@ -75,11 +83,12 @@ Click by click:
    Console. Search Console gives you a small `googleXXXX.html` file. **It goes in the
    `smarvel1963-ops.github.io` repo, which also hosts the /join link.** Add ONLY that one file, change
    nothing else, then click Verify. (Claude can do this with you, but only on your go.)
-6. **Data access / Scopes:** add `calendar.events`, `drive.appdata` and `drive.file` (the Google Sheet), and
-   `gmail.readonly` only if you are doing Gmail. The list was empty on 12/12. Never add the `spreadsheets` scope: the app doesn't ask for it. Google shows each scope's class on that page. Trust it over this doc.
+6. **Data access / Scopes:** add `calendar.app.created`, `calendar.calendarlist.readonly`, `calendar.events.owned.readonly`,
+   `drive.appdata` and `drive.file` (the Google Sheet), and `gmail.readonly` only if you are doing Gmail. Don't add `calendar.events`. The list was empty on 12/12. Never add the `spreadsheets` scope: the app doesn't ask for it. Google shows each scope's class on that page. Trust it over this doc.
 7. **Audience → Publish app** (from "Testing" to "In production": DONE 12/12), then **Prepare for verification**.
    Google asks for a short YouTube video (it can be unlisted) showing the Google sign-in and what Day Hub does with each
-   scope. Record: ⚙ → Connect Google Calendar → the consent screen → an event appearing in the phone calendar.
+   scope. Record: ⚙ → Connect Google Calendar → the consent screen → an event
+   on the My Hubs calendar; then **Also show my Google events here** → its consent screen → a Google event on the day in the app.
 8. Submit. Google emails smarvel1963@gmail.com with questions or the approval. Calendar usually takes days to a few weeks.
    Gmail takes longer and needs the assessment.
 

@@ -16,7 +16,7 @@ const CARDS = {
       let html = `<div class="daynav"><button class="nav" data-day="-1" aria-label="Previous day">‹</button>
         <button class="dn" data-day="0"><b>${dayName(VIEW)}</b><span>${longDate(VIEW)}</span></button>
         <button class="nav" data-day="1" aria-label="Next day">›</button></div>`;
-      if (S.gcal.connected && !gReady() && syncOk("gcal")) html += `<button class="sync" data-gsync="1">🔄 Tap to sync Google Calendar${S.gcal.fetched ? ` · last ${fmtTime(S.gcal.fetched)}` : ""}</button>`;
+      if (S.gcal.connected && !gReady() && syncOk("gcal")) html += `<button class="sync" data-gsync="1">🔄 Tap to sync Google Calendar${S.gcal.pushed || S.gcal.fetched ? ` · last ${fmtTime(S.gcal.pushed || S.gcal.fetched)}` : ""}</button>`;
       if (!items.length) return html + `<div class="tl-empty">Nothing scheduled ${isToday ? "today" : "this day"}.<br>Tap <b>+</b> to add something.</div>`;
       let nowDone = !isToday;
       const rows = [];
@@ -362,7 +362,7 @@ const CARDS = {
           ${found.slice(0, 30).map(b => `<div class="row"><span class="grow">${PKIND[b.kind]} ${esc(b.name)} <span class="sub">${prettyDate(personNext(b))}</span></span>
             <button class="btn sm ghost" data-fadd="${esc(b.key)}">＋ Add</button></div>`).join("")}
           <div class="foot-actions"><button class="btn sm" data-fadd="__all">Add all ${found.length}</button><button class="add-link" data-fno="1">Not these</button></div></div>` : "";
-      if (!S.people.length) return foundBox + `<div class="empty">Birthdays, anniversaries, important dates — Day Hub reminds you in time to get a gift.${S.gcal.connected ? "" : " Connect Google Calendar in ⚙ and Day Hub finds the ones already in your calendar."}</div>`;
+      if (!S.people.length) return foundBox + `<div class="empty">Birthdays, anniversaries, important dates — Day Hub reminds you in time to get a gift.${gReads() ? "" : " In ⚙, connect Google Calendar and tap “Also show my Google events here”: Day Hub then finds the ones already in your calendar."}</div>`;
       const row = ({ p, day }) => { const n = daysUntil(day);
         return `<div class="row pp ${n === 0 ? "today" : ""}"><span class="grow"><b>${PKIND[p.kind] || "⭐"} ${esc(personLabel(p, day))}</b>
             <span class="sub">${n === 0 ? "🎉 TODAY — call, text or card?" : `${inDays(n)} · ${prettyDate(day)}`}</span>
@@ -1494,7 +1494,7 @@ document.addEventListener("click", e => {
   if (!t) return;
   const ds = t.dataset;
   if (t.id === "fab") { const T = qaTypes().map(x => x[0]); openQA(T.includes("event") ? "event" : T.find(k => k !== "dump") || "todo"); return; }
-  if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
+  if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : ds.cloudask === "cal" ? "gcalBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
   if (ds.gsheet) { if (typeof sheetAct === "function") sheetAct(ds.gsheet); return; }   // v2.07 the Google Sheet box
   if (ds.stm) { openShareMagic(); return; }                                  // v1.67 Share the Magic (every Hub)
   if (ds.tour) { openTour(); return; }                                       // v1.68 How it works (every Hub)
@@ -1551,8 +1551,8 @@ document.addEventListener("click", e => {
   if (ds.addfound) { addFound(ds.addfound); return; }
   if (ds.dropfound) { snap(); S.mail.found = S.mail.found.filter(x => x.key !== ds.dropfound); save(); render(); toast("Dismissed", true); return; }
   if (ds.mail === "scan") { scanMail(); return; }
-  if (ds.mail === "off") { googleDrop(MTOKEN);
-    MTOKEN = null; S.mail = { on: false, last: null, seen: {}, found: [] }; save(); drawMailBox(); render(); toast("Gmail disconnected"); return; }
+  if (ds.mail === "off") { loadTokens(); googleDrop(MTOKEN);
+    MTOKEN = null; saveTokens(); S.mail = { on: false, last: null, seen: {}, found: [] }; save(); drawMailBox(); render(); toast("Gmail disconnected"); return; }
   if (ds.tripremove) { snap(); S.trips = S.trips.filter(x => x.id !== ds.tripremove); S.tripSel = null; TRIP_EDIT = null; closeQA(); save(); render(); toast("Trip deleted", true); return; }
   if (ds.notepin) { const n = S.notes.find(x => x.id === ds.notepin); if (n) { n.pinned = !n.pinned; save(); render(); } return; }
   if (ds.data === "export") { exportData(); return; }
@@ -1692,8 +1692,12 @@ document.addEventListener("click", e => {
     else if (ds.brief === "speak") speakBrief(); else showBrief(); return; }
   if (ds.orderreset) { S.order = null; save(); drawCardList(); render(); toast("Standard order back"); return; }
   if (ds.arrange) { openSettings(); setTimeout(() => { const h = document.getElementById("arrangeHead"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); return; }
-  if (ds.gconnect) { gcalConnect(); return; }
-  if (ds.gsync) { gReady() ? gcalFetch().then(gcalPush) : gcalConnect(); return; }
+  if (ds.gconnect) { gcalConnect(ds.gconnect === "all" ? "all" : ""); return; }
+  if (ds.gsync) { gReady() ? gcalNow() : gcalConnect(); return; }
+  if (ds.gmake) { gcalMakeAgain(); return; }                           // v2.08
+  if (ds.gread) { ds.gread === "1" ? gcalReadOn() : gcalReadOff(); return; }
+  if (ds.gleft) { S.gcal.left = "seen"; saveLocal(); drawGcalBox(); return; }
+  if (ds.glater) { S.gcal.later = true; saveLocal(); drawGcalBox(); render(); return; }
   if (ds.gdisc) { gcalDisconnect(); return; }
   if (ds.ics) { addToPhoneCalendar(ds.ics); return; }
   if (ds.remind) {
@@ -1870,31 +1874,55 @@ function drawSettings() {
   drawAiBox();
   let g = document.getElementById("gcalBox");
   if (!g) { g = document.createElement("div"); g.id = "gcalBox"; document.getElementById("cardList").before(g); }
-  const ok = S.gcal.connected && S.gcal.scope === GCAL_SCOPE && !S.gcal.needsWrite, paused = S.gcal.connected && !syncOk("gcal");
-  g.innerHTML = `<h3>Your phone calendar</h3>` + (paused                // v1.58b
-    ? `<div class="leg"><span>⏸ Paused — ${STORE_MODE ? "not turned on for this phone" : `part of ${esc(lapsedName(lapsedRec()))}`}. ${APP_NAME} events already on your phone calendar stay there.</span></div>
-       <div class="foot-actions"><button class="btn sm ghost" data-gdisc="1">Disconnect</button></div>`
-    : ok
-    ? `<div class="leg"><span>✅ Connected — ${APP_NAME} events, bills and shifts go to your phone calendar${S.gcal.pushed ? ` · last sent ${fmtTime(S.gcal.pushed)}` : ""}</span></div>
-       <div class="foot-actions"><button class="btn sm" data-gsync="1">Sync now</button><button class="btn sm ghost" data-gdisc="1">Disconnect</button></div>
-       <details class="steps"><summary>Not showing on your phone? Check these</summary>${phoneCalSteps()}</details>`
-    : `<p class="fine">Puts everything you add in ${APP_NAME} on your phone's own calendar, with alarms that ring even when ${APP_NAME} is closed. Your phone's events show here too.</p>
-       <ol class="steps">
-         <li>Tap <b>${S.gcal.connected ? "Reconnect" : "Connect"}</b> below.</li>
-         <li>Pick your Google account.</li>
-         <li>If you see <i>"Google hasn't verified this app"</i>, tap <b>Continue</b>.</li>
-         <li>Tick the <b>calendar</b> box, then tap <b>Allow</b>.</li>
-       </ol>
-       <button class="btn sm" data-gconnect="1">🗓️ ${S.gcal.connected ? "Reconnect" : "Connect"} Google Calendar</button>
-       <details class="steps"><summary>Then, on your phone (one time)</summary>${phoneCalSteps()}</details>`) +
-    `<h3 id="arrangeHead">Arrange your screen</h3>
-     <p class="fine" style="margin-top:0">▲▼ moves a card one spot · ⤒ puts it at the top · the switch shows or hides it.</p>`;
+  drawGcalBox(true);
   document.querySelector("#sheet .sheet-body > h3").style.display = "none";
   verLine();                                                           // v1.58.15 the version + Update now / Check for updates
   let lg = document.getElementById("legalLinks");
   if (!lg) { lg = document.createElement("span"); lg.id = "legalLinks"; document.getElementById("ver").after(lg); }
   // v1.57 (Play review): Privacy opens THIS app's own policy (each hub has its own privacy.html); Terms stay Day Hub's
   lg.innerHTML = ` <a href="${new URL("privacy.html", HOME_URL).href}" target="_blank" rel="noopener">Privacy</a> · <a href="${new URL("terms.html", BASE_URL).href}" target="_blank" rel="noopener">Terms</a> · <a href="mailto:${PLAN.CONTACT_EMAIL}">Contact</a>`;
+}
+
+// v2.08 "Your phone calendar": the My Hubs calendar (app.js). Connect asks for that only, and shows no Google warning; their own events here = a separate button, which does.
+function drawGcalBox(force) {
+  const g = document.getElementById("gcalBox"); if (!g) return;
+  const html = gcalBoxHtml() + `<h3 id="arrangeHead">Arrange your screen</h3>
+     <p class="fine" style="margin-top:0">▲▼ moves a card one spot · ⤒ puts it at the top · the switch shows or hides it.</p>`;
+  if (force || g._html !== html) { g.innerHTML = html; g._html = html; }   // a sync finishing behind an open Settings: only when something changed
+}
+function gcalBoxHtml() {
+  const G = S.gcal, send = gGiven().includes(GCAL_SEND), ok = G.connected && !G.needsWrite && (send || gcalOld()), paused = G.connected && !syncOk("gcal");
+  const row = (...b) => `<div class="foot-actions" style="flex-wrap:wrap">${b.join("")}</div>`, btn = (at, label, main) => `<button class="btn sm${main ? "" : " ghost"}" ${at}>${label}</button>`;
+  const off = btn('data-gdisc="1"', "Disconnect"), head = `<h3>Your phone calendar</h3>`, leg = t => `<div class="leg"><span>${t}</span></div>`, sent = G.pushed ? ` · last sent ${fmtTime(G.pushed)}` : "";
+  if (paused) return head + leg(`⏸ Paused — ${STORE_MODE ? "not turned on for this phone" : `part of ${esc(lapsedName(lapsedRec()))}`}. ${APP_NAME} events already on your phone calendar stay there.`) + row(off);   // v1.58b
+  if (ok && G.gone) return head + leg(`⚠️ Your <b>My Hubs</b> calendar isn't in Google Calendar any more. It was deleted, or you're signed in to a different Google account. ${APP_NAME} isn't sending anything until you choose.`)
+    + row(btn('data-gmake="1"', "Make it again", true), off) + gReadHtml();
+  if (ok && send) return head + leg(`✅ Connected — what you add in ${APP_NAME} goes on a calendar called <b>My Hubs</b> in your Google account, and your phone shows it${sent}`)
+    + row(btn('data-gsync="1"', "Sync now", true), off)
+    + (G.hid ? `<p class="fine">⚠️ My Hubs is hidden in your Google Calendar, so your items may not show. In Google Calendar: Settings → <b>Show in list</b>.</p>` : "")
+    + (gGiven().includes(GCAL_LIST) ? "" : `<p class="fine">Google isn't letting ${APP_NAME} look at your list of calendars, so another phone could make a second My Hubs. <button class="add-link" data-gconnect="all">Tap here and tick every box</button></p>`)
+    + (G.left === true ? `<p class="fine">Some older ${APP_NAME} items are still on your main Google calendar, so they can show twice. Google doesn't let ${APP_NAME} take them off any more: delete them there, or leave them. <button class="add-link" data-gleft="1">OK</button></p>` : "")
+    + `<details class="steps"><summary>Not showing on your phone? Check these</summary>${phoneCalSteps(true)}</details>` + gReadHtml();
+  if (ok) return head + leg(`✅ Connected — ${APP_NAME} events, bills and shifts go to your main Google calendar${sent}`) + row(btn('data-gsync="1"', "Sync now", !G.later), off)
+    + `<div class="leg"><span>🆕 <b>A calendar just for your Hubs.</b> One tap moves your ${APP_NAME} items to their own calendar, called <b>My Hubs</b>. Your main calendar keeps only your own events, and you can show or hide your Hub items together. Single days you changed in Google Calendar itself go back to what ${APP_NAME} has. Google asks you to tick two boxes.</span></div>`
+    + row(btn('data-gconnect="1"', "Move them to My Hubs", true), G.later ? "" : btn('data-glater="1"', "Not now"))
+    + `<details class="steps"><summary>Not showing on your phone? Check these</summary>${phoneCalSteps(false)}</details>`;
+  return head + `<p class="fine">Puts everything you add in ${APP_NAME} on your phone's own calendar, with alarms that ring even when ${APP_NAME} is closed. It goes on a calendar of its own, called <b>My Hubs</b>, and leaves your other calendars alone.</p>
+       <ol class="steps">
+         <li>Tap <b>${G.connected ? "Reconnect" : "Connect"}</b> below.</li>
+         <li>Pick your Google account.</li>
+         <li>Tick <b>both boxes</b>, then tap <b>Continue</b> or <b>Allow</b>.</li>
+       </ol>
+       ${row(btn('data-gconnect="1"', `🗓️ ${G.connected ? "Reconnect" : "Connect"} Google Calendar`, true), G.connected ? off : "")}
+       <details class="steps"><summary>Then, on your phone (one time)</summary>${phoneCalSteps(true)}</details>`;
+}
+// Their own Google events in the app: optional, its own permission. Google warns about this one ("hasn't verified this app"), so the steps say so before they tap.
+function gReadHtml() {
+  const G = S.gcal, can = gCan(GCAL_READ) || gCan(GCAL_OLD), on = (label, main) => `<button class="btn sm${main ? "" : " ghost"}" data-gread="1">${label}</button>`;
+  const warn = can ? "" : `<p class="fine">Optional. Google may say <i>"Google hasn't verified this app"</i>: tap <b>Continue</b> (or <b>Advanced</b>, then <b>Go to</b>), then tick the box.</p>`;
+  if (G.read && G.lost) return `<p class="fine">⚠️ Your Google events stopped showing here: Google ended that permission.</p><div class="foot-actions" style="flex-wrap:wrap">${on("Show them again", true)}<button class="btn sm ghost" data-gread="0">Leave it off</button></div>${warn}`;
+  if (G.read) return `<p class="fine">👀 Your Google events show in ${APP_NAME} too. <button class="add-link" data-gread="0">Stop showing them</button></p>`;
+  return `<div class="foot-actions">${on("👀 Also show my Google events here")}</div>${warn}`;
 }
 
 // v0.40 - Day Hub Pro (shown only while PRO_GATE is on; everything is free while it's off).
@@ -2081,15 +2109,19 @@ function drawOwnerBox() {
 
 // Setup steps for the PHONE side (Scott 10/2: settings make setup as easy as
 // possible). Shows this phone's steps first; the other kind is one tap away.
-function phoneCalSteps() {
+function phoneCalSteps(own) {                              // own = the items are on My Hubs (v2.08), not on their main calendar
+  const tick = own ? "make sure <b>My Hubs</b> is ticked" : "make sure your Google calendar is ticked";
   const samsung = `<b>Samsung / Android</b><ol>
     <li>Open your phone's <b>Settings</b> → <b>Accounts and backup</b> → <b>Manage accounts</b>.</li>
     <li>Tap your Google account → <b>Sync account</b> → turn <b>Calendar</b> on.</li>
-    <li>Open the <b>Calendar</b> app → ☰ menu → <b>Manage calendars</b> → make sure your Google calendar is ticked.</li></ol>`;
+    <li><b>Samsung Calendar:</b> ☰ menu → <b>Manage calendars</b> → ${tick}.</li>
+    <li><b>Google Calendar app:</b> ☰ menu → under your account, ${tick}.</li></ol>`;
   const iphone = `<b>iPhone</b><ol>
     <li>Open <b>Settings</b> → <b>Calendar</b> → <b>Accounts</b> → <b>Add Account</b> → <b>Google</b>.</li>
-    <li>Sign in, then turn <b>Calendars</b> on → <b>Save</b>.</li></ol>`;
+    <li>Sign in, then turn <b>Calendars</b> on → <b>Save</b>.</li>
+    <li>Open the <b>Calendar</b> app → <b>Calendars</b> at the bottom → ${tick}.</li></ol>`;
   return `${isIOS() ? iphone + samsung : samsung + iphone}
+    ${own ? `<p class="fine"><b>Something shows twice?</b> Before December 2026 the Hubs put their items on your main calendar. If any are still there, you can delete those.</p>` : ""}
     <p class="fine">Test it: add any event in ${APP_NAME} — within a minute it's in your phone's calendar.
     Google lets ${APP_NAME} stay signed in for about an hour; after that, changes wait for one tap on <b>🔄 Sync Google Calendar</b>.</p>`;
 }
@@ -2202,7 +2234,7 @@ setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
 if (!RENEWING) { syncOnOpen(true); maybeBrief(); hubPanOpen(); tourMaybe(); }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); maybeBrief(); hcLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";

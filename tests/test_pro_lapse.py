@@ -45,7 +45,7 @@ def pro(ok=True, days_ago=0, status="active", until=None):
             f"checked: Date.now() - {days_ago} * {DAY}, status: '{status}', until: {u}, product: 'dayhub' }}))")
 PRO_OK, PRO_ENDED = pro(), pro(ok=False, status="not found")
 LINKS_ON = ("GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; DTOKEN = 'dtok'; DTOKEN_EXP = Date.now() + 3e6;"
-            "S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; S.sync.on = true; saveLocal()")
+            "S.gcal.connected = true; S.gcal.scopes = [GCAL_OLD]; S.sync.on = true; saveLocal()")
 CALLS0 = "window.__calls = { cal: 0, drive: 0, verify: 0 }"
 CREDITS = "localStorage.setItem('hub.aicredits', JSON.stringify({ buyer: 'buyer@example.com', left: 5 }))"
 DENTISTS = "Object.values(window.__g).filter(e => e.summary === 'Dentist').length"

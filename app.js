@@ -8,7 +8,7 @@
  * One + button adds anything. Deletes can be undone. Cards fold away.
  *
  * All data stays in this browser (localStorage). Weather: Open-Meteo (free, no
- * key); US ZIPs: Zippopotam.us. Google Calendar: read-only, through Google's own
+ * key); US ZIPs: Zippopotam.us. Google Calendar: a "My Hubs" calendar of its own (v2.08), through Google's own
  * sign-in; the token lives in memory only (about an hour), events are cached here.
  *
  * v0.38: split in two to stay under 3,000 lines. THIS file = state, data and
@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.07";
+const VERSION = "2.08";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -62,8 +62,14 @@ const GEO = "https://geocoding-api.open-meteo.com/v1/search";
 // The OAuth client is created once by the app owner in Google Cloud Console
 // (type "Web application", origin https://smarvel1963-ops.github.io).
 const GCAL_CLIENT_ID = "750311262064-354vjd8mkh07cpg1576p07qj2ifmb0d2.apps.googleusercontent.com";
-// v0.19: read AND write events (was calendar.readonly) - Day Hub items go to the phone calendar.
-const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+// v2.08 THE "MY HUBS" CALENDAR (Scott 12/12 "Yes, build it"): every Hub puts its items on one calendar of their own, called "My Hubs", instead of the person's
+// main one. Google doesn't class SEND and LIST as sensitive, so Connect shows no "Google hasn't verified this app" page. Each permission stands by itself:
+const GAUTH = "https://www.googleapis.com/auth/";
+const GCAL_SEND = GAUTH + "calendar.app.created";                // Connect: make calendars and keep items on them. It can't touch a calendar this app didn't make
+const GCAL_LIST = GAUTH + "calendar.calendarlist.readonly";      // Connect: the list of their calendars, which is how another Hub or phone finds My Hubs again
+const GCAL_READ = GAUTH + "calendar.events.owned.readonly";      // only from its own button, "Also show my Google events here": that one still gets Google's warning
+const GCAL_OLD = GAUTH + "calendar.events";                      // what phones connected before v2.08 were given (read and write everything). No screen ever asks for it again
+const GCAL_ALL = [GCAL_SEND, GCAL_LIST, GCAL_READ, GCAL_OLD];
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";      // read-only; reading happens on the phone   // a hidden Day Hub folder in the user's own Drive
 
@@ -390,6 +396,9 @@ function normalize(raw) {
   s.bills.forEach(b => { if (!b.paid) b.paid = pm; });
   s.gcal = Object.assign(blank().gcal, obj(s.gcal) ? s.gcal : {});
   if (!Array.isArray(s.gcal.events)) s.gcal.events = [];
+  // v2.08: what Google allowed is a list now. A phone from before has the one old permission: it read their events (read) and its items are on the main calendar (old).
+  if (!Array.isArray(s.gcal.scopes)) { s.gcal.scopes = typeof s.gcal.scope === "string" ? [s.gcal.scope] : []; if (s.gcal.scope === GCAL_OLD) s.gcal.read = s.gcal.old = true; }
+  delete s.gcal.scope;
   s.work = Object.assign(blank().work, obj(s.work) ? s.work : {});
   s.work.shifts = Array.isArray(s.work.shifts) ? s.work.shifts.filter(x => obj(x) && isDay(x.day) && isT(x.start) && isT(x.end)) : [];
   s.sync = Object.assign(blank().sync, obj(s.sync) ? s.sync : {});
@@ -542,35 +551,82 @@ function loadGis() {
     document.head.appendChild(s);
   }));
 }
-const gReady = () => GTOKEN && Date.now() < GTOKEN_EXP;
+// v2.08 what Google allowed. GCANS = Google's own list from the last sign-in of any Hub on this phone, kept after that sign-in's hour is up; null = none saved
+// yet (older version), so go by what this Hub was last given. S.gcal: scopes (last given) · read (show their Google events here) · lost (that stopped) · cal (My Hubs' id) ·
+// gone (it was there and isn't any more) · old / moved / left (this Hub's items on the main calendar: some are there, and whose calendar (gWho; true = not known yet) /
+// all taken off / Google won't let it).
+let GCANS = null;
+const gGiven = () => S.gcal.scopes || [];
+const gCan = sc => (GCANS || gGiven()).includes(sc);
+const gReady = () => !!GTOKEN && Date.now() < GTOKEN_EXP && !S.gcal.needsWrite && (gCan(GCAL_SEND) || (gCan(GCAL_OLD) && !S.gcal.cal));       // once on My Hubs, never back to the main calendar
+const gReads = () => S.gcal.connected && S.gcal.read === true && (!S.gcal.lost || gCan(GCAL_READ) || gCan(GCAL_OLD));
+const gcalOld = () => S.gcal.connected && !S.gcal.cal && !gGiven().includes(GCAL_SEND) && gGiven().includes(GCAL_OLD);       // connected before v2.08 and not moved over yet: works as it did
+// Whose main calendar an event is on, as a short code: Google names the calendar's own address as the organizer.
+const gWho = g => { const m = String((((g || {}).e || {}).organizer || {}).email || "").toLowerCase(); return m ? hashStr(m) : ""; };
+const gUseful = got => got.includes(GCAL_SEND) || got.includes(GCAL_OLD);
+function takeCal(tok, exp, got) { GTOKEN = tok; GTOKEN_EXP = exp; GCANS = got; if (S.gcal.connected) S.gcal.scopes = got.slice(); }
+// Renewing: only what this phone already has. One permission it doesn't have makes Google refuse the whole quiet sign-in, backup and the sheet with it. So the
+// quiet one goes by the phone's list (another Hub may have moved, or signed out and in again, since this one was open); a tap may ask for this Hub's own again.
+const gcalHas = g => g.includes(GCAL_SEND) ? [GCAL_SEND, GCAL_LIST, GCAL_READ].filter(x => g.includes(x)) : g.includes(GCAL_OLD) ? [GCAL_OLD] : [];
+const gcalQuiet = () => { const g = GCANS || gGiven(); return S.gcal.needsWrite || (S.gcal.cal && !g.includes(GCAL_SEND)) ? [] : gcalHas(g); };      // refused, or on My Hubs without its permission: that takes a tap
+// The question this phone has open, for the home chip and Settings: the calendar is gone, reading stopped, or the one-time move.
+const gAskChip = () => { const gq = gcalAsks(); return `<button class="chip warn" data-cloudask="cal">📅 ${gq === "gone" ? "Your My Hubs calendar is missing: tap to choose" : gq === "read" ? "Your Google events stopped showing here: tap to choose" : "New: a calendar just for your Hubs. Tap to see"}</button>`; };
+const gcalAsks = () => !S.gcal.connected || !syncOk("gcal") ? "" : S.gcal.gone ? "gone" : S.gcal.read && S.gcal.lost ? "read" : gcalOld() && !S.gcal.later ? "move" : "";
 
-// Must run from a tap: Google opens its own sign-in window.
-async function gcalConnect() {
+// Must run from a tap: Google opens its own sign-in window. how: "read" = also show their Google events · "all" = every box again · else connect or renew.
+async function gcalConnect(how) {
   if (!can("gcal")) { toast(STORE_MODE ? storeLock("Google Calendar sync") : `Google Calendar sync is part of ${proName()}`); return; }
   if (!GCAL_CLIENT_ID) { toast("Google Calendar link is being set up — coming soon"); return; }
   try { await loadGis(); } catch (e) { toast("Couldn't reach Google — check your connection"); return; }
+  const make = how === "again" || !S.gcal.connected || gcalOld(), was = S.gcal.connected;   // a first Connect, the move or "Make it again" may make the calendar, also when an older one was deleted. Signing in again may not
+  const g = gGiven(), renew = (!how || how === "again") && S.gcal.connected && g.includes(GCAL_SEND) && !S.gcal.needsWrite;
+  const ask = renew ? gcalHas(g) : [GCAL_SEND, GCAL_LIST, (how === "read" || (S.gcal.read && g.includes(GCAL_READ))) && GCAL_READ].filter(Boolean);
   const client = google.accounts.oauth2.initTokenClient({
-    client_id: GCAL_CLIENT_ID, scope: GCAL_SCOPE, prompt: S.gcal.connected && S.gcal.scope === GCAL_SCOPE && !S.gcal.needsWrite ? "" : "consent",
+    client_id: GCAL_CLIENT_ID, scope: ask.join(" "), prompt: renew ? "" : "consent", include_granted_scopes: true,
     callback: async r => {
       if (r.error) { toast("Google sign-in was cancelled"); return; }
-      GTOKEN = r.access_token; GTOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens();
-      if (!google.accounts.oauth2.hasGrantedAllScopes(r, GCAL_SCOPE)) { toast(`${APP_NAME} needs the calendar box ticked — tap Connect again and tick it`); GTOKEN = null; return; }
-      S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; S.gcal.needsWrite = false; setAutoState({ at: 0, off: false }); save();
-      await gcalFetch(); await gcalPush(); gcalDates(true);
+      const got = GCAL_ALL.filter(x => google.accounts.oauth2.hasGrantedAllScopes(r, x));
+      if (!gUseful(got) || (!was && !got.includes(GCAL_SEND))) { toast("Google needs the box “Make secondary Google calendars” ticked. Tap again and tick it"); return; }
+      S.gcal.connected = true; S.gcal.needsWrite = false; loadTokens(); takeCal(r.access_token, Date.now() + ((r.expires_in || 3600) - 60) * 1000, got); saveTokens();
+      if (how === "read") { S.gcal.read = got.includes(GCAL_READ) || got.includes(GCAL_OLD); S.gcal.lost = false; }
+      GMAKE = make && got.includes(GCAL_SEND); setAutoState({ at: 0, off: false }); save();
+      await gcalNow(); gcalDates(true);
+      if (how === "read" && !S.gcal.read) toast("Google needs the box “See the events on Google calendars you own” ticked. Tap again and tick it");
+      else if (!got.includes(GCAL_SEND)) toast("Nothing moved: Google needs the box “Make secondary Google calendars” ticked. Tap again and tick it");
     },
   });
   client.requestAccessToken();
 }
+// "Also show my Google events here": no Google page when this phone is allowed already.
+function gcalReadOn() {
+  if (!gReady() || !(gCan(GCAL_READ) || gCan(GCAL_OLD))) return gcalConnect("read");
+  S.gcal.read = true; S.gcal.lost = false; saveLocal(); return gcalFetch().then(() => gcalDates(true));
+}
+function gcalReadOff() { S.gcal.read = S.gcal.lost = false; S.gcal.events = []; S.gcal.dates = []; S.gcal.datesDay = null; saveLocal(); drawGcalBox(); render(); }
+// "Make it again" after they deleted the calendar: the only way a deleted one comes back.
+function gcalMakeAgain() { GMAKE = true; if (gReady()) return gcalPush(); GMAKE = false; return gcalConnect("again"); }
+// Sync now: both ways, and it always says something.
+async function gcalNow() {
+  await gcalFetch(); const n = await gcalPush();
+  if (n === 0 && !gReads()) toast("Google Calendar is up to date ✓");
+}
 
 async function gcalFetch(quiet) {
-  if (!gReady() || !syncOk("gcal")) { render(); return; }   // v1.58b: Pro ended = Calendar sync paused
+  if (!gReady() || !syncOk("gcal") || !gReads()) { render(); return; }   // v1.58b: Pro ended = Calendar sync paused. v2.08: only with their yes to reading
+  const tok = GTOKEN, stopped = () => {                                  // Google doesn't let it read any more: say so once, keep nothing old on the screen
+    const was = S.gcal.lost; S.gcal.lost = true; S.gcal.events = []; S.gcal.dates = []; saveLocal(); drawGcalBox(); render();
+    if (!was) toast("Your Google events stopped showing here. See ⚙ Your phone calendar");
+  };
+  if (!gCan(GCAL_READ) && !gCan(GCAL_OLD)) return stopped();
   const from = parseDay(today()); from.setDate(from.getDate() - 1);
   const to = new Date(from); to.setDate(to.getDate() + 16);
   const u = "https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime" +
             `&maxResults=250&timeMin=${encodeURIComponent(from.toISOString())}&timeMax=${encodeURIComponent(to.toISOString())}`;
   try {
     const r = await fetch(u, { headers: { Authorization: `Bearer ${GTOKEN}` } });
-    if (r.status === 401) { GTOKEN = null; render(); return; }
+    if (r.status === 401) { dropToken("g", tok); render(); return; }
+    if (r.status === 403 && !gSlow(403, await r.clone().text())) return stopped();
+    if (!r.ok) throw new Error(`read ${r.status}`);
     const j = await r.json();
     // Day Hub's own copies are already on the schedule - don't show them twice.
     S.gcal.events = (j.items || []).filter(e => e.status !== "cancelled" && !((e.extendedProperties || {}).private || {}).dayhubApp).map(e => {
@@ -579,7 +635,7 @@ async function gcalFetch(quiet) {
       return { id: e.id, title: e.summary || "(busy)", day: ymd(s), time: allDay ? null : hhmm(s),
                end: e.end && e.end.dateTime ? hhmm(new Date(e.end.dateTime)) : null, where: e.location || "" };
     });
-    S.gcal.fetched = new Date().toISOString(); saveLocal(); render();
+    S.gcal.fetched = new Date().toISOString(); S.gcal.lost = false; saveLocal(); drawGcalBox(); render();
     if (!quiet) toast("Google Calendar synced ✓");
   } catch (e) { if (!quiet) toast("Google Calendar didn't answer — try again"); }
 }
@@ -593,7 +649,8 @@ async function gcalFetch(quiet) {
 // restored backup finds its own copies instead of making duplicates.
 // Google's token lasts ~1 h and is never stored; changes made later wait for
 // one tap on "Sync Google Calendar" (same as the Drive backup).
-let gPushTimer = null, gPushing = false;
+// v2.08: THERE = the "My Hubs" calendar. A phone connected before v2.08 goes on writing to the main calendar until one tap gives it the new permission.
+let gPushTimer = null, gPushing = false, gAgain = false, GMAKE = false;
 const GTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago"; } catch (e) { return "America/Chicago"; } })();
 function scheduleGcalPush() {
   if (!S.gcal || !S.gcal.connected) return;
@@ -643,45 +700,175 @@ function gcalItemExists(key) {
 // them removing each other's events. Each event now carries the Hub that put it there. One from before that (no owner) is Day Hub's,
 // unless a Hub still has it on its own list, which then claims it.
 const gcalMine = g => g.o ? g.o === APP_ID : MODE === "day";
-async function gcalPush() {
-  if (!S.gcal.connected || !gReady() || gPushing || !syncOk("gcal")) return;
-  gPushing = true;
-  const api = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-  const call = async (method, url, body) => {
-    const r = await fetch(url, { method, headers: { Authorization: `Bearer ${GTOKEN}`, "Content-Type": "application/json" },
-                                 body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 401 || r.status === 403) { const err = new Error("auth"); err.status = r.status; throw err; }
-    if (!r.ok && !(method === "DELETE" && (r.status === 404 || r.status === 410))) { const err = new Error(`${method} ${r.status}`); err.refused = r.status === 400; throw err; }
-    return r.status === 204 || method === "DELETE" ? null : r.json();
-  };
+const CAL_API = "https://www.googleapis.com/calendar/v3", MYCAL_KEY = "dayhub.mycal", MYCAL_MARK = "my-hubs-calendar-1";
+const calUrl = cal => `${CAL_API}/calendars/${encodeURIComponent(cal)}/events`;
+const gSlow = (status, text) => status === 429 || (status === 403 && /rateLimitExceeded|quotaExceeded|LimitsExceeded/i.test(text));   // "too fast", which Google also calls 403: try later, nothing is wrong
+const gNoWay = e => !e.slow && (e.status === 403 || e.status === 404 || e.status === 410);                                           // that calendar isn't there, or isn't this app's
+async function gcalCall(method, url, body) {
+  const r = await fetch(url, { method, headers: { Authorization: `Bearer ${GTOKEN}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (r.ok) return r.status === 204 || method === "DELETE" ? null : r.json();
+  if (method === "DELETE" && (r.status === 404 || r.status === 410)) return null;                       // already gone
+  const err = new Error(`${method} ${r.status}`); err.status = r.status; err.refused = r.status === 400;
+  if (r.status === 403 || r.status === 429) { let t = ""; try { t = await r.text(); } catch (e) { /* no words */ } err.slow = gSlow(r.status, t); }
+  throw err;
+}
+// Everything the Hubs keep on one calendar. Only events with our stamp; a day the person changed in a repeating one (recurringEventId) belongs to its series.
+// Two with the same key (two phones at once): all phones keep the same one, "extra" has the rest. Not a copy: "this and following events" changed in Google
+// makes a second event for the rest of the series, named <the first one's id>_R<when>. Those are "parts": they stay until the item itself is changed or deleted here.
+async function gcalHeld(cal) {
+  const by = {}, extra = [], parts = [], days = []; let page = "";
+  do {
+    const j = await gcalCall("GET", `${calUrl(cal)}?privateExtendedProperty=${encodeURIComponent("dayhubApp=1")}&maxResults=2500&showDeleted=false${page ? "&pageToken=" + encodeURIComponent(page) : ""}`);
+    (j.items || []).forEach(e => {
+      const p = (e.extendedProperties || {}).private || {}; if (p.dayhubApp !== "1" || !p.dayhubKey) return; if (e.recurringEventId) { days.push(p.dayhubKey); return; }
+      const g = { id: e.id, key: p.dayhubKey, h: p.dayhubHash, o: p.dayhubOwner, e, part: /_R\d{8}/.test(e.id) }, was = by[g.key];
+      const first = !was || (was.part !== g.part ? was.part : g.id < was.id), other = first ? was : g;
+      if (first) by[g.key] = g; if (other) (other.part ? parts : extra).push(other);
+    });
+    page = j.nextPageToken || "";
+  } while (page);
+  return { by, extra, parts, days };
+}
+// The id of My Hubs, shared by the Hubs on this phone ("busy" for the seconds one of them is making it).
+const mycal = () => { try { return JSON.parse(localStorage.getItem(MYCAL_KEY) || "{}") || {}; } catch (e) { return {}; } };
+const mycalSet = o => { try { localStorage.setItem(MYCAL_KEY, JSON.stringify(o)); } catch (e) { /* private mode */ } };
+// This person's own My Hubs calendars, oldest first. Found by the line in the description, never the name: people rename calendars. Someone else's that is shared
+// with them (a family where two people use the Hubs) has the same line, so it also says whose it is. null = the list isn't allowed on this phone.
+async function gcalLook() {
+  if (!gCan(GCAL_LIST)) return null;
+  const all = []; let page = "";
   try {
-    const have = {}; let page = "";
     do {
-      const j = await call("GET", `${api}?privateExtendedProperty=${encodeURIComponent("dayhubApp=1")}&maxResults=2500&showDeleted=false${page ? "&pageToken=" + encodeURIComponent(page) : ""}`);
-      (j.items || []).forEach(e => { const p = (e.extendedProperties || {}).private || {}; if (p.dayhubKey) have[p.dayhubKey] = { id: e.id, h: p.dayhubHash, o: p.dayhubOwner }; });
-      page = j.nextPageToken || "";
+      const j = await gcalCall("GET", `${CAL_API}/users/me/calendarList?showHidden=true&maxResults=250${page ? "&pageToken=" + encodeURIComponent(page) : ""}`);
+      all.push(...(j.items || [])); page = j.nextPageToken || "";
     } while (page);
-    const want = gcalWanted(); let n = 0, refused = 0;
+  } catch (e) { if (e.status === 403 && !e.slow) return null; throw e; }
+  const low = x => String(x || "").toLowerCase(), me = low((all.find(c => c.primary) || {}).id), tag = me ? hashStr(me) : "-";
+  const L = [], not = [];                                                                // not = somebody else's: never used, also when this phone remembers its id (a tablet two people use)
+  for (const c of all) {
+    const m = new RegExp(`${MYCAL_MARK}(?: (\\S+) (\\S+))?`).exec(c.description || "");
+    const says = [c.dataOwner && me && low(c.dataOwner) === me, m && m[2] && m[2] !== "-" && tag !== "-" && m[2] === tag], knows = (c.dataOwner && me) || (m && m[2] && m[2] !== "-" && tag !== "-");
+    if (c.accessRole !== "owner" || (knows && !says.some(Boolean))) not.push(c.id);                                                      // one of the two is enough: an account can have more than one address
+    else if (m && !c.deleted) L.push({ id: c.id, at: m[1] || "9", hid: c.hidden === true });
+  }
+  L.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1);
+  return { L, tag, not };
+}
+// The first of them this app can use, with what is on it. known = the ids this phone remembers. more = the others, if two were ever made.
+async function gcalPick(look, known) {
+  const ids = look ? look.L.map(x => x.id) : []; for (const id of known) if (id && !ids.includes(id) && !(look && look.not.includes(id))) ids.push(id);
+  for (const id of ids) {
+    try { return { id, held: await gcalHeld(id), more: ids.filter(x => x !== id), hid: !!look && look.L.some(x => x.id === id && x.hid) }; }
+    catch (e) { if (!gNoWay(e)) throw e; }
+  }
+  return null;
+}
+async function gcalMake(known) {
+  const now = Date.now(), b = mycal();
+  if (b.busy && b.busy <= now && now - b.busy < 20000) { gAgain = true; const e = new Error("later"); e.later = true; throw e; }       // another Hub on this phone is making it right now
+  mycalSet({ ...b, busy: now });
+  try {
+    const look = await gcalLook(), there = await gcalPick(look, known); if (there) return there;                                        // looked again, right before making one
+    const c = await gcalCall("POST", `${CAL_API}/calendars`, { summary: "My Hubs", timeZone: GTZ,
+      description: `Made by your Hub apps: Day Hub, Money Hub and the others keep their items here. Please leave this line, it is how they find it: ${MYCAL_MARK} ${new Date().toISOString()} ${look ? look.tag : "-"}` });
+    S.gcal.cal = c.id; mycalSet({ id: c.id, busy: now }); saveLocal();                                                                  // known from here on, whatever happens next
+    try { await gcalCall("PATCH", `${CAL_API}/users/me/calendarList/${encodeURIComponent(c.id)}`, { selected: true }); } catch (e) { if (e.status === 401) throw e; }   // ticked, so it shows
+    return { ...(await gcalPick(await gcalLook(), [c.id]) || { id: c.id, held: { by: {}, extra: [], parts: [], days: [] }, more: [] }), made: true };   // two phones at the same moment: both take the older one. It can't be read yet, the first second? It's there, and empty
+  } finally { const { busy, ...rest } = mycal(); mycalSet(rest); }
+}
+// -> the calendar to write to, or null: they had one and it is gone. It isn't made again by itself; Settings asks.
+async function gcalHome() {
+  const known = [mycal().id, S.gcal.cal].filter(Boolean), home = await gcalPick(await gcalLook(), known) || (known.length && !GMAKE ? null : await gcalMake(known));
+  S.gcal.gone = !home; if (!home) { saveLocal(); return null; }
+  S.gcal.cal = home.id; S.gcal.hid = home.hid; mycalSet({ ...mycal(), id: home.id }); GMAKE = false; saveLocal();
+  return home;
+}
+// This Hub's items on any other calendar come here: from a second My Hubs, and once from the main calendar (where they were before v2.08, so only with a sign-in
+// that still covers it; a new phone of someone who used an older version has one too). gcalElse reads what is there. Everything is written to My Hubs first, and
+// gcalGather takes an item off there only when it is on My Hubs. Stopped halfway = some show twice until the next sync, never a missing one.
+async function gcalElse(home, want) {
+  const L = [], g = S.gcal, main = gCan(GCAL_OLD) && !g.moved && !g.left;
+  if (g.old && !g.moved && !main && !g.left) { g.left = true; saveLocal(); }                                                             // Google dropped the old permission: they stay there, and Settings says so
+  for (const src of [...home.more, main && "primary"].filter(Boolean)) {
+    try { const H = await gcalHeld(src); L.push({ src, parts: H.parts, days: H.days, mine: [...Object.values(H.by), ...H.extra, ...H.parts].filter(x => gcalMine(x) || (!x.o && want[x.key])) }); }
+    catch (e) { if (!gNoWay(e)) throw e; if (src === "primary") { if (g.old) g.left = true; else g.moved = true; saveLocal(); } }
+  }
+  return L;
+}
+// The copy somewhere else, as it is: what the person added to it in Google (a note, a color, guests) goes along.
+const gcalAsIs = g => {
+  const { summary, description, location, start, end, recurrence, reminders, colorId, attendees } = g.e, who = (attendees || []).filter(x => x.email && !x.self).map(({ email, displayName, optional, responseStatus }) => ({ email, displayName, optional, responseStatus }));
+  return { summary, description, location, start, end, recurrence, reminders, colorId, ...(who.length ? { attendees: who } : {}),
+    extendedProperties: { private: { dayhubApp: "1", dayhubKey: g.key, dayhubHash: g.h, dayhubOwner: APP_ID } } };
+};
+async function gcalGather(home, want, on, L) {
+  let n = 0;
+  for (const { src, mine } of L) {
+    let stay = 0;
+    for (const g of mine) if (!g.part && !on.has(g.key) && !want[g.key] && gcalItemExists(g.key)) {                                      // over 30 days old: not sent any more, so it goes over as it is
+      try { await gcalCall("POST", calUrl(home.id), gcalAsIs(g)); on.add(g.key); } catch (e) { if (!e.refused) throw e; }
+    }
+    try {
+      for (const g of mine) {                                                                                                            // a phone that never wrote there (or on another account's) leaves what it doesn't know: its backup may not be in yet
+        if (!on.has(g.key) && (gcalItemExists(g.key) || (src === "primary" && !(S.gcal.old && S.gcal.old === gWho(g))))) { stay++; continue; }
+        await gcalCall("DELETE", `${calUrl(src)}/${encodeURIComponent(g.id)}`); n++;
+      }
+      if (src === "primary" && !stay) { S.gcal.moved = true; saveLocal(); }
+    } catch (e) { if (!gNoWay(e)) throw e; if (src === "primary") { S.gcal.left = true; saveLocal(); } }
+  }
+  return n;
+}
+async function gcalPush() {                                             // -> how many changes went, or null when it couldn't run
+  if (!S.gcal.connected || !gReady() || !syncOk("gcal")) return null;
+  if (gPushing) { gAgain = true; return null; }                          // something changed while it was sending: once more when it's done
+  gPushing = true; gAgain = false; let sent = null; const tok = GTOKEN;
+  try {
+    if (GCANS) S.gcal.scopes = GCANS.slice();                            // another Hub on this phone may have been given more since
+    const call = gcalCall, send = gCan(GCAL_SEND), hadLeft = S.gcal.left, hadGone = S.gcal.gone, home = send ? await gcalHome() : { id: "primary", held: await gcalHeld("primary"), more: [] };
+    if (!home) { if (!hadGone) toast("Your My Hubs calendar isn't in Google Calendar any more. See ⚙ Your phone calendar"); return null; }
+    const api = calUrl(home.id), have = home.held.by, who = send ? "" : gWho(Object.values(have)[0]);
+    if (!send && (!S.gcal.old || S.gcal.moved)) { S.gcal.old = who || true; S.gcal.moved = S.gcal.left = false; saveLocal(); }            // it writes to the main calendar, so that is where they have to come from later
+    else if (who && S.gcal.old !== who) { S.gcal.old = who; saveLocal(); }
+    const want = gcalWanted(), on = new Set(), L = send ? await gcalElse(home, want) : []; let n = 0, refused = 0;
+    const as = key => { for (const { mine, parts } of L) { const g = mine.find(x => x.key === key && !x.part); if (g && !parts.some(x => x.key === key)) return g; } return null; };
+    const offParts = async key => { for (const g of home.held.parts) if (g.key === key) await call("DELETE", `${api}/${encodeURIComponent(g.id)}`); };
     for (const [key, body] of Object.entries(want)) {
       const h = hashStr(JSON.stringify(body));
       const full = { ...body, extendedProperties: { private: { dayhubApp: "1", dayhubKey: key, dayhubHash: h, dayhubOwner: APP_ID } } };
       try {
-        if (!have[key]) { await call("POST", api, full); n++; }
-        else if (have[key].h !== h) { await call("PUT", `${api}/${encodeURIComponent(have[key].id)}`, full); n++; }
+        if (!have[key]) {
+          const g = as(key); let done = false;
+          if (g && g.h === h) try { await call("POST", api, gcalAsIs(g)); done = true; } catch (e) { if (!e.refused) throw e; }          // not changed here since: it comes over with what they added to it in Google
+          if (!done) await call("POST", api, full); n++;
+        }
+        else if (have[key].h !== h) { await call("PUT", `${api}/${encodeURIComponent(have[key].id)}`, full); await offParts(key); n++; }   // the whole series again
         else if (!have[key].o && MODE !== "day") await call("PATCH", `${api}/${encodeURIComponent(have[key].id)}`, { extendedProperties: full.extendedProperties });   // claim it, touching nothing else
+        on.add(key);
       } catch (e) { if (!e.refused) throw e; refused++; }                   // Google refused this one event: the rest still go
     }
-    for (const [key, g] of Object.entries(have))
-      if (!want[key] && gcalMine(g) && !gcalItemExists(key)) { await call("DELETE", `${api}/${encodeURIComponent(g.id)}`); n++; }
-    S.gcal.dirty = false; S.gcal.needsWrite = false; S.gcal.pushed = new Date().toISOString(); saveLocal();
+    for (const [key, g] of Object.entries(have)) {
+      if (want[key]) continue;
+      if (gcalMine(g) && !gcalItemExists(key)) { await call("DELETE", `${api}/${encodeURIComponent(g.id)}`); await offParts(key); n++; } else on.add(key);
+    }
+    let moved = 0; const odd = L.reduce((x, { parts, days, mine }) => x + new Set([...parts.map(g => g.key), ...days].filter(k => on.has(k) && !have[k] && mine.some(g => g.key === k))).size, 0);   // series with days they changed in Google itself
+    if (send) { for (const g of home.held.extra) if (gcalMine(g)) await call("DELETE", `${api}/${encodeURIComponent(g.id)}`); moved = await gcalGather(home, want, on, L); }
+    S.gcal.dirty = gAgain; S.gcal.needsWrite = false; S.gcal.pushed = new Date().toISOString(); saveLocal(); sent = n + moved;
     if (refused) toast(`📅 ${refused} item${refused === 1 ? "" : "s"} couldn't go on your calendar${n ? ` · ${n} sent` : ""}. Check the dates.`);
+    else if (moved) toast(`📅 Your ${APP_NAME} items are on their own calendar now, called My Hubs. ${odd ? `Days you changed in Google Calendar itself are back to what ${APP_NAME} has: check your repeating items` : "Not on your phone yet? See ⚙"}`);
+    else if (S.gcal.left && !hadLeft) toast(`📅 ${APP_NAME} now uses its own calendar, My Hubs. Older items on your main calendar stay there, so some can show twice. See ⚙`);
+    else if (home.made) toast(`📅 Your My Hubs calendar is ready${n ? ` · ${n} item${n === 1 ? "" : "s"} on it` : ""}`);
     else if (n) toast(`📅 ${n} change${n === 1 ? "" : "s"} sent to your phone calendar`);
   } catch (e) {
-    // 403 = the old read-only permission: the next Connect asks for "edit events".
-    if (e.status === 403) { S.gcal.needsWrite = true; saveLocal(); toast(`One more tap: Sync Google Calendar, then Allow — so ${APP_NAME} can add events`); }
-    else if (!e.status) toast("Couldn't reach Google Calendar — your changes will go next sync");
-    if (e.status) GTOKEN = null;
-  } finally { gPushing = false; render(); }
+    if (GTOKEN && GTOKEN !== tok) gAgain = true;                           // they signed in again while it was sending: once more, with that one
+    else if (e.status === 401) dropToken("g", tok);                             // signed out: the next quiet sign-in or tap
+    // 403 = Google says this app may not: this Hub waits for a tap (needsWrite). The sign-in itself is fine, and the other Hubs use it.
+    else if (e.status === 403 && !e.slow) { S.gcal.needsWrite = true; saveLocal(); toast(`One more tap: Sync Google Calendar, then Allow — so ${APP_NAME} can add events`); }
+    else if (!e.later) toast("Couldn't reach Google Calendar — your changes will go next sync");
+  } finally {
+    gPushing = false; if (gAgain) { clearTimeout(gPushTimer); gPushTimer = setTimeout(gcalPush, 4000); }
+    drawGcalBox(); render();
+  }
+  return sent;
 }
 
 // ------------------------------------------------------------ sync on open
@@ -694,22 +881,36 @@ async function gcalPush() {
 // run out, ONE tap ("🔄 Tap to sync") renews all three Google links together.
 const TOK_KEY = "dayhub.gtok";
 function saveTokens() {
-  try { localStorage.setItem(TOK_KEY, JSON.stringify({ g: [GTOKEN, GTOKEN_EXP], d: [DTOKEN, DTOKEN_EXP], m: [MTOKEN, MTOKEN_EXP], s: [STOKEN, STOKEN_EXP] })); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(TOK_KEY, JSON.stringify({ g: [GTOKEN, GTOKEN_EXP, GCANS], d: [DTOKEN, DTOKEN_EXP], m: [MTOKEN, MTOKEN_EXP], s: [STOKEN, STOKEN_EXP] })); } catch (e) { /* private mode */ }
 }
+// v2.08: also when the app comes back to the front and right before a new sign-in is kept: another Hub may have changed them meanwhile, and one left open behind it
+// would ask for what isn't allowed any more, or write its old ones over the new.
 function loadTokens() {
   try {
     const t = JSON.parse(localStorage.getItem(TOK_KEY) || "{}"), now = Date.now(), ok = x => Array.isArray(x) && x[0] && x[1] > now;
     if (ok(t.g)) [GTOKEN, GTOKEN_EXP] = t.g;
+    if (Array.isArray(t.g) && Array.isArray(t.g[2])) GCANS = t.g[2];
     if (ok(t.d)) [DTOKEN, DTOKEN_EXP] = t.d;
     if (ok(t.m)) [MTOKEN, MTOKEN_EXP] = t.m;
     if (ok(t.s)) [STOKEN, STOKEN_EXP] = t.s;
+  } catch (e) { /* none kept */ }
+}
+// v2.08 Google refused a sign-in: out of the kept ones too, or loadTokens would bring it back and the quiet renewal would think all is well. Only that one: another Hub may
+// have kept a newer one meanwhile, or this one while a slow answer was on its way. k = "g" calendar, "d" backup, "m" Gmail, "s" the Google Sheet · tok = the one that was used
+function dropToken(k, tok) {
+  if (k === "g" && GTOKEN === tok) { GTOKEN = null; GTOKEN_EXP = 0; } else if (k === "d" && DTOKEN === tok) { DTOKEN = null; DTOKEN_EXP = 0; }
+  else if (k === "m" && MTOKEN === tok) { MTOKEN = null; MTOKEN_EXP = 0; } else if (k === "s" && STOKEN === tok) { STOKEN = null; STOKEN_EXP = 0; }
+  try {
+    const t = JSON.parse(localStorage.getItem(TOK_KEY) || "{}");
+    if (tok && Array.isArray(t[k]) && t[k][0] === tok) { t[k][0] = null; t[k][1] = 0; localStorage.setItem(TOK_KEY, JSON.stringify(t)); }
   } catch (e) { /* none kept */ }
 }
 // Calendar, backup or Gmail turned off: tell Google to drop the sign-in, as always. Google's "revoke" drops EVERY permission the person gave the Hubs, so
 // v2.07 doesn't send it while a Google Sheet is on here: that would cut the sheet off too, and a new sign-in might not reach the same file again.
 function googleDrop(tok) {
   if (!tok || SHEET_HUBS.some(sheetOnIn)) return;
-  try { if (window.google) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) { /* already gone */ }
+  const live = [[GTOKEN, GTOKEN_EXP], [DTOKEN, DTOKEN_EXP], [MTOKEN, MTOKEN_EXP]].some(([t, x]) => t === tok && Date.now() < x);
+  try { if (window.google) { google.accounts.oauth2.revoke(tok, () => {}); if (live) { loadTokens(); GCANS = []; saveTokens(); } } } catch (e) { /* already gone */ }   // v2.08: nothing is allowed now, for any Hub on this phone
 }
 // Which Google links are on but signed out (they need the one tap).
 const needTap = () => [S.gcal.connected && !gReady() && syncOk("gcal") && "gcal", S.sync.on && !dReady() && syncOk("sync") && "sync", S.mail.on && !mReady() && can("mail") && "mail", sheetFills() && !sReady() && "sheet"].filter(Boolean);
@@ -758,7 +959,7 @@ const autoState = () => { try { return JSON.parse(localStorage.getItem(AUTO_KEY)
 const setAutoState = st => { try { localStorage.setItem(AUTO_KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
 function autoScopes() {
-  return [S.gcal.connected && S.gcal.scope === GCAL_SCOPE && !gReady() && syncOk("gcal") && GCAL_SCOPE, S.sync.on && !dReady() && syncOk("sync") && DRIVE_SCOPE,
+  return [...(S.gcal.connected && !gReady() && syncOk("gcal") ? gcalQuiet() : []), S.sync.on && !dReady() && syncOk("sync") && DRIVE_SCOPE,
           S.mail.on && !mReady() && can("mail") && GMAIL_SCOPE, sheetFills() && !sReady() && !sheetRead().noscope && SHEET_SCOPE].filter(Boolean);   // noscope: not allowed any more. Asking quietly would fail for Calendar and backup too
 }
 function autoRenew() {
@@ -808,7 +1009,7 @@ function takeRedirectToken() {
   if (h.get("error") || !h.get("access_token")) { setAutoState({ ...st, off: true, why: h.get("error") || "no token" }); return; }
   const tok = h.get("access_token"), exp = Date.now() + ((Number(h.get("expires_in")) || 3600) - 60) * 1000;
   const got = (h.get("scope") || "").split(/\s+/);
-  if (got.includes(GCAL_SCOPE)) { GTOKEN = tok; GTOKEN_EXP = exp; }
+  const cal = GCAL_ALL.filter(x => got.includes(x)); if (gUseful(cal)) takeCal(tok, exp, cal);
   if (got.includes(DRIVE_SCOPE)) { DTOKEN = tok; DTOKEN_EXP = exp; }
   if (got.includes(GMAIL_SCOPE)) { MTOKEN = tok; MTOKEN_EXP = exp; }
   if (got.includes(SHEET_SCOPE) && SHEET_HUBS.some(sheetOnIn)) { STOKEN = tok; STOKEN_EXP = exp; }
@@ -818,19 +1019,20 @@ function takeRedirectToken() {
 // The one tap: a single Google window for every link that is on.
 async function syncTap() {
   const want = needTap(); if (!want.length) { syncOnOpen(true); return; }
-  const scopes = { gcal: GCAL_SCOPE, sync: DRIVE_SCOPE, mail: GMAIL_SCOPE, sheet: SHEET_SCOPE };
+  const scopes = { gcal: (gGiven().includes(GCAL_SEND) ? gcalHas(gGiven()) : [GCAL_SEND, GCAL_LIST]).join(" "), sync: DRIVE_SCOPE, mail: GMAIL_SCOPE, sheet: SHEET_SCOPE };
   try { await loadGis(); } catch (e) { toast("Couldn't reach Google — check your connection"); return; }
   google.accounts.oauth2.initTokenClient({
     client_id: GCAL_CLIENT_ID, scope: want.map(k => scopes[k]).join(" "), prompt: "", include_granted_scopes: true,
     callback: r => {
       if (r.error) { toast("Google sign-in was cancelled"); return; }
-      const exp = Date.now() + ((r.expires_in || 3600) - 60) * 1000, has = sc => google.accounts.oauth2.hasGrantedAllScopes(r, sc);
-      if (has(GCAL_SCOPE)) { GTOKEN = r.access_token; GTOKEN_EXP = exp; }
+      const exp = Date.now() + ((r.expires_in || 3600) - 60) * 1000, has = sc => google.accounts.oauth2.hasGrantedAllScopes(r, sc); loadTokens();
+      const cal = GCAL_ALL.filter(has), noCal = want.includes("gcal") && !gUseful(cal);
+      if (gUseful(cal)) { takeCal(r.access_token, exp, cal); if (want.includes("gcal")) S.gcal.needsWrite = false; } else if (noCal) { S.gcal.scopes = cal; GCANS = cal.slice(); }                                         // its box was left unticked: the quiet sign-in stops asking for it
       if (has(DRIVE_SCOPE)) { DTOKEN = r.access_token; DTOKEN_EXP = exp; }
       if (has(GMAIL_SCOPE)) { MTOKEN = r.access_token; MTOKEN_EXP = exp; }
       if (has(SHEET_SCOPE) && SHEET_HUBS.some(sheetOnIn)) { STOKEN = r.access_token; STOKEN_EXP = exp; }
       const noSheet = want.includes("sheet") && !has(SHEET_SCOPE); if (want.includes("sheet")) sheetSet({ noscope: noSheet });   // its box was left unticked
-      saveTokens(); setAutoState({ at: 0, off: false }); toast("Syncing…"); syncOnOpen(true).then(() => { if (noSheet) toast("Your Google Sheet needs its box ticked. Tap 🔄 again and tick it"); });
+      saveTokens(); setAutoState({ at: 0, off: false }); toast("Syncing…"); saveLocal(); syncOnOpen(true).then(() => { if (noCal || noSheet) toast(`${noCal && noSheet ? "Google Calendar and your Google Sheet need their boxes" : noCal ? "Google Calendar needs its box" : "Your Google Sheet needs its box"} ticked. Tap 🔄 again and tick ${noCal && noSheet ? "them" : "it"}`); });
     },
     error_callback: () => toast("Sign-in window closed"),
   }).requestAccessToken();
@@ -932,9 +1134,10 @@ function speakBrief() {
 }
 
 function gcalDisconnect() {
-  googleDrop(GTOKEN);
-  GTOKEN = null; saveTokens(); S.gcal = { connected: false, events: [], fetched: null }; save(); drawSettings(); render();
-  toast("Google Calendar disconnected");
+  const { old, moved, left } = S.gcal, own = !!S.gcal.cal && !S.gcal.gone;
+  loadTokens(); googleDrop(GTOKEN);
+  GTOKEN = null; saveTokens(); S.gcal = { connected: false, events: [], fetched: null, scopes: [], ...(old ? { old, moved, left } : {}) }; save(); drawSettings(); render();
+  toast(own ? "Google Calendar disconnected. Your My Hubs calendar stays in Google Calendar" : "Google Calendar disconnected");
 }
 
 // ------------------------------------------------------------ backup & sync
@@ -972,7 +1175,7 @@ function driveSignIn(prompt) {                                 // must run from 
       client_id: GCAL_CLIENT_ID, scope: DRIVE_SCOPE, prompt,
       callback: r => {
         if (r.error) { toast("Google sign-in was cancelled"); res(false); return; }
-        DTOKEN = r.access_token; DTOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); res(true);
+        loadTokens(); DTOKEN = r.access_token; DTOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); res(true);
       },
       error_callback: () => { toast("Sign-in window closed"); res(false); },
     });
@@ -980,8 +1183,8 @@ function driveSignIn(prompt) {                                 // must run from 
   })).catch(() => { toast("Couldn't reach Google — check your connection"); return false; });
 }
 async function dfetch(url, opt = {}) {
-  const r = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${DTOKEN}`, ...(opt.headers || {}) } });
-  if (r.status === 401) { DTOKEN = null; throw new Error("signed out"); }
+  const tok = DTOKEN, r = await fetch(url, { ...opt, headers: { Authorization: `Bearer ${tok}`, ...(opt.headers || {}) } });
+  if (r.status === 401) { dropToken("d", tok); throw new Error("signed out"); }
   if (!r.ok) throw new Error(`Drive ${r.status}`);
   return r;
 }
@@ -1136,7 +1339,7 @@ function restoreFrom(cloud, file, quiet) {
   addBackPhotos(listed, S, quiet ? "" : said).catch(e => console.warn("Could not add photos back", e));
 }
 function syncOff() {
-  googleDrop(DTOKEN);
+  loadTokens(); googleDrop(DTOKEN);
   DTOKEN = null; saveTokens(); CLOUD_PENDING = null; S.sync = { on: false, last: null, dirty: false }; saveLocal(); drawSyncBox();
   toast("Backup turned off — your Drive copy stays until you delete it");
 }
@@ -1736,7 +1939,7 @@ function mailSignIn(prompt) {                                 // must run from a
     google.accounts.oauth2.initTokenClient({
       client_id: GCAL_CLIENT_ID, scope: GMAIL_SCOPE, prompt,
       callback: r => { if (r.error) { toast("Google sign-in was cancelled"); res(false); return; }
-        MTOKEN = r.access_token; MTOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); res(true); },
+        loadTokens(); MTOKEN = r.access_token; MTOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); res(true); },
       error_callback: () => { toast("Sign-in window closed"); res(false); },
     }).requestAccessToken();
   })).catch(() => { toast("Couldn't reach Google — check your connection"); return false; });
@@ -1751,8 +1954,8 @@ function bodies(part, acc = { html: "", text: "" }) {
   return acc;
 }
 async function gmail(path) {
-  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${MTOKEN}` } });
-  if (r.status === 401) { MTOKEN = null; throw new Error("signed out"); }
+  const tok = MTOKEN, r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${tok}` } });
+  if (r.status === 401) { dropToken("m", tok); throw new Error("signed out"); }
   if (!r.ok) throw new Error(`Gmail ${r.status}`);
   return r.json();
 }
@@ -2427,8 +2630,8 @@ function forgetPhone() {
   if (typeof sheetForget === "function") sheetForget();                  // v2.07 this phone forgets the Google Sheet (and its sign-in, so the list above comes first); the sheet stays in their Drive
   try { if (window.google && google.accounts && google.accounts.oauth2) toks.filter(Boolean)
     .filter((t, i, l) => l.indexOf(t) === i).forEach(t => google.accounts.oauth2.revoke(t, () => {})); } catch (e) { /* offline */ }
-  GTOKEN = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
-  [SHEET_KEY, "hub.sheet", TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
+  GTOKEN = GCANS = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
+  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
     .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* private mode */ } });
 }
 // v1.29: delete the backup copy in the person's own Google Drive (before, the app said "stays until you delete it"
@@ -3211,7 +3414,7 @@ function bdayFromEvent(e) {
   return { key: `${name.toLowerCase()}|${day.slice(5)}`, name, md: day.slice(5), kind: isAnn && !isBday ? "anniversary" : "birthday", from: title };
 }
 async function gcalDates(force) {
-  if (!S.gcal.connected || !gReady() || (!force && S.gcal.datesDay === today())) return;
+  if (!gReads() || !gReady() || (!force && S.gcal.datesDay === today())) return;
   const from = parseDay(today()), to = new Date(from); to.setDate(to.getDate() + 366);
   const found = {};
   try {
@@ -3395,6 +3598,7 @@ function heroHtml() {
   if (CLOUD_PENDING) chips.unshift(`<button class="chip warn" data-cloudask="1">☁️ Backup is waiting: tap to choose</button>`);
   if (!TRAVEL && MODE !== "health" && !S.sync.on && backupHasData(S) && can("sync")) chips.unshift(`<button class="chip warn" data-sync="on">☁️ Not backed up — tap to turn on</button>`);
   if (sheetAsks()) chips.unshift(`<button class="chip warn" data-cloudask="sheet">📊 ${sheetAsks() === "gone" ? "Your Google Sheet is missing: tap to choose" : "Google Sheet: which phone fills it in?"}</button>`);   // v2.07
+  if (gcalAsks()) chips.unshift(gAskChip());                                                                                                // v2.08
   if (needTap().length) chips.push(`<button class="chip" data-syncall="1">🔄 Tap to sync${S.gcal.dirty || S.sync.dirty || (sheetFills() && sheetRead().dirty) ? " · changes waiting" : ""}</button>`);
   // v1.58b (Scott 11/01 "Yes, fix it"): Pro ended on a phone that had Calendar sync / backup on - both pause, nothing is deleted.
   // A week before a plan set not to renew ends, one quiet heads-up. Play app: no Pro wording (only for phones that sync).

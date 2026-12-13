@@ -295,7 +295,7 @@ const dtProState = () => hubProState();                               // shell.j
 function dtProHtml() {
   const st = dtProState(), pro = isPro(), when = iso => { try { return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }); } catch (e) { return ""; } };
   const row = (ic, name, state, tone) => `<div class="dt-prorow"><span aria-hidden="true">${ic}</span><span class="grow">${esc(name)}</span><b class="${tone}">${esc(state)}</b></div>`;
-  const cal = !S.gcal.connected ? ["Not connected", ""] : syncOk("gcal") ? [S.gcal.pushed ? `On · sent ${when(S.gcal.pushed)}` : "On", "on"] : ["Paused", "soon"];
+  const cal = !S.gcal.connected ? ["Not connected", ""] : gcalAsks() === "gone" ? ["Needs a look", "soon"] : syncOk("gcal") ? [S.gcal.pushed ? `On · sent ${when(S.gcal.pushed)}` : "On", "on"] : ["Paused", "soon"];
   const bak = !S.sync.on ? ["Off", ""] : syncOk("sync") ? [S.sync.last ? `On · saved ${when(S.sync.last)}` : "On", "on"] : ["Paused", "soon"];
   const st2 = sheetRead(), gs = !sheetOn() ? ["Off", ""] : !syncOk("sync") ? ["Paused", "soon"] : sheetAsks() ? ["Needs a look", "soon"] : st2.follow ? ["On your other phone", "on"] : [st2.last ? `On · updated ${when(st2.last)}` : "On", "on"];   // v2.07
   const ben = ["🤖 AI helper — Brain dump, Ask Day Hub, Top 3", "🗓️ Two-way Google Calendar sync", switchOn("GMAIL") && "📬 Plans found in your email", "☁️ Backup to your own Google Drive", sheetHas() && "📊 Your bills, spending and lists in your own Google Sheet", `📱 Works on up to ${PLAN.MAX_PHONES} phones`, "🧭 One purchase covers the other Hub apps too"].filter(Boolean);

@@ -1,6 +1,13 @@
 {
- "version": "2.07",
+ "version": "2.08",
  "notes": {
+  "2.08": [
+   "📅 Your Hubs now get their own calendar in Google Calendar, called My Hubs. What the Hubs add goes there instead of onto your main calendar, so you can hide it or color it all at once.",
+   "🔒 Connecting Google Calendar asks for less now: only for a calendar the Hubs make themselves, not for your other calendars.",
+   "👀 Want your own Google events to show in the app too? That's now its own button: Settings → Your phone calendar → Also show my Google events here.",
+   "➡️ Connected before? Tap Move them to My Hubs in Settings → Your phone calendar, or just tap to sync next time it asks. Your Hub items move over, also from your other Hubs on this phone, and your own events stay where they are.",
+   "🪙 Collection Hub: snap a piece and a card shows what it looks like, with a guess at its condition. One tap adds it and takes it off your need list."
+  ],
   "2.07": [
    "📊 Money Hub: Google Sheet - your bills, subscriptions, budget and spending in a spreadsheet in your own Google Drive, kept up to date while the app is open. Turn it on in ⚙ → Google Sheet.",
    "📊 Day Hub: Google Sheet - your bills, spending, lists and to-dos in a spreadsheet in your own Google Drive, kept up to date while the app is open. Turn it on in ⚙ → Google Sheet.",

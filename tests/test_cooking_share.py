@@ -152,8 +152,11 @@ def main():
         a.close()
 
         print("\n[4. the review page (Marvel Corp only)]")
-        a = phone(b, base, path=CKP + "?review=1", extra=lambda x: x.ctx.add_init_script("window.CKS_FAKE_REVIEW = 'rv-token'"))
-        a.page.wait_for_timeout(1200)
+        for _ in range(5):                                                          # it opens by itself 0.9 s after the page if the name is in by then: a busy PC can be too slow to type it
+            a = phone(b, base, path=CKP + "?review=1", extra=lambda x: x.ctx.add_init_script("window.CKS_FAKE_REVIEW = 'rv-token'"))
+            a.page.wait_for_timeout(1200)
+            if a.js("CK_TAB") == "review": break
+            a.close()
         check("?review=1 opens the review page and asks to sign in", a.js("CK_TAB") == "review" and "Sign in with Google" in sheet(a))
         a.js("window.__FB.docs['recipe_submissions/new1'] = { t: 'Uncle Joe Chili', cat: 'dinner', serves: 6, prep: 15, cook: 60, ing: [{ a: '2 lb', i: 'ground beef' }], steps: ['Brown the beef.'], story: '', by: 'Joe', uid: 'p9', agree: true, v: 1 };"
              "window.__FB.docs['recipe_submissions/new2'] = { t: 'Spam', cat: 'dinner', serves: 1, prep: 0, cook: 0, ing: [], steps: ['buy now'], story: '', by: '', uid: 'p8', agree: true, v: 1 }")

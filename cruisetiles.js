@@ -490,7 +490,7 @@ const ctPassOffered = () => switchOn("PRO_GATE") && !STORE_MODE;
 function ctPassHtml() {
   const st = hubProState(), pro = isPro(), when = iso => { try { return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }); } catch (e) { return ""; } };
   const row = (ic, name, state, tone) => `<div class="ct-prorow"><span aria-hidden="true">${ic}</span><span class="grow">${esc(name)}</span><b class="${tone}">${esc(state)}</b></div>`;
-  const cal = !S.gcal.connected ? ["Not connected", ""] : syncOk("gcal") ? [S.gcal.pushed ? `On · sent ${when(S.gcal.pushed)}` : "On", "on"] : ["Paused", "soon"];
+  const cal = !S.gcal.connected ? ["Not connected", ""] : gcalAsks() === "gone" ? ["Needs a look", "soon"] : syncOk("gcal") ? [S.gcal.pushed ? `On · sent ${when(S.gcal.pushed)}` : "On", "on"] : ["Paused", "soon"];
   const bak = !S.sync.on ? ["Off", ""] : syncOk("sync") ? [S.sync.last ? `On · saved ${when(S.sync.last)}` : "On", "on"] : ["Paused", "soon"];
   const ben = ["🗓️ Your trip, payments and port days on your phone's calendar", switchOn("GMAIL") && "📬 Your cruise booking found in your email", "☁️ Backup to your own Google Drive", `📱 Works on up to ${PLAN.MAX_PHONES} phones`].filter(Boolean);
   const rec = proEndsRec() || lapsedRec(), own = cruisePass() && rec.product !== "dayhub";   // someone on Day Hub Pro renews Day Hub Pro, never a product they didn't buy

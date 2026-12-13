@@ -399,7 +399,7 @@ def main():
         a.js(PRO(ok=True, status="canceling", until="2026-10-06T05:00:00Z", product="dayhub"))
         p1 = a.page.inner_text(".dt-prohero")
         check("set not to renew: Ends in 5 days, access until when, Renew offered", "Ends in 5 days" in p1 and "access until" in p1 and "Renew" in a.page.inner_text("a.dt-probuy"), p1)
-        a.js(PRO(ok=False, status="not found", product="dayhub") + "; S.sync.on = true; S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; render()")
+        a.js(PRO(ok=False, status="not found", product="dayhub") + "; S.sync.on = true; S.gcal.connected = true; S.gcal.scopes = [GCAL_OLD]; render()")
         p1, t = a.page.inner_text(".dt-prohero"), a.page.inner_text(".dt-prosync")
         check("ended: Ended, your info is safe, sync shows Paused, Renew", "Ended" in p1 and "safe" in p1 and t.count("Paused") == 2 and "Renew" in a.page.inner_text("a.dt-probuy"), [p1, t])
         no_buy = lambda: not a.js("!!document.querySelector('a.dt-probuy')")

@@ -159,13 +159,13 @@ function shRequests(tabs, have, fresh, skip) {
 // ------------------------------------------------------------ talking to Google
 function shErr(kind) { const e = new Error("sheet: " + kind); e.kind = kind; return e; }
 async function shFetch(url, opt = {}) {
-  let r; const stop = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(45000) } : {};   // a dead connection never holds up the next try
-  try { r = await fetch(url, { ...opt, ...stop, headers: { Authorization: `Bearer ${STOKEN}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }); }
+  let r; const tok = STOKEN, stop = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(45000) } : {};   // a dead connection never holds up the next try
+  try { r = await fetch(url, { ...opt, ...stop, headers: { Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }); }
   catch (e) { throw shErr("net"); }
   if (r.ok) { try { return await r.json(); } catch (e) { return {}; } }
   let txt = ""; try { txt = JSON.stringify(await r.json()); } catch (e) { /* no body */ }
   const noscope = r.status === 403 && /SCOPE_INSUFFICIENT|insufficientPermissions|insufficient authentication/i.test(txt);
-  if (r.status === 401 || noscope) { STOKEN = null; STOKEN_EXP = 0; saveTokens(); if (noscope) sheetSet({ noscope: true }); throw shErr("out"); }   // signed out: waits for one tap
+  if (r.status === 401 || noscope) { dropToken("s", tok); if (noscope) sheetSet({ noscope: true }); throw shErr("out"); }   // signed out: waits for one tap
   if (r.status === 404) throw shErr("404");
   if (/storageQuota/i.test(txt)) throw shErr("full");
   if (r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimit|RESOURCE_EXHAUSTED|quota/i.test(txt))) throw shErr("slow");
@@ -292,7 +292,7 @@ function sheetSignIn() {
       callback: r => {
         if (r.error) { toast("Google sign-in was cancelled"); res(false); return; }
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, SHEET_SCOPE)) { toast(`${APP_NAME} needs the Google Drive box ticked. Tap again and tick it`); res(false); return; }
-        STOKEN = r.access_token; STOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); setAutoState({ at: 0, off: false }); sheetSet({ noscope: false }); res(true);
+        loadTokens(); STOKEN = r.access_token; STOKEN_EXP = Date.now() + ((r.expires_in || 3600) - 60) * 1000; saveTokens(); setAutoState({ at: 0, off: false }); sheetSet({ noscope: false }); res(true);
       },
       error_callback: () => { toast("Sign-in window closed"); res(false); },
     }).requestAccessToken();

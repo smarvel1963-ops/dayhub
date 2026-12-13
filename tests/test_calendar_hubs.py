@@ -4,6 +4,7 @@ SAVE AS: test_calendar_hubs.py   LOCATION: C:/MarvelApps/dayhub/tests/test_calen
 GOOGLE CALENDAR ACROSS THE HUBS (Scott 11/03: "finish what you can on hubs"). (1) A Hub only removes calendar events it put there: every
 Hub writes to the same calendar, and each one used to delete what it didn't recognise. (2) Behind TRAVEL_CAL (OFF): trips, port days,
 final payments, bookings, drives and plans reach the calendar, as the Cruise Hub and Trip Hub Passes promise. Fake Google, frozen clock.
+v2.08: all of it twice - on a phone connected before v2.08 (the main calendar), and on the My Hubs calendar, where the main one refuses.
 
 RUN:   python tests/test_calendar_hubs.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -20,6 +21,13 @@ def check(name, cond, extra=""):
 
 # The suite's fake Google, plus a refused event and PATCH (a claim changes the owner and nothing else).
 FAKE = T.FAKE_GCAL.replace("if (m === 'POST') {", "if ((m === 'POST' || m === 'PUT') && JSON.parse(o.body).summary.includes('REFUSE')) return J({}, 400); if (m === 'PATCH') { const p = JSON.parse(o.body).extendedProperties.private; store[id].extendedProperties.private = { ...store[id].extendedProperties.private, ...p }; keep(); return J(store[id]); } if (m === 'POST') {")
+# The same store as the My Hubs calendar: Google's list of calendars has it, and this sign-in can't open the main one.
+PRIMARY = "    if (!u.startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events')) return real(u, o);"
+assert FAKE.count(PRIMARY) == 1
+MYHUBS = FAKE.replace(PRIMARY, """    if (u.includes('/users/me/calendarList')) return new Response(JSON.stringify({ items: [{ id: 'sam@example.com', primary: true, accessRole: 'owner' }, { id: 'HUBS', summary: 'My Hubs', accessRole: 'owner', description: 'Made by your Hub apps. my-hubs-calendar-1 2026-09-01T00:00:00.000Z -' }] }));
+    if (u.includes('/calendars/primary/')) { window.__primary = (window.__primary || 0) + 1; return new Response(JSON.stringify({ error: { errors: [{ reason: 'insufficientPermissions' }] } }), { status: 403 }); }
+    if (!u.startsWith('https://www.googleapis.com/calendar/v3/calendars/HUBS/events')) return real(u, o);""")
+MODE = "old"
 SEED_FOREIGN = """(() => { const E = (id, key, summary, owner) => ({ id, summary, start: { date: '2026-10-20' }, end: { date: '2026-10-21' },
     extendedProperties: { private: { dayhubApp: '1', dayhubKey: key, dayhubHash: 'old', ...(owner ? { dayhubOwner: owner } : {}) } } });
   sessionStorage.setItem('__g', JSON.stringify({ d1: E('d1', 'ev:fromday', "Day Hub's vet", 'dayhub'), d2: E('d2', 'ev:oldone', 'From before owners', null), d3: E('d3', 'bill:oldbill', 'Old bill', 'moneyhub') })); })()"""
@@ -27,14 +35,14 @@ SEED_FOREIGN = """(() => { const E = (id, key, summary, owner) => ({ id, summary
 
 def hub(b, base, path, pro=True):
     a = T.App(b, base, path=path, at="2026-10-01T09:00:00")
-    a.ctx.add_init_script(FAKE); a.page.reload(); a.page.wait_for_timeout(200)
+    a.ctx.add_init_script(FAKE if MODE == "old" else MYHUBS); a.page.reload(); a.page.wait_for_timeout(200)
     if path:
         a.js("localStorage.setItem(APP_ID + '.startTab', 'home')")
     if a.js("!!document.querySelector('form[data-setup]')"):
         a.page.fill('form[data-setup] [name=name]', "Sam"); a.page.fill('form[data-setup] [name=city]', "80202"); a.page.click('form[data-setup] button'); a.page.wait_for_timeout(300)
     if a.js("briefOpen()"): a.page.click('[data-brief="go"]')
     if pro: a.js("setOwnerSwitch('OWNER', true)")
-    a.js("GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; saveLocal()")
+    a.js("GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; S.gcal.connected = true; S.gcal.scopes = " + ("[GCAL_OLD]" if MODE == "old" else "[GCAL_SEND, GCAL_LIST]") + "; saveLocal()")
     return a
 
 def push(a): a.page.evaluate("async () => { await gcalPush(); }"); a.page.wait_for_timeout(100)
@@ -43,10 +51,22 @@ def keys(a): return {e["extendedProperties"]["private"]["dayhubKey"]: e for e in
 
 
 def main():
+    global MODE
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
+        for MODE in ("old", "my hubs"):
+            print(f"\n===== {'a phone connected before v2.08: the main calendar' if MODE == 'old' else 'the My Hubs calendar'} =====")
+            run(b, base)
+        b.close()
+    srv.shutdown()
+    errs = [e for e in T.ERRORS if "favicon" not in e]
+    check("no page / console errors anywhere", not errs, errs[:5])
+    print(f"\n{OK} passed, {FAIL} failed")
+    sys.exit(1 if FAIL else 0)
 
+
+def run(b, base):
         print("\n[1. a Hub only removes what it put there]")
         a = hub(b, base, T.CRUISE)
         a.js(SEED_FOREIGN); push(a); k = keys(a)
@@ -141,13 +161,8 @@ def main():
         a.js("setOwnerSwitch('TRAVEL_CAL', true)")
         a.qa("trip", {"ttype": "cruise", "tname": "Day Hub cruise", "start": "2026-11-10", "end": "2026-11-12"}); a.js("closeQA()"); push(a)
         check("Day Hub stays as it was: its trips aren't sent", not [x for x in keys(a) if x.startswith("tr:")], list(keys(a)))
+        if MODE != "old": check("...and the main calendar was never called", not a.js("window.__primary"))
         a.close()
-        b.close()
-    srv.shutdown()
-    errs = [e for e in T.ERRORS if "favicon" not in e]
-    check("no page / console errors anywhere", not errs, errs[:5])
-    print(f"\n{OK} passed, {FAIL} failed")
-    sys.exit(1 if FAIL else 0)
 
 
 if __name__ == "__main__":

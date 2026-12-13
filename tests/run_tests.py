@@ -572,7 +572,7 @@ def t_v019_calendar_arrange(b, base):
         if (m === 'PUT') { window.__g[id] = { ...JSON.parse(o.body), id }; return J(window.__g[id]); }
         if (m === 'DELETE') { delete window.__g[id]; return J(null, 204); } }; }""")
     a.js("localStorage.setItem('dayhub.pro', JSON.stringify({ buyer: 'buyer@example.com', ok: true, checked: Date.now() }))")   # v1.58b: Calendar sync is Pro
-    a.js("GTOKEN = 'test'; GTOKEN_EXP = Date.now() + 3600000; S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; saveLocal()")
+    a.js("GTOKEN = 'test'; GTOKEN_EXP = Date.now() + 3600000; S.gcal.connected = true; S.gcal.scopes = [GCAL_OLD]; S.gcal.read = S.gcal.old = true; saveLocal()")
     a.qa("event", {"title": "Dentist", "date": "2026-10-05", "time": "14:30", "where": "Main St", "rep": "monthly"})
     a.qa("bill", {"title": "Rent", "amount": "900", "day": "30"})
     a.js("gcalPush()"); a.page.wait_for_timeout(300)
@@ -589,7 +589,7 @@ def t_v019_calendar_arrange(b, base):
     check("delete in Day Hub removes it from the phone calendar", a.js("Object.keys(window.__g).length") == 1)
     a.js("S.gcal.events = []; gcalFetch()"); a.page.wait_for_timeout(300)
     check("Day Hub's own copies are not shown twice", a.js("S.gcal.events.length") == 0)
-    a.js("S.gcal.connected = false; S.gcal.scope = null"); a.page.click("#settingsBtn")
+    a.js("S.gcal.connected = false; S.gcal.scopes = []"); a.page.click("#settingsBtn")
     txt = a.page.inner_text("#gcalBox")
     check("settings shows numbered setup steps", "Tap Connect below" in txt and "Allow" in txt, txt[:200])
     check("settings has Samsung phone steps", "Samsung" in a.js("document.getElementById('gcalBox').innerHTML") and "Sync account" in a.js("document.getElementById('gcalBox').innerHTML"))
@@ -707,7 +707,7 @@ def t_v021_brief_sync(b, base):
     a = App(b, base); setup(a)
     a.ctx.add_init_script(FAKE_GCAL)
     a.js("localStorage.setItem('dayhub.pro', JSON.stringify({ buyer: 'buyer@example.com', ok: true, checked: Date.now() }))")   # v1.58b: Calendar sync is Pro
-    a.js("S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE; S.events.push({id:'e1',day:'2026-10-03',time:'09:00',title:'Vet',rep:'none'}); saveLocal();"
+    a.js("S.gcal.connected = true; S.gcal.scopes = [GCAL_OLD]; S.gcal.read = S.gcal.old = true; S.events.push({id:'e1',day:'2026-10-03',time:'09:00',title:'Vet',rep:'none'}); saveLocal();"
          "localStorage.setItem('dayhub.gtok', JSON.stringify({g:['tok', Date.now() + 3000000]}))")
     a.page.reload(); a.page.wait_for_timeout(1200)
     check("open = synced: event is on the phone calendar, no tap", a.js("Object.values(JSON.parse(sessionStorage.getItem('__g') || '{}')).some(e => e.summary === 'Vet')"))
@@ -733,7 +733,7 @@ def t_v021_brief_sync(b, base):
     a.ctx._oauth = None
     for bad in ["dh-auto", "dh-auto.00112233445566778899aabbccddeeff"]:
         a.js("localStorage.setItem('dayhub.autoauth', JSON.stringify({at: Date.now()}))")    # no hop of our own
-        evil = urllib.parse.urlencode({"access_token": "tok-EVIL", "expires_in": "3599", "scope": a.js("GCAL_SCOPE"), "state": bad})
+        evil = urllib.parse.urlencode({"access_token": "tok-EVIL", "expires_in": "3599", "scope": a.js("GCAL_OLD"), "state": bad})
         a.page.goto("about:blank")                                  # a real page load, not a same-page hash change
         a.page.goto(base + "/#" + evil); a.page.wait_for_function("typeof GTOKEN !== 'undefined' && document.querySelector('#hero .greet')")
         a.page.wait_for_timeout(500)
@@ -1119,7 +1119,7 @@ def t_v033_calendar_dates(b, base):
           { summary: 'Dentist', start: { dateTime: '2026-10-05T10:00:00-05:00' } },
           { summary: 'Roxanne\\'s birthday', start: { date: '2027-10-13' } } ] }), { status: 200 });
       return real(u, o); }; })()""")
-    a.js("GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; S.gcal.connected = true; S.gcal.scope = GCAL_SCOPE")
+    a.js("GTOKEN = 'tok'; GTOKEN_EXP = Date.now() + 3e6; S.gcal.connected = true; S.gcal.scopes = [GCAL_OLD]; S.gcal.read = S.gcal.old = true")
     a.js("gcalDates(true)"); a.page.wait_for_timeout(300)
     card = a.card("people")
     check("found 3 dates (no dentist, no duplicate)", "Found 3 dates" in card and "Dentist" not in card, card[:300])
