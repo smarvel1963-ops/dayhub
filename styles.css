@@ -1630,3 +1630,37 @@ body.hub-locked #fab, body.hub-locked #tabbar, body.hub-locked #fhNav, body.hub-
 .bx-proj-steps small { flex: none; color: var(--dim, #8a8aa0); font-size: .76rem; }
 .bx-proj-x { flex: none; border: 0; background: transparent; color: inherit; opacity: .7; min-width: 36px; min-height: 36px; cursor: pointer; font-size: .9rem; border-radius: 8px; }
 .bx-proj-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ------------------------------------------------------------------ v2.09 the Marvel Bar: one slim line at the top of every Hub (ui.js mbSlot; its panel is in marvelbar.js) */
+/* The page below already keeps clear of a notch by itself, so the line takes that room back (margin-bottom). Taps beside the pill go to the page. */
+#mbBar { position: sticky; top: 0; z-index: 21; display: flex; padding: calc(env(safe-area-inset-top, 0px) + 6px) 14px 4px; margin-bottom: calc(-1 * env(safe-area-inset-top, 0px)); pointer-events: none; }
+.mb-pill { pointer-events: auto; flex: 1; min-width: 0; max-width: 640px; margin: 0 auto; display: flex; align-items: center; height: 42px; border-radius: 21px; background: #fff; color: #2b2840; border: 1.5px solid var(--mba, #6366f1); box-shadow: 0 3px 12px rgba(6, 10, 30, .22); overflow: hidden; }
+.mb-pill button { height: 100%; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mb-pill svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mb-say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 4px 0 14px !important; font-size: 16px !important; font-weight: 600 !important; text-align: left; }
+.mb-say span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-mic { flex: none; width: 46px; display: grid; place-items: center; padding: 0 !important; }
+.mb-pill button:focus-visible { outline: 3px solid var(--mba, #6366f1); outline-offset: -3px; border-radius: 21px; }
+body.simple .mb-pill, body.fh-big .mb-pill { height: 50px; border-radius: 25px; } body.simple .mb-say, body.fh-big .mb-say { font-size: 19px !important; }
+body.mb-on { --mbh: 52px; } body.mb-on.simple, body.mb-on.fh-big { --mbh: 60px; }   /* the line's height, for the pages that give it room */
+body.mb-on .fh-topbar { top: calc(var(--mbh) + env(safe-area-inset-top, 0px)); }
+body.mb-on .fh-home > .fh-topbar { width: calc(100% + 28px); max-width: none; box-sizing: border-box; } body.mb-on:has(.fh-topbar) #mbBar { background: #1650c0; }   /* one blue top, edge to edge: nothing peeks through between the two */
+/* one box on a screen: Cooking's Home search and Trip's Home search row step back while the bar is there (their own pages keep theirs) */
+body.mb-on .ck-home .ck-search, body.mb-on.tt .tt-searchrow { display: none; }
+/* Trip Hub: its name and tagline now sit on the pale sky, so the shade at the top reaches a little lower (it scrolls away with them) */
+body.mb-on.tt .tt-hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 190px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(14, 38, 34, .8) 0, rgba(14, 38, 34, .62) 55%, rgba(14, 38, 34, 0) 100%); }
+/* the picture Homes on a phone: the name drops into the empty sky, and the card and the twelve tiles stay right where they were without the line
+   (the picture itself never moves). After the opening glide the card lands just under the line, and the tiles give back the rest. */
+@media (max-width: 599px) {
+  body.mb-on .ct-hero > :has(+ .ct-stage), body.mb-on .tt-hero > :has(+ .tt-stage), body.mb-on .hw-hero > :has(+ .hw-today), body.mb-on .mt-hero > :has(+ .mt-cash), body.mb-on .ht-hero > :has(+ .ht-house) { margin-bottom: calc(-1 * var(--mbh)); }
+  body.mb-on.tt .tt-grid.tt-main, body.mb-on.hw .hw-grid, body.mb-on.mt .mt-grid, body.mb-on.ht .ht-grid.ht-main { margin-top: 0; }
+}
+@media (max-width: 599px) and (max-height: 760px) {
+  body.mb-on.tt .tt-main .tt-tile { min-height: 66px; padding: 3px 4px 4px; } body.mb-on.tt .tt-main .tt-tile .tt-ic { width: 36px; height: 36px; }
+  body.mb-on.hw .hw-tile { min-height: 74px; padding: 3px 4px; } body.mb-on.hw .hw-tile .hw-ic { width: 36px; height: 36px; }
+  body.mb-on.mt .mt-tile { min-height: 60px; padding: 2px 4px; } body.mb-on.mt .mt-tile .mt-ic { width: 28px; height: 28px; }
+}
+@media (max-width: 599px) and (min-height: 761px) and (max-height: 820px) {
+  body.mb-on.tt .tt-main .tt-tile { min-height: 80px; padding: 3px 4px 4px; } body.mb-on.tt .tt-main .tt-tile .tt-ic { width: 40px; height: 40px; }
+}
+@media print { #mbBar, #mbPanel { display: none !important; } }

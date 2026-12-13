@@ -742,7 +742,7 @@ def main():
         check("the + still gets you to the add box", a.js("document.activeElement && document.activeElement.closest('.ct-add') !== null"))
         a.page.click(".ct-listtabs button[data-triplist='docs']"); a.page.wait_for_timeout(200)
         check("a list tab opens its list at the top", a.js("scrollY") == 0, a.js("scrollY"))
-        check("on another list the tabs are on top", 0 <= a.js("document.querySelector('.ct-listtabs').getBoundingClientRect().top") < 200)
+        check("on another list the tabs are on top", 0 <= a.js("document.querySelector('.ct-listtabs').getBoundingClientRect().top - ((document.getElementById('mbBar') || {}).offsetHeight || 0)") < 200)
         a.js("S.tripList = 'packing'; PLAN_VIEW = 'trip'; shellGo('home')"); a.page.wait_for_timeout(120)
         a.js("shellGo('wallet')"); a.page.wait_for_timeout(200)
         m = a.page.inner_text(".ct-money")
@@ -892,7 +892,7 @@ def main():
         a.js("CT_OPEN.delete('ship'); CT_SCREEN = null; CT_FROM = null; shellGo('home')"); a.page.wait_for_timeout(150)
 
         fit = """(() => { const t = document.getElementById('tabbar').getBoundingClientRect(), g = [...document.querySelectorAll('.ct-main .ct-tile')], l = g[g.length - 1].getBoundingClientRect(), st = document.querySelector('.ct-stage').getBoundingClientRect(), br = document.querySelector('.ct-brand').getBoundingClientRect();
-            return { over: Math.round(l.bottom - t.top), sky: Math.round(st.top - br.bottom), spill: g.filter(x => x.querySelector('b').getBoundingClientRect().bottom > x.getBoundingClientRect().bottom + 1).length, sideways: document.documentElement.scrollWidth > innerWidth }; })()"""
+            return { over: Math.round(l.bottom - t.top), sky: Math.round(st.top - br.bottom) + ((document.getElementById('mbBar') || {}).offsetHeight || 0), card: Math.round(st.top), spill: g.filter(x => x.querySelector('b').getBoundingClientRect().bottom > x.getBoundingClientRect().bottom + 1).length, sideways: document.documentElement.scrollWidth > innerWidth }; })()"""
         for w, h in ((360, 708), (360, 728), (360, 780), (360, 800), (384, 782), (393, 779), (390, 693), (412, 732), (412, 843), (390, 844), (430, 932)):
             a.page.set_viewport_size({"width": w, "height": h}); a.page.wait_for_timeout(120); a.js("window.scrollTo(0, 0)")
             i = a.js(fit)

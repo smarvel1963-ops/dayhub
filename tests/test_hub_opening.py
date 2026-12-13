@@ -45,7 +45,8 @@ def opens(b, name, make, sel, bar=0):
     except Exception: moved = False
     a.page.wait_for_timeout(1500)
     y, top = a.js(TOP), useful_top(a, sel)
-    good = moved and y > 5 and top is not None and (abs(top - (bar + 12)) <= 8 or at_end(a))
+    mb = a.js("(document.getElementById('mbBar') || {}).offsetHeight || 0")                                           # v2.09: it lands just under the Marvel Bar
+    good = moved and y > 5 and top is not None and (abs(top - (bar + mb + (4 if mb and not bar else 12))) <= 8 or at_end(a))
     check(f"{name}: glides to the useful part", good, [moved, y, top])
     if SHOTS: a.page.screenshot(path=os.path.join(SHOTS, f"{name}_2.png"))
     a.ctx.close()

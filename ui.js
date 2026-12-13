@@ -754,7 +754,7 @@ function render() {
   paintHero();
   const LOCK = hubLockHtml();                                                 // v1.65 the lock screen, and nothing else
   document.body.classList.toggle("hub-locked", !!LOCK);
-  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; tipMaybe(); return; }
+  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; mbSlot(); tipMaybe(); return; }
   const hr = new Date().getHours();
   let order = cardOrder().filter(k => !S.hidden.includes(k) && !(k === "tomorrow" && hr < 15) && !(k === "reset" && hr < 18) && !(k === "errands" && !errandStops().length) && !(k === "inbox" && !S.mail.on && !S.mail.found.length));
   // Smart jumps only until the user arranges the screen (Scott 10/2: "order the
@@ -777,11 +777,11 @@ function render() {
   if (typeof paintTabs === "function") paintTabs();
   if (typeof shellOn === "function" && shellOn()) {                         // v0.58 the 5-tab shell (shell.js)
     document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + whatsNewHtml() : "") + shellHtml(cardHtml);
-    tick(); tipMaybe(); return;                                             // v1.74 Tiny Tipster re-checks Home (tipster.js)
+    mbSlot(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
   document.getElementById("cards").innerHTML = futureBanner() + whatsNewHtml() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
     (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
-  tick(); tipMaybe();                                                       // v1.74 Tiny Tipster re-checks Home (tipster.js)
+  mbSlot(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
 }
 
 function tick() {
@@ -1819,6 +1819,44 @@ function tipToggle() {
   toast(t.off ? `Tiny Tipster is off in ${APP_NAME}` : `Tiny Tipster is back. He'll stop by on Home${later ? " tomorrow" : ""}.`);
 }
 
+// v2.09 THE MARVEL BAR (Scott 12/12: "Yes, build it"): one box, "What would you like to do?", at the top of every Hub. ui.js draws only this one slim line
+// (outside #hero and #cards, so a redraw never wipes it and the page never jumps) and fetches marvelbar.js once, like voicefill.js; everything else is there.
+// Its notebook on this phone is APP_ID.mb: off (Settings) and used (the last few pages and things opened, never what was typed). Erase removes it.
+// Plain functions only (no const / let here): render() can run before this line is reached.
+function mbRead() { try { const x = JSON.parse(localStorage.getItem(APP_ID + ".mb") || "{}"); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; } catch (e) { return {}; } }
+function mbWrite(x) { try { localStorage.setItem(APP_ID + ".mb", JSON.stringify(x)); } catch (e) { /* private mode: it just doesn't remember */ } }
+function mbColor() { return MODE === "collection" ? "#c08a2b" : typeof bxHub === "function" ? bxHub()[0] : "#6366f1"; }
+function mbHere() {                                                         // not on a set-up or lock screen, and not on a page that has its own search box on top
+  const c = document.getElementById("cards");
+  if (!switchOn("MARVEL_BAR") || !c || document.body.classList.contains("hub-locked") || mbRead().off) return false;
+  return !c.querySelector('.welcome, .hh-hello, .fh-hello, .pt-hello, .ck-hello, .jh-hello, .cl-hello, form[data-setup], form[data-autosetup], input[type="search"]');
+}
+function mbSlot() {
+  const on = mbHere(); let el = document.getElementById("mbBar"); document.body.classList.toggle("mb-on", on);
+  if (!on) { if (el) el.remove(); return; }
+  if (el) return;
+  el = document.createElement("div"); el.id = "mbBar"; el.style.setProperty("--mba", mbColor());
+  el.innerHTML = `<div class="mb-pill"><button type="button" class="mb-say" data-mbopen="1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>What would you like to do?</span></button><button type="button" class="mb-mic" data-mbopen="mic" aria-label="Say what you'd like to do"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></div>`;
+  const h = document.getElementById("hero") || document.getElementById("cards"); h.before(el);
+  el.addEventListener("click", e => { const b = e.target.closest("[data-mbopen]"); if (b) mbGo(b.dataset.mbopen === "mic"); });
+}
+function mbLoad() {
+  if (!switchOn("MARVEL_BAR") || window.__marvelBar || mbLoad.busy) return;
+  mbLoad.busy = true; const s = document.createElement("script"); s.src = new URL("marvelbar.js?v=" + VERSION, BASE_URL).href; s.async = true;
+  s.onload = () => { mbLoad.busy = false; const w = mbGo.want; mbGo.want = null; if (w) mbGo(w.talk); };
+  s.onerror = () => { s.remove(); mbLoad.busy = false; if (mbGo.want) { mbGo.want = null; toast("That didn't open. Check your connection and tap again"); } };
+  document.head.appendChild(s);
+}
+function mbGo(talk) { if (window.__marvelBar === true) { mbOpen(talk); return; } mbGo.want = { talk }; mbLoad(); }
+function mbSetBox(after) {                                                  // drawSettings: on / off, right under Tiny Tipster (every Hub)
+  let el = document.getElementById("mbSetBox");
+  if (!switchOn("MARVEL_BAR")) { if (el) el.remove(); return; }
+  if (!el) { if (!after) return; el = document.createElement("button"); el.type = "button"; el.id = "mbSetBox"; el.className = "tour-setbtn tip-setbtn"; el.setAttribute("role", "switch"); after.after(el);
+    el.addEventListener("click", () => { const x = mbRead(); if (x.off) delete x.off; else x.off = 1; mbWrite(x); mbSetBox(); mbSlot(); toast(x.off ? `The Marvel Bar is off in ${APP_NAME}` : "The Marvel Bar is back at the top"); }); }
+  const on = !mbRead().off; el.setAttribute("aria-checked", String(on));
+  el.innerHTML = `<span aria-hidden="true">🔎</span><span><b>Marvel Bar</b><small>${on ? "The “What would you like to do?” box at the top" : "Off. Turn on for one box that finds, opens and adds"}</small></span><span class="tip-sw${on ? " on" : ""}" aria-hidden="true">${on ? "On" : "Off"}</span>`;
+}
+
 function drawSettings() {
   document.getElementById("setName").value = S.name;
   document.getElementById("setCity").value = S.city;
@@ -1836,6 +1874,7 @@ function drawSettings() {
   tb.innerHTML = `<span aria-hidden="true">👋</span><span><b>How it works</b><small>A quick tour of ${esc(APP_NAME)}</small></span><span class="chev" aria-hidden="true">›</span>`;
   if (typeof bxSetBox === "function") bxSetBox(tb);                        // v1.73 Tools: Calendar, Notes, Calculator (basics.js), every Hub
   tipSetBox(document.getElementById("bxSetBox") || tb);                    // v1.74 Tiny Tipster on / off, right under Tools
+  mbSetBox(document.getElementById("tipSetBox") || document.getElementById("bxSetBox") || tb);   // v2.09 the Marvel Bar on / off
   let ib = document.getElementById("installBox");
   if (!ib) { ib = document.createElement("div"); ib.id = "installBox"; document.getElementById("cardList").before(ib); }
   drawInstallBox();
@@ -2208,6 +2247,7 @@ catch (e) {
 }
 hcLoad();
 mfLoad();
+mbLoad();                                                              // v2.09 the Marvel Bar's own file (marvelbar.js)
 loadWeather();
 recheckPro();
 // v1.31 (store audit S6): the 7 taps open Owner switches only on the owner's phone - one that has checked the

@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.08";
+const VERSION = "2.09";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -117,7 +117,7 @@ function openShareMagic() {
   const s = document.createElement("script"); s.src = new URL("share.js?v=" + VERSION, BASE_URL).href;
   s.onload = () => { if (typeof stmOpen === "function") stmOpen(); }; s.onerror = () => { s.remove(); toast("Couldn't open sharing - check your connection"); };
   document.head.appendChild(s);
-}   if (typeof window !== "undefined") window.addEventListener("popstate", e => { if (typeof bxPop === "function" && bxPop()) e.stopImmediatePropagation(); });   // v1.73 basics.js: the back button closes Tools first, and only Tools (this runs before every Hub's own back handler)
+}   if (typeof window !== "undefined") window.addEventListener("popstate", e => { if ((typeof mbPop === "function" && mbPop()) || (typeof bxPop === "function" && bxPop())) e.stopImmediatePropagation(); });   // v2.09 the Marvel Bar first (marvelbar.js), then v1.73 basics.js: the back button closes Tools first, and only Tools (this runs before every Hub's own back handler)
 // v1.68 HOW IT WORKS (Scott 11/18: "do we want tutorial in all apps" -> "Yes, build it"): a 4-card tour, each Hub its own (tour.js,
 // fetched only when it opens). On its own it opens ONCE, on a Hub's very first open on this phone; Settings -> How it works opens it any time.
 const TOUR_KEY = APP_ID + ".tour";
@@ -2576,7 +2576,7 @@ function eraseAll() {
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
   CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; document.getElementById("sheet").classList.add("hidden");
-  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ }   // v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
+  forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); } catch (e) { /* the same */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();
   toast(`Erased${keepName ? ", " + keepName : ""}`, true);

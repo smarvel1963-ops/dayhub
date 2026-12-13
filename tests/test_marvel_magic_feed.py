@@ -58,6 +58,7 @@ def feed_app(b, base, path="/", look="classic", feed=FEED, store=False, mm=None,
         if feed is None: route.fulfill(status=404, body="")
         else: route.fulfill(status=200, content_type="application/json", body=json.dumps(feed))
     a.ctx.route("**/marvelmagic/new_on_tv.json*", serve)
+    a.page.wait_for_function("typeof MF_BUSY === 'undefined' || !MF_BUSY")   # the first open reads the real file: let it land before it is cleared, or it comes back after (seen once, 12/13)
     T.ERRORS.clear()                                              # the first open ran before the fixture was in place
     a.js(f"""localStorage.removeItem('hubs.newontv'); localStorage.removeItem('mm_mine'); localStorage.removeItem('mm_kids');
              {''.join(f"localStorage.setItem('mm_{k}', {json.dumps(json.dumps(v))});" for k, v in (mm or {}).items())}""")

@@ -1,6 +1,10 @@
 {
- "version": "2.08",
+ "version": "2.09",
  "notes": {
+  "2.09": [
+   "🔎 New at the top of every Hub: one box that asks “What would you like to do?” Type or talk. It finds your own things, opens any page, and adds what you say, like “call Dan Tuesday at 2, buy toothpaste”.",
+   "🔒 It all happens on your phone. Nothing you type is kept or sent anywhere. Don't want it? Turn it off in ⚙ → Marvel Bar."
+  ],
   "2.08": [
    "📅 Your Hubs now get their own calendar in Google Calendar, called My Hubs. What the Hubs add goes there instead of onto your main calendar, so you can hide it or color it all at once.",
    "🔒 Connecting Google Calendar asks for less now: only for a calendar the Hubs make themselves, not for your other calendars.",

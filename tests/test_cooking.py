@@ -261,6 +261,8 @@ def main():
         tap(a, '.ck-tile[data-ckcat="quick"]')
         check("Quick Meals lists only recipes of 30 minutes or less", a.js("CK_CAT === 'quick' && ckCatList('quick').length > 3 && ckCatList('quick').every(r => ckMin(r) <= 30)"))
         tap(a, '#ckSheet [data-ckclose]')
+        check("v2.09: Home's search row steps back while the Marvel Bar is there", a.js("!!document.querySelector('#mbBar') && !document.querySelector('form[data-cksearch]').offsetHeight"))
+        a.js("mbWrite({ off: 1 }); render()"); a.page.wait_for_timeout(100)
         a.page.fill("form[data-cksearch] input", "pecan"); a.page.press("form[data-cksearch] input", "Enter"); a.page.wait_for_timeout(150)
         check("search finds a recipe by name or ingredient", "Old-Fashioned Pecan Pie" in sheet_text(a))
 

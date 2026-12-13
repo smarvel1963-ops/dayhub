@@ -189,6 +189,8 @@ def test_search(b, base):
     a.js("""(() => { S.notes = [{ id: 'n1', text: 'Gate code 4471 for the lodge\\nsecond line', updated: Date.now() }];
       const t2 = ensureLists({ id: 'tB', name: 'Beach Week', port: 'Sandy Cove', start: '2027-03-01', end: '2027-03-05', bookings: [], payments: [], spends: [], ports: [], perks: [], lists: newLists('trip') });
       t2.lists.packing.push({ id: 'pz', text: 'Snorkel mask', done: false }); S.trips.push(t2); save(); render(); })()"""); a.page.wait_for_timeout(150)
+    check("v2.09: the search row steps back while the Marvel Bar is there", a.js("!!document.querySelector('#mbBar') && !document.querySelector('.tt-searchrow').offsetHeight"))
+    a.js("mbWrite({ off: 1 }); render()"); a.page.wait_for_timeout(100)
     tap(a, ".tt-searchrow")
     check("the search row opens Search, the box ready to type in", title(a) == "Search" and a.js("document.activeElement && document.activeElement.matches('input[data-ttsearch]')"))
     check("before typing: what it can find", "Type a place" in cards(a))

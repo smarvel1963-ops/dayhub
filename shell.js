@@ -377,10 +377,10 @@ let HP_T = 0, HP_RAF = 0, HP_LIVE = false, HP_AWAY = 0;
 function hubPanY() {                                                          // 0 = stay put (a setup screen, an update note to read, a page too short to move)
   const cards = document.getElementById("cards"), hero = document.getElementById("hero"); if (!cards || (typeof TAB !== "undefined" && TAB !== "home")) return 0;
   if (cards.querySelector(".welcome, .hh-hello, form[data-setup], form[data-fhsetup]")) return 0;
-  const el = HUB_PAN_TO.map(s => document.querySelector(s)).find(Boolean) || (hero && hero.offsetHeight > 40 ? cards : null); const nt = cards.querySelector(".whatsnew"); if (!el || (nt && el !== cards && nt.getBoundingClientRect().top < el.getBoundingClientRect().top)) return 0;   // an update note above where it would land: stay and let it be read
+  const el = HUB_PAN_TO.map(s => document.querySelector(s)).map(x => x && x.matches(".ck-search") && !x.offsetHeight ? x.nextElementSibling : x).find(Boolean) || (hero && hero.offsetHeight > 40 ? cards : null); const mb = document.getElementById("mbBar"), nt = cards.querySelector(".whatsnew"); if (!el || (nt && el !== cards && nt.getBoundingClientRect().top < el.getBoundingClientRect().top)) return 0;   // an update note above where it would land: stay and let it be read
   const bar = cards.querySelector(".fh-topbar"), probe = document.createElement("div");
   probe.style.cssText = "position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden"; document.body.appendChild(probe); const safe = probe.offsetHeight; probe.remove();
-  const y = el.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : safe) - 12, y2 = Math.min(y, document.documentElement.scrollHeight - window.innerHeight);
+  const y = el.getBoundingClientRect().top + window.scrollY - (mb ? mb.offsetHeight + (bar ? bar.offsetHeight : 0) : bar ? bar.offsetHeight : safe) - (mb && !bar ? 4 : 12), y2 = Math.min(y, document.documentElement.scrollHeight - window.innerHeight);
   return y2 >= 24 ? Math.round(y2) : 0;
 }
 function hubPanClear() {                                                      // nothing on top of the Home screen, nobody typing
