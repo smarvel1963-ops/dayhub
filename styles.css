@@ -1170,6 +1170,13 @@ body.mvapp .fab { display: none; }
 .mv-conn-why span { font-size: 1.3rem; } .mv-conn-why b { display: block; font-size: .78rem; margin: 2px 0; } .mv-conn-why small { font-size: .68rem; color: #9fb3d9; line-height: 1.3; display: block; }
 .mv-imp { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; margin-bottom: 8px; background: linear-gradient(140deg, color-mix(in srgb, var(--tone) 25%, #10225a), #0b1640); border: 1px solid var(--tone); }
 .mv-imp .grow { min-width: 0; } .mv-imp b { display: block; } .mv-imp small { color: #9fb3d9; font-size: .74rem; word-break: break-all; }
+/* v2.11 Businesses (money.js) */
+.biz-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: rgba(16,32,84,.55); border: 1px solid #22387a; border-radius: 14px; padding: 11px 12px; margin: 0 0 8px; min-height: 48px; }
+.biz-row .grow { flex: 1; min-width: 0; } .biz-row .grow b { display: block; overflow-wrap: anywhere; } .biz-row small { display: block; font-size: .78rem; color: #9fb3d9; } .biz-row > b { white-space: nowrap; }
+.biz-ic { font-size: 1.5rem; } .biz-net { text-align: right; white-space: nowrap; } .biz-net .neg, .mv-tstats .neg { color: #ff8a80; } .biz-net .in { color: #4ade80; }
+#mhSheet h3.biz-h { margin: 12px 0 2px; font-size: 1.3rem; font-weight: 700; color: inherit; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; } .biz-new h3 { margin: 0; font-size: 1rem; } .biz-top { margin-top: 0; }
+.biz-cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0 2px 8px; font-size: .9rem; } .biz-cat i { grid-column: 1 / -1; height: 6px; border-radius: 4px; background: #2f8bff; }
+.mv-tx.biz-ed { flex-wrap: wrap; } .mv-tx.biz-ed .grow { flex: 1 0 100%; } .mv-tx.biz-ed select { flex: 1 1 120px; min-width: 0; }
 .mv-tx.move { opacity: .7; } .mv-tx.move strong { color: #9fb3d9; }
 .mv-safe { display: block; text-align: center; padding: 14px; border-radius: 20px; margin-bottom: 6px; background: radial-gradient(120% 130% at 50% 0%, #17406f, #0b1640 75%); border: 1px solid #2fa35a; }
 .mv-safe.neg { border-color: #ff7a7a; background: radial-gradient(120% 130% at 50% 0%, #4b1d34, #0b1640 75%); }

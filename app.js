@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.10";
+const VERSION = "2.11";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -1157,7 +1157,7 @@ const hasData = d => !!d && ((d.events || []).length + (d.todos || []).length + 
 const backupHasData = d => hasData(d) || (!!d && hubDataCount(d) > 0);
 function hubDataCount(d) {
   const M = d.mh || {}, H = d.hh || {}, n = v => (Array.isArray(v) ? v.length : 0), o = v => (v && typeof v === "object" ? Object.keys(v).length : 0);
-  return n((d.garage || {}).cars) + n((d.garage || {}).sold) + n(M.accounts) + n(M.tx) + n(M.subs) + o(M.budgets) + ((d.payday || {}).freq ? 1 : 0)
+  return n((d.garage || {}).cars) + n((d.garage || {}).sold) + n(M.accounts) + n(M.tx) + n(M.biz) + n(M.subs) + o(M.budgets) + ((d.payday || {}).freq ? 1 : 0)
     + n((d.house || {}).projects) + n(d.upkeep) + n(d.people) + n(d.goals) + n(d.routines) + n(d.alarms) + n(d.future)
     + ((d.house || {}).spaces || []).filter(sp => n(sp.items) + n(sp.tasks) > 0 || sp.notes).length                // a room only counts once something is in it
     + ["meds", "workouts", "sleep", "vitals", "appts", "vault", "medlog"].reduce((c, k) => c + n(H[k]), 0)

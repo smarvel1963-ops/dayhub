@@ -53,6 +53,7 @@ let MT_TAB = "home";                 // home | plan | more (the tab bar's own vi
 
 // ------------------------------------------------------------ white line icons (his board's tiles), drawn here: no image files
 const MI = {
+  shop: '<path d="M5.5 4h13L21 9.5H3z"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12.5V20h14v-7.5"/><path d="M10 20v-4.5h4V20"/>',
   bank: '<path d="M3 9.5 12 4l9 5.5"/><path d="M5 10.5v7M9.5 10.5v7M14.5 10.5v7M19 10.5v7"/><path d="M3 20h18"/>',
   swap: '<path d="M4 8h15l-3.5-3.5"/><path d="M20 16H5l3.5 3.5"/>',
   bills: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17h6"/>',
@@ -167,7 +168,8 @@ function mtMoreHtml() {
   const grp = (title, rows) => `<section class="mt-card mt-more"><h3 class="mt-h">${title}</h3>${rows.map(row).join("")}</section>`;
   return mtTitleBar("More") +
     grp("Money", [["bank", "Accounts", 'data-mhtab="accounts"', "what you have and owe"], ["swap", "Transactions", 'data-mhtab="spend"', "search, filters, bring in a file"],
-      ["bills", "Bills", 'data-mhtab="bills"', "list, calendar, mark paid"], ["repeat", "Subscriptions", 'data-mhtab="subs"', ""], ["bars", "Reports", 'data-mhtab="reports"', ""]]) +
+      ["bills", "Bills", 'data-mhtab="bills"', "list, calendar, mark paid"], ["repeat", "Subscriptions", 'data-mhtab="subs"', ""], ["bars", "Reports", 'data-mhtab="reports"', ""],
+      ...(bizOn() ? [["shop", "Businesses", 'data-mhtab="biz"', "a page for each business or side job"]] : [])]) +
     grp("Plan", [["tag", "Can I Afford It?", 'data-mhtab="advisor"', ""], ["trend", "Cash Forecast", 'data-mhtab="forecast"', "60 days ahead"], ["wave", "Cash Flow", 'data-mhtab="flow"', ""],
       ["cash", "Payday & your pay", 'data-mhtab="payday"', ""], ["pie", "Budget", 'data-mhtab="budget"', ""], ["target", "Goals", 'data-mhtab="goals"', ""], ["card", "Debt", 'data-mhtab="debt"', "snowball or avalanche, side by side"],
       ["spark", "Smart Insights", 'data-mhtab="insights"', "made from your own numbers"], ["trend", "Retirement", 'data-mhtab="retire"', "an estimate from your own numbers"]]) +
@@ -194,7 +196,7 @@ function mtNavHtml() {
 const MT_PAGES = { spend: ["Transactions", "spend"], accounts: ["Accounts", "accounts"], bills: ["Bills", "bills"], budget: ["Budget", "budget"], debt: ["Debt Planner", "debt"],
   subs: ["Subscriptions", "subs"], payday: ["Payday", "payday"], goals: ["Savings Goals", "goals"], reports: ["Reports", "reports"], add: ["Add", "spend"],
   more: ["Everything", ""], forecast: ["Cash Forecast", "forecast"], insights: ["Smart Insights", "reports"], vault: ["Financial Vault", "vault"],
-  connect: ["Bring In a File", "accounts"], flow: ["Cash Flow", "forecast"], advisor: ["Can I Afford It?", "afford"], update: ["Up to Date", "accounts"], retire: ["Retirement", "goals"] };   // 11/28
+  connect: ["Bring In a File", "accounts"], flow: ["Cash Flow", "forecast"], advisor: ["Can I Afford It?", "afford"], update: ["Up to Date", "accounts"], retire: ["Retirement", "goals"], biz: ["Businesses", "reports"] };   // 11/28; v2.11 Businesses
 function mtDress() {
   const el = document.getElementById("mhSheet"); if (!el) return;
   const on = mtLive(); el.classList.toggle("mt-full", on);

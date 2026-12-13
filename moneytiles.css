@@ -135,7 +135,8 @@ body.mt .mt-band-reports { background-image: url("../moneyhub/art/reports.webp")
 body.mt .mt-band-vault { background-image: url("../moneyhub/art/vault.webp"); } body.mt .mt-band-afford { background-image: url("../moneyhub/art/afford.webp"); }
 
 /* Money Hub's own page pieces, navy and cyan -> emerald glass and gold (colours only; nothing moves) */
-body.mt .mv-sheet :is(.home-stat, .mv-tstats div, .mv-tiles3 div, .mv-ins, .mv-bring, .mv-sub, .mv-doc, .mhp-bill, .mv-upd, .mv-acct) {
+body.mt .mv-sheet .biz-cat i { background: linear-gradient(90deg, #b98326, #f1d27a); }
+body.mt .mv-sheet :is(.home-stat, .biz-row, .mv-tstats div, .mv-tiles3 div, .mv-ins, .mv-bring, .mv-sub, .mv-doc, .mhp-bill, .mv-upd, .mv-acct) {
   background: rgba(8, 38, 25, .84) !important; border-color: rgba(226, 181, 78, .35) !important; }
 body.mt .mv-sheet :is(.mhp-hero, .mhp-panel, .mv-banner, .mv-budget-top, .mv-bars, .mv-road, .mv-finder, .mv-chart, .mv-tiles .tile, .mv-upd-hero) {
   background: linear-gradient(150deg, rgba(20, 72, 46, .94), rgba(7, 30, 20, .94)) !important; border-color: rgba(226, 181, 78, .45) !important; }

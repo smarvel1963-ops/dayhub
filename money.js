@@ -13,6 +13,7 @@
  * unlimited accounts, CSV import and Reports. Everything lives in S.mh on this phone.
  * 11/28 (Scott: "just work your way through them"): payoffCompare (snowball and avalanche side by side, the same payoffPlan both ways),
  * retirePlan + the Retirement page (tab "retire", drawn in moneyviz.js; its inputs in S.mh.retire), a Retirement card on Goals.
+ * 12/13 v2.11 Businesses (tab "biz", below): "Which business?" on bills and entries, a page per business. Switch MONEY_BIZ.
  */
 "use strict";
 const MH_CATS = [["housing", "🏠", "Housing"], ["utilities", "💡", "Utilities"], ["groceries", "🛒", "Groceries"], ["dining", "🍔", "Eating out"],
@@ -30,7 +31,7 @@ const MH_TABS = [["spend", "🧾", "Transactions"], ["accounts", "🏦", "Accoun
   ["add", "＋", "Add"], ["more", "☰", "Everything"], ["forecast", "📈", "Cash Forecast"], ["insights", "💡", "Smart Insights"], ["vault", "🔐", "Document Vault"],
   ["connect", "🔗", "Connect your money"], ["flow", "🌊", "Cash Flow"],   // v1.46
   ["advisor", "🧭", "Money Advisor"], ["update", "🔄", "Data Update"],   // v1.48
-  ["retire", "🌅", "Retirement"]];   // 11/28 (Scott: "just work your way through them") - Retirement projection (moneyviz.js)
+  ["retire", "🌅", "Retirement"], ["biz", "🏢", "Businesses"]];   // 11/28 (Scott: "just work your way through them") - Retirement projection (moneyviz.js)
 // Words in a bank's description -> category (CSV import, and the hint when a spend is typed with no category).
 // own-money moves come first: "Cash out", "Standard transfer", "Bank deposit to PP account", a card's "Payment - thank you"
 const MH_MOVE = /transfer (to|from)|^transfer\b|cash ?out|cash ?in\b|instant (transfer|deposit)|standard transfer|bank deposit to pp|general (card )?(deposit|withdrawal)|add(ed)? (money|cash|to balance)|payment[ ,-]*thank ?you|internal transfer|online transfer|\bxfer\b|to savings|from savings|to checking|from checking/i;
@@ -215,9 +216,9 @@ function parseCsv(text) {
 }
 const txKey = t => `${t.date}|${(+t.amt).toFixed(2)}|${String(t.what || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24)}`;
 // Adds rows to the log, skipping any already there. -> how many were added
-function addTx(rows, acct) {
-  const M = mh(), have = new Set(M.tx.map(txKey)); let n = 0;
-  rows.forEach(r => { const t = { id: uid(), date: r.date, amt: r.amt, what: r.what, cat: r.cat, acct: acct || "", src: r.src || "", ...(r.bill ? { bill: r.bill } : {}) };
+function addTx(rows, acct, bill) {                         // bill = a bill just marked paid: another bill with the same name and amount isn't a copy of this one, a removed bill's entry is (v2.11)
+  const M = mh(), have = new Set(M.tx.filter(x => !bill || !x.bill || x.bill === bill || !S.bills.some(b => b.id === x.bill)).map(txKey)); let n = 0;
+  rows.forEach(r => { const t = { id: uid(), date: r.date, amt: r.amt, what: r.what, cat: r.cat, acct: acct || "", src: r.src || "", ...(r.bill ? { bill: r.bill } : {}), ...(bizById(r.biz) ? { biz: r.biz } : {}) };
     if (!have.has(txKey(t))) { M.tx.push(t); have.add(txKey(t)); n++; } });
   return n;
 }
@@ -292,7 +293,7 @@ function mhSheet() {
   if (!el) { el = document.createElement("div"); el.id = "mhSheet"; el.className = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
   return el;
 }
-function hideMh() { const el = document.getElementById("mhSheet"); if (el) el.classList.add("hidden"); MH_OPEN = false; MH_MSG = ""; MH_IMPORT = null; MH_EDIT = null; MH_PADD = false; MH_PEDIT = null; if (typeof MV_SCAN !== "undefined") { MV_SCAN = null; MV_BIG = null; } }
+function hideMh() { const el = document.getElementById("mhSheet"); if (el) el.classList.add("hidden"); MH_OPEN = false; MH_MSG = ""; MH_IMPORT = null; MH_EDIT = null; MH_PADD = false; MH_PEDIT = null; MH_BIZ = ""; MH_BIZED = false; if (typeof MV_SCAN !== "undefined") { MV_SCAN = null; MV_BIG = null; } }
 function showMh(tab) {
   if (tab) MH_TAB = tab; MH_OPEN = true;
   const el = mhSheet(), T = MH_TABS.find(x => x[0] === MH_TAB) || MH_TABS[0]; el.setAttribute("aria-label", T[2]);
@@ -329,6 +330,7 @@ function mhPane() {
       <p class="fine">Type each balance from your bank's app. Money Hub never logs in to your bank.</p>`;
   }
   if (MH_TAB === "bills") return mhPayments();
+  if (MH_TAB === "biz") return mhBizHtml();                  // v2.11 Businesses
   if (MH_TAB === "goals") return mhGoals();                  // v1.44 Goals & Savings (Savings Islands)             // v1.43 Upcoming Payments (Hub OS)
   if (MH_TAB === "budget") {
     const R = budgetRows(m), set = new Set(R.map(r => r.cat));
@@ -409,6 +411,7 @@ function mhPane() {
       ${fresh.slice(0, 8).map(r => `<div class="row"><span class="ci">${mcat(r.cat)[1]}</span><div class="grow">${esc(r.what || "-")}<span class="sub">${mDate(r.date)} · ${esc(mcat(r.cat)[2])}</span></div><b>${r.amt < 0 ? "−" : "+"}${usd(Math.abs(r.amt))}</b></div>`).join("")}
       ${fresh.length > 8 ? `<p class="fine">…and ${fresh.length - 8} more.</p>` : ""}
       <form class="qa-form" data-mhimport="1"><label class="field">Which account <select name="acct"><option value="">None</option>${M.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>
+        ${bizPick("")}
         <div class="foot-actions"><button class="btn sm" ${fresh.length ? "" : "disabled"}>Add ${fresh.length}</button><button class="btn sm ghost" type="button" data-mhimportno="1">Cancel</button></div></form>
       <p class="fine">Categories are a guess from the description - change any one after.</p>`;
   }
@@ -418,14 +421,14 @@ function mhPane() {
     <form class="qa-form" data-mhtx="1"><div class="hpv-row"><select name="dir" aria-label="Money in or out"><option value="out">− Spent</option><option value="in">+ Money in</option></select>
         <input name="amt" inputmode="decimal" placeholder="Amount $" required aria-label="Amount"><input type="date" name="date" value="${t}" aria-label="Date"></div>
       <div class="two"><input name="what" placeholder="What for, e.g. Kroger" aria-label="What for"><select name="cat" aria-label="Category"><option value="">Category: guess it</option>${catOpts("", true)}</select></div>
-      <button class="btn sm">Add</button></form>
+      ${bizPick("")}<button class="btn sm">Add</button></form>
     ${mhGate() ? `<p class="fine">📥 ${STORE_MODE ? esc(storeLock("Importing your bank's CSV")) : `Import your bank's CSV: ${esc(PLAN.MONEY_NAME)}.`}</p>`
       : `<label class="btn sm ghost" style="align-self:flex-start">📥 Import bank CSV<input type="file" accept=".csv,.ofx,.qfx,.qbo,text/csv" data-mhcsv="1" hidden></label>
          <p class="fine" style="margin:4px 0 8px">On your bank's website: Activity → Download → CSV. Duplicates are skipped.</p>`}
     ${L.map(x => { const h = ym(x.date) !== mon ? `<p class="sub" style="margin:10px 0 4px"><b>${monthName(ym(x.date))}</b></p>` : ""; mon = ym(x.date);
       return h + (MH_EDIT === x.id
-        ? `<form class="row" data-mhtxcat="${x.id}"><div class="grow">${esc(x.what || "-")}</div><select name="cat" aria-label="Category">${catOpts(x.cat, x.amt > 0)}</select><button class="btn sm ghost">Save</button></form>`
-        : `<div class="row"><button class="ci mh-cat" data-mhedit="${x.id}" aria-label="Change category">${mcat(x.cat)[1]}</button><div class="grow">${esc(x.what || mcat(x.cat)[2])}<span class="sub">${mDate(x.date)} · ${esc(mcat(x.cat)[2])}${x.src ? ` · ${esc(x.src)}` : ""}</span></div>
+        ? `<form class="row" data-mhtxcat="${x.id}"><div class="grow">${esc(x.what || "-")}</div><select name="cat" aria-label="Category">${catOpts(x.cat, x.amt > 0)}</select>${bizAll().length ? bizSel(x.biz) : ""}<button class="btn sm ghost">Save</button></form>`
+        : `<div class="row"><button class="ci mh-cat" data-mhedit="${x.id}" aria-label="Change category">${mcat(x.cat)[1]}</button><div class="grow">${esc(x.what || mcat(x.cat)[2])}<span class="sub">${mDate(x.date)} · ${esc(mcat(x.cat)[2])}${bizTag(x)}${x.src ? ` · ${esc(x.src)}` : ""}</span></div>
           <b style="${x.amt > 0 ? "color:var(--green, #34d399)" : ""}">${x.amt < 0 ? "−" : "+"}${usd(Math.abs(x.amt))}</b><button class="icon-btn" data-mhdel="tx:${x.id}" aria-label="Remove">✕</button></div>`); }).join("")}
     ${!L.length ? `<p class="fine">Nothing logged yet.</p>` : ""}`;
 }
@@ -464,13 +467,13 @@ function mhPayments() {
   const card = r => { const b = r.b, ic = PAY_ICONS[b.cat] || mcat(b.cat || "bills")[1];
     if (MH_PEDIT === b.id) return `<form class="mhp-bill mhp-edit" data-mhbillsave="${b.id}"><div class="mhp-sym" aria-hidden="true">${ic}</div><div class="mhp-fields">
         <input name="name" value="${esc(b.name)}" required aria-label="Bill name"><div class="hpv-row"><input name="amount" inputmode="decimal" value="${esc(b.amount)}" required aria-label="Amount">
-        <input name="day" inputmode="numeric" value="${esc(b.day)}" required aria-label="Due day of the month"><select name="cat" aria-label="Category">${catOpts(b.cat || "bills")}</select></div>
+        <input name="day" inputmode="numeric" value="${esc(b.day)}" required aria-label="Due day of the month"><select name="cat" aria-label="Category">${catOpts(b.cat || "bills")}</select></div>${bizPick(b.biz)}
         <input name="url" inputmode="url" value="${esc(b.url || "")}" placeholder="Pay page link (https://…), optional" aria-label="Pay page link">
         <label class="fine" style="display:flex;gap:8px;align-items:center;margin:2px 0"><input type="checkbox" name="auto" style="width:auto;flex:none;margin:0" ${b.auto ? "checked" : ""}><span>On autopay</span></label>
         <div class="foot-actions"><button class="btn sm">Save</button><button class="btn sm ghost" type="button" data-mhbilledit="">Cancel</button><button class="btn sm ghost" type="button" data-mhdel="bill:${b.id}">Delete</button></div></div></form>`;
     const tone = typeof mvTone === "function" ? mvTone(b.name, b.cat) : "";   // v1.45 brand / category colour
     return `<article class="mhp-bill ${r.paid ? "paid" : ""}"><div class="mhp-sym" aria-hidden="true"${tone ? ` style="background:linear-gradient(145deg, ${tone}, color-mix(in srgb, ${tone} 50%, #000))"` : ""}>${ic}</div>
-      <div class="mhp-det"><strong>${esc(b.name)}</strong><small>${mDate(r.due)} · ${b.auto ? "Autopay expected" : "Manual payment"}</small>
+      <div class="mhp-det"><strong>${esc(b.name)}</strong><small>${mDate(r.due)} · ${b.auto ? "Autopay expected" : "Manual payment"}${bizTag(b)}</small>
         <div class="mhp-acts">${r.paid ? `<button data-mhunpaid="${b.id}" aria-label="Undo paid for ${esc(b.name)}">Undo paid</button>` : `<button data-mhpaid="${b.id}" aria-label="Mark ${esc(b.name)} paid">Mark paid</button>`}
           <button data-mhbilledit="${b.id}" aria-label="Edit ${esc(b.name)}">✏️ Edit</button>${typeof bxShareBtn === "function" ? bxShareBtn(`mbill|${b.id}`, b.name, " ", "📤 Share") : ""}${safeUrl(b.url) ? `<a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">Pay ↗</a>` : ""}</div></div>
       <div class="mhp-amt"><b>${money(Number(b.amount) || 0)}</b><span class="mhp-st ${r.paid ? "paid" : r.late ? "late" : ""}">${r.paid ? "✓ Paid" : r.late ? "Late" : r.today ? "Due today" : "Scheduled"}</span></div></article>`; };
@@ -484,7 +487,7 @@ function mhPayments() {
     <div class="mhp-sec"><div><h3>Payment Timeline</h3><small>${mon} ${t.slice(0, 4)}</small></div><button class="mhp-action" data-mhpadd="1">${MH_PADD ? "Close" : "+ Add bill"}</button></div>
     ${MH_PADD ? `<form class="qa-form mhp-panel" data-mhbill="1"><input name="name" placeholder="Bill, e.g. Electric" required aria-label="Bill name">
         <div class="hpv-row"><input name="amount" inputmode="decimal" placeholder="Amount $" required aria-label="Amount"><input name="day" inputmode="numeric" placeholder="Due day (1-31)" required aria-label="Due day of the month">
-          <select name="cat" aria-label="Category">${catOpts("bills")}</select></div>
+          <select name="cat" aria-label="Category">${catOpts("bills")}</select></div>${bizPick("")}
         <input name="url" inputmode="url" placeholder="Pay page link (https://…), optional" aria-label="Pay page link">
         <label class="fine" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" name="auto" style="width:auto;flex:none;margin:0"><span>On autopay</span></label>
         <button class="btn sm">Add bill</button></form>` : ""}
@@ -551,11 +554,93 @@ function mhGoals() {
       <button class="btn sm">Add goal</button></form></div>`;
 }
 
+// ------------------------------------------------------------ v2.11 BUSINESSES (Scott 11/25: "Link the apps to Google Sheets: bills, budgets, projects, businesses",
+// 12/12 "Yes, start it"; step 3 of docs/hub_improvement/GOOGLE_SHEETS_PLAN_2026-12-12.md). S.mh.biz = [{id, name, icon}]. A bill (S.bills) or an entry (S.mh.tx)
+// can say which business it was for: biz = that id, nothing there = personal. Each business has a page (tab "biz"): in, out and what's left for a month or a year.
+// The same entries still count in every other Money Hub total, so no number anywhere else changes. The pick shows only once there is a business.
+const BIZ_ICONS = ["🏢", "🛒", "🚚", "🔧", "🧁", "💇", "🏠", "📚", "🎨", "💻", "🌱", "🐾"], BIZ_MAX = 30;
+const BIZ_PERIODS = [["month", "This month"], ["year", "This year"], ["last", "Last year"], ["all", "All"]];
+let MH_BIZ = "", MH_BIZP = "year", MH_BIZED = false, MH_BIZMORE = 60;      // the open business ("" = the list), its period, its name being changed, how many entries show
+const bizOn = () => switchOn("MONEY_BIZ");
+const bizAll = () => bizOn() && S.mh && Array.isArray(S.mh.biz) ? S.mh.biz.filter(z => z && typeof z.id === "string" && z.id && typeof z.name === "string" && z.name) : [];
+const bizById = id => id ? bizAll().find(z => z.id === id) || null : null;
+const bizIcon = z => BIZ_ICONS.includes(z.icon) ? z.icon : "🏢";
+const bizPut = (o, id) => { if (bizById(id)) o.biz = id; else delete o.biz; return o; };
+const bizTag = x => { const z = x && bizById(x.biz); return z ? ` · ${bizIcon(z)} ${esc(z.name)}` : ""; };
+const bizSel = v => `<select name="biz" aria-label="Which business?"><option value="">Personal</option>${bizAll().map(z => `<option value="${esc(z.id)}" ${v === z.id ? "selected" : ""}>${bizIcon(z)} ${esc(z.name)}</option>`).join("")}</select>`;
+const bizPick = v => bizAll().length ? `<label class="field biz-pick">Which business? ${bizSel(v)}</label>` : "";
+const bizIn = (d, p, t = today()) => p === "month" ? ym(d) === ym(t) : p === "year" ? String(d).slice(0, 4) === t.slice(0, 4) : p === "last" ? String(d).slice(0, 4) === String(+t.slice(0, 4) - 1) : true;
+// One business's entries in a period, the newest first. -> {L (all of them), inc, out, byCat}. Moving your own money is listed but never counted, as everywhere else.
+function bizSum(id, p) {
+  const L = mh().tx.filter(x => x && x.biz === id && /^\d{4}-\d{2}-\d{2}$/.test(typeof x.date === "string" ? x.date : "") && bizIn(x.date, p)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id > a.id ? 1 : -1)), byCat = {}; let inc = 0, out = 0;
+  L.forEach(x => { const a = Number(x.amt) || 0; if (x.cat === "transfer") return; if (a > 0) inc += a; else { out -= a; byCat[x.cat] = (byCat[x.cat] || 0) - a; } });
+  return { L, inc, out, byCat };
+}
+const bizNet = v => { const n = Math.round(v * 100) / 100; return `<b class="${n < 0 ? "neg" : "in"}">${n < 0 ? "−" : ""}${usd(Math.abs(n))}</b>`; };
+const bizIcons = v => `<div class="mhp-icons" role="radiogroup" aria-label="Picture">${BIZ_ICONS.map(ic => `<label><input type="radio" name="icon" value="${ic}" ${ic === v ? "checked" : ""}><span>${ic}</span></label>`).join("")}</div>`;
+function mhBizHtml() {
+  const z = bizById(MH_BIZ); if (z) return mhBizPage(z);
+  MH_BIZ = ""; MH_BIZED = false; const L = bizAll();
+  return `<p class="fine" style="margin-top:0">${L.length ? "This year so far. Tap one for its page." : "Have a business or a side job? Give it a name here. Then you can say which business a bill or an entry is for, and see each one on its own page."}</p>
+    ${L.map(b => { const t = bizSum(b.id, "year"); return `<button class="biz-row" data-mhbiz="${esc(b.id)}"><span class="biz-ic" aria-hidden="true">${bizIcon(b)}</span><span class="grow"><b>${esc(b.name)}</b><small>${usd(t.inc)} in · ${usd(t.out)} out</small></span>
+      <span class="biz-net">${bizNet(t.inc - t.out)}<small>left</small></span><span aria-hidden="true">›</span></button>`; }).join("")}
+    ${L.length < BIZ_MAX ? `<form class="qa-form biz-new" data-mhbizadd="1"><h3>＋ ${L.length ? "Another business" : "Your business"}</h3>${bizIcons("🏢")}
+      <input name="name" maxlength="40" placeholder="Its name, e.g. Sam's Lawn Care" required aria-label="Business name"><button class="btn sm">Add business</button></form>` : ""}`;
+}
+function mhBizPage(z) {
+  const T = bizSum(z.id, MH_BIZP), cats = Object.keys(T.byCat).sort((a, b) => T.byCat[b] - T.byCat[a]), top = cats.length ? T.byCat[cats[0]] : 0;
+  const bills = payRows(today()).filter(r => r.b.biz === z.id), every = mh().tx.some(x => x && x.biz === z.id), word = MH_BIZP === "month" ? "this month" : MH_BIZP === "last" ? "last year" : MH_BIZP === "all" ? "yet" : "this year";
+  const row = typeof mvTxRow === "function" ? mvTxRow : x => `<div class="row"><div class="grow">${esc(x.what || mcat(x.cat)[2])}<span class="sub">${mDate(x.date)}</span></div><b>${x.amt < 0 ? "−" : "+"}${usd(Math.abs(x.amt))}</b></div>`;
+  return `<div class="mv-links biz-top"><button class="btn sm ghost" data-mhbiz="">‹ All businesses</button><button class="btn sm ghost" data-mhbized="1" aria-expanded="${MH_BIZED}">✏️ ${MH_BIZED ? "Close" : "Edit"}</button></div>
+    ${MH_BIZED ? `<form class="qa-form biz-new" data-mhbizsave="${esc(z.id)}">${bizIcons(bizIcon(z))}<input name="name" maxlength="40" value="${esc(z.name)}" required aria-label="Business name">
+      <div class="foot-actions"><button class="btn sm">Save</button><button class="btn sm ghost" type="button" data-mhbizdel="${esc(z.id)}">Remove this business</button></div>
+      <p class="fine">Removing it keeps its bills and entries. They go back to Personal.</p></form>`
+      : `<h3 class="biz-h"><span aria-hidden="true">${bizIcon(z)}</span> ${esc(z.name)}</h3>`}
+    <div class="hos-chips mv-chips" role="group" aria-label="When">${BIZ_PERIODS.map(([k, l]) => `<button class="${MH_BIZP === k ? "on" : ""}" data-mhbizp="${k}" aria-pressed="${MH_BIZP === k}">${l}</button>`).join("")}</div>
+    <div class="mv-tstats"><div><small>In</small><b class="in">${usd(T.inc)}</b></div><div><small>Out</small><b>${usd(T.out)}</b></div><div><small>Left</small>${bizNet(T.inc - T.out)}</div></div>
+    ${cats.length ? `<div class="mv-grp"><h4>Where it went</h4></div>${cats.slice(0, 6).map(k => `<div class="biz-cat"><span>${mcat(k)[1]} ${esc(mcat(k)[2])}</span><b>${usd(T.byCat[k])}</b><i style="width:${Math.max(2, Math.round(T.byCat[k] / top * 100))}%"></i></div>`).join("")}` : ""}
+    <div class="mv-grp"><h4>Its bills</h4>${bills.length ? `<span>${money(bills.reduce((n, r) => n + (Number(r.b.amount) || 0), 0))} a month</span>` : ""}</div>
+    ${bills.map(r => `<button class="biz-row" data-mhbilledit="${esc(r.b.id)}" aria-label="Edit ${esc(r.b.name)}"><span class="grow"><b>${esc(r.b.name)}</b><small>${mDate(r.due)} · ${r.paid ? "Paid" : r.late ? "Late" : r.today ? "Due today" : "Not paid yet"}</small></span><b>${money(Number(r.b.amount) || 0)}</b><span aria-hidden="true">›</span></button>`).join("")
+      || `<p class="fine">None yet. In Bills, tap Edit on one and pick ${esc(z.name)}.</p>`}
+    <div class="mv-grp"><h4>Money in and out</h4>${T.L.length ? `<span>${T.L.length.toLocaleString("en-US")}</span>` : ""}</div>
+    ${T.L.slice(0, MH_BIZMORE).map(row).join("") || `<p class="fine">Nothing ${word}.${every ? "" : " Add one below, or tap the picture next to an entry in Transactions and pick this business."}</p>`}
+    ${T.L.length > MH_BIZMORE ? `<button class="btn sm ghost mv-more" data-mhbizmore="1">Show ${Math.min(60, T.L.length - MH_BIZMORE)} more</button>` : ""}
+    <h3 class="mv-h">Add one by hand</h3>
+    <form class="qa-form" data-mhtx="1"><input type="hidden" name="biz" value="${esc(z.id)}"><div class="hpv-row"><select name="dir" aria-label="Money in or out"><option value="out">− Spent</option><option value="in">+ Money in</option></select>
+        <input name="amt" inputmode="decimal" placeholder="Amount $" required aria-label="Amount"><input type="date" name="date" value="${today()}" aria-label="Date"></div>
+      <div class="two"><input name="what" placeholder="What for, e.g. supplies" aria-label="What for"><select name="cat" aria-label="Category"><option value="">Category: guess it</option>${catOpts("", true)}</select></div>
+      <button class="btn sm">Add to ${esc(z.name)}</button></form>
+    <p class="fine">These still count in your Money Hub totals, budget and reports.</p>`;
+}
+const bizTop = () => { const el = document.querySelector("#mhSheet .sheet-body"); [el, el && el.parentElement].forEach(x => { if (x) x.scrollTop = 0; }); };
+function bizClick(ds) {
+  if (ds.mhbiz !== undefined) { MH_BIZ = bizById(ds.mhbiz) ? ds.mhbiz : ""; MH_BIZED = false; MH_BIZMORE = 60; MH_EDIT = null; MH_MSG = ""; showMh("biz"); bizTop(); return true; }
+  if (ds.mhbizp) { MH_BIZP = BIZ_PERIODS.some(p => p[0] === ds.mhbizp) ? ds.mhbizp : "year"; MH_BIZMORE = 60; MH_EDIT = null; showMh("biz"); return true; }
+  if (ds.mhbized) { MH_BIZED = !MH_BIZED; MH_MSG = ""; showMh("biz"); return true; }
+  if (ds.mhbizmore) { MH_BIZMORE += 60; showMh("biz"); return true; }
+  if (ds.mhbizdel) { const z = bizById(ds.mhbizdel), M = mh(); if (!z) return true;
+    snap(); M.biz = M.biz.filter(y => y !== z); S.bills.concat(M.tx).forEach(x => { if (x && x.biz === z.id) delete x.biz; });   // its bills and entries stay
+    MH_BIZ = ""; MH_BIZED = false; MH_MSG = ""; save(); showMh("biz"); bizTop(); render(); toast(`${z.name} removed. Its bills and entries are Personal now`, true); return true; }
+  return false;
+}
+function bizSubmit(f, data) {
+  if (!f.dataset.mhbizadd && !f.dataset.mhbizsave) return false;
+  const M = mh(), z = bizById(f.dataset.mhbizsave), name = String(data.name || "").replace(/\s+/g, " ").trim().slice(0, 40), icon = BIZ_ICONS.includes(data.icon) ? data.icon : "🏢";
+  if (!bizOn() || (f.dataset.mhbizsave && !z)) return true;
+  const bad = !name ? "Type the name of the business." : bizAll().some(y => y !== z && y.name.toLowerCase() === name.toLowerCase()) ? `You already have ${name}.` : !z && bizAll().length >= BIZ_MAX ? `${BIZ_MAX} businesses is the most Money Hub keeps.` : "";
+  if (bad) { MH_MSG = bad; mhMsgShow(); return true; }
+  if (z) Object.assign(z, { name, icon }); else { M.biz = Array.isArray(M.biz) ? M.biz : []; MH_BIZ = uid(); M.biz.push({ id: MH_BIZ, name, icon }); }
+  MH_BIZED = false; MH_MSG = ""; save(); showMh("biz"); bizTop(); render(); toast(z ? `${icon} ${name} saved` : `${icon} ${name} added. Now you can pick it on bills and entries`); return true;
+}
+// For the AI helper's questions about the person's own money: each business by name, what came in and went out.
+const bizFacts = () => { const r = n => +n.toFixed(2); return bizAll().map(z => { const m = bizSum(z.id, "month"), y = bizSum(z.id, "year"); return { name: z.name, thisMonth: { moneyIn: r(m.inc), moneyOut: r(m.out) }, thisYear: { moneyIn: r(y.inc), moneyOut: r(y.out) } }; }); };
+
 // ------------------------------------------------------------ events (ui.js calls these first)
 function mhClick(ds) {
   if (MODE !== "money") return false;
   if (typeof mvClick === "function" && mvClick(ds)) return true;      // v1.45 moneyviz.js
-  if (ds.mhtab) { MH_MSG = ""; MH_IMPORT = null; MH_EDIT = null; showMh(ds.mhtab); return true; }
+  if (bizClick(ds)) return true;                                      // v2.11 Businesses
+  if (ds.mhtab) { MH_MSG = ""; MH_IMPORT = null; MH_EDIT = null; MH_BIZ = ""; MH_BIZED = false; showMh(ds.mhtab); return true; }
   if (ds.mhclose) { hideMh(); render(); return true; }
   if (ds.mhrefhide) { MH_REFER_MEM = [...new Set([...MH_REFER_MEM, ds.mhrefhide])];
     try { localStorage.setItem(MH_REFER_KEY, mhReferHidden().join(",")); } catch (e) { /* private mode: off Home until Money Hub closes (MH_REFER_MEM) */ }
@@ -567,7 +652,7 @@ function mhClick(ds) {
     save(); showMh(); render(); return true; }
   if (ds.mhpaid) { const b = S.bills.find(x => x.id === ds.mhpaid); if (!b) return true;   // v1.43: paid for THIS month; records only
     const m = ym(today()); b.paid = m;
-    const n = addTx([{ date: today(), amt: -(Number(b.amount) || 0), what: b.name, cat: b.cat || "bills", src: `bill ${m}`, bill: b.id }]);
+    const n = addTx([{ date: today(), amt: -(Number(b.amount) || 0), what: b.name, cat: b.cat || "bills", src: `bill ${m}`, bill: b.id, biz: b.biz }], "", b.id);
     save(); showMh("bills"); render(); toast(`💳 ${b.name} paid${n ? " - logged in Spending" : ""}`); return true; }
   if (ds.mhunpaid) { const b = S.bills.find(x => x.id === ds.mhunpaid); if (!b) return true;
     const m = ym(today()), d = parseDay(m + "-01"); d.setMonth(d.getMonth() - 1); b.paid = ymd(d).slice(0, 7);
@@ -576,7 +661,7 @@ function mhClick(ds) {
   if (ds.mhgoaldel) { S.goals = S.goals.filter(g => g.id !== ds.mhgoaldel); save(); showMh("goals"); render(); return true; }
   if (ds.mhfilter) { MH_PF = ds.mhfilter; showMh("bills"); return true; }
   if (ds.mhpadd) { MH_PADD = !MH_PADD; MH_PEDIT = null; showMh("bills"); return true; }
-  if (ds.mhbilledit !== undefined) { MH_PEDIT = ds.mhbilledit || null; MH_PADD = false; showMh("bills"); return true; }
+  if (ds.mhbilledit !== undefined) { if (MH_TAB === "biz") { MH_PF = "all"; MV_PDAY = ""; MV_PVIEW = "list"; } MH_PEDIT = ds.mhbilledit || null; MH_PADD = false; showMh("bills"); return true; }
   if (ds.mhsubren) { const s = M.subs.find(x => x.id === ds.mhsubren); if (!s) return true;
     const from = s.next && s.next > today() ? s.next : today(); s.next = s.every === "year" ? addMonthsDayM(from, 12) : s.every === "week" ? addDays(from, 7) : addMonthsDayM(from, 1);
     addTx([{ date: today(), amt: -s.amt, what: s.name, cat: "subs", src: "subscription" }]); save(); showMh("subs"); render(); toast(`🔁 ${s.name} renewed to ${mDate(s.next)}`); return true; }
@@ -585,7 +670,7 @@ function mhClick(ds) {
   if (ds.mhbudgetoff) { delete M.budgets[ds.mhbudgetoff]; save(); showMh("budget"); render(); return true; }
   if (ds.mhplanreset) { M.plan = {}; save(); showMh("payday"); return true; }
   if (ds.mhimportno) { MH_IMPORT = null; showMh("spend"); return true; }
-  if (ds.mhedit) { MH_EDIT = ds.mhedit; showMh("spend"); return true; }
+  if (ds.mhedit) { MH_EDIT = ds.mhedit; showMh(MH_TAB === "biz" ? "biz" : "spend"); return true; }
   return false;
 }
 // Same day-of-month n months on (no Auto Hub dependency).
@@ -630,6 +715,7 @@ document.addEventListener("change", e => {                             // the ot
 function mhSubmit(f, data) {
   if (MODE !== "money") return false;
   if (typeof mvSubmit === "function" && mvSubmit(f, data)) return true;   // v1.45 moneyviz.js
+  if (bizSubmit(f, data)) return true;                                    // v2.11 Businesses
   const M = mh(), day = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : today(), pos = v => Math.abs(amt(v));
   if (f.dataset.mhsetup) {
     if (data.freq) { const err = mhSetPay(data); if (err) { toast(`${err} Or choose Skip for now.`); return true; } }
@@ -643,8 +729,8 @@ function mhSubmit(f, data) {
     MH_MSG = ""; save(); showMh("payday"); render(); toast(data.freq ? "💵 Your pay is saved" : "Payday cleared"); return true; }
   if (f.dataset.mhquick || f.dataset.mhtx) { const a = pos(data.amt); if (!a) { MH_MSG = "Type an amount."; mhMsgShow(); return true; }
     const inn = data.dir === "in", what = String(data.what || "").trim().slice(0, 80), cat = data.cat || (inn ? "income" : catGuess(what));
-    M.tx.push({ id: uid(), date: day(data.date), amt: inn ? a : -a, what, cat, acct: "" }); MH_MSG = ""; save(); render();
-    if (f.dataset.mhtx) showMh("spend"); toast(`${inn ? "💵" : mcat(cat)[1]} ${usd(a)} ${inn ? "in" : "logged"}`); return true; }
+    M.tx.push(bizPut({ id: uid(), date: day(data.date), amt: inn ? a : -a, what, cat, acct: "" }, data.biz)); MH_MSG = ""; save(); render();
+    if (f.dataset.mhtx) showMh(MH_TAB === "biz" ? "biz" : "spend"); toast(`${inn ? "💵" : mcat(cat)[1]} ${usd(a)} ${inn ? "in" : "logged"}`); return true; }
   if (f.dataset.mhacct) { if (!mhCanAddAcct()) return true; const name = String(data.name || "").trim(); if (!name) return true;
     const kind = MH_ACCTS.some(x => x[0] === data.kind) ? data.kind : "checking";
     M.accounts.push({ id: uid(), kind, name: name.slice(0, 40), bal: ["credit", "loan"].includes(kind) ? pos(data.bal) : amt(data.bal), apr: pos(data.apr) || 0, min: pos(data.min) || 0, at: today() });
@@ -654,13 +740,14 @@ function mhSubmit(f, data) {
   // paid = the "paid through" month, as Day Hub: added after this month's due day = this month handled
   if (f.dataset.mhbill) { const name = String(data.name || "").trim(), d = Math.round(Number(data.day)), a = pos(data.amount);
     if (!name || !a || !(d >= 1 && d <= 31)) { MH_MSG = "Add the name, amount and the day of the month it's due."; mhMsgShow(); return true; }
-    S.bills.push({ id: uid(), name: name.slice(0, 60), amount: a, day: d, paid: d < new Date().getDate() ? ym(today()) : prevMonthKey(), auto: !!data.auto, cat: MH_CATS.some(x => x[0] === data.cat) ? data.cat : "bills", url: safeUrl(data.url) });
+    S.bills.push(bizPut({ id: uid(), name: name.slice(0, 60), amount: a, day: d, paid: d < new Date().getDate() ? ym(today()) : prevMonthKey(), auto: !!data.auto, cat: MH_CATS.some(x => x[0] === data.cat) ? data.cat : "bills", url: safeUrl(data.url) }, data.biz));
     MH_MSG = ""; MH_PADD = false; save(); showMh("bills"); render(); toast(`💳 ${name} added`); return true; }
   if (f.dataset.mhbillsave) { const b = S.bills.find(x => x.id === f.dataset.mhbillsave); if (!b) return true;
     const name = String(data.name || "").trim(), d = Math.round(Number(data.day)), a = Math.abs(amt(data.amount));
     if (!name || !a || !(d >= 1 && d <= 31)) { MH_MSG = "Add the name, amount and the day of the month it's due."; mhMsgShow(); return true; }
     if (String(data.url || "").trim() && !safeUrl(data.url)) { MH_MSG = "The pay page link must start with https://"; mhMsgShow(); return true; }
     Object.assign(b, { name: name.slice(0, 60), amount: a, day: d, auto: !!data.auto, cat: MH_CATS.some(x => x[0] === data.cat) ? data.cat : "bills", url: safeUrl(data.url) });
+    if (data.biz !== undefined && data.biz !== ((bizById(b.biz) || {}).id || "")) [b, ...M.tx.filter(x => x.bill === b.id && x.src === `bill ${ym(today())}`)].forEach(x => bizPut(x, data.biz));   // paid already this month: that entry follows the bill
     MH_PEDIT = null; MH_MSG = ""; save(); showMh("bills"); render(); toast(`💳 ${b.name} saved`); return true; }
   if (f.dataset.mhgoal) { const name = String(data.name || "").trim(), tgt = Math.abs(amt(data.target)); if (!name || !tgt) { MH_MSG = "Add a name and a target."; mhMsgShow(); return true; }
     S.goals.push({ id: uid(), name: name.slice(0, 50), target: tgt, saved: Math.abs(amt(data.saved)), icon: GOAL_ICONS.includes(data.icon) ? data.icon : "💰", by: /^\d{4}-\d{2}-\d{2}$/.test(data.by || "") ? data.by : "" });
@@ -681,9 +768,9 @@ function mhSubmit(f, data) {
       const a = { id: uid(), kind, name: I.src === "bank" ? "Bank account" : (MH_SRCS.find(x => x[0] === I.src) || [0, "Account"])[1], bal: 0, at: today() }; M.accounts.push(a); acct = a.id; } }
     const A = M.accounts.find(x => x.id === acct);
     if (A) { A.imp = today(); if (I.src && I.src !== "bank") A.src = I.src; if (data.setbal && I.bal != null) { A.bal = ["credit", "loan"].includes(A.kind) ? Math.abs(I.bal) : I.bal; A.at = I.balDate || today(); } }
-    const n = addTx(I.rows.map(r => ({ ...r, src: "CSV" })), acct); MH_IMPORT = null;
+    const n = addTx(I.rows.map(r => ({ ...r, src: "CSV", biz: data.biz })), acct); MH_IMPORT = null;
     save(); showMh("spend"); render(); toast(`📥 ${n} transaction${n === 1 ? "" : "s"} added`); return true; }
-  if (f.dataset.mhtxcat) { const x = M.tx.find(y => y.id === f.dataset.mhtxcat); if (x && data.cat) x.cat = data.cat; MH_EDIT = null; save(); showMh("spend"); render(); return true; }
+  if (f.dataset.mhtxcat) { const x = M.tx.find(y => y.id === f.dataset.mhtxcat); if (x && data.cat) x.cat = data.cat; if (x && data.biz !== undefined) bizPut(x, data.biz); MH_EDIT = null; save(); showMh(MH_TAB === "biz" ? "biz" : "spend"); render(); return true; }
   return false;
 }
 // A file shared to Money Hub (moneyhub/sw.js share target) -> the same check-before-adding screen as a picked file.
@@ -724,8 +811,8 @@ function mhContext() {
     months: months.map(mm => { const x = monthTotals(mm); return { month: mm, moneyIn: +x.inc.toFixed(2), moneyOut: +x.out.toFixed(2), byCategory: Object.fromEntries(Object.entries(x.byCat).map(([k, v]) => [mcat(k)[2], +v.toFixed(2)])) }; }),
     budgets: budgetRows(ym(t)).map(r => ({ category: mcat(r.cat)[2], limit: r.lim, spent: +r.spent.toFixed(2) })),
     subscriptions: M.subs.map(s => ({ name: s.name, cost: s.amt, every: s.every, renews: s.next || undefined, cancelled: s.off || undefined })),
-    recent: M.tx.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(x => ({ date: x.date, amount: x.amt, what: x.what || undefined, category: mcat(x.cat)[2] })),
-    ...mhAdvisorFacts(t) };
+    recent: M.tx.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).map(x => ({ date: x.date, amount: x.amt, what: x.what || undefined, category: mcat(x.cat)[2], business: (bizById(x.biz) || {}).name })),
+    ...(bizAll().length ? { businesses: bizFacts() } : {}), ...mhAdvisorFacts(t) };
 }
 // v1.48 Money Advisor: the forecast, safe-to-spend and debts as FACTS, so "can I afford..." answers use the same math as the app.
 function mhAdvisorFacts(t) {

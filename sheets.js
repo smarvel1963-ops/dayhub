@@ -1,7 +1,7 @@
 /* SAVE AS: sheets.js · LOCATION: C:/MarvelApps/dayhub/sheets.js
  * THE GOOGLE SHEET (v2.07; Scott 11/25 "Link the apps to Google Sheets: bills, budgets, projects", 12/12 "Yes, start it").
  * Day Hub, Money Hub and Home Hub only. One spreadsheet called "My Hubs" in the person's OWN Google Drive. Nothing passes through us.
- * Plan: C:/MarvelApps/docs/hub_improvement/GOOGLE_SHEETS_PLAN_2026-12-12.md (this is its step 2).
+ * Plan: C:/MarvelApps/docs/hub_improvement/GOOGLE_SHEETS_PLAN_2026-12-12.md (its step 2; step 3, Money Hub's Businesses tab, is v2.11).
  * Loaded by ui.js in those three Hubs while the GOOGLE_SHEET switch is on. app.js keeps the few pieces start-up needs (the token, sheetOn, the scope).
  *
  * THE RULES
@@ -20,7 +20,7 @@
 "use strict";
 const SH_DRIVE = "https://www.googleapis.com/drive/v3/files", SH_API = "https://sheets.googleapis.com/v4/spreadsheets";
 const SH_MIME = "application/vnd.google-apps.spreadsheet", SH_NAME = "My Hubs", SH_MARK = "hubsSheet", SH_SHARED = "hub.sheet";
-const SH_BASE = { day: 4100, money: 4200, home: 4300 }, SH_TOPIC = { summary: 1, bills: 2, budget: 3, spending: 4, projects: 5 };
+const SH_BASE = { day: 4100, money: 4200, home: 4300 }, SH_TOPIC = { summary: 1, bills: 2, budget: 3, spending: 4, projects: 5, businesses: 6 };
 const SH_HUB = { day: "Day", money: "Money", home: "Home" }[MODE] || "Day";
 const SH_COLOR = { day: { red: .23, green: .51, blue: .96 }, money: { red: .13, green: .7, blue: .37 }, home: { red: .96, green: .62, blue: .04 } }[MODE] || {};
 const SH_LAYOUT = 1;                     // raise it when the tabs' columns change: every phone then rewrites its tabs once
@@ -60,15 +60,22 @@ function shBudget() {
     .forEach(k => { const c = monthTotals(k).byCat; Object.keys(c).sort((a, b) => c[b] - c[a]).forEach(x => rows.push([first(k), mcat(x)[2], null, c[x], null])); });
   return { cols: [["Month", "month"], ["Category", "text"], ["Limit", "money"], ["Spent", "money"], ["Left", "money"]], rows };
 }
+const shCut = (l, d) => { const a = l.filter(x => x && shDay(x[d])).sort((x, y) => y[d].localeCompare(x[d])); return { a: a.slice(0, SH_ROWS), more: a.length > SH_ROWS }; };   // the newest SH_ROWS
+const shMore = c => c.more ? `The newest ${SH_ROWS.toLocaleString("en-US")} are here; the rest are in the app.` : "";
 // Moving your own money (bank -> savings) is never money in or out in the app, so it has its own column and In and Out add up to the app's numbers.
 function shSpending() {
-  const cut = (l, d) => { const a = l.filter(x => x && shDay(x[d])).sort((x, y) => y[d].localeCompare(x[d])); return { a: a.slice(0, SH_ROWS), more: a.length > SH_ROWS }; };
-  const note = c => c.more ? `The newest ${SH_ROWS.toLocaleString("en-US")} are here; the rest are in the app.` : "";
+  const cut = shCut, note = shMore;
   if (MODE !== "money") { const c = cut(S.money.spends, "day");
     return { cols: [["Date", "date"], ["What", "text"], ["Amount", "money"]], rows: c.a.map(x => [x.day, x.what || "Spending", x.amt]), note: note(c) }; }
   const M = mh(), acct = new Map(M.accounts.map(a => [a.id, a.name])), c = cut(M.tx, "date");
   return { cols: [["Date", "date"], ["What", "text"], ["Category", "text"], ["In", "money"], ["Out", "money"], ["Moved", "money"], ["Account", "text"]], note: note(c),
     rows: c.a.map(t => { const a = shNum(t.amt) || 0, own = t.cat === "transfer"; return [t.date, t.what, mcat(t.cat)[2], !own && a > 0 ? a : "", !own && a < 0 ? -a : "", own ? a : "", acct.get(t.acct) || ""]; }) };
+}
+// v2.11 Money Hub: every entry that says which business it was for, all the businesses in one list (sort or filter on Business). Own-money moves are left out, as in the totals on their pages.
+function shBusinesses() {
+  const B = new Map(bizAll().map(z => [z.id, z.name])), c = shCut(mhFlow().filter(t => t && B.has(t.biz)), "date");
+  return { cols: [["Date", "date"], ["Business", "text"], ["What", "text"], ["Category", "text"], ["In", "money"], ["Out", "money"]], note: shMore(c),
+    rows: c.a.map(t => { const a = shNum(t.amt) || 0; return [t.date, B.get(t.biz), t.what || mcat(t.cat)[2], mcat(t.cat)[2], a > 0 ? a : "", a < 0 ? -a : ""]; }) };
 }
 function shProjects() {
   if (MODE === "home") {
@@ -110,8 +117,8 @@ function shSummary() {
 }
 // This Hub's tabs, filled in. -> [{ key, id, title, cols: [[heading, kind]], rows, note }]
 function sheetTabs() {
-  const T = { summary: ["Summary", shSummary], bills: ["Bills", shBills], budget: ["Budget", shBudget], spending: ["Spending", shSpending], projects: ["Projects", shProjects] };
-  return { day: ["summary", "bills", "spending", "projects"], money: ["summary", "bills", "budget", "spending"], home: ["summary", "bills", "projects"] }[MODE]
+  const T = { summary: ["Summary", shSummary], bills: ["Bills", shBills], budget: ["Budget", shBudget], spending: ["Spending", shSpending], projects: ["Projects", shProjects], businesses: ["Businesses", shBusinesses] };
+  return { day: ["summary", "bills", "spending", "projects"], money: ["summary", "bills", "budget", "spending", ...(MODE === "money" && bizOn() ? ["businesses"] : [])], home: ["summary", "bills", "projects"] }[MODE]
     .map(k => ({ key: k, id: SH_BASE[MODE] + SH_TOPIC[k], title: `${SH_HUB} ${T[k][0]}`, note: "", ...T[k][1]() }));
 }
 function shHash(tabs) {                                                    // the rows only, never the time: the same rows are never sent twice
@@ -344,7 +351,7 @@ function sheetForget() {                                                     // 
 }
 
 // ------------------------------------------------------------ the box in Settings, next to Backup
-const SH_WHAT = { day: "bills, spending, lists and to-dos", money: "bills, subscriptions, budget and spending", home: "bills and home projects" }[MODE];
+const SH_WHAT = { day: "bills, spending, lists and to-dos", money: "bills, subscriptions, budget, spending and businesses", home: "bills and home projects" }[MODE];
 function drawSheetBox(busy) {
   const g = document.getElementById("sheetBox"); if (!g) return;
   if (!sheetHas()) { g.innerHTML = ""; return; }

@@ -100,14 +100,14 @@ HEALTH = {"name": "Sam", "city": "80202", "hh": {"setup": "2026-01-01",
   "medlog": [{"date": "2026-09-30", "text": "t"}], "doses": {"2026-10-01": {"m1|08:00": {"s": "taken", "at": "08:05"}}}, "water": {"2026-10-01": 3}, "steps": {"2026-10-01": 5000},
   "checkins": {"2026-10-01": {"mood": 3, "energy": 3, "note": "n", "sym": ["headache"]}}, "goals": {"water": 8, "steps": 6000, "sleep": 8},
   "card": {"allergies": "a", "conditions": "c", "blood": "O+", "hospital": "h", "doctor": "d", "notes": "n", "contacts": [{"name": "n", "rel": "r", "phone": "5551212"}]}}}
-MONEY = {"name": "Sam", "city": "80202", "bills": [{"id": "b1", "name": "Rent", "amount": 900, "day": 15, "paid": "2026-09", "auto": False, "cat": "bills", "url": ""}],
+MONEY = {"name": "Sam", "city": "80202", "bills": [{"id": "b1", "name": "Rent", "amount": 900, "day": 15, "paid": "2026-09", "auto": False, "cat": "bills", "url": "", "biz": "z1"}],
   "goals": [{"id": "g1", "name": "Trip", "target": 1000, "saved": 100, "icon": "💰", "by": "2027-01-01", "pic": ""}],
   "payday": {"freq": "biweekly", "next": "2026-10-09", "amount": 1500, "d1": 1, "d2": 15},
   "mh": {"setup": "2026-01-01", "accounts": [{"id": "a1", "kind": "checking", "name": "Checking", "bal": 100, "apr": 0, "min": 0, "at": "2026-10-01", "web": "bank.com", "src": "manual"}, {"id": "a2", "kind": "credit", "name": "Card", "bal": 500, "apr": 20, "min": 25, "at": "2026-09-01"}],
-  "tx": [{"id": "t1", "date": "2026-09-30", "amt": -20, "what": "Food", "cat": "food", "acct": "a1", "src": "scan"}, {"id": "t2", "date": "2026-09-25", "amt": 1500, "what": "Pay", "cat": "pay", "acct": "a1"}],
+  "tx": [{"id": "t1", "date": "2026-09-30", "amt": -20, "what": "Food", "cat": "food", "acct": "a1", "src": "scan", "biz": "z1"}, {"id": "t2", "date": "2026-09-25", "amt": 1500, "what": "Pay", "cat": "pay", "acct": "a1"}],
   "subs": [{"id": "s1", "name": "Stream", "amt": 10, "every": "month", "next": "2026-10-10", "cat": "fun"}],
   "budgets": {"food": 200, "fun": 100}, "plan": {"start": 100, "check": 1000, "bills": 500, "other": 100, "save": 200}, "debt": {"extra": 25, "method": "avalanche"}, "payCash": 300, "payCheck": 1500,
-  "vault": [{"id": "dv1", "type": "tax", "title": "t", "date": "2026-09-30"}]}}
+  "vault": [{"id": "dv1", "type": "tax", "title": "t", "date": "2026-09-30"}], "biz": [{"id": "z1", "name": "Shop", "icon": "🏢"}]}}
 AUTO = {"name": "Sam", "city": "80202", "garage": {"gas": 3.5, "cars": [{"id": "c1", "nick": "T", "year": 2020, "make": "Ford", "model": "F-150", "trim": "XL", "engine": "V8", "vin": "1FA6P8CF0L5100001", "miles": 30000, "paid": 30000, "price": 25000, "boughtOn": "2020-01-01", "body": "Pickup", "thumb": "data:image/jpeg;base64,AAAA", "cover": "p1", "every": {"oil": [5000, 6]},
     "services": [{"id": "sv1", "kind": "oil", "date": "2026-09-01", "miles": 29000, "cost": 50, "note": "n"}], "fuel": [{"id": "f1", "date": "2026-09-20", "miles": 29800, "gal": 10, "cost": 30}, {"id": "f2", "date": "2026-09-27", "miles": 30000, "gal": 11, "cost": 33}],
     "odo": [{"id": "o1", "date": "2026-09-27", "miles": 30000}], "papers": [{"id": "pp1", "kind": "insurance", "name": "Ins", "expires": "2026-12-01", "cost": 100, "paid": "2026-01-01", "ref": "r", "note": "n"}],
@@ -117,7 +117,8 @@ AUTO = {"name": "Sam", "city": "80202", "garage": {"gas": 3.5, "cars": [{"id": "
 # name, address, records, how to open a screen, the car to open, the edit forms (name, js) on top of the home screen and every listed tab
 FUZZ = [("Health Hub", T.HEALTHP, HEALTH, "showHh", None, [("medicine form", "HH_EDIT = 'm1'; showHh('meds'); HH_EDIT = null"), ("appointment form", "HH_APEDIT = 'ap1'; showHh('appts'); HH_APEDIT = null"),
                                                            ("open appointment", "HH_AP = 'ap1'; showHh('appts'); HH_AP = null"), ("visit summary", "HH_VISIT = 'ap1'; showHh('visit'); HH_VISIT = null")]),
-        ("Money Hub", T.MONEYP, MONEY, "showMh", None, [("bill form", "MH_PEDIT = 'b1'; showMh('bills'); MH_PEDIT = null"), ("sign-in link form", "MV_WEB = 'a1'; showMh('update'); MV_WEB = ''"), ("transaction form", "MH_EDIT = 't1'; showMh('spend'); MH_EDIT = null"), ("calendar", "MV_PVIEW = 'cal'; showMh('bills'); MV_PVIEW = 'list'")]),
+        ("Money Hub", T.MONEYP, MONEY, "showMh", None, [("bill form", "MH_PEDIT = 'b1'; showMh('bills'); MH_PEDIT = null"), ("sign-in link form", "MV_WEB = 'a1'; showMh('update'); MV_WEB = ''"), ("transaction form", "MH_EDIT = 't1'; showMh('spend'); MH_EDIT = null"), ("calendar", "MV_PVIEW = 'cal'; showMh('bills'); MV_PVIEW = 'list'"),
+                                                        ("a business's page", "MH_BIZ = (bizAll()[0] || {}).id; showMh('biz'); MH_BIZED = true; showMh('biz'); MH_BIZED = false; MH_BIZ = ''")]),
         ("Auto Hub", T.AUTOP, AUTO, "showCar", "c1", [("road trip box", "AUTO_TRIPOPEN = true; showCar('c1', 'fuel'); AUTO_TRIPOPEN = false"), ("one photo", "AUTO_VIEW = 'p1'; showCar('c1', 'photos'); AUTO_VIEW = null")])]
 STEP = """([data, fn, arg, extras]) => { const errs = [];
   const tabs = fn === 'showHh' ? HH_TABS.map(x => x[0]) : fn === 'showMh' ? MH_TABS.map(x => x[0]) : AUTO_TABS.map(x => x[0]);

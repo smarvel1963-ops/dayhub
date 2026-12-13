@@ -138,8 +138,8 @@ function mvNavEnsure() {
 // ------------------------------------------------------------ MORE: every section as big tiles (Scott 10/5 tile nav)
 const MV_MORE_TILES = [["advisor", "🧭", "Advisor"], ["update", "🔄", "Data Update"], ["spend", "🧾", "Transactions"], ["connect", "🔗", "Connect"], ["flow", "🌊", "Cash Flow"], ["accounts", "🏦", "Accounts"], ["budget", "🎯", "Budget"], ["debt", "⛓️", "Debt"], ["subs", "📅", "Subscriptions"],
   ["payday", "💵", "Payday"], ["forecast", "📈", "Cash Forecast"], ["insights", "💡", "Insights"], ["vault", "🔐", "Vault"], ["reports", "📊", "Reports"], ["goals", "🏝️", "Goals"], ["bills", "💳", "Payments"],
-  ["retire", "🌅", "Retirement"]];   // 11/28 (Scott: "just work your way through them") - Retirement
-const mvMoreHtml = () => tileNav(MV_MORE_TILES.map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-mhtab="${k}"` }))
+  ["retire", "🌅", "Retirement"], ["biz", "🏢", "Businesses"]];   // 11/28 (Scott: "just work your way through them") - Retirement; v2.11 Businesses (money.js)
+const mvMoreHtml = () => tileNav(MV_MORE_TILES.filter(([k]) => k !== "biz" || bizOn()).map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-mhtab="${k}"` }))
     .concat([["cal", "🗓️", "Calendar"], ["notes", "📝", "Notes"], ["calc", "🧮", "Calculator"]].map(([k, i, l]) => ({ icon: i, label: l, attrs: `data-bx="${k}"` }))), 3, "mv-tiles") +   // v1.73 basics.js
   `<p class="fine">Connect pulls in your bank, cards, Cash App, Venmo and PayPal from their downloaded files - on this phone, never a password. Shared accounts (two people, one money picture) are on the way.</p>` +
   (typeof mhReferCardHtml === "function" ? mhReferCardHtml("mh-refer-in", false) : "");   // 12/06 invite links (money.js)
@@ -166,8 +166,8 @@ const mvManualForm = (v = {}) => `<form class="qa-form mv-form" data-mhtx="1" da
     <input name="amt" class="mv-amt" inputmode="decimal" placeholder="$0.00" required aria-label="Amount" value="${esc(v.amt || "")}">
     <div class="two"><input name="what" placeholder="What for, e.g. Kroger" aria-label="What for" value="${esc(v.what || "")}"><input type="date" name="date" value="${today()}" aria-label="Date"></div>
     <select name="cat" aria-label="Category"><option value="">Category: guess it</option>${catOpts(v.cat || "", true)}</select>
-    <button class="btn">Add to Transactions</button></form>
-  <div class="mv-links"><button class="btn sm ghost" data-mvgo="bill">💳 Add a bill</button><button class="btn sm ghost" data-mhtab="goals">🏝️ New goal</button><button class="btn sm ghost" data-mhtab="subs">📅 Subscription</button></div>`;
+    ${bizPick("")}<button class="btn">Add to Transactions</button></form>
+  <div class="mv-links"><button class="btn sm ghost" data-mvgo="bill">💳 Add a bill</button><button class="btn sm ghost" data-mhtab="goals">🏝️ New goal</button><button class="btn sm ghost" data-mhtab="subs">📅 Subscription</button>${bizOn() ? `<button class="btn sm ghost" data-mhtab="biz">🏢 ${bizAll().length ? "Businesses" : "For a business?"}</button>` : ""}</div>`;
 // "45 dollars at Kroger" -> {amt: 45, what: "Kroger", dir: "out"}. Pure (the tests call it).
 function parseSpoken(s) {
   s = String(s || "").trim(); const m = s.replace(/,(?=\d{3})/g, "").match(/\$?\s*(\d+(?:\.\d{1,2})?)/);
@@ -231,6 +231,7 @@ function mvReviewHtml() {
         + row("💲", k === "paystub" ? "Take-home" : "Amount", `<input name="amt" inputmode="decimal" value="${esc(f.amt)}" placeholder="0.00" required>`)}
       ${row("📅", k === "bill" ? "Due" : "Date", `<input type="date" name="date" value="${esc(k === "bill" ? f.due || f.date : f.date)}">`)}
       ${k === "receipt" || k === "bill" ? row("🏷️", "Category", `<select name="cat">${catOpts(f.cat)}</select>`) : ""}
+      ${k !== "document" && bizAll().length ? row("🏢", "Business", bizSel(f.biz || "")) : ""}
       ${k === "bill" ? `<label class="fine mv-check"><input type="checkbox" name="auto" ${f.auto ? "checked" : ""}><span>On autopay · repeats every month on this day</span></label>` : ""}
       ${k === "paystub" ? `<label class="fine mv-check"><input type="checkbox" name="setpay" checked><span>Use this as my usual paycheck (the forecast uses it)</span></label>` : ""}
       ${k !== "document" ? `<label class="fine mv-check"><input type="checkbox" name="keep" checked><span>Keep the photo in my Document Vault</span></label>` : ""}
@@ -245,12 +246,12 @@ async function mvSaveScan(data) {
   if (k === "document" && !String(data.title || "").trim()) { MH_MSG = "Give it a title."; mhMsgShow(); return; }
   let said, tab;
   if (k === "receipt") { const cat = MH_CATS.some(c => c[0] === data.cat) && data.cat !== "other" ? data.cat : catGuess(who);   // left on Other = our guess from the name
-    M.tx.push({ id: uid(), date: d, amt: -a, what: who, cat, acct: "", src: "scan" }); said = `${mcat(cat)[1]} ${usd(a)} at ${who || "the store"} added`; tab = "spend"; }
+    M.tx.push(bizPut({ id: uid(), date: d, amt: -a, what: who, cat, acct: "", src: "scan" }, data.biz)); said = `${mcat(cat)[1]} ${usd(a)} at ${who || "the store"} added`; tab = "spend"; }
   else if (k === "bill") { const day = +d.slice(8);
     if (!who) { MH_MSG = "Who is the bill from?"; mhMsgShow(); return; }
-    S.bills.push({ id: uid(), name: who, amount: a, day, paid: d < today() && ym(d) === ym(today()) ? ym(today()) : prevMonthKey(), auto: !!data.auto, cat: MH_CATS.some(c => c[0] === data.cat) ? data.cat : "bills", url: "" });
+    S.bills.push(bizPut({ id: uid(), name: who, amount: a, day, paid: d < today() && ym(d) === ym(today()) ? ym(today()) : prevMonthKey(), auto: !!data.auto, cat: MH_CATS.some(c => c[0] === data.cat) ? data.cat : "bills", url: "" }, data.biz));
     said = `💳 ${who} ${usd(a)} due the ${day}${["th", "st", "nd", "rd"][day % 10 > 3 || [11, 12, 13].includes(day) ? 0 : day % 10]} of each month`; tab = "bills"; }
-  else if (k === "paystub") { M.tx.push({ id: uid(), date: d, amt: a, what: who || "Paycheck", cat: "pay", acct: "", src: "scan" });
+  else if (k === "paystub") { M.tx.push(bizPut({ id: uid(), date: d, amt: a, what: who || "Paycheck", cat: "pay", acct: "", src: "scan" }, data.biz));
     if (data.setpay) S.payday.amount = a; said = `💵 ${usd(a)} paycheck added`; tab = "spend"; }
   if (img && (k === "document" || data.keep)) {
     const doc = k === "document" ? (MV_DOCS.some(x => x[0] === data.doc) ? data.doc : "other") : k;
@@ -265,19 +266,21 @@ async function mvSaveScan(data) {
 function mvTxRows() {
   const q = MV_Q.trim().toLowerCase();
   return mh().tx.filter(x => (MV_TF === "all" || (MV_TF === "in" ? x.amt > 0 : MV_TF === "out" ? x.amt < 0 : !!x.bill || /^bill /.test(x.src || "")))
-    && (!MV_TC || x.cat === MV_TC) && (!q || `${x.what} ${mcat(x.cat)[2]} ${Math.abs(x.amt)}`.toLowerCase().includes(q)))
+    && (!MV_TC || x.cat === MV_TC) && (!q || `${x.what} ${mcat(x.cat)[2]} ${Math.abs(x.amt)} ${(bizById(x.biz) || {}).name || ""}`.toLowerCase().includes(q)))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.id > a.id ? 1 : -1));
 }
+// One entry: its category picture (tap = change the category and, with a business, which one it was for), what, when, how much, ✕. Transactions and a business's page.
+const mvTxRow = x => MH_EDIT === x.id
+  ? `<form class="mv-tx${bizAll().length ? " biz-ed" : ""}" data-mhtxcat="${x.id}"><div class="grow"><b>${esc(x.what || "-")}</b></div><select name="cat" aria-label="Category">${catOpts(x.cat, x.amt > 0)}</select>${bizAll().length ? bizSel(x.biz) : ""}<button class="btn sm ghost">Save</button></form>`
+  : `<div class="mv-tx"><button class="mh-cat mv-ic" style="--tone:${mvTone(x.what, x.cat)}" data-mhedit="${x.id}" aria-label="Change category${bizAll().length ? " or business" : ""} for ${esc(x.what || "this")}">${mcat(x.cat)[1]}</button>
+        <div class="grow"><b>${esc(x.what || mcat(x.cat)[2])}</b><small>${esc(mcat(x.cat)[2])} · ${mvRel(x.date)}${MH_TAB === "biz" ? "" : bizTag(x)}${x.src === "scan" ? " · 📷" : x.src === "CSV" ? " · 📥" : ""}</small></div>
+        <strong class="${x.amt > 0 ? "in" : ""}">${x.amt < 0 ? "−" : "+"}${usd(Math.abs(x.amt))}</strong><button class="mv-x" data-mhdel="tx:${x.id}" aria-label="Remove">✕</button></div>`;
 function mvTxList() {
   const all = mvTxRows(), L = all.slice(0, MV_MORE), t = today(), wk = mvWeekStart(t), lwk = addDays(wk, -7);
   const grp = d => d >= wk ? "This week" : d >= lwk ? "Last week" : monthName(ym(d));
   const groups = []; L.forEach(x => { const g = grp(x.date); if (!groups.length || groups[groups.length - 1].g !== g) groups.push({ g, L: [] }); groups[groups.length - 1].L.push(x); });
   if (!L.length) return `<p class="hos-hint">${mh().tx.length ? "Nothing matches." : "Nothing logged yet - tap ＋ to add one, snap a receipt, or import your bank's CSV."}</p>`;
-  return groups.map(({ g, L }) => `<div class="mv-grp"><h4>${g}</h4><b>${mvSign(L.reduce((n, x) => n + x.amt, 0))}</b></div>` + L.map(x => MH_EDIT === x.id
-    ? `<form class="mv-tx" data-mhtxcat="${x.id}"><div class="grow"><b>${esc(x.what || "-")}</b></div><select name="cat" aria-label="Category">${catOpts(x.cat, x.amt > 0)}</select><button class="btn sm ghost">Save</button></form>`
-    : `<div class="mv-tx"><button class="mh-cat mv-ic" style="--tone:${mvTone(x.what, x.cat)}" data-mhedit="${x.id}" aria-label="Change category for ${esc(x.what || "this")}">${mcat(x.cat)[1]}</button>
-        <div class="grow"><b>${esc(x.what || mcat(x.cat)[2])}</b><small>${esc(mcat(x.cat)[2])} · ${mvRel(x.date)}${x.src === "scan" ? " · 📷" : x.src === "CSV" ? " · 📥" : ""}</small></div>
-        <strong class="${x.amt > 0 ? "in" : ""}">${x.amt < 0 ? "−" : "+"}${usd(Math.abs(x.amt))}</strong><button class="mv-x" data-mhdel="tx:${x.id}" aria-label="Remove">✕</button></div>`).join("")).join("")
+  return groups.map(({ g, L }) => `<div class="mv-grp"><h4>${g}</h4><b>${mvSign(L.reduce((n, x) => n + x.amt, 0))}</b></div>` + L.map(mvTxRow).join("")).join("")
     + (all.length > L.length ? `<button class="btn sm ghost mv-more" data-mvmore="1">Show ${Math.min(60, all.length - L.length)} more</button>` : "");
 }
 function mvTxHtml() {
@@ -292,7 +295,7 @@ function mvTxHtml() {
     <form class="qa-form" data-mhtx="1"><div class="hpv-row"><select name="dir" aria-label="Money in or out"><option value="out">− Spent</option><option value="in">+ Money in</option></select>
         <input name="amt" inputmode="decimal" placeholder="Amount $" required aria-label="Amount"><input type="date" name="date" value="${t}" aria-label="Date"></div>
       <div class="two"><input name="what" placeholder="What for, e.g. Kroger" aria-label="What for"><select name="cat" aria-label="Category"><option value="">Category: guess it</option>${catOpts("", true)}</select></div>
-      <button class="btn sm">Add</button></form>
+      ${bizPick("")}<button class="btn sm">Add</button></form>
     ${mhGate() ? `<p class="fine">📥 ${STORE_MODE ? esc(storeLock("Importing your bank's CSV")) : `Import your bank's CSV: ${esc(PLAN.MONEY_NAME)}.`}</p>`
       : `<div class="mv-links">${mvFileBtn("📥 Import a file", "", "btn sm ghost")}<button class="btn sm ghost" data-mhtab="connect">🔗 Bank, Cash App, Venmo…</button></div>
          <p class="fine" style="margin:4px 0 8px">The CSV / QFX download from your bank, card, Cash App, Venmo or PayPal. Read on this phone; duplicates are skipped.</p>`}`;
@@ -829,6 +832,7 @@ function mvImportHtml() {
     ${fresh.length > 10 ? `<p class="fine mv-center">…and ${fresh.length - 10} more.</p>` : ""}
     <form class="qa-form" data-mhimport="1"><label class="field">Which account is this?<select name="acct">${M.accounts.map(a => `<option value="${a.id}" ${a.id === match ? "selected" : ""}>${macct(a.kind)[1]} ${esc(a.name)}</option>`).join("")}
         ${mhCanAddAcct() ? `<option value="new" ${!match ? "selected" : ""}>＋ New account: ${esc(I.src === "bank" ? "Bank account" : mvSrcName(I.src))}</option>` : ""}<option value="">None</option></select></label>
+      ${bizPick("")}
       ${I.bal != null ? `<label class="mv-check fine"><input type="checkbox" name="setbal" value="1" checked><span>Set the balance to <b>${usd(Math.abs(I.bal))}</b> (from the file${I.balDate ? `, ${mDate(I.balDate)}` : ""})</span></label>` : ""}
       <div class="foot-actions"><button class="btn sm" ${fresh.length ? "" : "disabled"}>Add ${fresh.length}</button><button class="btn sm ghost" type="button" data-mhimportno="1">Cancel</button></div></form>
     <p class="fine">Categories are a guess from the description - change any one after. ↔️ = money moving between your own accounts, kept out of your totals.</p>`;

@@ -1,6 +1,10 @@
 {
- "version": "2.10",
+ "version": "2.11",
  "notes": {
+  "2.11": [
+   "🏢 Money Hub: have a business or a side job? Add it under More → Businesses, then pick it on a bill or on money in and out. Each one gets its own page: what came in, what went out and what's left.",
+   "📊 Money Hub: if your Google Sheet is on, those entries also get a tab of their own, Money Businesses."
+  ],
   "2.10": [
    "✨ The AI helper now shows what's left, right on its buttons. When it's on, tap ✨ at the top for Your AI: what you've used this month and what it can do for you in each Hub.",
    "👍 If the AI can't be reached, no credit is used. Your questions and its answers aren't kept in the list.",
