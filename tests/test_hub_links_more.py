@@ -318,7 +318,10 @@ def t_fit(b, base):
     for w in (320, 360, 390, 412):
         for big in (False, True):
             a = phone(b, base, UNI, {"simple": big} if big else {}, {}, width=w, wait=False); a.js("big => document.body.classList.toggle('simple', big)", big); a.page.wait_for_timeout(80); r = a.js(row)
-            check(f"{w} px{', big letters' if big else ''}: 8 px or more on both sides of the button", r["title"] >= 8 and r["count"] >= 8 and r["lines"] >= 0 and r["inside"] and r["oneLine"], r); a.close()
+            check(f"{w} px{', big letters' if big else ''}: 8 px or more on both sides of the button", r["title"] >= 8 and r["count"] >= 8 and r["lines"] >= 0 and r["inside"] and r["oneLine"], r)
+            t = a.js("""() => { const q = s => document.querySelector(s), n = document.createRange(); n.selectNodeContents(q('.hero-top .brand')); const R = [...q('.hero-btns').children].filter(x => x.offsetWidth).map(x => x.getBoundingClientRect());
+              return { gap: Math.round(R[0].left - n.getBoundingClientRect().right), right: Math.round(innerWidth - R[R.length - 1].right), small: Math.min(...R.map(x => Math.min(x.width, x.height))), n: R.length }; }""")
+            check(f"{w} px{', big letters' if big else ''}: the top row: the name clear of the buttons, every button whole", t["gap"] >= 6 and t["right"] >= 8 and t["small"] >= 40 and t["n"] >= 3, t); a.close()
 
 
 SECTIONS = {"car": t_car, "sit": t_sit, "groc": t_groc, "share": t_share, "worth": t_worth, "uni": t_uni, "off": t_off, "crafted": t_crafted, "fit": t_fit}
