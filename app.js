@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.16";
+const VERSION = "2.17";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -679,7 +679,7 @@ function gcalWanted() {
     const recurrence = rule ? [`RRULE:${rule}`, ...(skip || []).map(d => start.date
       ? `EXDATE;VALUE=DATE:${d.replace(/-/g, "")}` : `EXDATE;TZID=${GTZ}:${d.replace(/-/g, "")}T${start.dateTime.slice(11).replace(/:/g, "")}`)] : undefined;
     out[key] = { summary, location: location || "", start, end, ...(recurrence ? { recurrence } : {}),
-      reminders: { useDefault: false, overrides: [{ method: "popup", minutes: mins }] } };
+      reminders: { useDefault: false, overrides: [...new Set([].concat(mins))].map(minutes => ({ method: "popup", minutes })) } };
   };
   S.events.forEach(e => { const rule = rruleFor(e); if (!rule && e.day < old) return;
     put(`ev:${e.id}`, e.title, e.where, e.time ? timed(e.day, e.time, 60) : allDay(e.day), rule, e.skip, e.time ? lead : 900); });
@@ -687,7 +687,7 @@ function gcalWanted() {
     put(`sh:${x.id}`, "💼 Work shift", "", timed(x.day, x.start, Math.round(shiftHours({ ...x, brk: 0 }) * 60) || 60), null, null, lead); });
   S.people.forEach(p => { const d = personNext(p);
     put(`pp:${p.id}`, `${PKIND[p.kind] || "⭐"} ${p.kind === "birthday" ? `${p.name}'s birthday` : p.name}`, "", allDay(d),
-        p.md === "02-29" ? `FREQ=YEARLY;BYMONTH=2;${mdRule(29)}` : "FREQ=YEARLY", null, p.lead > 0 ? Math.min(p.lead, 28) * 1440 - 540 : 900); });
+        p.md === "02-29" ? `FREQ=YEARLY;BYMONTH=2;${mdRule(29)}` : "FREQ=YEARLY", null, p.lead > 0 ? [Math.min(p.lead, 28) * 1440 - 540, 900] : 900); });   // v2.17: ahead of time for the gift AND 9 AM the day before
   S.bills.forEach(b => { const due = nextDue(b); if (!due) return;
     put(`bill:${b.id}`, `💳 ${b.name} due ${money(b.amount)}`, "", allDay(due), `FREQ=MONTHLY;${mdRule(b.day)}`, null, 900); });
   if (typeof gcalTrips === "function" && switchOn("TRAVEL_CAL")) gcalTrips(put, allDay, old); if (typeof bxGcal === "function") bxGcal(put, allDay, timed, old, lead);   // trip.js: what the Cruise Hub and Trip Hub Passes promise; basics.js (v1.73): each Hub's own dates

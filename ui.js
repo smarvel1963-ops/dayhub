@@ -168,8 +168,7 @@ const CARDS = {
         return `<div class="row"><div class="grow">${esc(b.name)}<span class="sub">${money(b.amount)} · ${prettyDate(b.due)}</span></div>
           <span class="pill ${n < 0 ? "late" : n <= 3 ? "soon" : ""}">${inDays(n)}</span>
           <button class="btn sm ghost" data-paid="${b.id}">Paid</button>
-          <button class="x" data-ics="bill:${b.id}" aria-label="Add to phone calendar">📲</button>
-          <button class="x" data-del="bills:${b.id}" aria-label="Remove">✕</button></div>`; }).join("") +
+          <button class="x" data-billedit="${b.id}" aria-label="Edit ${esc(b.name)}">✏️</button></div>`; }).join("") +
         `<div class="total"><span>Every month</span><b>${money(S.bills.reduce((s, b) => s + Number(b.amount || 0), 0))}</b></div>`;
     } },
 
@@ -1222,10 +1221,13 @@ function qaFields(type) {
       <div class="two"><input name="date" type="date" value="${esc(d)}" required><input name="time" type="time" required></div>`,
     item: `<select name="list">${S.lists.map(l => `<option value="${l.id}" ${l.id === S.listSel ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>
       <input name="text" placeholder="Add an item" required autocomplete="off"><div class="hint">Stays open so you can add a few in a row.</div>`,
-    bill: `<input name="title" placeholder="Bill name (e.g. Electric)" required autocomplete="off">
-      <div class="two"><input name="amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount $" required>
-      <input name="day" type="number" min="1" max="31" inputmode="numeric" placeholder="Due day (1-31)" required></div>
-      <div class="hint">Repeats every month. Tap Paid and it moves to next month.</div>`,
+    // v2.17 (Scott 12/13: "new due date is 18th"): ✏️ on a bill opens the same form, filled in
+    bill: (() => { const b = S.bills.find(x => x.id === BILL_EDIT) || null, v = x => esc(String(x ?? ""));
+      return `${b ? `<label class="field">Bill` : ""}<input name="title" placeholder="Bill name (e.g. Electric)" value="${v(b && b.name)}" required autocomplete="off">${b ? "</label>" : ""}
+      <div class="two">${b ? `<label class="field">Amount $` : ""}<input name="amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount $" value="${v(b && b.amount)}" required>${b ? "</label>" : ""}
+      ${b ? `<label class="field">Due day of the month` : ""}<input name="day" type="number" min="1" max="31" inputmode="numeric" placeholder="Due day (1-31)" value="${v(b && b.day)}" required>${b ? "</label>" : ""}</div>
+      <div class="hint">${b ? "The new day counts this month and every month after." : "Repeats every month. Tap Paid and it moves to next month."}</div>
+      ${b ? `<div class="foot-actions"><button type="button" class="btn sm ghost" data-ics="bill:${esc(b.id)}">📲 Add to phone calendar</button><button type="button" class="btn sm ghost" data-billdel="${esc(b.id)}">Delete this bill</button></div>` : ""}`; })(),
     trip: (() => { const tr = S.trips.find(x => x.id === TRIP_EDIT) || {}; const v = k => esc(tr[k] ?? "");
       // v0.97 Trip Hub: a new trip there is a regular trip; cruise-only boxes are hidden (still sent, so nothing is lost).
       const tt = tr.type || (MODE === "trip" ? "trip" : "cruise"), co = `data-cruiseonly ${tt === "cruise" ? "" : "hidden"}`;
@@ -1352,18 +1354,20 @@ function qaFields(type) {
       <label class="field" style="margin:0">A pay period started on (for every 2 weeks)<input name="pstart" type="date" value="${esc(S.work.periodStart || weekStart(today()))}"></label>
       <div class="hint">Not sure of your tax %? 15–25% covers most people. Check one real paycheck: take-home ÷ gross.</div>`,
   };
-  return (F[type] || F.todo) + `<button class="btn">${type === "forget" ? "Got it" : type === "pay" || type === "event" || (type === "trip" && TRIP_EDIT) ? "Save" : type === "dump" ? (DUMP.length ? `Add all (${DUMP.length})` : "Sort it") : "Add"}</button>`;
+  return (F[type] || F.todo) + `<button class="btn">${type === "forget" ? "Got it" : type === "pay" || type === "event" || (type === "trip" && TRIP_EDIT) || (type === "bill" && BILL_EDIT) ? "Save" : type === "dump" ? (DUMP.length ? `Add all (${DUMP.length})` : "Sort it") : "Add"}</button>`;
 }
 let NOTE_EDIT = null, ERASE_ARMED = 0;
-let TRIP_EDIT = null, PORT_EDIT = null, PORT_DAY = null, PERK_EDIT = null;
+let TRIP_EDIT = null, PORT_EDIT = null, PORT_DAY = null, PERK_EDIT = null, BILL_EDIT = null;
 function openQA(type, keepEdit) {
-  if (!keepEdit) { TRIP_EDIT = null; PERSON_EDIT = null; UPKEEP_EDIT = null; UPKEEP_PRESET = null; ROUTINE_EDIT = null; ALARM_EDIT = null; FUTURE_EDIT = null; }
+  if (!keepEdit) { TRIP_EDIT = null; BILL_EDIT = null; PERSON_EDIT = null; UPKEEP_EDIT = null; UPKEEP_PRESET = null; ROUTINE_EDIT = null; ALARM_EDIT = null; FUTURE_EDIT = null; }
   // Opened from ⚙ (✏️ an alarm, ＋ Add an alarm): close Settings first - it sat on top and hid the form.
   if (!document.getElementById("sheet").classList.contains("hidden")) closeSettings();
   QA_TYPE = type || QA_TYPE;
   if (QA_TYPE !== "dump") DUMP = [];
   if (RECOG) RECOG.stop();
   document.getElementById("qaTypes").innerHTML = qaTypes().map(([k, l]) => `<button class="${k === QA_TYPE ? "on" : ""}" data-qtype="${k}">${l}</button>`).join("");
+  const one = QA_TYPE === "bill" && !!BILL_EDIT, h = document.querySelector("#qa .sheet-head h2");      // v2.17 changing one bill: no other kinds to tap
+  document.getElementById("qaTypes").style.display = one ? "none" : ""; if (h) h.textContent = one ? "Change bill" : "Add";
   const f = document.getElementById("qaForm");
   f.innerHTML = qaFields(QA_TYPE);
   QA_DIRTY = false; qaSaveBtn();
@@ -1418,7 +1422,10 @@ function submitQA(f) {
   else if (ty === "bill") {
     const day = Math.min(31, Math.max(1, Number(d.day))), now = new Date();
     // Added after this month's due day = treat this month as handled; before it = due this month.
-    const paid = day < now.getDate() ? today().slice(0, 7) : prevMonthKey();
+    const paid = day < now.getDate() ? today().slice(0, 7) : prevMonthKey(), old = S.bills.find(x => x.id === BILL_EDIT);
+    // v2.17 ✏️: the same bill, so a month that's paid stays paid and one that isn't still shows as due
+    if (old) { snap(); Object.assign(old, { name: d.title.trim(), amount: Number(d.amount), day }); BILL_EDIT = null;
+      save(); closeQA(); render(); buzz(); const due = nextDue(old); toast(`${old.name} saved ✓${due ? ` Next due ${prettyDate(due)}` : ""}`, true); return; }
     S.bills.push({ id: uid(), name: d.title.trim(), amount: Number(d.amount), day, paid });
   }
   else if (ty === "future") {
@@ -1765,6 +1772,8 @@ document.addEventListener("click", e => {
     toast(`✓ ${x.name.replace(/^\S+\s/, "")} — next ${prettyDate(upkeepNext(x))}`, true); } return; }
   if (ds.updel) { snap(); S.upkeep = S.upkeep.filter(x => x.id !== ds.updel); UPKEEP_EDIT = null; closeQA(); save(); render(); toast("Deleted", true); return; }
   if (ds.pedit) { PERSON_EDIT = ds.pedit; openQA("person", true); return; }
+  if (ds.billedit) { if (!S.bills.some(x => x.id === ds.billedit)) return; openQA("bill"); BILL_EDIT = ds.billedit; openQA("bill", true); return; }
+  if (ds.billdel) { snap(); S.bills = S.bills.filter(x => x.id !== ds.billdel); BILL_EDIT = null; closeQA(); save(); render(); toast("Bill deleted", true); return; }   // the first call lets go of anything else being edited
   if (ds.pgot) { const p = S.people.find(x => x.id === ds.pgot); if (p) { p.got[personNext(p).slice(0, 4)] = true; save(); render(); buzz(); toast("🎁 Got it ✓"); } return; }
   if (ds.pdel) { snap(); S.people = S.people.filter(x => x.id !== ds.pdel); PERSON_EDIT = null; closeQA(); save(); render(); toast("Date deleted", true); return; }
   if (ds.leave) { const c = document.querySelector('[data-card="leave"]');

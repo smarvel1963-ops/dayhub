@@ -212,7 +212,8 @@ function dtBillsNextHtml() {
   return `<section class="card dt-nextbills"><h3><span class="ci">💳</span>Next bills due${up.length ? `<button class="dt-link" data-dtseg="money:bills">All ›</button>` : ""}</h3><div class="body">
     ${up.length ? up.map(b => { const n = daysUntil(b.due);
       return `<div class="row"><div class="grow">${esc(b.name)}<span class="sub">${esc(prettyDate(b.due))} · ${esc(money(b.amount))}</span></div>
-        <span class="pill ${n < 0 ? "late" : n <= 3 ? "soon" : ""}">${esc(inDays(n))}</span><button class="btn sm ghost" data-paid="${esc(b.id)}">Paid</button></div>`; }).join("")
+        <span class="pill ${n < 0 ? "late" : n <= 3 ? "soon" : ""}">${esc(inDays(n))}</span><button class="btn sm ghost" data-paid="${esc(b.id)}">Paid</button>
+        <button class="x" data-billedit="${esc(b.id)}" aria-label="Edit ${esc(b.name)}">✏️</button></div>`; }).join("")
       : `<button class="add-link" data-qa="bill">＋ Add a bill</button>`}</div></section>`;
 }
 function dtPaydayLineHtml() {

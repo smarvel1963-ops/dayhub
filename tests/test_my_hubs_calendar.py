@@ -462,6 +462,15 @@ def t_renew(b, base):
 
 def t_rest(b, base):
     print("\n[9. Trouble, Pro, Disconnect, Erase, Restore, the Play app]")
+    # v2.17 (Scott 12/13, one calendar for everything): a birthday rings ahead of time for the gift AND at 9 AM the day before
+    G = Google(); a = phone(b, base, G); rings = "k => gcalWanted()[k].reminders.overrides.map(o => o.minutes)"
+    a.js("S.people = [['p14', 14], ['p1', 1], ['p0', 0], ['p28', 60]].map(([id, lead]) => ({ id, name: id, kind: 'birthday', md: '11-20', lead, ideas: '', got: {} })); saveLocal(); 0"); connect(a); c = G.hubs()[0]
+    check("a birthday rings two weeks ahead and the day before", a.js(rings, "pp:p14") == [14 * 1440 - 540, 900], a.js(rings, "pp:p14"))
+    check("...a day ahead or no lead: one ring, not two", a.js(rings, "pp:p1") == [900] and a.js(rings, "pp:p0") == [900])
+    check("...never more than 28 days ahead (Google's limit)", a.js(rings, "pp:p28") == [28 * 1440 - 540, 900])
+    check("...and that is what Google was sent", [o["minutes"] for o in G.ours(c)["pp:p14"]["reminders"]["overrides"]] == [14 * 1440 - 540, 900], G.ours(c).get("pp:p14"))
+    check("everything else keeps its one ring", all(a.js(f"({rings})('{k}').length") == 1 for k in WANT))
+    n = len(G.log); push(a); check("nothing is sent again on the next sync", not [x for x in G.log[n:] if x.startswith(("POST", "PUT", "PATCH", "DELETE"))], G.log[n:]); a.close()
     G = Google(); a = phone(b, base, G); connect(a); c = G.hubs()[0]
     a.js("S.events.push({id:'r1',day:'2026-10-09',time:'',title:'Later',rep:'none'}); saveLocal(); 0"); G.say = [Bad(403, "rateLimitExceeded")]; push(a)
     check("'too fast' from Google: not taken for 'not allowed', and the sign-in stays", a.js("!S.gcal.needsWrite && gReady()") and "next sync" in toast(a), toast(a))
