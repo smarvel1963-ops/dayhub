@@ -393,7 +393,7 @@ function tripExploreHtml() {
   const qs = [["🌟", "Top things to do", `What are the top things to do${at}?`], ["🆓", "Free things", `What's free to do${at}?`],
     ["🍽️", "Where to eat", `Where should we eat${at}?`], ["💕", "Something romantic", `Something romantic to do${at}?`],
     ["☔", "Rainy-day ideas", `Rainy-day ideas${at}?`], ["⏱️", "I have 2 hours", `We have 2 hours free${at} — what's worth it?`]];
-  return `<section class="card"><h3>🌎 Things to do${where ? ` — ${esc(where)}` : ""}</h3><div class="body">
+  return `${typeof dmEntryHtml === "function" ? dmEntryHtml() : ""}<section class="card"><h3>🌎 Things to do${where ? ` — ${esc(where)}` : ""}</h3><div class="body">
       ${tr ? "" : `<div class="today-line sub">Add your trip first, then ideas fit where you're going.</div>`}
       ${tileNav(qs.map(([ic, l, q]) => ({ icon: ic, label: l, attrs: `data-askq="${esc(q)}"` })), 3)}
       <p class="fine" style="margin-top:8px">Ideas come from ${esc(APP_NAME)} AI using your own trip. Check opening hours and prices before you go.</p></div></section>`;

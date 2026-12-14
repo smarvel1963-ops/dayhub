@@ -1,0 +1,98 @@
+/* SAVE AS: dontmiss.css · LOCATION: C:/MarvelApps/dayhub/dontmiss.css
+ * Trip Hub's Don't Miss It map (dontmiss.js). Loaded only by ../triphub/index.html. Own colours (parchment, pine, brass, orange, as the new
+ * look's board), so it reads the same over every look; night = body.tt.ttn (new look at night), and the classic look, which is always dark. */
+#dmSheet { --dm-bg: #f6ecd2; --dm-card: #fffaf0; --dm-ink: #23312a; --dm-ink2: #5a5136; --dm-line: #dcc89a; --dm-pine: #16332e; --dm-brass: #b8893b; --dm-go: #c2501a; --dm-on: #1f6b4a; --dm-link: #1d5a8a; --dm-serif: Georgia, "Times New Roman", serif; }
+body.tt.ttn #dmSheet, body:not(.tt) #dmSheet { --dm-bg: #0a1638; --dm-card: #12224f; --dm-ink: #f1f5ff; --dm-ink2: #bccbea; --dm-line: rgba(130, 185, 255, .3); --dm-pine: #0c1d4a; --dm-brass: #f7c948; --dm-go: #c2501a; --dm-on: #1f7a55; --dm-link: #9fd0ff; }
+#dmSheet { align-items: stretch; }
+#dmSheet .dm-body { display: flex; flex-direction: column; width: 100%; max-width: 720px; height: 100vh; height: 100dvh; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: var(--dm-bg); color: var(--dm-ink); animation: none; }
+#dmSheet button, #dmSheet a { font: inherit; -webkit-tap-highlight-color: transparent; }
+#dmSheet button { cursor: pointer; }
+#dmSheet :focus-visible { outline: 3px solid var(--dm-brass); outline-offset: 2px; }
+#dmSheet .dm-list:focus { outline: none; }
+.dm-head { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; background: var(--dm-pine); color: #f8efd8; }
+.dm-head h2 { flex: 1; margin: 0; text-align: center; font-family: var(--dm-serif); font-size: 23px; font-weight: 700; color: #f8efd8; }
+.dm-back { flex: none; width: 48px; height: 48px; display: grid; place-items: center; padding: 0 0 4px; border: 0; border-radius: 14px; background: none; color: #f8efd8; font-size: 36px !important; line-height: 1; }
+.dm-heart { flex: none; position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 24px !important; line-height: 1; }
+.dm-heart.on { background: rgba(248, 239, 216, .22); }
+.dm-heart s { position: absolute; right: 1px; top: 3px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #f8efd8; color: #16332e; text-decoration: none; font: 800 12.5px/20px Inter, system-ui, sans-serif; text-align: center; }
+.dm-picks { flex: none; display: flex; gap: 8px; padding: 2px 10px 10px; background: var(--dm-pine); }
+#dmSheet .dm-picks select { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 30px 0 12px; border: 1.5px solid #f8efd8; border-radius: 13px; -webkit-appearance: none; appearance: none; color: #16332e; font: 700 16px/1.2 Inter, system-ui, sans-serif; text-overflow: ellipsis;
+  background: #f8efd8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2316332e' stroke-width='2.4'/%3E%3C/svg%3E") no-repeat right 11px center; }
+#dmSheet .dm-picks option { background: #fffaf0; color: #23312a; }
+.dm-map { flex: none; height: 41vh; height: 41dvh; min-height: 200px; position: relative; z-index: 0; background: #d9e6e8; border-bottom: 3px solid var(--dm-brass); }
+.dm-map .map-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #23312a; font-size: 16px; }
+.dm-map .leaflet-marker-icon { border: 0; background: none; }
+.dm-map .dm-dot { border-radius: 50%; background: #c62828; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); box-sizing: border-box; }
+.dm-map .dm-bub i { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #fff; box-sizing: border-box; background: #fff center / cover no-repeat; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.dm-map .dm-bub s, .dm-map .dm-num s { display: grid; place-items: center; text-decoration: none; min-width: 21px; height: 21px; padding: 0 3px; border-radius: 12px; background: #c62828; border: 2px solid #fff; box-sizing: border-box; color: #fff; font: 800 12px/1 Inter, system-ui, sans-serif; }
+.dm-map .dm-bub s { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); }
+.dm-map .dm-num em { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid #c62828; box-sizing: border-box; background: #fff3d6; font-size: 17px; line-height: 1; font-style: normal; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); }
+.dm-map .dm-num s { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); min-width: 19px; height: 19px; font-size: 11.5px; }
+.dm-map .dm-bub.sel i, .dm-map .dm-num.sel em { border-color: #f08a3c; box-shadow: 0 0 0 3px #f08a3c, 0 3px 10px rgba(0, 0, 0, .5); }
+.dm-map .dm-num.sel s { background: #f08a3c; color: #23150a; }
+.dm-map .dm-star { font-size: 22px; line-height: 26px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.dm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px calc(env(safe-area-inset-bottom) + 18px); }
+body.upd-on .dm-list { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); }
+.dm-msg { padding: 22px 12px; text-align: center; font-size: 17px; line-height: 1.45; color: var(--dm-ink); }
+.dm-tabs { display: flex; gap: 8px; margin: 0 0 10px; }
+#dmSheet .dm-tabs button { flex: 1 1 auto; min-height: 48px; padding: 0 6px; border-radius: 12px; border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); font-size: 16px; font-weight: 700; }
+#dmSheet .dm-tabs button.on { background: var(--dm-on); border-color: var(--dm-on); color: #fff; }
+.dm-list h3 { margin: 8px 2px 8px; font-family: var(--dm-serif); font-size: 19px; color: var(--dm-ink); }
+#dmSheet .dm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 68px; margin: 0 0 8px; padding: 7px 10px 7px 8px; text-align: left; border: 1.5px solid var(--dm-line); border-radius: 14px; background: var(--dm-card); color: var(--dm-ink); }
+.dm-row .grow { flex: 1; min-width: 0; }
+.dm-row b { display: block; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.dm-row small { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.25; color: var(--dm-ink2); }
+.dm-row .chev { flex: none; font-size: 24px; color: var(--dm-ink2); }
+.dm-n { flex: none; min-width: 22px; text-align: center; font-weight: 800; font-size: 15px; color: var(--dm-ink2); }
+.dm-th { flex: none; width: 54px; height: 54px; border-radius: 11px; background: #e6dcc0 center / cover no-repeat; }
+.dm-th.eat { display: grid; place-items: center; font-size: 26px; background: #fff3d6; }
+.dm-mk { flex: none; font-size: 18px; }
+#dmSheet .dm-all { min-height: 44px; margin: -2px 0 6px; padding: 0 14px 0 8px; border: 0; background: none; color: var(--dm-link); font-size: 16.5px; font-weight: 700; }
+.dm-photo { display: block; width: 100%; height: auto; max-height: 46vh; object-fit: cover; border-radius: 14px; border: 2px solid var(--dm-brass); box-sizing: border-box; }
+.dm-card { padding: 10px 2px 0; }
+.dm-card h3 { margin: 0; font-size: 23px; line-height: 1.15; }
+.dm-town { margin: 3px 0 0; font-size: 15.5px; color: var(--dm-ink2); }
+.dm-w { margin: 9px 0 12px; font-size: 17.5px; line-height: 1.45; }
+.dm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#dmSheet .dm-b { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 8px; box-sizing: border-box; text-align: center; text-decoration: none; border-radius: 13px; border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); font-size: 16px; font-weight: 700; line-height: 1.2; }
+#dmSheet .dm-b.go { background: var(--dm-go); border-color: var(--dm-go); color: #fff; }
+#dmSheet .dm-b.on { background: var(--dm-on); border-color: var(--dm-on); color: #fff; }
+.dm-long { padding: 12px; border: 1.5px solid var(--dm-brass); border-radius: 14px; background: var(--dm-card); }
+.dm-long > b { display: block; margin: 0 0 9px; font-size: 17px; }
+.dm-long small { display: block; margin-top: 9px; font-size: 14.5px; color: var(--dm-ink2); }
+.dm-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 8px 0 0; }
+.dm-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--dm-link); }
+#dmSheet .dm-fine { margin: 6px 2px 0; font-size: 13.5px; line-height: 1.45; color: var(--dm-ink2); }
+#dmSheet .dm-fine a { color: var(--dm-link); }
+.dm-map .dm-pip s { display: block; width: 12px; height: 12px; margin: 6px; border-radius: 50%; background: #c62828; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.dm-map .dm-num.eat em { border-color: #a04a00; }
+.dm-map .dm-pip.eat s, .dm-map .dm-num.eat s, .dm-map .dm-bub.eat s, .dm-map .dm-dot.eat { background: #a04a00; }
+#dmSheet .dm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#dmSheet .dm-grid button { min-height: 58px; padding: 7px 10px; text-align: left; border: 1.5px solid var(--dm-line); border-radius: 13px; background: var(--dm-card); color: var(--dm-ink); }
+.dm-grid b { display: block; font-size: 16.5px; line-height: 1.15; overflow-wrap: anywhere; }
+.dm-grid small { font-size: 14px; color: var(--dm-ink2); }
+#dmSheet .dm-form { display: grid; gap: 10px; }
+#dmSheet .dm-form h3 { margin: 4px 2px 0; font-size: 21px; }
+#dmSheet .dm-form label, .dm-lbl { font-size: 16px; font-weight: 700; color: var(--dm-ink); }
+#dmSheet .dm-form input { display: block; width: 100%; height: 50px; margin: 5px 0 0; padding: 0 12px; box-sizing: border-box; border: 1.5px solid var(--dm-line); border-radius: 13px; background: var(--dm-card); color: var(--dm-ink); font: 500 17px Inter, system-ui, sans-serif; }
+#dmSheet .dm-form input::placeholder { color: var(--dm-ink2); opacity: .75; }
+#dmSheet .dm-form .dm-tabs { margin: 0; }
+.dm-warn { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--dm-go); font-size: 16px; line-height: 1.35; }
+.dm-way { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 9px 11px; border-radius: 14px; border: 1.5px solid #e8742a; background: var(--dm-card); }
+.dm-way .grow { flex: 1; min-width: 0; } .dm-way b { display: block; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; } .dm-way small { display: block; margin-top: 2px; font-size: 14.5px; color: var(--dm-ink2); }
+#dmSheet .dm-way .dm-b { flex: none; min-height: 46px; padding: 6px 14px; }
+/* the way in (Home, Things to Do, the Map tab) */
+.dm-entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; margin: 12px 0; padding: 9px 12px; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; border: 2px solid #b8893b; border-radius: 16px; background: linear-gradient(180deg, #fbf4df, #efe0bb); color: #23312a; box-shadow: 0 4px 12px rgba(0, 0, 0, .22); }
+.dm-entry .grow { flex: 1; min-width: 0; }
+.dm-entry b { display: block; font-family: Georgia, "Times New Roman", serif; font-size: 19px; line-height: 1.15; }
+.dm-entry small { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.25; color: #5a5136; }
+.dm-entry .chev { flex: none; font-size: 26px; color: #5a5136; }
+.dm-trio { flex: none; display: flex; padding-right: 12px; }
+.dm-trio i { width: 42px; height: 42px; margin-right: -14px; border-radius: 50%; border: 2.5px solid #fff; box-sizing: border-box; background: #d9cda6 center / cover no-repeat; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.dm-trio.off { padding: 0; font-size: 34px; }
+body.tt.ttn .dm-entry, body:not(.tt) .dm-entry { background: linear-gradient(180deg, #14265a, #0c1d4a); border-color: rgba(96, 182, 255, .7); color: #f1f5ff; }
+body.tt.ttn .dm-entry small, body.tt.ttn .dm-entry .chev, body:not(.tt) .dm-entry small, body:not(.tt) .dm-entry .chev { color: #bccbea; }
+@media (max-width: 350px) { #dmSheet .dm-b { font-size: 15px; padding: 6px 4px; } .dm-trio i:nth-child(3) { display: none; } .dm-row .chev { display: none; } }
+@media (min-width: 560px) { #dmSheet .dm-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 700px) and (min-height: 600px) { .dm-btns { grid-template-columns: repeat(4, 1fr); } }
+@media (max-height: 520px) { .dm-map { height: 40vh; min-height: 130px; } .dm-head h2 { font-size: 19px; } .dm-back { height: 40px; } .dm-picks { padding: 0 10px 6px; } }

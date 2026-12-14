@@ -259,6 +259,7 @@ function ttMoreHtml() {
       tr && when && daysUntil(tr.start) >= 0 && ["tag", "What Am I Forgetting?", 'data-forget="1"', ""],
       tr && ["ticket", "Bookings", 'data-ttgo="bookings"', ""], timed && ["tools", "Fix My Trip", 'data-fixopen="pick"', ""]]],
     ["On the trip", [tr && ["calendar", "My Day", 'data-shellgo="plan" data-planview="today"', ""], tr && ["backpack", "Trip Timeline", 'data-ttgo="timeline"', ""],
+      typeof dmOpen === "function" && ["glasses", "Don't Miss It", 'data-dmopen="1"', "a map of places worth a stop"],   // v2.19 dontmiss.js (Scott 12/13 "Yes, build it")
       ["peak", "Things to Do", 'data-ttgo="things"', ""], ["weather", "Weather", 'data-ttgo="things:weather"', ""],
       on && ["hourglass", "Free Time", `data-ttgo="day:${esc(fun)}:free"`, ""],
       on && ["ballot", "Group Vote", wishes >= 2 ? `data-voteopen="${esc(tr.id)}"` : `data-ttgo="day:${esc(fun)}:free"`, wishes >= 2 ? "" : "add 2 ideas first"],
@@ -344,6 +345,7 @@ const TT_DEST = [["caribbean", "Caribbean", "../cruisehub/art/port_island.webp"]
 function ttDestHtml() {
   const pic = S.photo !== false;
   return `<section class="tt-glance tt-dest" aria-label="Explore Destinations"><h4><span class="tt-gic" aria-hidden="true">${TT_GLANCEIC.dest}</span>Explore Destinations</h4>
+    ${typeof dmEntryHtml === "function" ? dmEntryHtml() : ""}
     <nav class="tt-destgrid" aria-label="Start a trip to">${TT_DEST.map(([k, l, src]) => `<button class="tt-desttile${pic ? "" : " noimg"}" data-ttdest="${k}">${pic ? `<img src="${src}" alt="" loading="lazy" width="200" height="150">` : ""}<b>${esc(l)}</b></button>`).join("")}</nav>
     <p class="tt-destnote">Tap one to start a trip there - you add the dates and the rest.</p></section>`;
 }
@@ -504,11 +506,12 @@ function ttPulseHtml(tr) {
 }
 // TRIP MAP: the real map (OpenStreetMap, trip.js) - the painting is only around it - and the next stop under it.
 function ttMapHtml(tr) {
-  if (!tr) return typeof tripMapHtml === "function" ? tripMapHtml() : "";
+  const dm = typeof dmEntryHtml === "function" ? dmEntryHtml() : "";       // v2.19 Don't Miss It, above the trip's own map
+  if (!tr) return dm + (typeof tripMapHtml === "function" ? tripMapHtml() : "");
   const b = ttNextBooking(tr), K = b ? bookKind(b) : null;
   const next = b ? `<button class="tt-nextstop" data-bkopen="${esc(b.id)}"><span class="tt-mic big" aria-hidden="true">${ttIc("map")}</span><span class="grow"><small>Next stop</small><b>${esc(K.icon)} ${esc(bookTitle(b))}</b>
       <small>${esc(dayName(b.day))} ${esc(prettyDate(b.day))}${b.t ? ` · ${esc(hm(b.t))}` : ""}</small></span>${TT_CHEV}</button>` : "";
-  return next + (typeof tripMapHtml === "function" ? tripMapHtml() : "");
+  return next + dm + (typeof tripMapHtml === "function" ? tripMapHtml() : "");
 }
 
 // Called by shell.js shellHtml() while the new look is on.
@@ -602,7 +605,7 @@ document.addEventListener("click", e => {
 // at the tap that opened the screen (Chrome skips a step a page adds with no tap). Never on the old look, so customers are untouched.
 let TT_LEVELS = 0, TT_DEPTH = 0, TT_SKIP = 0, TT_SYNC_T = 0;
 // The sheets' own close buttons (each runs its sheet's tidy-up). Not Ask's: closing it can reopen Settings.
-const TT_CLOSERS = ["close", "dayclose", "bkclose", "hotelclose", "wrapclose", "splitclose", "voteclose", "driveclose", "fixclose", "helpclose", "readyclose", "forgetclose", "pulseclose", "rgclose"].map(k => `[data-${k}]`).join(", ");
+const TT_CLOSERS = ["close", "dayclose", "bkclose", "hotelclose", "wrapclose", "splitclose", "voteclose", "driveclose", "fixclose", "helpclose", "readyclose", "forgetclose", "pulseclose", "rgclose", "dmclose"].map(k => `[data-${k}]`).join(", ");
 function ttLevels(sc, money) {
   const up = t => t && t !== "home" ? 1 : 0;
   if (sc) return 1 + (TT_FROM ? 1 : 0) + up(TAB);
@@ -612,7 +615,7 @@ function ttLevels(sc, money) {
 function ttSyncHistory() {
   TT_SYNC_T = 0;
   if (TT_SKIP || typeof MODE === "undefined" || MODE !== "trip") return;   // steps being taken away: their popstate runs this again
-  const want = ttOn() ? TT_LEVELS + (document.querySelector(".sheet:not(.hidden)") ? 1 : 0) : 0;
+  const want = ttOn() ? TT_LEVELS + (document.querySelector(".sheet:not(.hidden)") ? 1 : 0) + (typeof dmDepth === "function" ? dmDepth() : 0) : 0;
   try {
     if (want && "scrollRestoration" in history) history.scrollRestoration = "manual";
     while (TT_DEPTH < want) history.pushState({ tt: ++TT_DEPTH }, "");

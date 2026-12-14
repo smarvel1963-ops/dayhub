@@ -1,6 +1,12 @@
 {
- "version": "2.18",
+ "version": "2.19",
  "notes": {
+  "2.19": [
+   "🚗 Trip Hub: Don't Miss It. Pick a state and see a map of places worth the stop, with photos.",
+   "🍔 Trip Hub: the same map shows places to eat in every state.",
+   "🛣️ Trip Hub: tap On my way, type two towns, and see what's along your drive.",
+   "❤️ Trip Hub: mark a place Want to go or Been there, or add it to your trip with one tap."
+  ],
   "2.18": [
    "📊 Google Sheet: it keeps updating by itself, even while a question about your backup is waiting for an answer.",
    "☁️ Backup: found two copies of your info? It now says what is in each one and when it changed, so you can pick the right one."
