@@ -263,6 +263,10 @@
  *   NO USABLE ANSWER = NO CHARGE (independent review 12/12): an error page, an answer cut off or not finished, or no reply gives the person's credit
  *     back (before, an error page kept it). When Claude was down and cost us nothing, the shared daily counts go back too; when it did cost us they
  *     stay, and one person gets at most MISS_CAP of those a day. The photo scan also guesses a grade RANGE with why (gradeRange, gradeWhy).
+ * v34 SITES BY MARVEL QUOTES (Scott 12/13 "Yes, fix all five"): task "quote" - the quote form on sitesbymarvel.com sends itself instead of opening
+ *   the visitor's own email program. One email to OWNER_EMAIL (or QUOTE_EMAIL), Reply goes to the customer when they left an email address. Nothing is
+ *   stored but a count for the day and a one-way mark that stops a double tap. Only ever mails Scott, never an address a visitor typed. QUOTE_CAP a
+ *   day, and it stops while QUOTE_LEAVE emails are left, so login codes always have room; then the page shows our email address. Nothing else changed.
  */
 const MODEL = "claude-haiku-5-5";   // v33 (was claude-haiku-4-5; Script Property AI_MODEL overrides it)
 // v33: dollars per million tokens [in, out] = millionths of a dollar per token (Anthropic's price page 12/12/2026); a prompt over 100K costs more on 5.5
@@ -279,6 +283,7 @@ const NOT_FOUND = "not found";      // v10: one answer for every "no purchase" r
 const NEEDS_CODE = "needs code";    // v11: this phone hasn't confirmed the emailed code yet
 const CODE_MINUTES = 15, CODE_TRIES = 5, CODES_PER_HOUR = 3;
 const PASS_FAILS_HOUR = 20, PASS_FAILS_DAY = 100;   // v12: wrong owner passphrases before the lock
+const QUOTE_CAP = 30, QUOTE_LEAVE = 20, QUOTE_EMAIL = "contact@sitesbymarvel.com";   // v34: quote requests a day; emails kept back for login codes; where they go without OWNER_EMAIL
 const WAITLIST_CAP = 300;           // waitlist rows a day (spam guard)
 const WAITLIST_APPS = ["Home Hub", "Auto Hub", "Pet Hub", "Family Hub", "All of them"];               // phones one purchase can unlock at once
 const PHONE_DAYS = 60;              // a phone not seen this long frees its spot
@@ -503,6 +508,7 @@ function doPost(e) {
     if (req.task === "code") return out(sendCode(P, req.buyer, req.device));
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
+    if (req.task === "quote") return out(quoteSend(P, req));                             // v34 sitesbymarvel.com's quote form
     if (req.task === "aiuse" || req.task === "aistats" || req.task === "aibudget") {       // v33 no Claude call
       if (req.task === "aiuse" && req.buyer && !req.pass) return out(aiUse(P, req));
       if (!String(req.pass || "").trim()) return out({ error: "turn the AI helper on first" });   // nothing typed is not a wrong guess
@@ -1306,6 +1312,31 @@ function waitlistAdd(P, req) {
     cache.put(ck, "1", 21600);
   } finally { lock.releaseLock(); }
   return { ok: true };
+}
+
+// v34 A quote request from sitesbymarvel.com -> one email to Scott. ok only when the email really went out.
+function quoteSend(P, req) {
+  const line = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, n);
+  const name = line(req.name, 120), contact = line(req.contact, 200), kind = line(req.kind, 80) || "Not sure yet";
+  const details = String(req.details == null ? "" : req.details).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").trim().slice(0, 4000);
+  if (line(req.website, 10)) return { ok: true };                // a box people never see: only a robot fills it in
+  if (!name || contact.length < 3 || !details) return { ok: false, error: "fill in your name, how to reach you and your idea" };
+  const cache = CacheService.getScriptCache(), ck = "Q_" + keyHash(name + "|" + contact + "|" + kind + "|" + details), dk = dayKey() + "_Q";
+  const lock = LockService.getScriptLock(); lock.waitLock(8000);
+  try {
+    if (cache.get(ck)) return { ok: true, dup: true };           // tapped twice: it already went out
+    const n = Number(P.getProperty(dk) || 0);
+    if (n >= QUOTE_CAP || MailApp.getRemainingDailyQuota() <= QUOTE_LEAVE) return { ok: false, error: "busy" };
+    const mail = (contact.match(/[^\s@<>,;:"()]{1,64}@[^\s@<>,;:"()]{1,120}\.[A-Za-z]{2,24}/) || [""])[0];
+    const m = { to: String(prop(P, "OWNER_EMAIL") || "").trim() || QUOTE_EMAIL, name: "Sites by Marvel website", subject: "Quote request: " + kind + " - " + name,
+      body: "Someone asked for a quote on sitesbymarvel.com.\n\nName: " + name + "\nHow to reach them: " + contact + "\nWants: " + kind + "\n\n" + details +
+        "\n\n- The website tells them they'll hear back within one business day.\n- " + (mail ? "Reply to this email and it goes to them." : "They left no email address, so use what they gave above.") };
+    if (mail) m.replyTo = mail;
+    MailApp.sendEmail(m);                                        // an error here = not sent: the page shows our address instead
+    P.setProperty(dk, String(n + 1)); cache.put(ck, "1", 21600);
+    return { ok: true };
+  } catch (e) { Logger.log("quote: " + e); return { ok: false, error: "not sent" }; }
+  finally { lock.releaseLock(); }
 }
 
 // Run ONCE from the editor: makes the "Hub Waitlist" sheet in Scott's Drive and remembers its id.

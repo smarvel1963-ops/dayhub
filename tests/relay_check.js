@@ -6,6 +6,7 @@
  * Ask and the owner's passphrase are unchanged. v30 (11/30): the research tasks (web search, sources, paused turns, credits by cost, the
  * research day guard, photos) and the PCGS cert check (no token = not set up, cached, daily caps, prices only once allowed).
  * v33 (12/12): the cheaper model, the cost log, the account watch + owner emails, the budget, aiuse / aistats, paused searches.
+ * v34 (12/13): the quote form of sitesbymarvel.com (task "quote"): one email to the owner, reply-to, double taps, caps, robots, a failed send.
  * RUN:  node tests/relay_check.js      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
  */
 "use strict";
@@ -545,6 +546,27 @@ const keepPay = ctx.whopGet; ctx.whopGet = (w, p, q) => p === "/payments" && !q.
 check("even if Whop sends every sale, only our packs count", r.sold === 600 && r.taken === 12.98 && r.packs[0].sold === 1 && r.packs[1].sold === 1, r);
 PAY.push({ id: "pay_5", user_id: "user_9", status: "paid", substatus: "succeeded", product_id: "prod_P100", usd_total: null, promo_code_id: "promo_x" }); Object.keys(cache).forEach(k => delete cache[k]); r = own({ task: "aistats" }).credits;
 check("a promo-code pack is owed but shown as free, never as money", r.sold === 700 && r.taken === 12.98 && r.free === 1 && r.packs[0].sold === 2, r);
+
+// ---- v34 the quote form on sitesbymarvel.com
+{ const Q = o => post(Object.assign({ task: "quote", name: "Pat Sample", contact: "pat@example.com", kind: "Business Site ($799)", details: "A site for my shop.\nBlue." }, o)), before = JSON.stringify(Object.keys(props).sort()), cl = calls.claude, wh = calls.whop;
+  mails.length = 0; r = Q(); let m = mails[0] || {};
+  check("a quote request is one email to the owner", r.ok === true && mails.length === 1 && m.to === "owner@example.com" && m.subject === "Quote request: Business Site ($799) - Pat Sample", [r, m]);
+  check("...with every word, and Reply goes to the customer", /Pat Sample/.test(m.body) && /pat@example\.com/.test(m.body) && /A site for my shop\.\nBlue\./.test(m.body) && m.replyTo === "pat@example.com", m);
+  r = Q(); check("tapped twice = still one email", r.ok && r.dup && mails.length === 1, r);
+  r = Q({ contact: "501-555-0100", details: "Call me" }); check("a phone number works, with no reply address", r.ok && mails.length === 2 && !("replyTo" in mails[1]) && /left no email address/.test(mails[1].body), mails[1]);
+  r = Q({ name: "Pat\r\nBcc: x@example.com", kind: "A\nB", contact: "me pat2@example.com, thanks" }); m = mails[2] || {};
+  check("a line break can't get into the subject, and the address is found inside other words", r.ok && !/[\r\n]/.test(m.subject) && m.to === "owner@example.com" && m.replyTo === "pat2@example.com" && !m.bcc && !m.cc, m);
+  r = [Q({ name: " " }), Q({ contact: "" }), Q({ details: "\n " }), post({ task: "quote" })]; check("an empty box is refused, nothing sent", r.every(x => x.ok === false && /fill in/.test(x.error)) && mails.length === 3, r);
+  r = Q({ website: "http://spam.example", details: "robot" }); check("a robot gets no email through", r.ok && mails.length === 3);
+  r = Q({ details: "x".repeat(9000), name: "y".repeat(900) }); check("very long words are cut", r.ok && mails[3].body.length < 4700 && mails[3].subject.length < 250, [mails[3].body.length]);
+  check("nothing about the person is stored, Claude and Whop are not asked", !/pat|shop|501/i.test(JSON.stringify(props).replace(before, "")) && calls.claude === cl && calls.whop === wh, Object.keys(props));
+  const keep = ctx.MailApp; ctx.MailApp = { getRemainingDailyQuota: () => 100, sendEmail: () => { throw new Error("down"); } }; r = Q({ details: "fails" }); ctx.MailApp = keep;
+  check("an email that failed says so", r.ok === false, r); r = Q({ details: "fails" }); check("...and the next try goes out", r.ok === true && !r.dup && mails.length === 5, r);
+  ctx.MailApp = { getRemainingDailyQuota: () => 20, sendEmail: x => mails.push(x) }; r = Q({ details: "late" }); ctx.MailApp = keep; check("the last emails of the day are left for login codes", r.ok === false && mails.length === 5, r);
+  for (let i = 0; i < 40; i++) r = Q({ details: "flood " + i }); check("a flood stops at 30 a day", r.ok === false && mails.length === 30, mails.length);
+  const own0 = props.OWNER_EMAIL; delete props.OWNER_EMAIL; for (const k of Object.keys(props)) if (/_Q$/.test(k)) delete props[k]; r = Q({ details: "no owner address" }); props.OWNER_EMAIL = own0;
+  check("no owner address yet: it goes to the site's own mailbox", r.ok && mails[mails.length - 1].to === "contact@sitesbymarvel.com", mails[mails.length - 1]);
+}
 
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);
