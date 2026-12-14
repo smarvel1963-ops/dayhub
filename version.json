@@ -1,6 +1,10 @@
 {
- "version": "2.17",
+ "version": "2.18",
  "notes": {
+  "2.18": [
+   "📊 Google Sheet: it keeps updating by itself, even while a question about your backup is waiting for an answer.",
+   "☁️ Backup: found two copies of your info? It now says what is in each one and when it changed, so you can pick the right one."
+  ],
   "2.17": [
    "✏️ Bills: tap the pencil on a bill to change its name, amount or due day. Delete and Add to phone calendar are in there too.",
    "🎂 Google Calendar: a birthday now rings twice, ahead of time for the gift and again at 9 AM the day before."

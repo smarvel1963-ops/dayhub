@@ -34,6 +34,7 @@ const SH_MONTHS = 24;                    // how many past months the Budget tab 
 let SH_DELAY = 7000, SH_GAP = 20000;     // a few seconds after a change (backup goes at 6), and never two updates closer than this
 let SH_TIMER = null, SH_BUSY = false, SH_AGAIN = false, SH_LAST = 0;
 let SH_NEXT = 0, SH_FAILS = 0, SH_SLOW = false;      // after a failure: not before SH_NEXT. SH_SLOW = Google said "slow down", so a tap waits too
+let SH_HELD = false;                     // v2.18 the last try stopped at Backup's question (which of two copies to keep): the box says so and has the button
 let SH_CHECKED = false;                  // this open has looked at the file once (still there? still ours? the oldest one?)
 
 // ------------------------------------------------------------ what goes in
@@ -342,10 +343,9 @@ async function sheetPush(how = "") {
   if (!how && SH_CHECKED && st.id && hash === st.sent) { if (st.dirty || st.err === "data") { sheetSet({ dirty: false, err: "" }); drawSheetBox(); } return "same"; }
   if (navigator.onLine === false) return "net";
   if (!sReady()) return "out";
-  if (S.sync.on && CLOUD_PENDING) return "cloud";                           // which copy of the data is right is still a question
   if (Date.now() < SH_NEXT && (!how || SH_SLOW)) { sheetSoon(); return "slow"; }
   if (!how && SYNC_BUSY) { sheetSoon(2000); return "wait"; }                // a newer backup may be coming in: that first
-  SH_BUSY = true; const asked = sheetAsks();
+  SH_BUSY = true; SH_HELD = false; const asked = sheetAsks();
   try {
     const f = await shFile(how);
     if (!sheetOn()) return "off";                                           // turned off, or erased, while Google answered
@@ -364,6 +364,9 @@ async function sheetPush(how = "") {
       }
       if (!(shBack() && own.back)) { sheetSet({ ask: true, who: own.kind }); return "ask"; }
       if (!dReady()) return "wait";                                         // backup keeps both phones the same, once it's signed in
+      // v2.18 (Scott 12/13, his car payment): Backup's question (which of two copies to keep) only stops a phone that would TAKE OVER the tabs. The phone that
+      // already fills them keeps going with what it holds, as Calendar does; it used to wait here without a word until the question was answered.
+      if (CLOUD_PENDING && S.sync.on) { SH_HELD = true; return "cloud"; }
     }
     if (mine && st.follow) { sheetSet({ follow: false }); st = sheetRead(); }   // the other phone let go of it
     if (!how && mine && hash === st.sent) { if (!signed) await shClaim(id, sign); sheetSet({ dirty: false, ask: false, err: "" }); return "same"; }   // not signed: backup was turned on or off here since
@@ -495,6 +498,7 @@ function drawSheetBox(busy) {
        + (!sReady() && !(st.hold && st.id) ? `<p class="fine">Signed out of Google. Tap Update now to sign back in.</p>` : "")
        + (st.err === "data" ? `<p class="fine">Something saved in ${APP_NAME} couldn't be read, so your sheet was left as it was.</p>` : "")
        + (st.err && st.err !== "data" && st.dirty && SH_FAILS > 1 ? `<p class="fine">${st.err === "full" ? "Your Google Drive is full, so Google can't save the sheet." : "Google isn't taking updates right now."} It tries again by itself.</p>` : "")
+       + (SH_HELD && CLOUD_PENDING ? `<p class="fine">${APP_NAME} found two different copies of your info. Choose one first, then your sheet updates by itself.</p>` + acts(`<button class="btn sm" data-cloudask="1">Choose now</button>`) : "")
        + ((st.left || []).length ? `<p class="fine">You deleted ${st.left.map(k => `<b>${esc(names(k))}</b>`).join(", ")}, so ${st.left.length === 1 ? "it stays" : "they stay"} out. Update now brings ${st.left.length === 1 ? "it" : "them"} back.</p>` : "")
        + `<p class="fine">Change things in the app, not in the sheet. Turning this off leaves the sheet in your Drive.</p>`);
 }

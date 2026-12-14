@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.17";
+const VERSION = "2.18";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -919,11 +919,25 @@ function googleDrop(tok) {
 // Which Google links are on but signed out (they need the one tap).
 const needTap = () => [S.gcal.connected && !gReady() && syncOk("gcal") && "gcal", S.sync.on && !dReady() && syncOk("sync") && "sync", S.mail.on && !mReady() && can("mail") && "mail", sheetFills() && !sReady() && "sheet"].filter(Boolean);
 let LAST_SYNC = 0;
+// v2.18 (found 12/13): a backup reached Google, but the app was closed before the answer came back, so this phone never noted it. The next open then took its
+// OWN copy for another phone's, asked "which one?", and backed up nothing until that was answered. driveUpload now notes each one before it goes.
+// Copies from before v2.18 carry no note: one counts as this phone's own when it was made from the same last backup, is no newer than what's here, and
+// everything in it is still here. Anything less sure asks, as before.
+function ownBackup(cloud) {
+  const d = cloud.data || {}, sent = Array.isArray(S.sync.sent) ? S.sync.sent : [], theirs = d.sync || {};
+  if (!S.sync.dirty) return false;                                        // nothing new here: taking the newer copy loses nothing
+  if (String(d.updatedAt || "") > String(S.updatedAt || "")) return false;
+  if (sent.includes(cloud.savedAt)) return true;
+  if (theirs.sent || !S.sync.last || theirs.last !== S.sync.last) return false;
+  const ids = (o, set = new Set()) => { if (o && typeof o === "object") { if (typeof o.id === "string" && o.id) set.add(o.id); Object.values(o).forEach(v => ids(v, set)); } return set; };
+  const here = ids(S); return [...ids(d)].every(i => here.has(i));
+}
 async function syncDrive() {
   if (!syncOk("sync")) return;                       // v1.58b: Pro ended = backup paused (data stays on the phone; restore still works)
   try {
     const cloud = await driveDownload();
-    const newer = cloud && backupHasData(cloud.data) && cloud.savedAt > (S.sync.last || "");
+    let newer = cloud && backupHasData(cloud.data) && cloud.savedAt > (S.sync.last || "");
+    if (newer && ownBackup(cloud)) { S.sync.last = cloud.savedAt; S.sync.sent = []; saveLocal(); newer = false; }   // v2.18 our own, the answer never came back
     // A copy that counts only for this Hub's own things, over a phone holding anything: until now such phones overwrote each other rather than merging, so they
     // can hold different cars, accounts or bills. Ask (the choice below); never replace them by itself.
     if (newer && !S.sync.dirty && !hasData(cloud.data) && backupHasData(S)) { CLOUD_PENDING = cloud; toast(`${APP_NAME} has a different copy in your backup — ⚙ Backup to choose`); return; }
@@ -1202,9 +1216,10 @@ async function driveDownload(name = DFILE) {
   return f ? (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json() : null;
 }
 async function driveUpload() {
+  const savedAt = new Date().toISOString(); S.sync.sent = [...(Array.isArray(S.sync.sent) ? S.sync.sent : []), savedAt].slice(-5); saveLocal();   // v2.18 noted before it goes (ownBackup)
   const data = JSON.parse(JSON.stringify(S));
   delete data.gcal;                                            // re-fetched from Google, not ours to copy
-  const body = JSON.stringify({ app: APP_ID, v: VERSION, savedAt: new Date().toISOString(), data });
+  const body = JSON.stringify({ app: APP_ID, v: VERSION, savedAt, data });
   const f = await driveFind();
   if (f) {
     await dfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`,
@@ -1217,7 +1232,7 @@ async function driveUpload() {
       body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`,
     });
   }
-  S.sync.last = new Date().toISOString(); S.sync.dirty = false; saveLocal();
+  S.sync.last = new Date().toISOString(); S.sync.dirty = false; S.sync.sent = []; saveLocal();
   famDriveRefresh();
 }
 function scheduleBackup() {
@@ -1348,13 +1363,25 @@ function syncOff() {
   DTOKEN = null; saveTokens(); CLOUD_PENDING = null; S.sync = { on: false, last: null, dirty: false }; saveLocal(); drawSyncBox();
   toast("Backup turned off — your Drive copy stays until you delete it");
 }
+// v2.18 what one copy of this Hub holds, in plain words: Backup's question used to give only a date, and nobody can choose between two copies by a date.
+function copySay(d) {
+  const n = v => (Array.isArray(v) ? v.length : 0), add = (c, one, many) => c ? [`${c} ${c === 1 ? one : many || one + "s"}`] : [];
+  const w = [...add(n(d.bills), "bill"), ...add(n(d.todos), "to-do"), ...add(n(d.events), "event"), ...add((d.lists || []).reduce((t, l) => t + n(l && l.items), 0), "list item"), ...add(n(d.notes), "note"),
+    ...add(n(d.trips), "trip"), ...add(n((d.money || {}).spends), "spending entry", "spending entries"), ...add(n((d.work || {}).shifts), "shift"), ...add(n(d.countdowns), "countdown"), ...add(n(d.packages), "package"),
+    ...add(hubDataCount(d), MODE === "day" ? "other thing" : `thing in ${APP_NAME}`, MODE === "day" ? "other things" : `things in ${APP_NAME}`)];
+  return w.length ? w.join(", ") : "nothing in it yet";
+}
 function drawSyncBox(delArmed) {
   const g = document.getElementById("syncBox"); if (!g) return;
   const when = iso => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   g.innerHTML = `<h3>Backup & sync</h3>` + (CLOUD_PENDING
-    ? `<p class="fine" style="margin-top:0">Found a backup from <b>${when(CLOUD_PENDING.savedAt)}</b>. Which one do you want?</p>
-       <div class="foot-actions"><button class="btn sm" data-sync="use">Use the backup</button>
-       <button class="btn sm ghost" data-sync="keep">Keep this phone's</button></div>`
+    ? (() => { const here = String(S.updatedAt || "") >= String(CLOUD_PENDING.savedAt || ""), d = CLOUD_PENDING.data || {};   // v2.18 the newer copy is the main button
+       const use = `<button class="btn sm${here ? " ghost" : ""}" data-sync="use">Use the backup</button>`, keep = `<button class="btn sm${here ? "" : " ghost"}" data-sync="keep">Keep this phone's</button>`;
+       return `<p class="fine" style="margin-top:0"><b>There are two copies of your ${APP_NAME}.</b> Which one do you want to keep?</p>
+       <div class="leg"><span>📱 <b>This phone's</b>${S.updatedAt ? `, changed ${when(S.updatedAt)}` : ""}: ${esc(copySay(S))}</span></div>
+       <div class="leg"><span>☁️ <b>The backup</b>${CLOUD_PENDING.savedAt ? `, saved ${when(CLOUD_PENDING.savedAt)}` : ""}: ${esc(copySay(d))}</span></div>
+       <div class="foot-actions">${here ? keep + use : use + keep}</div>
+       <p class="fine">The one you pick takes the place of the other.</p>`; })()
     : S.sync.on
     ? (syncOk("sync") ? `<div class="leg"><span>☁️ On — ${S.sync.last ? `last backup ${when(S.sync.last)}` : "not backed up yet"}${S.sync.dirty ? " · <b style='color:var(--orange)'>new changes</b>" : ""}</span></div>
        <div class="foot-actions"><button class="btn sm" data-sync="now">Back up now</button>`
@@ -3614,7 +3641,8 @@ function heroHtml() {
   if (!TRAVEL && MODE !== "health" && !S.sync.on && backupHasData(S) && can("sync")) chips.unshift(`<button class="chip warn" data-sync="on">☁️ Not backed up — tap to turn on</button>`);
   if (sheetAsks()) chips.unshift(`<button class="chip warn" data-cloudask="sheet">📊 ${sheetAskSay()}</button>`);   // v2.07
   if (gcalAsks()) chips.unshift(gAskChip());                                                                                                // v2.08
-  if (needTap().length) chips.push(`<button class="chip" data-syncall="1">🔄 Tap to sync${S.gcal.dirty || S.sync.dirty || (sheetFills() && sheetRead().dirty) ? " · changes waiting" : ""}</button>`);
+  if (needTap().length) { const late = S.gcal.dirty || S.sync.dirty || (sheetFills() && sheetRead().dirty);      // v2.18 changes waiting: first in the row, not folded under "+1 more"
+    chips[late ? "unshift" : "push"](`<button class="chip${late ? " warn" : ""}" data-syncall="1">🔄 Tap to sync${late ? " · changes waiting" : ""}</button>`); }
   // v1.58b (Scott 11/01 "Yes, fix it"): Pro ended on a phone that had Calendar sync / backup on - both pause, nothing is deleted.
   // A week before a plan set not to renew ends, one quiet heads-up. Play app: no Pro wording (only for phones that sync).
   if (syncPaused()) chips.unshift(`<button class="chip warn" data-open="sheet" data-prolapse="1">⏸ ${esc(pausedLine())} · ⚙</button>`);
