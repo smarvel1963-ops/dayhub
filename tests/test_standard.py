@@ -4,6 +4,7 @@ SAVE AS: test_standard.py   LOCATION: C:/MarvelApps/dayhub/tests/test_standard.p
 SCOTT'S MASTER LIST (12/16/2026, docs/app_standard/MASTER_LIST_FROM_SCOTT_2026-12-16.md): the pieces every Hub gets, checked in all 13 at once.
   1.10 text size: Regular / Big / Biggest in Settings, kept after reopening, one pick for every Hub on the phone, nothing cut off sideways
   4.8  Undo: every remove button in every Hub offers Undo, and Undo brings the thing back with its picture
+  7.15 Erase everything offers a copy first, and one tap never erases
   2.17 Report a problem / Send an idea: the email has the app, its version and the kind of phone, and nothing the person saved
 
 RUN:   python tests/test_standard.py [hub ...]    (from C:/MarvelApps/dayhub)   Exit 0 = all passed.   SHOTS=<folder> keeps pictures.
@@ -45,6 +46,11 @@ def one(b, base, hid):
             m = unquote(a.js("tellMail('bug')"))
             check("the email names the app, its version and the phone", f"{name}: a problem" in m and f"{name} {a.js('VERSION')} · " in m and "What went wrong" in m, m)
             check("...and nothing the person saved", not any(s in m for s in M.HUBS[hid].get("secrets", []) + ["Dentist", "Scott"]), m)
+            was = a.js("JSON.stringify(S).length"); a.page.click("#dataBox [data-data='erase']"); a.page.wait_for_timeout(150)
+            check("Erase: one tap only asks, and offers a copy first", a.js("document.querySelector('#eraseAsk [data-data=copyfirst]').innerText").startswith("⬇️ Save a copy first") and a.js("JSON.stringify(S).length") == was); shot(a, f"{hid}_erase")
+            with a.page.expect_download() as d: a.page.click("#eraseAsk [data-data='copyfirst']")
+            check("...the copy is a file", d.value.suggested_filename.endswith(".json"), d.value.suggested_filename); check("...and the box says it is saved", "Your copy is saved" in a.js("document.getElementById('eraseAsk').innerText"))
+            a.page.click("#eraseAsk [data-data='keep']"); a.page.wait_for_timeout(80); check("Keep everything: nothing erased, the box is gone", a.js("!document.getElementById('eraseAsk')") and a.js("JSON.stringify(S).length") == was)
             a.js("window.__mail = ''; tellUs.go = u => { window.__mail = u; }"); a.page.click("#tellBox [data-tell='idea']"); a.page.wait_for_timeout(120)
             check("Send an idea opens it", "an idea" in unquote(a.js("window.__mail")))
             a.page.click("#textBox [data-textsize='big']"); a.page.wait_for_timeout(350)

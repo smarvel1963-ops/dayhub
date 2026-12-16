@@ -531,7 +531,7 @@ if (typeof MODE !== "undefined" && MODE === "pet") {
     save = function () { const r = PTS_SAVE0.apply(this, arguments); if (ptsOn()) { PTS_PEND = true; ptsSoon(); } return r; };   // eslint-disable-line no-global-assign
   }
   if (typeof eraseAll === "function") { const E0 = eraseAll;
-    eraseAll = function () { const armed = typeof ERASE_ARMED !== "undefined" && Date.now() - ERASE_ARMED <= 5000;   // eslint-disable-line no-global-assign
+    eraseAll = function () { const armed = typeof ERASE_ARMED !== "undefined" && Date.now() - ERASE_ARMED <= ERASE_WAIT;   // eslint-disable-line no-global-assign
       if (armed && PTS) { ptsStop(); PTS = null; ptsStore(); PTS_STATE = "off"; PTS_FAM = null; ptsAskHide(); }   // the family keeps its pets; this phone forgets
       return E0.apply(this, arguments); }; }
   if (typeof drawSettings === "function") { const D0 = drawSettings;

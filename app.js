@@ -2639,7 +2639,7 @@ function importData(file) {
   r.readAsText(file);
 }
 function eraseAll() {
-  if (Date.now() - ERASE_ARMED > 5000) { ERASE_ARMED = Date.now(); toast(`Tap Erase again to wipe this phone's ${APP_NAME}`); drawDataBox(true); return; }
+  if (Date.now() - ERASE_ARMED > ERASE_WAIT) { ERASE_ARMED = Date.now(); drawDataBox(true); const b = document.getElementById("eraseAsk"); if (b) b.scrollIntoView({ block: "center" }); return; }   // 12/16: it asks in its own box, with "save a copy first" (master list 7.15)
   ERASE_ARMED = 0; snap(); const keepName = S.name;
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
@@ -2716,12 +2716,16 @@ async function deleteBackup() {
     toast(f ? "Your Drive backup is deleted ✓" : "There was no Drive backup to delete");
   } catch (e) { toast("Couldn't delete the backup — try again (" + e.message + ")"); drawSyncBox(); }
 }
-function drawDataBox(armed) {
+function drawDataBox(armed, saved) {
   const g = document.getElementById("dataBox"); if (!g) return;
-  g.innerHTML = `<h3>Your data</h3><div class="foot-actions" style="flex-wrap:wrap">
+  if (!armed) ERASE_ARMED = 0;
+  g.innerHTML = `<h3>Your data</h3>${armed ? `<div id="eraseAsk" class="erase-ask" role="alertdialog" aria-labelledby="eraseAskT"><b id="eraseAskT">Erase everything in ${esc(APP_NAME)} on this phone?</b>
+      <p>${saved ? "Your copy is saved. To bring it back later, use “Load a backup file”." : "Save a copy first, and you can load it back any time."}${ERASE_DBS[MODE] ? " Photos and scanned papers aren't in the copy." : ""}</p>
+      <button class="btn" data-data="copyfirst">${saved ? "⬇️ Save it again" : "⬇️ Save a copy first"}</button>
+      <div class="foot-actions"><button class="btn ghost" data-data="keep">Keep everything</button><button class="btn erase-go" data-data="erase">🗑️ Erase now</button></div></div>` : ""}<div class="foot-actions" style="flex-wrap:wrap">
       <button class="btn sm ghost" data-data="export">⬇️ Download my data</button>
       <button class="btn sm ghost" data-data="import">⬆️ Load a backup file</button>
-      <button class="btn sm ${armed ? "" : "ghost"}" data-data="erase" style="${armed ? "background:var(--red);color:#fff" : ""}">🗑️ ${armed ? "Tap again to erase" : "Erase everything"}</button></div>
+      ${armed ? "" : `<button class="btn sm ghost" data-data="erase">🗑️ Erase everything</button>`}</div>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none">
     <p class="fine" style="margin-top:6px">The download is a file you keep anywhere (email it to yourself, save it to Drive). Erase also signs this phone out of Google and forgets saved purchase emails ${iosAlone() ? "for this app" : "for every Hub app on this phone, so Calendar sync and backup pause in those apps until you type the email again"}. Your plans can be undone right after; sign-ins are just typed again. A Drive backup is deleted in Backup & sync.${sheetOn() ? " Your Google Sheet stays in your Drive until you delete it there." : ""}</p>`;
 }

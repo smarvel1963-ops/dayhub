@@ -1396,6 +1396,7 @@ function qaFields(type) {
   return (F[type] || F.todo) + `<button class="btn">${type === "forget" ? "Got it" : type === "pay" || type === "event" || (type === "trip" && TRIP_EDIT) || (type === "bill" && BILL_EDIT) ? "Save" : type === "dump" ? (DUMP.length ? `Add all (${DUMP.length})` : "Sort it") : "Add"}</button>`;
 }
 let NOTE_EDIT = null, ERASE_ARMED = 0;
+const ERASE_WAIT = 60000;   // how long the "Erase now" box counts as asked (12/16: was 5 seconds, too short to save a copy first)
 let TRIP_EDIT = null, PORT_EDIT = null, PORT_DAY = null, PERK_EDIT = null, BILL_EDIT = null;
 function openQA(type, keepEdit) {
   if (!keepEdit) { TRIP_EDIT = null; BILL_EDIT = null; PERSON_EDIT = null; UPKEEP_EDIT = null; UPKEEP_PRESET = null; ROUTINE_EDIT = null; ALARM_EDIT = null; FUTURE_EDIT = null; }
@@ -1694,6 +1695,8 @@ document.addEventListener("click", e => {
   if (ds.notepin) { const n = S.notes.find(x => x.id === ds.notepin); if (n) { n.pinned = !n.pinned; save(); render(); } return; }
   if (ds.data === "export") { exportData(); return; }
   if (ds.data === "import") { document.getElementById("importFile").click(); return; }
+  if (ds.data === "copyfirst") { exportData(); ERASE_ARMED = Date.now(); drawDataBox(true, true); return; }
+  if (ds.data === "keep") { drawDataBox(); toast("Nothing was erased"); return; }
   if (ds.data === "erase") { eraseAll(); return; }
   if (ds.forget) { showForget(); return; }
   if (ds.forgetclose) { document.getElementById("forgetSheet").classList.add("hidden"); return; }

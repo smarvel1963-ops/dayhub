@@ -549,7 +549,7 @@ if (typeof MODE !== "undefined" && MODE === "family" && typeof save === "functio
   FHS_SAVE0 = save;
   save = function () { const r = FHS_SAVE0.apply(this, arguments); if (FHS) fhsSoon(); return r; };   // eslint-disable-line no-global-assign
   if (typeof eraseAll === "function") { const E0 = eraseAll;
-    eraseAll = function () { const armed = typeof ERASE_ARMED !== "undefined" && Date.now() - ERASE_ARMED <= 5000;   // eslint-disable-line no-global-assign
+    eraseAll = function () { const armed = typeof ERASE_ARMED !== "undefined" && Date.now() - ERASE_ARMED <= ERASE_WAIT;   // eslint-disable-line no-global-assign
       if (armed && FHS) { const was = FHS, owner = fhsOwner(); fhsStopListening(); FHS = null; fhsStore(); FHS_STATE = "off";
         if (!owner && FHS_FAM) fhsNet().update(`families/${was.fid}`, { [`members.${was.uid}`]: null }).catch(() => fhsLeaveLater(was.fid, was.uid)); FHS_FAM = null; }   // the owner's family stays: "I'm the owner" brings it back; 11/28 a failed "off the list" is tried again
       return E0.apply(this, arguments); }; }
