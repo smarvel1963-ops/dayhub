@@ -285,7 +285,7 @@ async function htShrink(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function htPhotoPut(data) { const id = uid() + uid(); await htIdb("readwrite", st => st.put(data, id)); HT_IMG[id] = data; return id; }
-const htPhotoDel = id => { if (!id) return; delete HT_IMG[id]; try { htIdb("readwrite", st => st.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } };
+const htPhotoDel = id => { if (!id) return; delete HT_IMG[id]; try { undoPic(htIdb, id).catch(() => {}); } catch (e) { /* private mode */ } };
 async function htPaintImgs() {
   if (typeof document === "undefined") return;
   for (const im of document.querySelectorAll("#cards img[data-htimg]")) {

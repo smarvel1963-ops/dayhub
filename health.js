@@ -837,7 +837,7 @@ function hhClick(ds) {
     save(); showHh("checkin"); return true; }
   if (ds.hhcdel !== undefined) { H.card.contacts.splice(+ds.hhcdel, 1); save(); showHh("card"); return true; }
   if (ds.hhbig !== undefined) { HH_BIG = ds.hhbig || null; showHh("vault"); return true; }
-  if (ds.hhvvdel) { H.vault = H.vault.filter(v => v.id !== ds.hhvvdel); hhIdb("readwrite", s => s.delete(ds.hhvvdel)).catch(() => {}); if (HH_BIG === ds.hhvvdel) HH_BIG = null;
+  if (ds.hhvvdel) { H.vault = H.vault.filter(v => v.id !== ds.hhvvdel); undoPic(hhIdb, ds.hhvvdel).catch(() => {}); if (HH_BIG === ds.hhvvdel) HH_BIG = null;
     save(); showHh("vault"); toast("🗑️ Deleted"); return true; }
   if (ds.hhchalgo) { hhChalDo(ds.hhchalgo, {}); return true; }
   return false;

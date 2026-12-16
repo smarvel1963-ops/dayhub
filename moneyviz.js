@@ -999,7 +999,7 @@ function mvClick(ds) {
   if (ds.mvdis) { M.dis = M.dis && typeof M.dis === "object" ? M.dis : {}; M.dis[ds.mvdis] = today(); save(); showMh("insights"); render(); toast("Hidden for 30 days"); return true; }
   if (ds.mvaddsub) { const [name, a] = ds.mvaddsub.split("|"); M.subs.push({ id: uid(), name: name.slice(0, 50), amt: +a || 0, every: "month", next: "" }); save(); showMh("subs"); render(); toast(`📅 ${name} tracked`); return true; }
   if (ds.mvbig !== undefined) { MV_BIG = ds.mvbig || null; showMh("vault"); return true; }
-  if (ds.mvvdel) { M.vault = (M.vault || []).filter(v => v.id !== ds.mvvdel); mvTx("readwrite", s => s.delete(ds.mvvdel)).catch(() => {}); if (MV_BIG === ds.mvvdel) MV_BIG = null;
+  if (ds.mvvdel) { M.vault = (M.vault || []).filter(v => v.id !== ds.mvvdel); undoPic(mvTx, ds.mvvdel).catch(() => {}); if (MV_BIG === ds.mvvdel) MV_BIG = null;
     save(); showMh("vault"); toast("🗑️ Deleted"); return true; }
   // 11/28 (Scott: "just work your way through them") - What-if, the debt side-by-side, Retirement
   if (ds.mvwiclear) { MV_WI = null; MH_MSG = ""; showMh("forecast"); mvWiShow(); return true; }

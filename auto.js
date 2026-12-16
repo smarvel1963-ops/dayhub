@@ -654,7 +654,7 @@ async function photoTx(mode, fn) {
   return new Promise((ok, no) => { const tx = db.transaction("p", mode), req = fn(tx.objectStore("p")); tx.oncomplete = () => ok(req && req.result); tx.onerror = () => no(tx.error); });
 }
 const photoPut = (id, data) => { PHOTO_CACHE[id] = data; return photoTx("readwrite", st => st.put({ id, data })); };
-const photoDel = id => { delete PHOTO_CACHE[id]; return photoTx("readwrite", st => st.delete(id)); };
+const photoDel = id => { delete PHOTO_CACHE[id]; return undoPic(photoTx, id, true); };
 async function photoGet(id) { if (PHOTO_CACHE[id]) return PHOTO_CACHE[id]; const r = await photoTx("readonly", st => st.get(id)); return r ? (PHOTO_CACHE[id] = r.data) : ""; }
 // A phone photo made small enough to keep (JPEG, longest side `max` px). -> data: URL
 async function shrinkPhoto(file, max) {

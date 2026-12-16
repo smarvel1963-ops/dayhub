@@ -34,7 +34,7 @@ async function fhpPutFile(file) {
   await fhpIdb("readwrite", s => { s.put(big, id); return s.put(small, id + "_t"); });
   return id;
 }
-function fhpDrop(id) { try { fhpIdb("readwrite", s => { s.delete(id); return s.delete(id + "_t"); }).catch(() => {}); } catch (e) { /* private mode */ } }
+function fhpDrop(id) { try { undoPic(fhpIdb, id).catch(() => {}); undoPic(fhpIdb, id + "_t").catch(() => {}); } catch (e) { /* private mode */ } }
 // Fills every <img data-fhpimg> in el; small copies unless the image asks for the big one (data-fhpbig="1").
 async function fhpFill(el) {
   for (const im of (el || document).querySelectorAll("img[data-fhpimg]:not([data-fhpdone])")) {

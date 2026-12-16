@@ -297,7 +297,7 @@ async function ckShrink(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function ckPhotoPut(data) { const id = uid() + uid(); await ckIdb("readwrite", s => s.put(data, id)); CK_IMG[id] = data; return id; }
-const ckPhotoDel = id => { if (!id) return; delete CK_IMG[id]; try { ckIdb("readwrite", s => s.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } };
+const ckPhotoDel = id => { if (!id) return; delete CK_IMG[id]; try { undoPic(ckIdb, id).catch(() => {}); } catch (e) { /* private mode */ } };
 async function ckPaint(root) {
   if (typeof document === "undefined") return;
   for (const im of (root || document).querySelectorAll("img[data-ckimg]")) {

@@ -276,7 +276,7 @@ async function ptShrink(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function ptPhotoPut(data) { const id = uid() + uid(); await ptIdb("readwrite", s => s.put(data, id)); PT_IMG[id] = data; return id; }
-const ptPhotoDel = id => { if (!id) return; delete PT_IMG[id]; try { ptIdb("readwrite", s => s.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } };
+const ptPhotoDel = id => { if (!id) return; delete PT_IMG[id]; try { undoPic(ptIdb, id).catch(() => {}); } catch (e) { /* private mode */ } };
 async function ptPaint(root) {
   if (typeof document === "undefined") return;
   for (const im of (root || document).querySelectorAll("img[data-ptimg]")) {

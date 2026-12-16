@@ -318,7 +318,7 @@ async function clShrink(file, max) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function clPhotoPut(data) { const id = uid() + uid(); await clIdb("readwrite", s => s.put(data, id)); CL_IMG[id] = data; return id; }
-const clPhotoDel = id => { if (!id) return; delete CL_IMG[id]; try { clIdb("readwrite", s => s.delete(id)).catch(() => {}); } catch (e) { /* private mode */ } clCloudDel(id); };   // 11/29 + its cloud copy
+const clPhotoDel = id => { if (!id) return; delete CL_IMG[id]; try { undoPic(clIdb, id, false, () => { const K = S.cl && S.cl.cloud; if (K && K.map) delete K.map[id]; }).catch(() => {}); } catch (e) { /* private mode */ } clCloudDel(id); };   // Undo: the cloud copy is gone, so it goes up again   // 11/29 + its cloud copy
 async function clPaint(root) {
   if (typeof document === "undefined") return;
   for (const im of (root || document).querySelectorAll("img[data-climg]")) {

@@ -808,15 +808,47 @@ function showForget() {
 // ---------------------------------------------------------- toast + undo
 let TOAST_ACT = null;
 function toast(msg, undoable, extra) {
-  const el = document.getElementById("toast");
+  const el = document.getElementById("toast"); toast.n = (toast.n || 0) + 1; toast.say = undoable || extra ? "" : msg;
   TOAST_ACT = extra ? extra.act : null;
   el.innerHTML = `<span>${esc(msg)}</span>${extra ? `<button data-tact="1">${esc(extra.label)}</button>` : ""}${undoable ? `<button data-undo="1">Undo</button>` : ""}`;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.classList.remove("show"); UNDO = null; }, undoable ? 5000 : 2200);
+  toastTimer = setTimeout(() => { el.classList.remove("show"); UNDO = null; UNDO_PICS = []; }, undoable ? 5000 : 2200);
 }
 // Snapshot the whole state before anything destructive; Undo puts it back.
-const snap = () => { UNDO = JSON.stringify(S); };
+const snap = () => { UNDO = JSON.stringify(S); UNDO_PICS = []; };
+// 12/16 UNDO EVERYWHERE (Scott's master list 4.8: "Undo the last action"). Taking anything off, in any Hub, shows Undo for 5 seconds. One place does it for every
+// remove button (data-…del, …remove, …clear): it keeps how things were before the tap, and if the tap took something away it puts Undo on the message. A first tap
+// that only asks "sure?" changes nothing, so it shows nothing. A picture really is deleted at once; a copy stays in memory while the Undo button shows, and Undo
+// puts it back (undoPic, used by every Hub's own picture delete). Not here: a phone taken off sharing and anything on a server, which Undo can't bring back.
+let UNDO_PICS = [], UNDO_TAP = null;
+const UNDO_WORD = /(del|delitem|dellist|delset|remove|rmspace|armcar|rdrop|rmove|clear|mhbudgetoff|mhsuboff|fhmannoff)$/, UNDO_NOT = new Set(["fhsrm", "ckrvdrop", "gdisc"]);
+function undoKey(el) { for (let i = 0; el && el.dataset && i < 5; i++, el = el.parentElement) { const k = Object.keys(el.dataset).find(x => UNDO_WORD.test(x === "bxact" ? el.dataset.bxact : x) && !UNDO_NOT.has(x)); if (k) return k; } return ""; }
+function undoPic(idb, id, whole, after) {                                   // delete one picture; whole = the store keeps { id, data } and not just the picture
+  const u = UNDO_TAP;
+  return idb("readwrite", s => { if (u) { const g = s.get(id); g.onsuccess = () => { const x = g.result; if (x !== undefined) u.pics.push(() => idb("readwrite", t => whole ? t.put(x) : t.put(x, id)).then(() => after && after())); }; } return s.delete(id); });
+}
+if (typeof window !== "undefined") window.addEventListener("click", e => {
+  if (!undoKey(e.target)) return;
+  const u = UNDO_TAP = { was: JSON.stringify(S), n: toast.n || 0, undo: UNDO, pics: [] };
+  setTimeout(() => {
+    if (UNDO_TAP === u) UNDO_TAP = null;
+    const now = JSON.stringify(S), said = (toast.n || 0) > u.n; if (now === u.was) return;
+    if (UNDO && UNDO !== u.undo) { UNDO_PICS = u.pics; return; }               // this button already offers its own Undo
+    if (said ? !toast.say : now.length >= u.was.length) return;                // it said something with its own button, or nothing went away
+    UNDO = u.was; UNDO_PICS = u.pics; toast(said ? toast.say : "Removed", true);
+  }, 0);
+}, true);
+function undoShow() {                                                        // the page that is open shows it again
+  const on = (open, show) => { try { if (open()) show(); } catch (e) { /* not in this Hub */ } };
+  on(() => FH_OPEN, () => showFh()); on(() => MH_OPEN, () => showMh()); on(() => HH_OPEN, () => showHh()); on(() => PT_OPEN, () => showPt()); on(() => JH_OPEN, () => showJh()); on(() => CL_OPEN, () => showCl()); on(() => CK_OPEN, () => showCk());
+  on(() => AUTO_OPEN && carById(AUTO_OPEN), () => showCar(AUTO_OPEN, AUTO_TAB)); on(() => HOME_OPEN && spaceById(HOME_OPEN), () => showSpace(HOME_OPEN, HOME_TAB)); on(() => document.body.classList.contains("bx-on"), () => bxDraw());
+}
+async function undoNow() {
+  if (!UNDO) return; const pics = UNDO_PICS; S = JSON.parse(UNDO); UNDO = null; UNDO_PICS = [];
+  if (pics.length) await Promise.all(pics.map(f => f().catch(() => {})));
+  save(); render(); if (!document.getElementById("sheet").classList.contains("hidden")) drawSettings(); undoShow(); toast("Restored ✓");
+}
 
 // ------------------------------------------------------------ quick add
 // ------------------------------------------------------------- AI helper
@@ -1608,7 +1640,7 @@ document.addEventListener("click", e => {
   if (ds.close === "sheet") { closeSettings(); return; }
   if (ds.qa) { openQA(ds.qa); return; }
   if (ds.qtype) { openQA(ds.qtype); return; }
-  if (ds.undo) { if (UNDO) { S = JSON.parse(UNDO); UNDO = null; save(); render(); if (!document.getElementById("sheet").classList.contains("hidden")) drawSettings(); if (typeof FH_OPEN !== "undefined" && FH_OPEN && typeof showFh === "function") showFh(); if (typeof MH_OPEN !== "undefined" && MH_OPEN && typeof showMh === "function") showMh(); toast("Restored ✓"); } return; }
+  if (ds.undo) { undoNow(); return; }
   if (ds.code === "resend") { if (CODE) askCode(CODE.buyer, CODE.for); return; }
   if (ds.code === "cancel") { CODE = null; redrawCode(); return; }
   if (ds.aicred === "check") { const c = readCredits(); if (c.buyer) checkCredits(c.buyer); return; }

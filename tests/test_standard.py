@@ -3,11 +3,12 @@ SAVE AS: test_standard.py   LOCATION: C:/MarvelApps/dayhub/tests/test_standard.p
 
 SCOTT'S MASTER LIST (12/16/2026, docs/app_standard/MASTER_LIST_FROM_SCOTT_2026-12-16.md): the pieces every Hub gets, checked in all 13 at once.
   1.10 text size: Regular / Big / Biggest in Settings, kept after reopening, one pick for every Hub on the phone, nothing cut off sideways
+  4.8  Undo: every remove button in every Hub offers Undo, and Undo brings the thing back with its picture
   2.17 Report a problem / Send an idea: the email has the app, its version and the kind of phone, and nothing the person saved
 
 RUN:   python tests/test_standard.py [hub ...]    (from C:/MarvelApps/dayhub)   Exit 0 = all passed.   SHOTS=<folder> keeps pictures.
 """
-import os, sys
+import glob, os, re, sys
 from urllib.parse import unquote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tests as T, test_marvelbar as M
@@ -61,10 +62,71 @@ def one(b, base, hid):
             a.js("textSizeSet('')"); a.page.wait_for_timeout(300); check("Regular: back to the phone's own width", a.js("innerWidth") == 412, a.js("innerWidth"))
         a.ctx.close()
 
+PIC = "'data:image/jpeg;base64,' + btoa('picture-one')"
+# Hub, what it is, get ready (may wait), the button's data name, its value, what must be there, the picture as it is read back (or None), taps needed
+UNDO = [
+ ("dayhub", "a note in Tools", "S.notes.push({ id: 'nx', text: 'Undo me', pinned: false, updated: '' }); bxOpen('notes')", 'bxact', 'notedel', "S.notes.some(n => n.id === 'nx')", None, 2),
+ ("homehub", "a thing in a room", "showSpace('sp1', 'items')", "hdel", "item:it1", "house().spaces[0].items.length === 1", None, 1),
+ ("homehub", "a room", "showSpace('sp1', 'overview')", "hrmspace", "sp1", "house().spaces.length === 1", None, 2),
+ ("autohub", "a car with a photo", "await photoPut('ph1', " + PIC + "); carById('c1').photos.push({ id: 'ph1', tag: '', date: '2026-09-01', cap: '' }); showCar('c1', 'overview')", "armcar", "c1", "!!carById('c1')", "(delete PHOTO_CACHE.ph1, await photoGet('ph1'))", 2),
+ ("autohub", "a service", "showCar('c1', 'service')", "adel", "service:sv1", "carById('c1').services.length === 1", None, 1),
+ ("moneyhub", "a paper in the vault", "await mvTx('readwrite', s => s.put(" + PIC + ", 'v1')); showMh('vault')", "mvvdel", "v1", "mh().vault.length === 1", "await mvTx('readonly', s => s.get('v1'))", 1),
+ ("moneyhub", "an account", "showMh('accts')", "mhdel", "acct:a1", "mh().accounts.length === 1", None, 1),
+ ("healthhub", "an appointment", "showHh('appts')", "hhapdel", "a1", "hh().appts.length === 1", None, 1),
+ ("healthhub", "a document", "await hhIdb('readwrite', s => s.put(" + PIC + ", 'v1')); showHh('vault')", "hhvvdel", "v1", "hh().vault.length === 1", "await hhIdb('readonly', s => s.get('v1'))", 1),
+ ("healthhub", "a reading", "showHh('vitals')", "hhvdel", "vi1", "hh().vitals.length === 1", None, 1),
+ ("familyhub", "an event", "showFh('cal')", "fhevdel", "fe1", "fh().events.some(e => e.id === 'fe1')", None, 1),
+ ("familyhub", "a to-do", "showFh('todo')", "fhtododel", "ft1", "fh().todos.some(e => e.id === 'ft1')", None, 1),
+ ("familyhub", "a recipe", "showFh('meals')", "fhlrecdel", "r1", "fh().recipes.some(e => e.id === 'r1')", None, 1),
+ ("pethub", "a shot", "showPt('health')", "ptdel", "shots:s1", "pt().shots.length === 1", None, 1),
+ ("pethub", "a pet with its photo", "const i = await ptPhotoPut(" + PIC + "); ptPet('pp1').photo = i; window.__pic = i; save(); showPt('pet')", "ptremove", "pp1", "pt().pets.length === 1", "(delete PT_IMG[window.__pic], await ptIdb('readonly', s => s.get(window.__pic)))", 2),
+ ("cookinghub", "a recipe with its photo", "const i = await ckPhotoPut(" + PIC + "); ck().mine[0].photo = i; window.__pic = i; save(); showCk('book')", "ckdel", "m-1", "ck().mine.some(r => r.id === 'm-1') && ck().week['2026-10-01'].r === 'm-1'", "(delete CK_IMG[window.__pic], await ckIdb('readonly', s => s.get(window.__pic)))", 2),
+ ("cookinghub", "a pantry item", "showCk('pantry')", "ckpdel", "pa1", "ck().pantry.length === 1", None, 1),
+ ("jobhub", "a letter", "showJh('letters')", "jhletdel", "l-acme1", "jh().letters.length === 1", None, 2),
+ ("collectionhub", "a coin with its photo", "const i = await clPhotoPut(" + PIC + "); clItem('p1').ph.push(i); cl().cloud.map[i] = 'abc'; window.__pic = i; save(); showCl('item', false)", "cldel", "p1", "!!clItem('p1') && clItem('p1').ph.length === 1", "(delete CL_IMG[window.__pic], !cl().cloud.map[window.__pic] && await clIdb('readonly', s => s.get(window.__pic)))", 2),
+]
+def tap(a, key, val):
+    a.js("([k, v]) => { document.querySelectorAll('#__u').forEach(x => x.remove()); const b = document.createElement('button'); b.id = '__u'; b.dataset[k] = v; document.body.appendChild(b); b.click(); }", [key, val]); a.page.wait_for_timeout(160)
+def undo(b, base, hubs):
+    print("\n[Undo]")
+    for hid, what, ready, key, val, there, pic, taps in UNDO:
+        if hid not in hubs: continue
+        a = M.app(b, base, hid, None); name = M.HUBS[hid]["name"]
+        a.js("async () => { " + ready + "; }"); a.page.wait_for_timeout(150)
+        if key == "bxact":
+            for i in range(taps): a.page.click("[data-bxact='notedel'][data-id='nx']"); a.page.wait_for_timeout(160)
+        else:
+            for i in range(taps):
+                if i: check(f"{name}: {what}: the first tap only asks", a.js(there) and not a.js("!!document.querySelector('#toast.show [data-undo]')"))
+                tap(a, key, val)
+        check(f"{name}: {what} is gone", not a.js(there))
+        if pic: check("...and its picture is deleted", not a.js("async () => " + pic))
+        ok = a.js("!!document.querySelector('#toast.show [data-undo]')"); check("...Undo is offered", ok, a.js("document.getElementById('toast').innerText"))
+        if ok:
+            a.js("document.querySelector('#toast [data-undo]').click()"); a.page.wait_for_timeout(350)
+            check("...Undo brings it back", a.js(there))
+            if pic: check("...with its picture", "cGljdHVyZS1vbmU" in str(a.js("async () => " + pic)), a.js("async () => String(" + pic + ").slice(0, 60)"))
+            a.page.reload(); a.page.wait_for_function("typeof render === 'function' && document.querySelector('#hero .greet')"); check("...and it is still there after opening again", a.js(there))
+        a.ctx.close()
+
+def code():
+    """Every remove button in the code is one Undo knows, or is on this list with its reason."""
+    print("\n[every remove button in the code]")
+    WHY = {"fhsrm": "takes a phone off sharing: on the server", "ckrvdrop": "takes a shared recipe off the server", "aform": "a form"}
+    word = re.compile(r"(del|remove|rm|drop|off)$"); known = re.compile(r"(del|delitem|dellist|delset|remove|rmspace|armcar|rdrop|rmove|clear|mhbudgetoff|mhsuboff|fhmannoff)$")
+    keys = set()
+    for f in glob.glob("*.js"):
+        if f == "sw.js": continue
+        s = open(f, encoding="utf8").read(); keys |= {(k, f) for k in re.findall(r"\bds\.([a-z0-9]+)\b", s) if word.search(k) and not k.endswith("form")}
+    left = sorted({k for k, f in keys if not known.search(k) and k not in WHY}); print("   not covered by name:", left)
+    check("none is left out but the ones that only switch something off", set(left) <= {"fhpinoff"}, left)
+
 def main():
     srv, base = T.serve(); hubs = [h for h in sys.argv[1:] if h in M.HUBS] or list(M.HUBS)
     with sync_playwright() as p:
         b = p.chromium.launch()
+        code()
+        undo(b, base, hubs)
         for h in hubs: one(b, base, h)
         print("\n[on a computer]")
         a = M.app(b, base, "dayhub", None, width=1200, height=800); a.js("textSizeSet('max')"); a.page.wait_for_timeout(400)
