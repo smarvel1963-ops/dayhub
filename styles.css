@@ -1728,3 +1728,9 @@ body.ptapp .sheet-body:not(.pt-sheet), body.ckapp .sheet-body:not(.ck-sheet) { c
 /* v2.16 Hub Universe has the longest name on the top row: on a narrow phone the name gets closer letters, so it never touches the buttons and no button is cut off */
 @media (max-width: 400px) { body.uniapp .hero-top { gap: 10px; } body.uniapp .hero-top .brand { letter-spacing: 1.2px; min-width: 0; } body.uniapp .hero-btns { flex-shrink: 0; } }
 @media (max-width: 350px) { body.uniapp .hero-btns { gap: 5px; } body.uniapp .hero-top .brand { font-size: 11px; letter-spacing: .3px; gap: 6px; } body.uniapp .hero-top .brand img { width: 20px; height: 20px; } }
+
+/* 12/16 text size (features.js TEXT_SIZES): three big choices, each showing its own size */
+.txt-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.txt-pick button { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 76px; padding: 8px 4px 10px; border-radius: 14px; border: 1.5px solid var(--line, #cfd6e4); background: transparent; color: inherit; font: 700 14px "Inter", system-ui, sans-serif; cursor: pointer; }
+.txt-pick button span { font-weight: 800; line-height: 1; }
+.txt-pick button.on { border: 2.5px solid var(--accent, #2563eb); box-shadow: inset 0 0 0 99px color-mix(in srgb, var(--accent, #2563eb) 12%, transparent); }

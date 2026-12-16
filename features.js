@@ -151,3 +151,27 @@ function setOwnerSwitch(name, val) {
 }
 // A switch is on when the switchboard says so, or this phone's owner turned it on.
 const switchOn = name => !!SWITCHES[name] || !!ownerSwitches()[name];
+
+// TEXT SIZE (Scott's master list 12/16, 1.10: "Accessible to customers of different ages"). Regular, Big or Biggest, for every Hub on this phone (they share
+// one address, so one pick covers them all; each Google Play app keeps its own). The page is laid out as if the phone were a little narrower and the phone
+// makes it fill the screen, so words, buttons and pictures all grow together and nothing is cut off. A browser that doesn't do that (a computer) gets the page
+// zoomed instead. Never narrower than 300: below that the pages have no room. Runs here, before the first drawing, so nothing jumps.
+const TEXT_KEY = "hub.textsize", TEXT_SIZES = Object.freeze([["", "Regular", 1], ["big", "Big", 1.15], ["max", "Biggest", 1.3]]);
+const textSize = () => { try { const k = localStorage.getItem(TEXT_KEY) || ""; return TEXT_SIZES.some(x => x[0] === k) ? k : ""; } catch (e) { return ""; } };
+const TEXT_VIEW = "width=device-width, initial-scale=1, viewport-fit=cover";
+function textSizeApply(turned) {
+  const A = textSizeApply, m = document.querySelector('meta[name="viewport"]'), h = document.documentElement, k = TEXT_SIZES.find(x => x[0] === textSize())[2]; if (!m) return;
+  if (turned || !A.full) A.full = innerWidth;                                  // the phone's own width, read while the page is at its own width
+  const zoom = () => { m.content = TEXT_VIEW; A.scale = 1; A.how = "zoom"; h.style.zoom = String(Math.min(k, Math.max(1, A.full / 300))); };
+  h.dataset.text = textSize(); h.style.zoom = ""; A.scale = 1;
+  if (k === 1) { if (m.content !== TEXT_VIEW) m.content = TEXT_VIEW; return; }
+  if (A.how === "zoom") return zoom();
+  const w = Math.max(300, Math.round(A.full / k)); if (w >= A.full) { m.content = TEXT_VIEW; return; }
+  m.content = `width=${w}, viewport-fit=cover`; A.scale = A.full / w;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (m.content.startsWith("width=" + w) && innerWidth > w + 12) zoom(); }));
+}
+function textSizeSet(k) { try { if (k) localStorage.setItem(TEXT_KEY, k); else localStorage.removeItem(TEXT_KEY); } catch (e) { /* private mode: for this visit only */ } textSizeApply(); }
+if (typeof document !== "undefined") {
+  if (textSize()) textSizeApply();
+  addEventListener("orientationchange", () => { if (!textSize()) { textSizeApply.full = 0; return; } document.documentElement.style.zoom = ""; document.querySelector('meta[name="viewport"]').content = TEXT_VIEW; setTimeout(() => textSizeApply(true), 250); });
+}

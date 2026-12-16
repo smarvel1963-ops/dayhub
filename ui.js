@@ -1397,7 +1397,7 @@ function qaSaveBtn() {
 // Keep an open sheet above the phone's keyboard: Chrome on Android lays the keyboard over the page, so a sheet pinned to the bottom
 // of the screen had its last fields and its button under the keys. --kb = how much of the screen the keyboard covers.
 if (typeof window !== "undefined" && window.visualViewport) {
-  const kb = () => { const v = window.visualViewport, h = v.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop));   // pinch-zoom shrinks the view too: not a keyboard
+  const kb = () => { const v = window.visualViewport, h = v.scale > (textSizeApply.scale || 1) * 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop));   // pinch-zoom shrinks the view too: not a keyboard
     document.documentElement.style.setProperty("--kb", (h > 80 ? h : 0) + "px"); };   // under 80 px = the address bar moving, not a keyboard
   window.visualViewport.addEventListener("resize", kb); window.visualViewport.addEventListener("scroll", kb);
 }
@@ -1599,6 +1599,7 @@ document.addEventListener("click", e => {
   if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : ds.cloudask === "cal" ? "gcalBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
   if (ds.gsheet) { if (typeof sheetAct === "function") sheetAct(ds.gsheet); return; }   // v2.07 the Google Sheet box
   if (ds.stm) { openShareMagic(); return; }                                  // v1.67 Share the Magic (every Hub)
+  if (ds.textsize !== undefined) { textSizeSet(ds.textsize); drawSettings(); const tx = document.getElementById("textBox"); if (tx) tx.scrollIntoView({ block: "center" }); toast(`Text size: ${TEXT_SIZES.find(x => x[0] === ds.textsize)[1]}`); return; }
   if (ds.tell) { tellUs(ds.tell); return; }                                  // 12/16 Report a problem / Send an idea (every Hub)
   if (ds.tour) { openTour(); return; }                                       // v1.68 How it works (every Hub)
   if (ds.tipset) { tipToggle(); return; }                                    // v1.74 Tiny Tipster on / off (Settings, every Hub)
@@ -2005,6 +2006,9 @@ function drawSettings() {
   let pb = document.getElementById("proBox");
   if (!pb) { pb = document.createElement("div"); pb.id = "proBox"; ib.before(pb); }
   drawProBox();
+  let txb = document.getElementById("textBox");                             // 12/16 text size (features.js), every Hub
+  if (!txb) { txb = document.createElement("div"); txb.id = "textBox"; document.getElementById("cardList").before(txb); }
+  txb.innerHTML = `<h3>Text size</h3><div class="txt-pick" role="group" aria-label="Text size">${TEXT_SIZES.map(([k, l], i) => `<button type="button" class="${k === textSize() ? "on" : ""}" data-textsize="${k}" aria-pressed="${k === textSize()}"><span aria-hidden="true" style="font-size:${[17, 22, 28][i]}px">A</span>${l}</button>`).join("")}</div>`;
   let smb = document.getElementById("simpleBox");                           // v0.62 simple mode (shell.js)
   if (!smb) { smb = document.createElement("div"); smb.id = "simpleBox"; document.getElementById("cardList").before(smb); }
   if (typeof drawSimpleBox === "function") drawSimpleBox();

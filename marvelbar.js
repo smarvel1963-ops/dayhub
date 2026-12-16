@@ -292,6 +292,7 @@ const mbCalDay = d => () => { bxOpen("cal"); if (!document.body.classList.contai
 const mbNoteOpen = id => () => { bxOpen("notes"); BX.edit = id; bxDraw(); };
 const MB_COMMON = [
   ["settings", "⚙️", "Settings", "options, preferences, setup", { open: "sheet" }, mbGrown],
+  ["textsize", "🔠", "Text size", "bigger text, bigger letters, larger words, font size, can't read it, small print", mbSet("textBox"), mbGrown], ["tell", "🛠️", "Report a problem", "bug, broken, not working, contact, feedback, send an idea, suggestion", mbSet("tellBox"), mbGrown],
   ["cal", "📅", "Calendar", "month, dates, schedule, when is", { bx: "cal" }],
   ["notes", "📝", "Notes", "memo, jot, write it down, my notes", { bx: "notes" }, mbGrown],
   ["calc", "🧮", "Calculator", "math, add up, percent, tip", { bx: "calc" }],
