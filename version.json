@@ -1,6 +1,9 @@
 {
- "version": "2.24",
+ "version": "2.24.1",
  "notes": {
+  "2.24.1": [
+   "📤 All Hubs: Send an app to someone now opens the list of all our apps, each with its own Send button, and one button sends the whole list. Collection Hub is on it too."
+  ],
   "2.24": [
    "📖 Pet Hub: Make a Memory Book from your pet's photos and stories. Pick a look and which memories go in, then save one file you can send or print.",
    "📣 Pet Hub: A lost-pet poster with the photo and your number, ready to post or print if you ever need it.",
