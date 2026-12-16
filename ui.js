@@ -1599,6 +1599,7 @@ document.addEventListener("click", e => {
   if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : ds.cloudask === "cal" ? "gcalBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
   if (ds.gsheet) { if (typeof sheetAct === "function") sheetAct(ds.gsheet); return; }   // v2.07 the Google Sheet box
   if (ds.stm) { openShareMagic(); return; }                                  // v1.67 Share the Magic (every Hub)
+  if (ds.tell) { tellUs(ds.tell); return; }                                  // 12/16 Report a problem / Send an idea (every Hub)
   if (ds.tour) { openTour(); return; }                                       // v1.68 How it works (every Hub)
   if (ds.tipset) { tipToggle(); return; }                                    // v1.74 Tiny Tipster on / off (Settings, every Hub)
   if (t.id === "settingsBtn" || ds.open === "sheet") { openSettings(); return; }
@@ -1965,6 +1966,21 @@ function mbSetBox(after) {                                                  // d
   el.innerHTML = `<span aria-hidden="true">🔎</span><span><b>Marvel Bar</b><small>${on ? "The “What would you like to do?” box at the top" : "Off. Turn on for one box that finds, opens and adds"}</small></span><span class="tip-sw${on ? " on" : ""}" aria-hidden="true">${on ? "On" : "Off"}</span>`;
 }
 
+// 12/16 REPORT A PROBLEM / SEND AN IDEA (Scott's master list 2.17). Opens the person's own email with the app, its version and the kind of phone filled in, so
+// nobody has to know them. Nothing they saved in the app goes along, and they see every word before they send it.
+function tellMail(kind) {
+  const ua = navigator.userAgent || "", os = /iPhone|iPad/.test(ua) ? "iPhone or iPad" : (ua.match(/Android [\d.]+/) || [/Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "a computer"])[0];
+  const subj = `${APP_NAME}: ${kind === "bug" ? "a problem" : "an idea"}`;
+  const body = `${kind === "bug" ? "What went wrong, and what were you doing when it happened?" : "What would make it better?"}\n\n\n\n---\n${APP_NAME} ${VERSION} · ${os}${STORE_MODE ? " · Google Play app" : ""}`;
+  return `mailto:${PLAN.CONTACT_EMAIL}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+}
+function tellUs(kind) {
+  const u = tellMail(kind); let left = false; const gone = () => { left = true; };
+  window.addEventListener("blur", gone, { once: true }); tellUs.go(u);
+  setTimeout(() => { window.removeEventListener("blur", gone); if (!left && !document.hidden) toast(`No email app opened? Write to ${PLAN.CONTACT_EMAIL}`); }, 1800);
+}
+tellUs.go = u => { location.href = u; };   // one place, so a test can watch it
+
 function drawSettings() {
   document.getElementById("setName").value = S.name;
   document.getElementById("setCity").value = S.city;
@@ -2023,6 +2039,9 @@ function drawSettings() {
   if (!g) { g = document.createElement("div"); g.id = "gcalBox"; document.getElementById("cardList").before(g); }
   drawGcalBox(true);
   document.querySelector("#sheet .sheet-body > h3").style.display = "none";
+  let tl = document.getElementById("tellBox");                             // 12/16 (master list 2.17): tell us, right above the version, every Hub
+  if (!tl) { tl = document.createElement("div"); tl.id = "tellBox"; document.getElementById("ver").closest("p").before(tl); }
+  tl.innerHTML = `<h3>Tell us</h3><div class="foot-actions"><button class="btn sm ghost" data-tell="bug">🛠️ Report a problem</button><button class="btn sm ghost" data-tell="idea">💡 Send an idea</button></div>`;
   verLine();                                                           // v1.58.15 the version + Update now / Check for updates
   let lg = document.getElementById("legalLinks");
   if (!lg) { lg = document.createElement("span"); lg.id = "legalLinks"; document.getElementById("ver").after(lg); }
