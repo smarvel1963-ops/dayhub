@@ -1617,7 +1617,7 @@ const ALARM_APP = "com.marvelcorp." + (location.pathname.split("/").filter(Boole
 function alarmItems() {
   const R = S.remind, now = Date.now();
   if (!R.on || !can("reminders")) return [];                    // reminders off: an empty list clears every alarm
-  return reminderList().filter(r => r.at > now + 5000 && r.at < now + 3 * 86400000 && !R.fired[r.key])
+  return reminderList().filter(r => r.at > now + 5000 && r.at < now + (MODE === "senior" ? SN_AHEAD : 3) * 86400000 && !R.fired[r.key])   // Senior Hub: 45 days, for someone who does not open it every day
     .sort((x, y) => x.at - y.at).slice(0, 60)
     .map(r => ({ k: r.key, at: r.at, t: r.title,
       b: remSoon(r, r.at) ? `${r.body} · in ${Math.max(1, Math.round((r.start - r.at) / 60000))} min` : r.body }));

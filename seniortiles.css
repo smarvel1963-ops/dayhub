@@ -224,4 +224,5 @@ body.snapp #updBar .upd-btn, body.snapp #updBar button { font-size:24px; min-hei
 body.snapp #toast { background:var(--sn-hot); color:var(--sn-hotink); font:800 21px/1.25 Figtree,"Segoe UI",sans-serif; border-radius:18px; padding:16px 18px; max-width:540px; z-index:60; }
 body.snapp #toast button { font-size:21px; font-weight:900; min-height:56px; color:var(--sn-hotink); text-decoration:underline; background:none; }
 body.snapp #sheet .sheet-body, body.snapp #sheet .panel { zoom:1.2; }
-body.snapp #sheet label:has(#setPack), body.snapp #sheet #cardList, body.snapp #sheet h3:has(+ #cardList), body.snapp #sheet :is(#setJump, #simpleBox, #sceneBox, #remindBox, #textBox, #tourSetBtn) { display:none!important; }   /* this Hub has its own */
+body.snapp #sheet label:has(#setPack), body.snapp #sheet h3:has(+ #cardList) { display:none!important; }   /* its own rule: an older iPhone that does not know :has() drops the rule, and only this one */
+body.snapp #sheet :is(#setPack, #cardList, #setJump, #simpleBox, #sceneBox, #remindBox, #textBox, #tourSetBtn) { display:none!important; }   /* this Hub has its own */
