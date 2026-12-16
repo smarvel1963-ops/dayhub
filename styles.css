@@ -1547,24 +1547,40 @@ body.hh .toast { bottom: 100px; }
 .hh-apdate small { color: #fff !important; }
 .hh-sheet .field input, .hh-sheet .field select { min-width: 0; width: 100%; }
 /* v1.58.15 (Scott 11/07: "need to show customer easily when to update make it really easy"): the Update bar (app.js paintUpd). One big
-   green bar on every screen while a new version waits, above the tab bar (JS sets its bottom), the whole bar one button. Above the tab bar
-   and the + button, under every pop-up and the toast. The + button and the page's last card move up out of its way. */
-.upd-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 26;
-  width: min(560px, calc(100% - 20px)); display: flex; align-items: center; gap: 10px; padding: 9px 9px 9px 13px; border: 2px solid #bbf7d0;
-  border-radius: 16px; cursor: pointer; text-align: left; font: inherit; color: #fff;
+   green bar on every screen while a new version waits, the whole bar one button. v2.21 (Scott 12/15: "all apps supposed to have big green
+   update button at top to update"): across the top of the page, behind the phone's status bar, NEVER at the bottom (tests/test_update_bar.py).
+   It is the first thing in the page, so the page moves down by itself; it stays while the page scrolls. Like the Marvel Bar it gives the
+   status bar's room back (margin-bottom), because every page below keeps clear of that itself. --upd-h (JS) = its height without that room:
+   what is stuck to the top starts there. Full pages start under it; a pop-up, the search box, the share page and the tour lie over it, and it
+   is back when they close. */
+.upd-bar { position: sticky; top: 0; z-index: 26; width: 100%; display: flex; align-items: center; gap: 10px; box-sizing: border-box; margin: 0 0 calc(-1 * env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(10px, env(safe-area-inset-right, 0px)) 9px max(14px, env(safe-area-inset-left, 0px)); border: 0; border-bottom: 2px solid #bbf7d0;
+  border-radius: 0; cursor: pointer; text-align: left; font: inherit; color: #fff;
   background: linear-gradient(90deg, #15803d, #22c55e, #15803d); background-size: 200% 100%;
   animation: updGlow 1.6s ease-in-out infinite, updShine 2.6s linear infinite; }
 .upd-bar .upd-ic { flex: none; font-size: 26px; line-height: 1; }
 .upd-bar .upd-t { flex: 1; min-width: 0; }
 .upd-bar .upd-t b { display: block; font-size: 17px; font-weight: 800; line-height: 1.2; }
-.upd-bar .upd-t small { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; opacity: .95; }
+#updBar .upd-t small { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; color: #fff; text-wrap: balance; }   /* #: Auto Hub greys every small */
 .upd-bar .upd-go { flex: none; padding: 10px 14px; border-radius: 12px; background: #fff; color: #166534; font-size: 15px; font-weight: 800; white-space: nowrap; }
 .upd-bar.busy { animation: none; background: #15803d; cursor: progress; }
 @keyframes updGlow { 0%, 100% { box-shadow: 0 8px 22px rgba(0,0,0,.35), 0 0 0 0 rgba(134,239,172,.85); } 50% { box-shadow: 0 8px 22px rgba(0,0,0,.35), 0 0 0 9px rgba(134,239,172,0); } }
 @media (prefers-reduced-motion: reduce) { .upd-bar { animation: none; box-shadow: 0 8px 22px rgba(0,0,0,.35), 0 0 0 3px rgba(134,239,172,.6); } }
-body.upd-on #cards { margin-bottom: var(--upd-h, 80px); }
-body.upd-on .fab { translate: 0 calc(-1 * var(--upd-h, 80px)); }
-body.upd-on .toast { translate: 0 calc(-1 * var(--upd-h, 80px) + 40px); }
+body.upd-on #mbBar { top: var(--upd-h); } body.upd-on .fh-topbar { top: calc(var(--upd-h) + env(safe-area-inset-top, 0px)); } body.upd-on.mb-on .fh-topbar { top: calc(var(--upd-h) + var(--mbh) + env(safe-area-inset-top, 0px)); }
+html:has(> body.upd-on) { scroll-padding-top: calc(var(--upd-h) + env(safe-area-inset-top, 0px) + 60px); }   /* a button that jumps to a card: it stops below both bars */
+body.upd-on #aiLine { top: calc(env(safe-area-inset-top, 0px) + 60px + var(--upd-h)); }
+/* the picture behind a Home moves down with it, so the tiles stay where they belong on it (not the pictures that stand on the bottom edge) */
+@media (max-width: 599px) { body.upd-on:is(.ct, .dt, .hw, .mt, .ht)::before { translate: 0 var(--upd-h); } body.upd-on.tt:has(.tt-hero)::before { translate: 0 var(--upd-h); } }
+/* the full pages start under it. Their own first lines are only the status bar's room, which the bar already fills: cut off, so it shows whole */
+body.upd-on :is(#hhSheet.hw-full, #mhSheet.mt-full, #fhSheet, #ptSheet, #ckSheet, #jhSheet, #clSheet, #dmSheet, #brief) { top: var(--upd-h); clip-path: inset(env(safe-area-inset-top, 0px) 0 0 0); }
+body.upd-on.dt #qa:has(textarea[name="dump"]) { top: var(--upd-h); clip-path: inset(env(safe-area-inset-top, 0px) 0 0 0); }
+body.upd-on.ct #helpSheet:has(.help-grid) { top: var(--upd-h); clip-path: inset(env(safe-area-inset-top, 0px) 0 0 0); }
+body.upd-on #fhSheet .fh-sheet { height: calc(100vh - var(--upd-h)); height: calc(100dvh - var(--upd-h)); max-height: calc(100vh - var(--upd-h)) !important; }
+body.upd-on #dmSheet .dm-body { height: calc(100vh - var(--upd-h)); height: calc(100dvh - var(--upd-h)); }
+body.upd-on.dt #qa:has(textarea[name="dump"]) .sheet-body { position: absolute; }
+body.upd-on.ckapp.ck-vintage #ckSheet .sheet-body.ck-sheet::before { top: calc(30px + var(--upd-h) + env(safe-area-inset-top, 0px)); }
+body.upd-on.ck.ck-reelon .toast { top: calc(74px + var(--upd-h) + env(safe-area-inset-top, 0px)); }   /* the Recipe Reel's messages show at the top */
+body.upd-on.hub-locked #cards { margin-top: env(safe-area-inset-top, 0px); }                          /* a lock screen has no Marvel Bar to give the status bar's room back */
 
 /* v1.65 the lock screen of a paid Hub after its free time (Scott 11/15: "All paid apps") */
 body.hub-locked #fab, body.hub-locked #tabbar, body.hub-locked #fhNav, body.hub-locked #ckNav, body.hub-locked #jhNav, body.hub-locked #clNav { display: none !important; }
@@ -1689,7 +1705,7 @@ body.mb-on.tt .tt-hero::before { content: ""; position: absolute; left: 0; right
 @media (max-width: 599px) and (min-height: 761px) and (max-height: 820px) {
   body.mb-on.tt .tt-main .tt-tile { min-height: 80px; padding: 3px 4px 4px; } body.mb-on.tt .tt-main .tt-tile .tt-ic { width: 40px; height: 40px; }
 }
-@media print { #mbBar, #mbPanel { display: none !important; } }
+@media print { #mbBar, #mbPanel, .upd-bar { display: none !important; } body.upd-on .sheet { clip-path: none !important; } }
 
 /* ------------------------------------------------------------------ v2.10 the AI meter: what an AI button costs (ui.js aiPaint sets --aic), the pill in the Marvel Bar, the one quiet line after an answer */
 html[data-aic] .hx-btn::after, html[data-aic] #askSheet .ask-form::after, html[data-aic] form[data-mvaskf]::after, html[data-aic] [data-dumpsort]::after, html[data-aic] [data-top3="pick"]::after, html[data-aic] form[data-amech] button:not([type="button"])::after,

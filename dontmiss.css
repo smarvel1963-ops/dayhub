@@ -32,7 +32,6 @@ body.tt.ttn #dmSheet, body:not(.tt) #dmSheet { --dm-bg: #0a1638; --dm-card: #122
 .dm-map .dm-num.sel s { background: #f08a3c; color: #23150a; }
 .dm-map .dm-star { font-size: 22px; line-height: 26px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .dm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px calc(env(safe-area-inset-bottom) + 18px); }
-body.upd-on .dm-list { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); }
 .dm-msg { padding: 22px 12px; text-align: center; font-size: 17px; line-height: 1.45; color: var(--dm-ink); }
 .dm-tabs { display: flex; gap: 8px; margin: 0 0 10px; }
 #dmSheet .dm-tabs button { flex: 1 1 auto; min-height: 48px; padding: 0 6px; border-radius: 12px; border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); font-size: 16px; font-weight: 700; }

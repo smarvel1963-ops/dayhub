@@ -417,8 +417,8 @@ def main():
         a.close()
         a = ready(b, base, "dayhub")
         a.wait_tip(); a.js("UPDATE = { version: '9.9', notes: {} }; paintUpd()"); a.js("TIP.floorAt = 0; tipPlace()"); a.page.wait_for_timeout(200)
-        ub = a.js("(() => { const u = document.getElementById('updBar').getBoundingClientRect(), t = document.getElementById('tipRoot').getBoundingClientRect(); return [Math.round(u.top), Math.round(t.bottom)]; })()")
-        check("with the Update bar showing he sits above it", ub[1] <= ub[0], ub)
+        ub = a.js("(() => { const u = document.getElementById('updBar').getBoundingClientRect(), t = document.getElementById('tipRoot').getBoundingClientRect(); return [Math.round(u.bottom), Math.round(t.top)]; })()")
+        check("with the Update bar showing (at the top since v2.21) he is nowhere near it", ub[1] >= ub[0] + 100, ub)
         a.close()
 
         print("\n[11. light and dark; 360 and 390 px]")

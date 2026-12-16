@@ -285,7 +285,7 @@ function tipCss() {
 .tip-pop .tip-peek { animation: tipPop .55s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes tipPop { from { opacity: 0; transform: translateY(18px) scale(.6); } to { opacity: 1; transform: none; } }
 .tip-card { position: absolute; left: 0; bottom: 0; width: min(340px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); box-sizing: border-box;
-  max-height: calc(100vh - var(--tipb, 90px) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 12px; border-radius: 20px; border: 2px solid var(--tc);
+  max-height: calc(100vh - var(--tipb, 90px) - var(--upd-h, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 12px; border-radius: 20px; border: 2px solid var(--tc);
   box-shadow: 0 14px 38px rgba(0, 0, 0, .42); animation: tipCard .22s ease-out; }
 @keyframes tipCard { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .tip-card[hidden] { display: none; }
@@ -320,7 +320,7 @@ function tipDarkPage() {
 }
 
 // ------------------------------------------------------------ WHERE HE SITS
-// Above every bar fixed to the bottom of the screen that would be under him (a tab bar, its big middle button, the Update bar).
+// Above every bar fixed to the bottom of the screen that would be under him (a tab bar, its big middle button).
 function tipFloor(left, w) {
   if (Date.now() - TIP.floorAt < 2500 && TIP.floor && TIP.floorW === w) return TIP.floor;
   let top = innerHeight;

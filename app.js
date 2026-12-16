@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.20";
+const VERSION = "2.21";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -2126,27 +2126,25 @@ async function applyUpdate() {
   location.reload();
 }
 // v1.58.15 (Scott 11/07: "need to show customer easily when to update make it really easy"). When a new version is waiting, ONE big
-// green bar sits on every screen - every tab, every full screen, every look, Simple mode - just above the tab bar (at the bottom when
-// there is none): "Update ready · Takes a few seconds. Your info stays. · Update now". The whole bar is the button. It replaced the small
+// green bar sits on every screen - every tab, every full screen, every look, Simple mode: "Update ready · Takes a few seconds. Your info
+// stays. · Update now". The whole bar is the button. v2.21 (Scott 12/15: "all apps supposed to have big green update button at top to update"):
+// it is the first thing on the page, across the top under the phone's status bar. It takes its own room, so the page moves down and nothing
+// sits under it; it stays there while the page scrolls. Where the full pages start: styles.css "the Update bar". It replaced the small
 // chip only the front screen had. While it works it says "Updating…"; after the reload a toast says it worked (only when the new number
 // really arrived); ⚙ Settings shows the version with Update now or Check for updates. Nothing about HOW it updates changed (applyUpdate).
 let UPD_HTML = "";
 function paintUpd() {
   let el = document.getElementById("updBar");
-  if (!UPDATE) { if (el) el.remove(); UPD_HTML = ""; document.body.classList.remove("upd-on"); return; }
-  if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar"; el.dataset.update = "1"; document.body.appendChild(el); UPD_HTML = ""; }
+  if (!UPDATE) { if (el) el.remove(); UPD_HTML = ""; document.body.classList.remove("upd-on"); document.documentElement.style.removeProperty("--upd-h"); return; }
+  if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar"; el.dataset.update = "1"; UPD_HTML = "";
+    document.body.style.overflowAnchor = "none"; setTimeout(() => { document.body.style.overflowAnchor = ""; }, 400); }   // scrolled down when it arrives: what's on the screen moves down with the page, not under the bar
+  if (document.body.firstElementChild !== el) document.body.prepend(el);
   const h = UPDATING ? `<span class="upd-ic" aria-hidden="true">⏳</span><span class="upd-t"><b>Updating…</b><small>One moment. Your info stays.</small></span>`
     : `<span class="upd-ic" aria-hidden="true">✨</span><span class="upd-t"><b>Update ready</b><small>Takes a few seconds. Your info stays.</small></span><span class="upd-go">Update now</span>`;
   if (h !== UPD_HTML) { el.innerHTML = h; UPD_HTML = h; el.setAttribute("aria-label", UPDATING ? "Updating" : `Update ready: update ${APP_NAME} now`); }
   el.classList.toggle("busy", UPDATING);
-  // v1.58.16: above whichever bottom bar this Hub has - the shell's tab bar, Money / Health / Family Hub's own (.mv-nav), a routine's bar.
-  // 1.58.15 measured #tabbar only, so in Money Hub and Health Hub the bar covered most of their bottom buttons.
-  let top = innerHeight;
-  document.querySelectorAll("#tabbar, .mv-nav, .rg-bar, .pt-nav, .ck-nav, .jh-nav, .cl-nav").forEach(n => { if (getComputedStyle(n).display === "none") return;
-    const r = n.getBoundingClientRect(); if (r.height > 0 && r.top < innerHeight && r.bottom > innerHeight - 40) top = Math.min(top, r.top); });
-  const lift = top < innerHeight ? Math.round(innerHeight - top) + 8 : 0;   // a full screen hides the tab bar: then the bottom
-  el.style.bottom = lift ? lift + "px" : "";
-  document.body.style.setProperty("--upd-h", (el.offsetHeight + 10) + "px");
+  const notch = -parseFloat(getComputedStyle(el).marginBottom) || 0;          // the status bar's height: the pages below keep clear of that by themselves
+  document.documentElement.style.setProperty("--upd-h", Math.floor(el.getBoundingClientRect().height - notch) + "px");   // everything stuck to the top starts this much lower
   document.body.classList.add("upd-on");
 }
 addEventListener("resize", () => paintUpd());

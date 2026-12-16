@@ -165,7 +165,7 @@ def t_line(b, base, hid, look):
         bars = "#tabbar, .mv-nav, .pt-nav, .ck-nav, .jh-nav, .cl-nav, #fhNav, #updBar, .fab, .at-addfab, #tipster"
         hit = over(a, bars); a.js("window.scrollTo(0, 900)"); a.page.wait_for_timeout(80)
         check(f"{nm}, {w} px: never over the tab bar, the Update bar or a + button, at the top and scrolled", not hit and not over(a, bars))
-        check(f"{nm}, {w} px: it stays at the top while the page scrolls", a.js("document.querySelector('#mbBar .mb-pill').getBoundingClientRect().top") <= 12, a.js("document.querySelector('#mbBar .mb-pill').getBoundingClientRect().top"))
+        check(f"{nm}, {w} px: it stays at the top while the page scrolls, right below the Update bar (v2.21)", 0 < a.js("document.querySelector('#mbBar .mb-pill').getBoundingClientRect().top - document.getElementById('updBar').getBoundingClientRect().bottom") <= 12, a.js("document.querySelector('#mbBar .mb-pill').getBoundingClientRect().top"))
         if w == 360: shot(a, f"{hid}_{look or 'new'}_{w}_scrolled")
         a.js("window.scrollTo(0, 0)"); a.page.wait_for_timeout(60); shot(a, f"{hid}_{look or 'new'}_{w}")
         opn(a); fit = a.js("""(() => { const s = document.querySelector('#mbPanel .mb-sheet').getBoundingClientRect(); return { l: s.left, r: innerWidth - s.right, side: [...document.querySelectorAll('#mbPanel button, #mbPanel input')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }) }; })()""")

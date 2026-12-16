@@ -755,7 +755,7 @@ function render() {
   paintHero();
   const LOCK = hubLockHtml();                                                 // v1.65 the lock screen, and nothing else
   document.body.classList.toggle("hub-locked", !!LOCK);
-  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; mbSlot(); aiPaint(); tipMaybe(); return; }
+  if (LOCK) { document.getElementById("cards").innerHTML = LOCK; mbSlot(); paintUpd(); aiPaint(); tipMaybe(); return; }
   const hr = new Date().getHours();
   let order = cardOrder().filter(k => !S.hidden.includes(k) && !(k === "tomorrow" && hr < 15) && !(k === "reset" && hr < 18) && !(k === "errands" && !errandStops().length) && !(k === "inbox" && !S.mail.on && !S.mail.found.length));
   // Smart jumps only until the user arranges the screen (Scott 10/2: "order the

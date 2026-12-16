@@ -1,6 +1,9 @@
 {
- "version": "2.20",
+ "version": "2.21",
  "notes": {
+  "2.21": [
+   "✨ Update ready moved to the top: when a new version is out, the big green button is now across the top of every screen. Tap it and you're up to date."
+  ],
   "2.20": [
    "🔒 AI helper: it no longer sees your Google events unless you say so. If you show them in a Hub and want them in its answers, tick the box in ⚙ → AI helper or under Ask.",
    "☁️ Backup: titles from your Google events no longer end up in it through your Top 3."

@@ -142,9 +142,6 @@ body.hw .hh-sheet .hh-sym.on { background: rgba(255, 143, 122, .2) !important; b
 body.hw .hh-sheet .hh-wplus { background: linear-gradient(135deg, #f6d77e, #c8952e) !important; color: #2a1c05 !important; box-shadow: 0 0 16px rgba(246, 215, 126, .35) !important; }
 body.hw .hh-sheet .hh-bottle { filter: drop-shadow(0 0 14px rgba(246, 215, 126, .25)); }
 body.hw .hh-sheet .hh-link { color: var(--hw-gold-hi) !important; }
-/* the green Update bar on a full-screen page: at the bottom, above the page (the page pads for it) */
-body.hw.upd-on:has(#hhSheet.hw-full:not(.hidden)) #updBar { bottom: calc(12px + env(safe-area-inset-bottom)) !important; z-index: 31; }
-body.hw.upd-on #hhSheet.hw-full .sheet-body { padding-bottom: calc(28px + var(--upd-h, 80px) + env(safe-area-inset-bottom)); }
 
 @media (min-width: 700px) { body.hw .hw-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { body.hw .hw-tile:active { transform: none; } }

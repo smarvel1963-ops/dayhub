@@ -6,8 +6,9 @@ update ready". A phone resumes an app left open on its old code, and version.jso
 says every push bumps the version; the 12 commits from 10/22 to 11/03 didn't, so no phone was told about any of them.
 Covers every Hub on the web and on Play, plus both new looks: Update ready is on the front screen with no scrolling, tapping it
 reloads, it stays away when nothing is new, What's New shows after updating, and this release's notes keep to the Play wording rule.
-1.58.15 (Scott 11/07: "need to show customer easily when to update make it really easy"): it is one big bar on every screen, above
-the tab bar, with Updating... while it works, an "Updated" toast after, and the version + Check for updates in Settings.
+1.58.15 (Scott 11/07: "need to show customer easily when to update make it really easy"): it is one big bar on every screen, with
+Updating... while it works, an "Updated" toast after, and the version + Check for updates in Settings. 2.21 (Scott 12/15: "all apps
+supposed to have big green update button at top to update"): the bar is at the TOP; its place is tested in full in test_update_bar.py.
 
 RUN:   python tests/test_update_ready.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
@@ -104,7 +105,7 @@ def main():
           const tops = [...document.querySelectorAll('#tabbar, .mv-nav')].filter(t => getComputedStyle(t).display !== 'none' && t.getBoundingClientRect().height).map(t => t.getBoundingClientRect().top);
           const tr = tops.length ? Math.min(...tops) : null;   // 1.58.16: the shell's tab bar OR the Hub's own bottom bar (Money / Health Hub)
           return { top: r.top, bottom: r.bottom, h: innerHeight, tab: tr, text: e.innerText }; })()"""
-        ok = lambda g: bool(g) and g["top"] >= 0 and g["bottom"] <= g["h"] and (g["tab"] is None or g["bottom"] <= g["tab"] + 1)
+        ok = lambda g: bool(g) and abs(g["top"]) < 1 and g["bottom"] < 100   # 2.21: across the top
         for path, nm in HUBS:
             a = T.App(b, base, path=path); welcome(a)
             a.ctx._version = {"version": "9.9", "notes": {"9.9": ["Test"]}}
@@ -114,7 +115,7 @@ def main():
             for i in range(n or 1):
                 if n: a.page.locator("#tabbar button").nth(i).click(); a.page.wait_for_timeout(150); a.js("document.querySelectorAll('.sheet:not(.hidden)').forEach(s => s.classList.add('hidden'))")
                 seen.append(ok(a.js(BAR)))
-            check(f"{nm}: the Update bar is on every screen ({n or 1}), in full view, above its bottom bar", all(seen), seen)
+            check(f"{nm}: the Update bar is on every screen ({n or 1}), in full view, at the top", all(seen), seen)
             check(f"{nm}: one place only, no old chip", not a.js("!!document.querySelector('.chip[data-update]')"))
             a.close()
         for path, nm in ((T.TRIP + "?look=tiles", "Trip Hub new look"), (T.HOMEP + "?look=tiles", "Home Hub new look"), (T.CRUISE + "?look=tiles", "Cruise Hub new look")):
@@ -122,28 +123,28 @@ def main():
             a.ctx._version = {"version": "9.9", "notes": {"9.9": ["Test"]}}
             a.js("shellGo('home'); checkUpdate()"); a.page.wait_for_timeout(300)
             g = a.js(BAR)
-            check(f"{nm}: the bar sits just above its tab bar", ok(g) and g["tab"] is not None and g["tab"] - g["bottom"] < 20, g)
+            check(f"{nm}: the bar is at the top, nowhere near its tab bar", ok(g) and g["tab"] is not None and g["tab"] - g["bottom"] > 300, g)
             a.close()
         for path, nm in ((T.MONEYP, "Money Hub"), (T.HEALTHP, "Health Hub")):          # 1.58.16: their own bottom bars (#mvNav, #hhNav)
             a = T.App(b, base, path=path); welcome(a)
             a.ctx._version = {"version": "9.9", "notes": {"9.9": ["Test"]}}
             a.js("checkUpdate()"); a.page.wait_for_timeout(300)
             g = a.js(BAR)
-            check(f"{nm}: the bar sits just above its own bottom bar, every button still showing", ok(g) and g["tab"] is not None and g["tab"] - g["bottom"] < 20, g)
+            check(f"{nm}: the bar is at the top, nowhere near its own bottom bar", ok(g) and g["tab"] is not None and g["tab"] - g["bottom"] > 300, g)
             a.close()
         a = T.App(b, base, path=T.HOMEP + "?look=tiles"); welcome(a)
         a.ctx._version = {"version": "9.9", "notes": {"9.9": ["Test"]}}
         a.js("shellGo('home'); HT_SCREEN = 'weather'; render(); checkUpdate()"); a.page.wait_for_timeout(300)
         g = a.js(BAR)
-        check("a full screen with no tab bar (Home Hub's Weather): the bar sits at the bottom", a.js("document.body.dataset.htscreen") == "weather" and ok(g) and g["tab"] is None and g["h"] - g["bottom"] < 30, (a.js("document.body.dataset.htscreen"), g))
+        check("a full screen with no tab bar (Home Hub's Weather): the bar is at the top there too", a.js("document.body.dataset.htscreen") == "weather" and ok(g) and g["tab"] is None, (a.js("document.body.dataset.htscreen"), g))
         a.close()
-        a = T.App(b, base); welcome(a)
+        a = T.App(b, base); welcome(a); FAB = "document.getElementById('fab').getBoundingClientRect().bottom"; a.page.wait_for_timeout(300); fab0 = a.js(FAB)
         a.ctx._version = {"version": "9.9", "notes": {"9.9": ["Test"]}}
         a.js("checkUpdate()"); a.page.wait_for_timeout(300)
-        g = a.js(BAR); fab = a.js("document.getElementById('fab').getBoundingClientRect().bottom")
+        g = a.js(BAR); fab = a.js(FAB)
         check("it says it plainly: Update ready, your info stays, Update now", bool(g) and all(x in g["text"] for x in ("Update ready", "Your info stays", "Update now")), g)
-        check("the + button moves up out of its way", bool(g) and fab <= g["top"] + 1, (fab, g and g["top"]))
-        check("the page's last card can scroll clear of it", a.js("parseFloat(getComputedStyle(document.getElementById('cards')).marginBottom)") >= 60)
+        check("the + button stays where it was", abs(fab - fab0) < 1, (fab0, fab))
+        check("the page starts under it: nothing is covered", bool(g) and a.js("document.getElementById('mbBar').getBoundingClientRect().top") >= g["bottom"] - 1, g)
         a.js("UPDATING = true; paintUpd()")
         check("while it works the bar says Updating…", "Updating" in (a.js(BAR) or {}).get("text", ""))
         a.js("UPDATING = false; paintUpd(); openSettings(); 0"); a.page.wait_for_timeout(150)
