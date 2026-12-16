@@ -1,6 +1,9 @@
 {
- "version": "2.25",
+ "version": "2.26",
  "notes": {
+  "2.26": [
+   "🔢 All Hubs: The last line on Home and in Settings now says how many times the app has been downloaded, Google Play and our website added up. Two dashes mean the first count isn't in yet."
+  ],
   "2.25": [
    "⛅ All Hubs: Weather for US places now comes straight from the National Weather Service. The weather card says where its numbers come from.",
    "🚢 Cruise Hub: A US port shows its forecast about a week ahead, without a UV number. Ports outside the US still show up to 16 days ahead.",

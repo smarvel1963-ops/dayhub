@@ -778,11 +778,34 @@ function render() {
   if (typeof paintTabs === "function") paintTabs();
   if (typeof shellOn === "function" && shellOn()) {                         // v0.58 the 5-tab shell (shell.js)
     document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + homeNews() : "") + shellHtml(cardHtml);
-    mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
+    verFoot(); mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
   document.getElementById("cards").innerHTML = futureBanner() + homeNews() + sheetNote() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
     (MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" ? "" : `<button class="add-link arrange-link" data-arrange="1">↕ Arrange my screen</button>`);
-  mbSlot(); aiPaint(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
+  verFoot(); mbSlot(); aiPaint(); tick(); tipMaybe();                                             // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
+}
+
+// Home itself, in whichever look: not another tab, and not a page or a full screen opened from Home. (Tiny Tipster's rule; the last line of Home uses it too.)
+function onHomePage() {
+  if (typeof shellOn === "function" && shellOn() && TAB !== "home") return false;
+  if (MODE === "money" && typeof MT_TAB !== "undefined" && MT_TAB !== "home") return false;
+  if (MODE === "health" && typeof HW_TAB !== "undefined" && HW_TAB !== "home") return false;
+  if ((typeof PT_OPEN !== "undefined" && PT_OPEN) || (typeof CK_OPEN !== "undefined" && CK_OPEN) || (typeof JH_OPEN !== "undefined" && JH_OPEN) || (typeof HH_OPEN !== "undefined" && HH_OPEN)
+    || (typeof MH_OPEN !== "undefined" && MH_OPEN) || (typeof FH_OPEN !== "undefined" && FH_OPEN) || (typeof UNI_OPEN !== "undefined" && UNI_OPEN)) return false;
+  if ((typeof DT_SCREEN !== "undefined" && DT_SCREEN) || (typeof CT_SCREEN !== "undefined" && CT_SCREEN) || (typeof TT_SCREEN !== "undefined" && TT_SCREEN)   // a new look's full screen,
+    || (typeof HT_SCREEN !== "undefined" && HT_SCREEN) || (MODE === "auto" && typeof AT !== "undefined" && AT && (AT.page || AT.car))) return false;          // opened from Home
+  return true;
+}
+
+// v2.26 THE LAST LINE OF HOME (Scott 11/20: "every app should at very bottom with update vol number say how many downloads"): the version and the
+// download count, under everything else on Home, in every Hub and every look. Not on a first-run page. downloads.js draws it again when the number is in.
+function verFoot() {
+  const c = document.getElementById("cards"); let el = document.getElementById("verFoot"); if (!c) return;
+  const on = switchOn("DOWNLOAD_COUNT") && !document.body.classList.contains("hub-locked") && onHomePage() && !c.querySelector(HUB_HELLO);
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("p"); el.id = "verFoot"; }
+  const h = verSay() + (verWhen() ? `<small>${verWhen()}</small>` : ""); if (el._html !== h) { el.innerHTML = h; el._html = h; }
+  if (c.lastElementChild !== el) c.appendChild(el);
 }
 
 function tick() {
@@ -1937,7 +1960,7 @@ function mbColor() { return MODE === "collection" ? "#c08a2b" : typeof bxHub ===
 function mbHere() {                                                         // not on a set-up or lock screen, and not on a page that has its own search box on top
   const c = document.getElementById("cards");
   if (!switchOn("MARVEL_BAR") || !c || document.body.classList.contains("hub-locked") || mbRead().off) return false;
-  return !c.querySelector('.welcome, .hh-hello, .fh-hello, .pt-hello, .ck-hello, .jh-hello, .cl-hello, form[data-setup], form[data-autosetup], input[type="search"]');
+  return !c.querySelector(HUB_HELLO + ', input[type="search"]');
 }
 function mbSlot() {
   const on = mbHere(); let el = document.getElementById("mbBar"); document.body.classList.toggle("mb-on", on);
@@ -2420,7 +2443,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.j
 // switch APP_SEND): appsend.js fills the last row of the Hub family list (appSendSlot in hubRows), shared with the other apps' lists too.
 (function voiceFillLoad() {
   try {
-    for (const [sw, file, ready] of [["VOICE_FILL", "voicefill.js", "__voiceFill"], ["APP_SEND", "appsend.js", "appSend"], ["GOOGLE_SHEET", "sheets.js", "__sheets"]]) {
+    for (const [sw, file, ready] of [["VOICE_FILL", "voicefill.js", "__voiceFill"], ["APP_SEND", "appsend.js", "appSend"], ["GOOGLE_SHEET", "sheets.js", "__sheets"], ["DOWNLOAD_COUNT", "downloads.js", "__downloads"]]) {
       if (typeof switchOn !== "function" || !switchOn(sw) || window[ready] || (file === "sheets.js" && !sheetHas())) continue;   // v2.07 the Google Sheet: only in the Hubs that have one (SHEET_HUBS)
       const s = document.createElement("script"); s.src = new URL(file + "?v=" + VERSION, BASE_URL).href; s.async = true;
       document.head.appendChild(s);

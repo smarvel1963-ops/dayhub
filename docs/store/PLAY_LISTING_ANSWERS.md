@@ -73,6 +73,7 @@ Made by Marvel Corp.
 | Files and docs (backup) | Stored in the user's own Google Drive | No | Backup | Yes | appDataFolder, hidden |
 | Device or other IDs | Yes (a random phone id the app makes) | No | Fraud prevention (limit a purchase to 3 phones) | Only with a purchase | Hashed on the relay |
 
+- **The download count (v2.26):** nothing to add here. The Google Play app sends nothing for it; only the website version does (`privacy.html`).
 - **Encrypted in transit:** Yes (HTTPS everywhere).
 - **Can users request deletion:** Yes (Erase in the app + email).
 - **Committed to the Families policy:** No (13+).

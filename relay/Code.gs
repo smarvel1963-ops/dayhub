@@ -267,6 +267,13 @@
  *   the visitor's own email program. One email to OWNER_EMAIL (or QUOTE_EMAIL), Reply goes to the customer when they left an email address. Nothing is
  *   stored but a count for the day and a one-way mark that stops a double tap. Only ever mails Scott, never an address a visitor typed. QUOTE_CAP a
  *   day, and it stops while QUOTE_LEAVE emails are left, so login codes always have room; then the page shows our email address. Nothing else changed.
+ * v35 DOWNLOAD COUNT (Scott 11/20: "every app should at very bottom with update vol number say how many downloads have they been", "Play + website"):
+ *   POST { task: "installed", app } - someone just installed that Hub from its website: one is added to Script Property DL_<app>. The app's id is all
+ *     that is sent and all that is kept: no name, email, phone id or address. Only the 13 Hubs count (DL_APPS), DL_DAY_CAP a day for each, so a flood
+ *     of fake ones can't run the number up. The Google Play apps never call this; Google counts those.
+ *   GET ?task=downloads -> { ok, web: { app: count } }, only the Hubs with at least one. Kept ready DL_CACHE_SEC. The Hubs read it at most once a day.
+ *   A GET on purpose: an older relay answers it harmlessly (no "web" in it), while an unknown POST with no passphrase is counted as a wrong guess and
+ *     would lock the owner out. So a Hub sends an install only after the GET has answered with "web". Nothing else changed.
  */
 const MODEL = "claude-haiku-5-5";   // v33 (was claude-haiku-4-5; Script Property AI_MODEL overrides it)
 // v33: dollars per million tokens [in, out] = millionths of a dollar per token (Anthropic's price page 12/12/2026); a prompt over 100K costs more on 5.5
@@ -284,6 +291,8 @@ const NEEDS_CODE = "needs code";    // v11: this phone hasn't confirmed the emai
 const CODE_MINUTES = 15, CODE_TRIES = 5, CODES_PER_HOUR = 3;
 const PASS_FAILS_HOUR = 20, PASS_FAILS_DAY = 100;   // v12: wrong owner passphrases before the lock
 const QUOTE_CAP = 30, QUOTE_LEAVE = 20, QUOTE_EMAIL = "contact@sitesbymarvel.com";   // v34: quote requests a day; emails kept back for login codes; where they go without OWNER_EMAIL
+const DL_APPS = ["dayhub", "cruisehub", "triphub", "homehub", "autohub", "moneyhub", "healthhub", "familyhub", "pethub", "cookinghub", "jobhub", "collectionhub", "hubuniverse"];
+const DL_DAY_CAP = 300, DL_CACHE_SEC = 600;   // v35: website installs a day for each Hub (a flood guard); how long the counts are kept ready
 const WAITLIST_CAP = 300;           // waitlist rows a day (spam guard)
 const WAITLIST_APPS = ["Home Hub", "Auto Hub", "Pet Hub", "Family Hub", "All of them"];               // phones one purchase can unlock at once
 const PHONE_DAYS = 60;              // a phone not seen this long frees its spot
@@ -509,6 +518,7 @@ function doPost(e) {
     if (req.task === "confirm") return out(confirmCode(P, req.buyer, req.device, req.code));
     if (req.task === "waitlist") return out(waitlistAdd(P, req));
     if (req.task === "quote") return out(quoteSend(P, req));                             // v34 sitesbymarvel.com's quote form
+    if (req.task === "installed") return out(dlAdd(P, req.app));                         // v35 a Hub was installed from its website
     if (req.task === "aiuse" || req.task === "aistats" || req.task === "aibudget") {       // v33 no Claude call
       if (req.task === "aiuse" && req.buyer && !req.pass) return out(aiUse(P, req));
       if (!String(req.pass || "").trim()) return out({ error: "turn the AI helper on first" });   // nothing typed is not a wrong guess
@@ -1350,7 +1360,32 @@ function setupWaitlist() {
   Logger.log("made " + ss.getUrl());
 }
 
-function doGet() { return out({ ok: true, app: "dayhub-ai-relay" }); }
+// v35 One more website install of this Hub. Two phones at the same moment are both counted (the lock).
+function dlAdd(P, app) {
+  if (typeof app !== "string" || DL_APPS.indexOf(app) < 0) return { ok: false, error: "unknown app" };
+  const lock = LockService.getScriptLock(); lock.waitLock(5000);
+  try {
+    const dk = dayKey() + "_DL_" + app, n = Number(P.getProperty(dk) || 0);   // N_<day>_...: cleared with the day's counters
+    if (n >= DL_DAY_CAP) return { ok: false, error: "busy" };
+    P.setProperty("DL_" + app, String((Number(P.getProperty("DL_" + app)) || 0) + 1)); P.setProperty(dk, String(n + 1));
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+// v35 The website installs of every Hub that has any.
+function dlCounts(P) {
+  const cache = CacheService.getScriptCache(), hit = cache.get("DL_all"); if (hit) return { ok: true, web: JSON.parse(hit) };
+  const all = P.getProperties(), web = {};
+  DL_APPS.forEach(function (a) { const n = Number(all["DL_" + a]) || 0; if (n > 0) web[a] = n; });
+  cache.put("DL_all", JSON.stringify(web), DL_CACHE_SEC);
+  return { ok: true, web: web };
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.task === "downloads") {                            // v35
+    try { return out(dlCounts(PropertiesService.getScriptProperties())); } catch (err) { Logger.log("downloads: " + err); return out({ ok: false, error: "busy" }); }
+  }
+  return out({ ok: true, app: "dayhub-ai-relay" });
+}
 
 function dayKey() { return "N_" + Utilities.formatDate(new Date(), "America/Chicago", "yyyy-MM-dd"); }
 

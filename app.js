@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.25";
+const VERSION = "2.26";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -1769,6 +1769,12 @@ function repSelect(withMonthly) {
 // Home Screen (and only an installed Day Hub can send reminders there).
 let INSTALL_EVT = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INSTALL_EVT = e; if (S) render(); });
+// v2.26 installed from the website: remembered here, counted once by downloads.js. Never in a Google Play app (Google counts those).
+window.addEventListener("appinstalled", () => {
+  if (STORE_MODE || !switchOn("DOWNLOAD_COUNT")) return;
+  try { if (!localStorage.getItem(APP_ID + ".installed")) localStorage.setItem(APP_ID + ".installed", "wait"); } catch (e) { return; }
+  if (typeof dlAsk === "function") dlAsk(true);
+});
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 function drawInstallBox() {
   const g = document.getElementById("installBox"); if (!g) return;
@@ -2172,9 +2178,13 @@ function updDone() {
   if (v !== null && (!v || String(VERSION).localeCompare(v, undefined, { numeric: true }) >= 0))
     setTimeout(() => toast(`✅ Updated: you have the newest ${APP_NAME} (${VERSION})`), 600);
 }
+// v2.26 "Version 2.26 · 1,234 downloads" and the day they were counted (downloads.js): here in Settings, and as Home's last line (ui.js verFoot)
+const verSay = () => `Version ${esc(VERSION)}` + (switchOn("DOWNLOAD_COUNT") ? ` · <span data-downloads>${typeof dlWords === "function" ? esc(dlWords()) : "downloads: --"}</span>` : "");
+const HUB_HELLO = '.welcome, .hh-hello, .fh-hello, .pt-hello, .ck-hello, .jh-hello, .cl-hello, form[data-setup], form[data-autosetup]';   // a Hub's first-run page
+const verWhen = () => switchOn("DOWNLOAD_COUNT") && typeof dlWhen === "function" ? esc(dlWhen()) : "";
 function verLine() {
   const el = document.getElementById("ver"); if (!el) return;
-  el.innerHTML = `Version ${esc(VERSION)}. ${UPDATE ? `<button class="btn sm" data-update="1">✨ Update now</button>` : `<button class="btn sm ghost" data-updcheck="1">Check for updates</button>`}`;
+  el.innerHTML = `${verSay()}${verWhen() ? `, ${verWhen()}` : ""}. ${UPDATE ? `<button class="btn sm" data-update="1">✨ Update now</button>` : `<button class="btn sm ghost" data-updcheck="1">Check for updates</button>`}`;
 }
 async function updCheckNow() {
   toast("Checking…");
@@ -2699,7 +2709,7 @@ function forgetPhone() {
   try { if (window.google && google.accounts && google.accounts.oauth2) toks.filter(Boolean)
     .filter((t, i, l) => l.indexOf(t) === i).forEach(t => google.accounts.oauth2.revoke(t, () => {})); } catch (e) { /* offline */ }
   GTOKEN = GCANS = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
-  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.aimeter", "hub.geo", "hub.wx"]   // every Hub's purchase email, as the button and the privacy pages say
+  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.aimeter", "hub.geo", "hub.wx", "hub.downloads"]   // every Hub's purchase email, as the button and the privacy pages say
     .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* private mode */ } });
 }
 // v1.29: delete the backup copy in the person's own Google Drive (before, the app said "stays until you delete it"

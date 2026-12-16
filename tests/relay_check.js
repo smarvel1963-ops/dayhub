@@ -7,6 +7,8 @@
  * research day guard, photos) and the PCGS cert check (no token = not set up, cached, daily caps, prices only once allowed).
  * v33 (12/12): the cheaper model, the cost log, the account watch + owner emails, the budget, aiuse / aistats, paused searches.
  * v34 (12/13): the quote form of sitesbymarvel.com (task "quote"): one email to the owner, reply-to, double taps, caps, robots, a failed send.
+ * v35 (12/16): the download count (POST "installed", GET ?task=downloads): the 13 Hubs only, the app's id is all that is kept, the day's cap, the
+ *   cache, and an install never counts as a wrong passphrase.
  * RUN:  node tests/relay_check.js      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
  */
 "use strict";
@@ -566,6 +568,25 @@ check("a promo-code pack is owed but shown as free, never as money", r.sold === 
   for (let i = 0; i < 40; i++) r = Q({ details: "flood " + i }); check("a flood stops at 30 a day", r.ok === false && mails.length === 30, mails.length);
   const own0 = props.OWNER_EMAIL; delete props.OWNER_EMAIL; for (const k of Object.keys(props)) if (/_Q$/.test(k)) delete props[k]; r = Q({ details: "no owner address" }); props.OWNER_EMAIL = own0;
   check("no owner address yet: it goes to the site's own mailbox", r.ok && mails[mails.length - 1].to === "contact@sitesbymarvel.com", mails[mails.length - 1]);
+}
+
+// ---- v35 the download count
+{ const get = p => JSON.parse(vm.runInContext("doGet", ctx)(p === undefined ? undefined : { parameter: p }).s), inst = app => post({ task: "installed", app }), fresh = () => { delete cache.DL_all; return get({ task: "downloads" }); };
+  const cl = calls.claude, wh = calls.whop, own0 = mails.length, pf = () => [props[ctx.dayKey() + "_PF"] || 0, cache[vm.runInContext("hourKey()", ctx)] || 0].join();
+  r = get({}); check("a plain visit to the relay answers as it always did", r.ok === true && r.app === "dayhub-ai-relay" && !("web" in r) && get().app === "dayhub-ai-relay", r);
+  r = get({ task: "downloads" }); check("nobody yet: an empty list, not a zero", r.ok === true && JSON.stringify(r.web) === "{}", r);
+  const had = Object.keys(props), p0 = pf(); r = inst("dayhub"); check("an install adds one", r.ok === true && props.DL_dayhub === "1", [r, props.DL_dayhub]);
+  inst("dayhub"); inst("pethub"); r = get({ task: "downloads" }); check("the counts are kept ready 10 minutes", JSON.stringify(r.web) === "{}", r); r = fresh(); check("...then each Hub has its own number", JSON.stringify(r.web) === '{"dayhub":2,"pethub":1}', r);
+  check("the app's id and a number are all that is kept", Object.keys(props).filter(k => !had.includes(k)).every(k => /^(N_\d{4}-\d\d-\d\d_)?DL_(dayhub|pethub)$/.test(k) && /^\d+$/.test(props[k])), Object.keys(props).filter(k => !had.includes(k)));
+  post({ task: "installed", app: "dayhub", name: "Pat Sample", buyer: "pat@example.com", device: "phone12345" }); check("...also when more is sent", props.DL_dayhub === "3" && !/pat@|Pat Sample|phone12345/.test(JSON.stringify(props)));
+  r = [inst("photohub"), inst("DayHub"), inst(""), inst("constructor"), inst({ a: 1 }), inst(["dayhub"]), post({ task: "installed" })]; check("anything but one of the 13 Hubs is refused and kept nowhere", r.every(x => x.ok === false) && props.DL_dayhub === "3" && Object.keys(props).filter(k => /^DL_/.test(k)).length === 2, r);
+  check("an install is never a wrong passphrase", pf() === p0 && !own({ task: "aistats" }).error);
+  post({ task: "somethingnew", app: "dayhub" }); check("...but a task this relay doesn't know is (why a Hub asks with GET first)", pf() !== p0);
+  for (let i = 0; i < 320; i++) r = inst("triphub"); check("a flood stops at 300 a day for one Hub", r.ok === false && props.DL_triphub === "300" && inst("pethub").ok === true, [r, props.DL_triphub]);
+  OFFSET += 86400000; r = inst("triphub"); OFFSET -= 86400000; check("the next day counts on from there", r.ok === true && props.DL_triphub === "301", [r, props.DL_triphub]);
+  props.DL_homehub = "junk"; r = fresh(); check("a broken number is left out, and the next install starts it again", !("homehub" in r.web) && inst("homehub").ok && props.DL_homehub === "1", r);
+  check("Claude and Whop are not asked, no email goes out", calls.claude === cl && calls.whop <= wh + 1 && mails.length === own0, [calls.claude - cl, calls.whop - wh, mails.length - own0]);
+  check("the relay's list is the 13 Hubs", (a => a.length === 13 && new Set(a).size === 13 && a.every(x => fs.existsSync(path.join(__dirname, "..", "..", x, "index.html"))))(vm.runInContext("DL_APPS", ctx)));
 }
 
 console.log(`\n${OK} passed, ${FAIL} failed`);

@@ -40,6 +40,10 @@ copy it there. A NEW APP gets both: the script tags above, or, on the Hub engine
 `python tests/test_appsend.py`.
 v2.07: `sheets.js` (the Google Sheet, switch `GOOGLE_SHEET`) is loaded the same way, in Day, Money and Home Hub only, and sits in dayhub's SHELL.
 Its rules are at the top of the file (one tab = one Hub, fixed tab ids, one way). Test: `python tests/test_google_sheet.py` (a stand-in for Google).
+v2.26: `downloads.js` ("Version 2.26 · 1,234 downloads" in Settings and as Home's last line, switch `DOWNLOAD_COUNT`) is loaded the same way in every
+Hub. **To update the numbers:** type Google Play's installs into `downloads.json` (`play`) and set `asOf` to the day you read them; no version bump
+needed, every phone has them within a day. `web` there can stay `null`: the relay (v35) counts website installs by itself. An app on Google Play
+needs its `play` number, or the line shows the website's alone. Test: `python tests/test_downloads.py`; the relay's part: `node tests/relay_check.js`.
 
 ## Releasing an update (since v0.11)
 0. **Run the tests first:** `python tests/run_tests.py` - drives the real app in a headless browser (frozen clock,
