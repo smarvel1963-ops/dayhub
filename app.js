@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.19";
+const VERSION = "2.20";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -564,6 +564,16 @@ const gGiven = () => S.gcal.scopes || [];
 const gCan = sc => (GCANS || gGiven()).includes(sc);
 const gReady = () => !!GTOKEN && Date.now() < GTOKEN_EXP && !S.gcal.needsWrite && (gCan(GCAL_SEND) || (gCan(GCAL_OLD) && !S.gcal.cal));       // once on My Hubs, never back to the main calendar
 const gReads = () => S.gcal.connected && S.gcal.read === true && (!S.gcal.lost || gCan(GCAL_READ) || gCan(GCAL_OLD));
+// v2.20 THE AI HELPER AND THEIR GOOGLE EVENTS (Scott 12/15 "Yes, add it"): Google's rule is that people say yes to that themselves, so it is its own tick box, off until
+// ticked (S.aiCal: this phone's own, like S.aiNotes; gone with Stop showing them, Disconnect and Erase). EVERYTHING the AI helper is sent about the day is built inside
+// aiSafe(): no tick = dayItems() leaves the Google events out, and with them every line made from the day (overlaps, weather, alarms). Never a child's phone in Family Hub.
+let G_QUIET = false;
+const gShown = () => !!S.gcal.connected && S.gcal.events.length > 0;
+const aiSeesCal = () => S.aiCal === true && gReads() && !(typeof aiKid === "function" && aiKid());
+function aiSafe(fn) { const was = G_QUIET; G_QUIET = !aiSeesCal(); try { return typeof hlWithout === "function" ? hlWithout(fn) : fn(); } finally { G_QUIET = was; } }
+// Their Google events leave this phone's app: what was made from them goes too (a Top 3 picked while they showed, the alerts' marks).
+const gKeysOff = o => { if (o && typeof o === "object") Object.keys(o).forEach(k => { if (k.startsWith("g:")) delete o[k]; }); };
+function gcalForget() { if (S.top3.g || (S.top3.g === undefined && gShown())) S.top3 = blank().top3; gKeysOff(S.remind.fired); S.gcal.events = []; S.gcal.dates = []; S.gcal.datesDay = null; }
 const gcalOld = () => S.gcal.connected && !S.gcal.cal && !gGiven().includes(GCAL_SEND) && gGiven().includes(GCAL_OLD);       // connected before v2.08 and not moved over yet: works as it did
 // Whose main calendar an event is on, as a short code: Google names the calendar's own address as the organizer.
 const gWho = g => { const m = String((((g || {}).e || {}).organizer || {}).email || "").toLowerCase(); return m ? hashStr(m) : ""; };
@@ -606,7 +616,7 @@ function gcalReadOn() {
   if (!gReady() || !(gCan(GCAL_READ) || gCan(GCAL_OLD))) return gcalConnect("read");
   S.gcal.read = true; S.gcal.lost = false; saveLocal(); return gcalFetch().then(() => gcalDates(true));
 }
-function gcalReadOff() { S.gcal.read = S.gcal.lost = false; S.gcal.events = []; S.gcal.dates = []; S.gcal.datesDay = null; saveLocal(); drawGcalBox(); render(); }
+function gcalReadOff() { gcalForget(); delete S.aiCal; S.gcal.read = S.gcal.lost = false; saveLocal(); drawGcalBox(); render(); }
 // "Make it again" after they deleted the calendar: the only way a deleted one comes back.
 function gcalMakeAgain() { GMAKE = true; if (gReady()) return gcalPush(); GMAKE = false; return gcalConnect("again"); }
 // Sync now: both ways, and it always says something.
@@ -618,7 +628,7 @@ async function gcalNow() {
 async function gcalFetch(quiet) {
   if (!gReady() || !syncOk("gcal") || !gReads()) { render(); return; }   // v1.58b: Pro ended = Calendar sync paused. v2.08: only with their yes to reading
   const tok = GTOKEN, stopped = () => {                                  // Google doesn't let it read any more: say so once, keep nothing old on the screen
-    const was = S.gcal.lost; S.gcal.lost = true; S.gcal.events = []; S.gcal.dates = []; saveLocal(); drawGcalBox(); render();
+    const was = S.gcal.lost; gcalForget(); S.gcal.lost = true; saveLocal(); drawGcalBox(); render();
     if (!was) toast("Your Google events stopped showing here. See ⚙ Your phone calendar");
   };
   if (!gCan(GCAL_READ) && !gCan(GCAL_OLD)) return stopped();
@@ -1153,7 +1163,7 @@ function speakBrief() {
 
 function gcalDisconnect() {
   const { old, moved, left } = S.gcal, own = !!S.gcal.cal && !S.gcal.gone;
-  loadTokens(); googleDrop(GTOKEN);
+  loadTokens(); googleDrop(GTOKEN); gcalForget(); delete S.aiCal;
   GTOKEN = null; saveTokens(); S.gcal = { connected: false, events: [], fetched: null, scopes: [], ...(old ? { old, moved, left } : {}) }; save(); drawSettings(); render();
   toast(own ? "Google Calendar disconnected. Your My Hubs calendar stays in Google Calendar" : "Google Calendar disconnected");
 }
@@ -1215,10 +1225,16 @@ async function driveDownload(name = DFILE) {
   const f = await driveFind(name);
   return f ? (await dfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json() : null;
 }
+// What a backup may hold: everything but Google's own data (privacy page). v2.20: also not a Top 3 picked while their Google events showed, nor those events' alert marks.
+function backupData() {
+  const d = JSON.parse(JSON.stringify(S)), t = d.top3 || {};
+  delete d.gcal; if (d.remind) { gKeysOff(d.remind.fired); gKeysOff(d.remind.handed); }
+  if (t.g || (t.g === undefined && gShown())) d.top3 = blank().top3;
+  return d;
+}
 async function driveUpload() {
   const savedAt = new Date().toISOString(); S.sync.sent = [...(Array.isArray(S.sync.sent) ? S.sync.sent : []), savedAt].slice(-5); saveLocal();   // v2.18 noted before it goes (ownBackup)
-  const data = JSON.parse(JSON.stringify(S));
-  delete data.gcal;                                            // re-fetched from Google, not ours to copy
+  const data = backupData();                                   // Google's own is re-fetched from Google, not ours to copy
   const body = JSON.stringify({ app: APP_ID, v: VERSION, savedAt, data });
   const f = await driveFind();
   if (f) {
@@ -1325,7 +1341,7 @@ function restoreFrom(cloud, file, quiet) {
   snap();
   const keepCal = S.gcal, keepSync = S.sync, keepFired = S.remind.fired, keepUI = { collapsed: S.collapsed, briefDay: S.briefDay, briefAuto: S.briefAuto };
   // 11/04: these belong to THIS phone too. Reminders can only ring with this phone's permission, and the AI reading notes is this phone's privacy choice.
-  const was = S, wasPending = CLOUD_PENDING, keepRemind = S.remind.on, keepAi = S.aiNotes, keepPics = phonePhotos(), keepHanded = S.remind.handed || {}, keepLinks = S.links;   // v1.60 the Play app's alarms are this phone's; v2.14 so is each Yes to another Hub on this phone
+  const was = S, wasPending = CLOUD_PENDING, keepRemind = S.remind.on, keepAi = S.aiNotes, keepCalAi = S.aiCal, keepPics = phonePhotos(), keepHanded = S.remind.handed || {}, keepLinks = S.links;   // v1.60 the Play app's alarms are this phone's; v2.14 so is each Yes to another Hub on this phone
   let remindOffHere = false, listed = null;
   try {
   S = normalize(cloud.data);
@@ -1342,6 +1358,8 @@ function restoreFrom(cloud, file, quiet) {
   S.remind.on = keepRemind;
   S.remind.handed = keepHanded;   // another phone's backup must not silence reminders this phone's alarms never had
   if (keepAi === undefined) delete S.aiNotes; else S.aiNotes = keepAi;
+  if (keepCalAi === undefined) delete S.aiCal; else S.aiCal = keepCalAi;                            // v2.20 so is the AI seeing their Google events
+  if (was.top3.g && was.top3.day === today() && S.top3.day !== today()) S.top3 = was.top3;         // left out of the backup (backupData): today's stays as it is here
   S.links = keepLinks || {};      // v2.14
   // 11/04: draw BEFORE saving. A file that can't be drawn must not replace what's saved here.
   CLOUD_PENDING = null; render();
@@ -2579,7 +2597,7 @@ function savePerMonth(tr) {
 // v0.17: a file the user keeps (no Google needed), loading one back, and
 // erasing the phone - two taps, and Undo still works.
 function exportData() {
-  const data = JSON.parse(JSON.stringify(S)); delete data.gcal;
+  const data = backupData();
   const body = JSON.stringify({ app: APP_ID, v: VERSION, savedAt: new Date().toISOString(), data }, null, 1);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));
@@ -2712,7 +2730,7 @@ function dayItems(day) {
   const it = [];
   S.events.filter(e => occursOn(e, day)).forEach(e => it.push({ t: e.time, title: e.title, sub: [e.where, repLabel(e)].filter(Boolean).join(" · "),
     kind: "event", icon: "📅", del: isRep(e) ? `occ:${e.id}:${day}` : `events:${e.id}`, cal: `events:${e.id}` }));
-  if (S.gcal.connected) S.gcal.events.filter(e => e.day === day).forEach(e =>
+  if (S.gcal.connected && !G_QUIET) S.gcal.events.filter(e => e.day === day).forEach(e =>      // v2.20 G_QUIET: what the AI helper gets (aiSafe)
     it.push({ t: e.time, end: e.end, title: e.title, sub: e.where, kind: "g", icon: "🗓️" }));
   ["loads", "jobs"].forEach(k => { if (!PACKS[S.pack].cards.includes(k)) return;
     S[k].filter(x => x.day === day).forEach(x => it.push({ t: x.time, title: x.title, kind: k, icon: k === "loads" ? "🚚" : "🔧",
@@ -3256,7 +3274,7 @@ function showPulse() {
 // (next two weeks, open to-dos, bills, upkeep, dates, payday...), nothing else.
 // Without the AI helper, Top 3 is picked on the phone from the Life pulse.
 // v2.14 dates that only show here because a link is on (Job, Family, Pet Hub) are left out of everything below, also when Top 3 runs by itself.
-const aiContext = () => typeof hlWithout === "function" ? hlWithout(aiPlanner) : aiPlanner();
+const aiContext = () => aiSafe(aiPlanner);
 function aiPlanner() {
   const t = today(), d = n => addDays(t, n), out = { today: t, now: hm(nowT()), name: S.name || null };
   out.schedule = []; for (let i = -1; i <= 14; i++) { const day = d(i);
@@ -3280,6 +3298,7 @@ function aiPlanner() {
   out.alerts = pulseItems().map(x => x.text);
   out.futureMe = S.future.map(f => ({ saved: f.created.slice(0, 10), note: f.text }));
   { const H = typeof hlNames === "function" ? hlNames() : []; if (H.length) out.otherHubs = "Dates from other Hub apps also show on the screen, but they are not in this list. If asked about something that isn't here, say to look on the day."; }   // v2.14
+  if (gShown() && !aiSeesCal()) out.googleCalendar = "The person's Google Calendar events show on the screen too, but they are not in this list. If asked about free time or what is planned, answer from this list and say it doesn't include their Google events.";   // v2.20
   { const tr = curTrip(); if (tr) out.trip = tripContext(tr); }          // v0.53: the trip / cruise, for Ask Cruise Hub
   if (S.prefs && !S.prefs.skipped) out.travelStyle = { travelingWith: S.prefs.with || undefined, loves: S.prefs.loves, top3: S.prefs.top3 };   // v0.60
   const pack = () => JSON.stringify(MODE === "auto" && typeof autoContext === "function" ? { garage: autoContext(), ...out }
@@ -3341,7 +3360,7 @@ function showAsk() {
         <button type="button" class="btn sm ghost" data-askmic="1" aria-label="Talk">🎤</button><button class="btn sm">Ask</button></form>
       <div class="chips up-chips">${ex.map(q => `<button class="chip" data-askq="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       <div id="askOut">${ASK_LOG.map(a => `<div class="ask-q">${esc(a.q)}</div><div class="ask-a">${esc(a.a)}</div>`).join("")}</div>
-      ${typeof bxProjHtml === "function" ? bxProjHtml() : ""}`
+      ${aiCalHtml()}${typeof bxProjHtml === "function" ? bxProjHtml() : ""}`
     : typeof aiKid === "function" && aiKid() ? `<p class="fine" style="margin-top:4px">Ask a grown-up to turn on the AI helper. Then you can ask what everyone is doing tomorrow.</p>`
     : `<p class="fine" style="margin-top:4px">${TRAVEL ? `Ask in plain words — ${MODE === "cruise" ? `"When do we need to be back on the ship?"` : `"What time is our hotel check-in?"`} — and ${APP_NAME} answers from your own ${TW}.` : MODE === "money" ? `Ask in plain words — "Can I afford a $2,000 vacation in December?" — and Money Hub answers from your own numbers, with the math.`
        : MODE === "auto" ? `Ask in plain words — "When did I last change the oil?" — and Auto Hub answers from your own garage.`
@@ -3397,7 +3416,7 @@ async function top3Pick(force) {
       ai = !!items.length; if (!ai) items = null;
     } catch (e) { /* quick pick below */ }
   }
-  S.top3 = { day: today(), ai, items: (items || top3Quick()).map(x => ({ id: uid(), ...x, done: false })) };
+  S.top3 = { day: today(), ai, g: gShown(), items: (items || top3Quick()).map(x => ({ id: uid(), ...x, done: false })) };
   TOP3_BUSY = false; saveLocal(); render();
 }
 function top3Card() {
@@ -3456,6 +3475,7 @@ function bdayFromEvent(e) {
   return { key: `${name.toLowerCase()}|${day.slice(5)}`, name, md: day.slice(5), kind: isAnn && !isBday ? "anniversary" : "birthday", from: title };
 }
 async function gcalDates(force) {
+  if (!BASE.includes("people")) return;                          // v2.20 only where they are offered: no other Hub looks a year ahead
   if (!gReads() || !gReady() || (!force && S.gcal.datesDay === today())) return;
   const from = parseDay(today()), to = new Date(from); to.setDate(to.getDate() + 366);
   const found = {};

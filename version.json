@@ -1,6 +1,10 @@
 {
- "version": "2.19",
+ "version": "2.20",
  "notes": {
+  "2.20": [
+   "🔒 AI helper: it no longer sees your Google events unless you say so. If you show them in a Hub and want them in its answers, tick the box in ⚙ → AI helper or under Ask.",
+   "☁️ Backup: titles from your Google events no longer end up in it through your Top 3."
+  ],
   "2.19": [
    "🚗 Trip Hub: Don't Miss It. Pick a state and see a map of places worth the stop, with photos.",
    "🍔 Trip Hub: the same map shows places to eat in every state.",

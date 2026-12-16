@@ -5,6 +5,7 @@
  * "AI suggestion - check it before you rely on it".
  * RULES:
  *  - Each helper sends only the data it needs, as JSON, to ONE fixed relay task (relay v25, the x* tasks - the prompts live there).
+ *    v2.20 built inside aiSafe() (app.js): their Google events only with their tick, and never another Hub's dates.
  *    Never: notes, account / policy / confirmation numbers, the VIN, a cabin number, current pay, private recipes, adults-only events.
  *  - It runs for that Hub's paying members (the relay checks; Day Hub Pro too) within the normal AI limits. Without the AI helper the
  *    card says where it comes from: the plan (web) - the Play app never shows a price or a Whop link.
@@ -51,7 +52,7 @@ function hxPaint(id, key) {
 async function hxRun(id, key) {
   const F = HX[id], k = hxK(id, key); if (!F || (HX_ANS[k] && HX_ANS[k].busy)) return;
   if (!(typeof aiOn === "function" && aiOn())) { HX_ANS[k] = { need: true }; hxPaint(id, key); return; }
-  let input = null; try { input = F.input(key); } catch (e) { input = null; }
+  let input = null; try { input = aiSafe(() => F.input(key)); } catch (e) { input = null; }
   if (!input) { HX_ANS[k] = { err: F.empty || "There isn't enough here yet for a suggestion." }; hxPaint(id, key); return; }
   HX_ANS[k] = { busy: true }; hxPaint(id, key);
   try {

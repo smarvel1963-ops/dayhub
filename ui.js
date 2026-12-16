@@ -943,9 +943,16 @@ function yaGo() {                                                // open Your AI
   s.onload = () => { yaGo.busy = false; yaOpen(); }; s.onerror = () => { s.remove(); yaGo.busy = false; toast("That didn't open. Check your connection and tap again"); };
   document.head.appendChild(s);
 }
+const AITICK = 'style="flex:none;width:20px;height:20px;margin:0"';   // v2.20 the tick sits next to its words (a form field is full width)
 function aiNotesHtml() {                                         // v1.30 (S10)
-  return aiOn() ? `<label class="fine" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ainotes="1" ${S.aiNotes === true ? "checked" : ""}>
+  return aiOn() ? `<label class="fine" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-ainotes="1" ${AITICK} ${S.aiNotes === true ? "checked" : ""}>
     Let the AI read my notes (off = your notes, codes and passwords are never sent)</label>` : "";
+}
+// v2.20 (Scott 12/15): the AI helper gets their Google events only with this tick. Shown where they can matter: the AI helper box and Ask, once the events show in this Hub.
+function aiCalHtml() {
+  if (!aiOn() || aiKid() || !S.gcal.connected || !S.gcal.read) return "";
+  return `<label class="fine" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-aical="1" ${AITICK} ${S.aiCal === true ? "checked" : ""}>
+    <span><b>Let the AI helper see my Google events</b><br>Their titles, times and places, from yesterday to two weeks ahead, for its answers and suggestions. Off = never sent.</span></label>`;
 }
 // v1.79: which plan the AI came with on this phone - this Hub's own plan, or Day Hub Pro (which unlocks every Hub)
 const aiPlanName = () => { const p = proState(); return proGood(p) && p.product === APP_ID ? proName() : PLAN.NAME; };
@@ -962,7 +969,7 @@ function drawAiBox(msg) {
       `<p class="fine" style="margin-top:0">Smarter sorting for 🧠 Brain dump (more coming). Uses your own Claude helper — set up once:</p>
        <ol class="steps"><li>Type the passphrase you saved as <b>PASS</b> in your Hub AI relay.</li><li>Tap <b>Turn on</b>.</li></ol>
        <form class="inline-add" data-aipass="1"><input name="pass" type="password" placeholder="Passphrase" autocomplete="off" required><button class="btn sm">Turn on</button></form>
-       ${msg ? `<p class="fine" style="margin-top:6px">⚠️ ${esc(msg)}</p>` : ""}`) + aiNotesHtml();
+       ${msg ? `<p class="fine" style="margin-top:6px">⚠️ ${esc(msg)}</p>` : ""}`) + aiNotesHtml() + `<div id="aiCalBox">${aiCalHtml()}</div>`;
 }
 
 // v1.24 Hub AI Credits block (top of the AI helper box) - pay as you go, any hub, on its own data.
@@ -1828,6 +1835,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target, ds = t.dataset;
   if (t.id === "importFile" && t.files && t.files[0]) { importData(t.files[0]); t.value = ""; return; }
+  if (ds.aical) { if (t.checked) S.aiCal = true; else delete S.aiCal; save(); document.querySelectorAll("[data-aical]").forEach(x => { x.checked = t.checked; });   // v2.20 Settings and Ask show the same one
+    toast(t.checked ? "The AI helper can see your Google events" : "Your Google events stay off the AI"); return; }
   if (ds.ainotes) { S.aiNotes = !!t.checked; save(); toast(t.checked ? "The AI can read your notes" : "Your notes stay off the AI"); return; }   // v1.30
   if (typeof simpleChange === "function" && simpleChange(ds, t)) return;    // v0.62 shell.js
   if (typeof cruiseChange === "function" && cruiseChange(ds, t)) return;    // v0.56 cruise.js
@@ -2023,6 +2032,7 @@ function drawSettings() {
 
 // v2.08 "Your phone calendar": the My Hubs calendar (app.js). Connect asks for that only, and shows no Google warning; their own events here = a separate button, which does.
 function drawGcalBox(force) {
+  const ac = document.getElementById("aiCalBox"), ah = ac && aiCalHtml(); if (ac && ac._html !== ah) { ac.innerHTML = ah; ac._html = ah; }   // v2.20 comes and goes with "Also show my Google events here"
   const g = document.getElementById("gcalBox"); if (!g) return;
   const html = gcalBoxHtml() + `<h3 id="arrangeHead">Arrange your screen</h3>
      <p class="fine" style="margin-top:0">▲▼ moves a card one spot · ⤒ puts it at the top · the switch shows or hides it.</p>`;
