@@ -671,8 +671,8 @@ function showWrap() {
       ${money3.map(([l, v]) => `<div class="row"><span class="grow">${l}</span><b>${v}</b></div>`).join("")}
       ${Object.entries(W.cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="row"><span class="grow sub">${esc(c)}</span><span>${money(v)}</span></div>`).join("")}` : ""}
     <div class="foot-actions no-print" style="margin-top:12px;flex-wrap:wrap">
-      <button class="btn sm" data-wrapshare="${tr.id}">📤 Share</button><button class="btn sm ghost" data-wrapprint="1">🖨️ Save as PDF</button></div>
-    <p class="fine no-print">Save as PDF: in the print screen pick <b>Save as PDF</b> (iPhone: pinch out on the preview, then share). Made from your own ${word} — nothing is sent anywhere.</p></div>`;
+      <button class="btn sm" data-wrapshare="${tr.id}">📤 Share</button>${CAN_PRINT ? `<button class="btn sm ghost" data-wrapprint="1">🖨️ Save as PDF</button>` : ""}</div>
+    <p class="fine no-print">${CAN_PRINT ? "Save as PDF: in the print screen pick <b>Save as PDF</b> (iPhone: pinch out on the preview, then share). " : ""}Made from your own ${word} — nothing is sent anywhere.</p></div>`;
   el.classList.remove("hidden");
 }
 function wrapClick(ds) {

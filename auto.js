@@ -527,14 +527,14 @@ function carPane(c) {
     <form class="qa-form" data-avalue="${c.id}"><div class="hpv-row"><label class="field">Paid $ <input name="paid" inputmode="decimal" placeholder="e.g. 30000" value="${esc(c.paid || "")}"></label>
       <label class="field">Bought <input type="date" name="boughtOn" value="${esc(c.boughtOn || "")}"></label><button class="btn sm ghost">${c.paid ? "Update" : "Estimate"}</button></div></form>
     <p class="sub" style="margin:12px 0 4px"><b>📣 Share &amp; sell</b></p>
-    <p class="fine" style="margin-top:0">This car in one go - a picture card, the build sheet, a PDF, or a ready-made listing when you sell. You post it; nothing goes online by itself.</p>
+    <p class="fine" style="margin-top:0">This car in one go - a picture card, the build sheet${CAN_PRINT ? ", a PDF" : ""}, or a ready-made listing when you sell. You post it; nothing goes online by itself.</p>
     <form class="qa-form" data-aprice="${c.id}"><div class="two"><input name="price" inputmode="decimal" placeholder="Asking price $ (only if selling)" value="${esc(c.price || "")}" aria-label="Asking price"><button class="btn sm ghost">${c.price ? "Update" : "Save price"}</button></div></form>
     <label class="fine" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0 8px"><input type="checkbox" id="aVinShare" style="width:auto;flex:none;margin:0"><span>Include the VIN</span></label>
-    <div class="foot-actions"><button class="btn sm" data-acard="${c.id}">Picture card</button><button class="btn sm ghost" data-asheet="${c.id}">Share build sheet</button><button class="btn sm ghost" data-apdf="${c.id}">Save as PDF</button>${c.price ? `<button class="btn sm ghost" data-alist="${c.id}">For-sale listing</button>` : ""}</div>
+    <div class="foot-actions"><button class="btn sm" data-acard="${c.id}">Picture card</button><button class="btn sm ghost" data-asheet="${c.id}">Share build sheet</button>${CAN_PRINT ? `<button class="btn sm ghost" data-apdf="${c.id}">Save as PDF</button>` : ""}${c.price ? `<button class="btn sm ghost" data-alist="${c.id}">For-sale listing</button>` : ""}</div>
     <p class="sub" style="margin:12px 0 4px"><b>📑 Seller packet</b></p>
-    <p class="fine" style="margin-top:0">One page to hand a buyer: the build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed and a few photos. Your phone's Print or Share saves it as a PDF.</p>
+    <p class="fine" style="margin-top:0">One page to hand a buyer: the build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed${CAN_PRINT ? " and a few photos. Your phone's Print or Share saves it as a PDF." : ". Share it as a message."}</p>
     <label class="fine" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin:4px 0 8px"><input type="checkbox" id="aVinPacket" style="width:auto;flex:none;margin:0"><span>Show the VIN</span></label>
-    <div class="foot-actions"><button class="btn sm" data-apacket="${c.id}">Seller packet</button></div>
+    <div class="foot-actions"><button class="btn sm" data-apacket="${c.id}">${CAN_PRINT ? "Seller packet" : "Share seller packet"}</button></div>
     <p class="sub" style="margin:12px 0 4px"><b>Details</b></p>
     <form class="qa-form" data-aedit="${c.id}">${carFormFields(c)}<button class="btn sm ghost">Save details</button></form>
     ${c.body || c.engine ? `<p class="fine">${esc([c.body, c.engine].filter(Boolean).join(" · "))}</p>` : ""}
@@ -617,7 +617,23 @@ async function packetPics(c) {
   return { cover, pics: pics.filter(p => p.src) };
 }
 // The window opens on the tap (so the phone allows it), then fills once the photos are read. Print / Share -> Save as PDF, like the build sheet.
+// Where the phone can't print (the Play apps), the same packet goes out as words through Share: packetText.
+function packetText(c, withVin) {
+  const name = [c.year, c.make, c.model].filter(Boolean).join(" ") || carName(c), L = [`🚗 ${name} - service history`, [c.trim, c.engine, c.body].filter(Boolean).join(" · ")], f = fuelStats(c);
+  if (c.miles != null) L.push(`Miles: ${miles(c.miles)}`);
+  if (withVin && c.vin) L.push(`VIN: ${c.vin}`);
+  if (f.mpg) L.push(`Average MPG (owner's log): ${f.mpg.toFixed(1)}`);
+  const done = c.services.slice().sort((a, b) => b.date.localeCompare(a.date)), spent = done.reduce((n, s) => n + (Number(s.cost) > 0 ? Number(s.cost) : 0), 0);
+  if (done.length) { L.push("", "Service history:"); done.forEach(s => L.push(`- ${aDate(s.date)}: ${svc(s.kind)[2]}${[s.miles != null ? `${miles(s.miles)} mi` : "", s.note || "", Number(s.cost) > 0 ? money(s.cost) : ""].filter(Boolean).map(x => ` · ${x}`).join("")}`)); if (spent) L.push(`Total logged: ${money(spent)}`); }
+  if (c.papers.length) { L.push("", "Papers:"); c.papers.slice().sort((a, b) => String(a.expires || "9999").localeCompare(String(b.expires || "9999"))).forEach(x => L.push(`- ${paper(x.kind)[2]}${aIsDay(x.paid) ? ` · paid ${aDate(x.paid)}` : ""}${aIsDay(x.expires) ? ` · good to ${aDate(x.expires)}` : ""}`)); }
+  const inst = c.extras.filter(x => x.status === "installed");
+  if (inst.length) { L.push("", "Extras & upgrades:"); inst.forEach(x => L.push(`- ${x.name}${aIsDay(x.date) ? ` (${aDate(x.date)})` : ""}`)); }
+  if (c.recalls && c.recalls.list.length) L.push("", `Safety recalls: ${c.recalls.list.length} for this model (NHTSA, checked ${aDate(c.recalls.at)}), ${c.recalls.list.filter(r => c.recallDone[r.id]).length} marked fixed by the owner.`);
+  L.push("", `Owner-entered records, kept with Auto Hub by Marvel Corp · ${aDate(today())}`);
+  return L.filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n").trim();
+}
 async function openPacket(c, withVin) {
+  if (!CAN_PRINT) { shareText(`${[c.year, c.make, c.model].filter(Boolean).join(" ") || carName(c)} - service history`, packetText(c, withVin), "📋 Seller packet copied"); return; }
   const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups for this page to save the PDF"); return; }
   try { w.document.write("<p style='font:16px sans-serif;padding:24px'>Getting your seller packet ready…</p>"); } catch (e) { /* it still fills below */ }
   let pk = { cover: "", pics: [] };
@@ -1103,10 +1119,10 @@ function autoAtForecast(c) {
 function autoAtPacket(c) {
   const photos = (c.cover ? 1 : 0) + Math.min(6, c.photos.filter(p => p && ["receipt", "before", "after"].includes(p.tag) && p.id !== c.cover).length);
   return atHead("Seller Packet", "doc") + atCarPick(c) + `<section class="at-card glow"><small class="at-k">One Page for a Buyer</small><b class="at-range">${esc([c.year, c.make, c.model].filter(Boolean).join(" ") || carName(c))}</b>
-      <p class="at-note">The build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed and a few photos.</p></section>
-    <div class="at-stats plain"><div><b>${c.services.length}</b><small>Services</small></div><div><b>${c.papers.length}</b><small>Papers</small></div><div><b>${photos}</b><small>Photos</small></div></div>
-    <label class="at-tick"><input type="checkbox" id="aVinPacket"><span>Show the VIN</span></label>${atBig("Make the Seller Packet", `data-apacket="${esc(c.id)}"`, "download")}
-    <p class="at-note">Your phone's Print or Share saves it as a PDF. Policy and plate numbers never go on it, and the VIN only when you tick it.</p>${atMsg()}`;
+      <p class="at-note">The build sheet, every service with its shop and cost, your papers' dates, upgrades, recalls fixed${CAN_PRINT ? " and a few photos" : ""}.</p></section>
+    <div class="at-stats plain"><div><b>${c.services.length}</b><small>Services</small></div><div><b>${c.papers.length}</b><small>Papers</small></div>${CAN_PRINT ? `<div><b>${photos}</b><small>Photos</small></div>` : ""}</div>
+    <label class="at-tick"><input type="checkbox" id="aVinPacket"><span>Show the VIN</span></label>${atBig(CAN_PRINT ? "Make the Seller Packet" : "Share the Seller Packet", `data-apacket="${esc(c.id)}"`, CAN_PRINT ? "download" : "send")}
+    <p class="at-note">${CAN_PRINT ? "Your phone's Print or Share saves it as a PDF." : "It goes out as a message you can send or save."} Policy and plate numbers never go on it, and the VIN only when you tick it.</p>${atMsg()}`;
 }
 // Hooks the three screens in, once everything has loaded. It only adds: each screen it wraps draws exactly as before, then a few rows after.
 function autoNewLook() {

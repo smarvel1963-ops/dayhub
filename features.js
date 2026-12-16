@@ -134,6 +134,9 @@ const STORE_MODE = (() => {
 // v1.56 (Scott 10/21 "build play mode now"): a link from the Play app to ANOTHER hub opens outside the app's own address,
 // in a fresh tab that hasn't seen ?src=play - so in store mode every hub link carries the flag, and that hub hides its
 // prices / Whop links too. The web app's links stay plain.
+// v2.23 (found by the store pictures 12/16): the Google Play apps have no print screen, so window.print() does nothing there. A print or "Save as PDF" button
+// is drawn only where it works; in the Play apps Share stands in its place. Every print button asks this one line.
+const CAN_PRINT = !STORE_MODE && !/MarvelHubApp|; wv\)/.test(typeof navigator !== "undefined" && navigator.userAgent || "") && typeof window !== "undefined" && typeof window.print === "function";
 const hubHref = u => STORE_MODE && u ? u + (u.includes("?") ? "&" : "?") + "src=play" : u;
 
 const OWNER_KEY = "dayhub.owner";

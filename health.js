@@ -724,7 +724,7 @@ const hhVisitText = a => { const d = document.createElement("div"); d.innerHTML 
 function hhVisitPage() {
   const A = hhAppts().slice().sort(hhApSort), a = A.find(x => x.id === HH_VISIT) || hhNextAppt() || A.slice(-1)[0] || null;
   return `${A.length ? `<label class="field">For which visit?<select data-hhvisitsel="1">${A.map(x => `<option value="${x.id}" ${a && a.id === x.id ? "selected" : ""}>${hhDate(x.date)} · ${esc(x.doctor || "Appointment")}</option>`).join("")}</select></label>` : ""}
-    <div class="hh-med-acts"><button class="btn sm hh-go" data-hhprint="${a ? a.id : ""}">🖨️ Print</button><button class="btn sm ghost" data-hhshare="${a ? a.id : ""}">📤 Share</button></div>
+    <div class="hh-med-acts">${CAN_PRINT ? `<button class="btn sm hh-go" data-hhprint="${a ? a.id : ""}">🖨️ Print</button>` : ""}<button class="btn sm ${CAN_PRINT ? "ghost" : "hh-go"}" data-hhshare="${a ? a.id : ""}">📤 Share</button></div>
     ${hhVisitHtml(a)}
     <p class="fine">Made on this phone from what you logged - no AI, nothing sent anywhere unless you share it.</p>`;
 }

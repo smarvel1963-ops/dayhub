@@ -264,9 +264,9 @@ function atValue(c) {               // VALUE & SELLING (his board). The range is
     <form class="at-form at-valueform" data-avalue="${esc(c.id)}"><div class="at-rowin">${AI.coin}<label>Price Paid<input name="paid" inputmode="decimal" placeholder="e.g. 24500" value="${esc(c.paid || "")}"></label></div><div class="at-rowin">${AI.history}<label>Date Bought<input type="date" name="boughtOn" value="${esc(c.boughtOn || "")}"></label><button class="at-chipb">Save</button></div></form>
     ${atBig("Create For-Sale Card", 'data-atgo="forsale"', "tag")}
     <button class="at-ghost" data-atlist="${esc(c.id)}" ${c.price ? "" : "disabled"}>${AI.list}Generate Listing Text</button>
-    <div class="at-actions"><button class="at-ghost" data-atgo="records">${AI.doc}Buyer PDF</button><button class="at-ghost" data-atsheet="${esc(c.id)}">${AI.send}Build Sheet</button></div>
+    <div class="at-actions"><button class="at-ghost" data-atgo="records">${AI.doc}${CAN_PRINT ? "Buyer PDF" : "Buyer Report"}</button><button class="at-ghost" data-atsheet="${esc(c.id)}">${AI.send}Build Sheet</button></div>
     <label class="at-tick"><input type="checkbox" id="aVinShare"><span>Include the VIN</span></label>
-    ${c.price ? "" : `<p class="at-note">Listing text shows once there's an asking price.</p>`}${atRow("tag", "Sell My Car", "Ready-to-sell list, ad, buyer PDF", 'data-atgo="sell"')}${atMsg()}`;
+    ${c.price ? "" : `<p class="at-note">Listing text shows once there's an asking price.</p>`}${atRow("tag", "Sell My Car", CAN_PRINT ? "Ready-to-sell list, ad, buyer PDF" : "Ready-to-sell list, ad, buyer report", 'data-atgo="sell"')}${atMsg()}`;
 }
 function atCost(c) {                // COST TO OWN (his board). Same totals as ownCost; All Time adds up everything logged.
   const on = atSegOn("cost", "year"), t = today(), own = ownCost(c, t), all = { service: c.services.reduce((n, x) => n + (x.cost || 0), 0), fuel: c.fuel.reduce((n, x) => n + (x.cost || 0), 0), papers: c.papers.reduce((n, x) => n + ((x.paid && x.cost) || 0), 0) };

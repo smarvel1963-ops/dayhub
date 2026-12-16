@@ -753,7 +753,7 @@ function ptPassHtml() {
         ${p.tag ? `<dt>Tag / license</dt><dd>${esc(p.tag)}</dd>` : ""}</dl></div></section>
     <div class="pt-passbtns">${/* 11/28 (Scott: "just work your way through them") - lost-pet tag + sitter sheet */ ""}
       <button class="pt-row" data-pttab="tag"><span class="pt-careic">🏷️</span><span class="grow"><b>Lost-pet tag</b><small>${p.lost ? "A QR code a finder can scan" : "Make a QR tag for the collar"}</small></span><em>›</em></button>
-      <button class="pt-row" data-pttab="sit"><span class="pt-careic">🧾</span><span class="grow"><b>Sitter sheet</b><small>Care, food, meds and who to call - print or share</small></span><em>›</em></button></div>
+      <button class="pt-row" data-pttab="sit"><span class="pt-careic">🧾</span><span class="grow"><b>Sitter sheet</b><small>Care, food, meds and who to call - ${CAN_PRINT ? "print or share" : "ready to share"}</small></span><em>›</em></button></div>
     <div class="pt-box"><h3>🆘 If something happens</h3>
       ${p.vet || p.vetPh ? `<a class="pt-row pt-call" href="tel:${esc(String(p.vetPh || "").replace(/[^\d+]/g, ""))}"><span class="pt-careic">🩺</span><span class="grow"><b>${esc(p.vet || "Regular vet")}</b><small>${esc(p.vetPh || "")}</small></span><em>📞</em></a>` : ""}
       ${p.evet || p.evetPh ? `<a class="pt-row pt-call" href="tel:${esc(String(p.evetPh || "").replace(/[^\d+]/g, ""))}"><span class="pt-careic">🚑</span><span class="grow"><b>${esc(p.evet || "Emergency vet")}</b><small>${esc(p.evetPh || "")}</small></span><em>📞</em></a>` : ""}
@@ -901,7 +901,7 @@ function ptTagHtml() {
       <button class="pt-cta">Save the tag</button></form>
     <section class="pt-box pt-tagshow"><div class="pt-qr" id="ptTagQr" data-link="${esc(link)}"><span class="pt-hint">Drawing the code…</span></div>
       <p class="pt-tagnote">Anyone who scans it sees what you chose above.</p>
-      <div class="pt-formbtns"><button class="pt-cta" data-pttagprint="${p.id}">🖨️ Print tag</button>
+      <div class="pt-formbtns">${CAN_PRINT ? `<button class="pt-cta" data-pttagprint="${p.id}">🖨️ Print tag</button>` : `<button class="pt-cta" data-pttagsave="${p.id}">📤 Save or share the tag</button>`}
         <a class="pt-ghost" id="ptTagOpen" href="${esc(link)}" target="_blank" rel="noopener">👀 See the finder's page</a></div></section>
     <div class="pt-box"><h3>👀 A finder sees</h3><div id="ptTagPrev">${ptTagPrevHtml(p)}</div>
       <p class="fine">Nothing is uploaded: everything a finder sees is inside the code itself, so a new phone number means printing a new tag.</p></div>`;
@@ -935,6 +935,25 @@ async function ptTagPrint(p) {
   const collar = `<div class="ptp-collar"><img src="${url}" alt=""><b>Scan me · ${esc(p.name)}</b></div>`;
   await ptPrint(`<div class="ptp-tags"><p class="ptp-cut">✂ Cut along the dotted lines. The cards fit a wallet or a luggage tag; the small squares fit a collar tag holder.</p>
     <div class="ptp-grid">${wallet.repeat(4)}</div><div class="ptp-grid ptp-small">${collar.repeat(8)}</div></div>`);
+}
+
+// Where the phone can't print (the Play apps): the same wallet card as a picture, to save, send or print somewhere else.
+async function ptTagSave(p) {
+  const f = document.querySelector("#ptSheet form[data-pttag]"); if (f) ptTagKeep(f);
+  const url = await ptQrData(ptTagLink(p), 512); if (!url) { toast("Couldn't draw the code - check your connection and try again"); return; }
+  const L = ptLost(p), c = document.createElement("canvas"), x = c.getContext("2d"), q = new Image(); c.width = 1080; c.height = 640;
+  q.src = url; try { await q.decode(); } catch (e) { toast("Couldn't make the picture on this phone"); return; }
+  const fit = (text, w, px, at, weight, color) => { do { x.font = `${weight} ${px}px Nunito, sans-serif`; } while (x.measureText(text).width > w && --px > 18); x.fillStyle = color; x.fillText(text, 560, at); };
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 1080, 640); x.strokeStyle = "#141a38"; x.lineWidth = 8; x.strokeRect(12, 12, 1056, 616); x.drawImage(q, 48, 90, 460, 460); x.textBaseline = "alphabetic";
+  fit("IF I'M LOST, PLEASE SCAN ME", 460, 30, 150, 800, "#5a6178"); fit(`Hi, I'm ${p.name}!`, 460, 64, 250, 900, "#141a38"); fit("Please help me get home", 460, 36, 320, 700, "#141a38");
+  if (ptPhDigits(L.ph)) { fit("Call or text", 460, 32, 410, 700, "#5a6178"); fit(L.ph, 460, 52, 470, 900, "#141a38"); }
+  fit("Made with Pet Hub", 460, 26, 560, 700, "#5a6178");
+  const blob = await new Promise(r => c.toBlob(r, "image/png")); if (!blob) { toast("Couldn't make the picture on this phone"); return; }
+  const name = `${p.name}-tag.png`.replace(/[^\w.-]+/g, "-"), file = typeof File !== "undefined" ? new File([blob], name, { type: "image/png" }) : null;
+  if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: `${p.name}'s tag` }); toast("🏷️ Tag shared"); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  toast("🏷️ Tag saved to your phone");
 }
 
 // ------------------------------------------------------------ 11/28 (Scott: "just work your way through them") - SITTER SHEET
@@ -994,7 +1013,7 @@ function ptSitHtml() {
       ${living.length > 1 ? `<div class="pt-sitpicks" role="group" aria-label="Pets on the sheet">${living.map(p => `<label class="pt-sitpick" style="--tone:${ptTone(p)}"><input type="checkbox" data-ptsitpet="${p.id}" ${PT_SIT.off[p.id] ? "" : "checked"}>${ptFace(p, "xs")}<b>${esc(p.name)}</b></label>`).join("")}</div>` : ""}
       <label class="pt-check2 pt-sitopt"><input type="checkbox" data-ptsitopt="vet" ${PT_SIT.vet ? "checked" : ""}> Put the vets on it (regular + emergency)</label>
       <label class="pt-check2 pt-sitopt"><input type="checkbox" data-ptsitopt="ins" ${PT_SIT.ins ? "checked" : ""}> Put the pet insurance on it</label>
-      <div class="pt-formbtns"><button class="pt-cta" data-ptsitprint="1">🖨️ Print or save as PDF</button><button class="pt-ghost" data-ptsitshare="1">📤 Share as text</button></div></div>
+      <div class="pt-formbtns">${CAN_PRINT ? `<button class="pt-cta" data-ptsitprint="1">🖨️ Print or save as PDF</button>` : ""}<button class="${CAN_PRINT ? "pt-ghost" : "pt-cta"}" data-ptsitshare="1">📤 Share as text</button></div></div>
     <div id="ptSitPrev" class="pt-sitprev">${ptSitSheetHtml()}</div>
     <p class="fine pt-adv">Made on this phone from what you saved - nothing goes online unless you share it. Edit the details in each pet's passport, care and health pages.</p>`;
 }
@@ -1567,6 +1586,7 @@ function ptClick(ds) {
   if (ds.ptshowclose) { ptShowClose(); return true; }
   if (ds.ptshow) { ptShow(ds.ptshow); return true; }
   // 11/28 (Scott: "just work your way through them") - lost-pet tag, sitter sheet, card studio
+  if (ds.pttagsave) { const p = ptPet(ds.pttagsave); if (p) ptTagSave(p); return true; }
   if (ds.pttagprint) { const p = ptPet(ds.pttagprint); if (p) ptTagPrint(p); return true; }
   if (ds.ptsitprint) { ptSitPrint(); return true; }
   if (ds.ptsitshare) { ptSitShare(); return true; }
