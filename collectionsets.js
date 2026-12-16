@@ -472,7 +472,7 @@ function clsResearchHtml() {
 }
 function clsSellPickHtml() {
   const L = clItems().sort((a, b) => clVal(b) - clVal(a));
-  return `<p class="cl-hint">Pick a piece: Collection Hub writes its listing text, then open UseMart and paste it.</p>
+  return `<p class="cl-hint">Pick a piece: Collection Hub writes its listing and opens UseMart's form with it filled in.</p>
     <div class="cl-list">${L.map(clRowHtml).join("").replace(/data-clitem=/g, "data-clsell=") || `<p class="cl-hint">Add pieces first.</p>`}</div>
     <a class="cl-ghost cls-wide" href="https://usemart.net/" target="_blank" rel="noopener">${clIco("link")} Open UseMart</a>`;
 }

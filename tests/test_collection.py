@@ -459,7 +459,12 @@ def main():
               and "you found a sale at $140 – $160" in t, t)
         lt = a.js("document.querySelector('#clSheet .cl-listing').innerText")   # 11/30: the page also has Sell or hold (the owner's own numbers); the LISTING is what's shared
         check("where it's kept, what was paid and where it was bought are never in the listing", "Safe" not in lt and "County coin show" not in lt and "85" not in lt and "Grandpa" in lt, lt)
-        check("Open UseMart is a plain link to usemart.net (new tab)", a.js("[...document.querySelectorAll('#clSheet a')].some(x => x.href === 'https://usemart.net/' && x.target === '_blank')"))
+        um = a.js("(() => { const x = [...document.querySelectorAll('#clSheet a')].find(x => /List it on UseMart/.test(x.innerText)); if (!x) return null; const q = new URLSearchParams(x.href.split('#sell?')[1] || ''); return { at: x.href.split('#')[0], tab: x.target, title: q.get('title'), desc: q.get('desc'), price: q.get('price'), cat: q.get('cat'), from: q.get('from') }; })()")
+        check("List it on UseMart opens its sell page, filled in: title, words, the price from the sale found, the category (new tab)", um and um["at"] == "https://usemart.net/" and um["tab"] == "_blank" and um["title"].startswith("1881 1881-S Morgan Dollar")
+              and "Certification #: 12345678" in um["desc"] and um["price"] == "150" and um["cat"] == "antiques" and um["from"] == "Collection Hub", um)
+        check("where it's kept, what was paid and where it was bought never go to UseMart", um and "Safe" not in um["desc"] and "County coin show" not in um["desc"] and "85" not in um["desc"], um)
+        um2 = a.js("(() => { const it = JSON.parse(JSON.stringify(S.cl.items[" + repr(mid) + "])); it.cert = '4123456789'; it.notes = 'x' + String.fromCodePoint(0x1F3C6).repeat(1500); const r = clUseMartLink(it), d = clUseMartDraft(it); return { n: r.split('#sell?')[1].length, cert: /Certification/.test(d.desc), ok: (() => { try { decodeURIComponent(r); return true; } catch (e) { return false; } })() }; })()")
+        check("a very long note still fits UseMart's link, and a 10-digit certification number is left off, not left as an empty line", um2["n"] < 6000 and um2["ok"] and not um2["cert"], um2)
         click(a, {"clcopy": mid}); wait(a, 200)
         clip = a.js("navigator.clipboard.readText()")
         check("Copy listing puts the text on the clipboard", clip.startswith("1881 1881-S Morgan Dollar") and "Safe" not in clip, clip[:120])

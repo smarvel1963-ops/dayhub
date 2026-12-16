@@ -43,7 +43,7 @@
  * research on one tap at its credit cost) and Antique Intelligence on antiques (1-3 photos) - collectionintel.js, relay v30.
  * SEVERAL ITEMS IN ONE SNAP + THREE PRICES (11/30, UseMart's appraiser patterns, Scott "can this also help collectors app"): Snap & Value
  * takes up to 4 photos; the AI says one piece / a lot / separate pieces, and "separate" adds each as its own piece. Any range shows as
- * quick sale / typical / ambitious (clTiers), labeled an estimate. clUseMartDraft = the listing for UseMart's sell link (N195) - NOT wired
+ * quick sale / typical / ambitious (clTiers), labeled an estimate. clUseMartLink = opens UseMart's List an Item with the listing filled in (N195, 12/16)
  * until UseMart says it's live; the Copy listing button stays.
  * PAID VS WORTH (Scott 11/30 "hope app tracks what was paid vs current worth" - each copy AND each run): By Group rows, a set / run's
  * page and each piece show paid · worth · gain or loss (clPwHtml), gain counted only where a piece has both a cost and a value (as
@@ -941,20 +941,30 @@ function clListing(it) {
     it.grade ? `Grade / condition: ${it.grade}` : "", it.cert ? `Certification #: ${it.cert}` : ""].filter(Boolean);
   return { title, text: [title, "", ...facts, ...(it.notes ? ["", it.notes] : [])].join("\n").trim() };
 }
-// 11/30 UseMart N195 (NOT LIVE - don't wire until UseMart says so): https://usemart.net/#sell?title=&desc=&price=<whole $>&cat=<UseMart code>
-// fills only EMPTY boxes; title <= 120, desc <= 4000, links + phone numbers scrubbed; the seller still presses Post. Photos later through the
-// Android share sheet (navigator.share with files + "title:/price:/cat:" lines). This only BUILDS the listing; nothing calls it yet.
+// 12/16 UseMart N195 IS LIVE (its /api/health says handoff_link; Scott's master list 10.4 "Sell collectible: Collection Hub -> UseMart"):
+// usemart.net/#sell?title=&price=&cat=&from=&desc= fills only EMPTY boxes on List an Item, and nothing posts until the seller presses Post.
+// Everything sits after the #, so it stays on the phone until they post. Title <= 120, words <= 2000. UseMart takes out links and phone numbers;
+// the same is done here, so a 10-digit certification number (it reads like a phone number) is left off instead of leaving an empty line.
+// Price only from a sale they found or their own number, never from an AI guess.
+const CL_UM_CAT = { coins: "antiques", comics: "antiques", cards: "antiques", games: "toys_games", toys: "toys_games", watches: "clothing", jewelry: "clothing", vinyl: "books_music", antiques: "antiques" };
 function clUseMartDraft(it) {
-  const L = clListing(it), T = clTiers(clLast(it)), scrub = s => String(s).replace(/https?:\/\/\S+/gi, "").replace(/\+?\d[\d\s().-]{8,}\d/g, "").trim();
-  return { title: scrub(L.title).slice(0, 120), desc: scrub(L.text).slice(0, 4000), price: T ? T.typical : 0 };
+  const L = clListing(it), v = clLast(it), T = v && v.src !== "ai" ? clTiers(v) : null;
+  const scrub = s => String(s).replace(/(https?:\/\/\S*|www\.\S*|\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b)/gi, "").trim();
+  const desc = L.text.split("\n").filter(x => !/^Certification #:/.test(x) || scrub(x).length > 17).map(scrub).join("\n");
+  return { title: scrub(L.title).slice(0, 120), desc: desc.slice(0, 2000), price: T ? Math.round(T.typical) : 0, cat: CL_UM_CAT[it.cat] || "antiques" };
+}
+function clUseMartLink(it) {
+  const d = clUseMartDraft(it), e = s => encodeURIComponent(s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "")); let desc = d.desc;   // half an emoji (cut at the limit) would stop the page
+  while (e(desc).length > 5200) desc = desc.slice(0, -40);   // UseMart reads the first 6,000 characters of the link
+  return `${CL_USEMART}#sell?title=${e(d.title)}${d.price ? `&price=${d.price}` : ""}&cat=${d.cat}&from=${e("Collection Hub")}&desc=${e(desc)}`;
 }
 function clSellHtml() {
   const it = clItem(CL_CUR); if (!it) return `<p class="cl-hint">That piece isn't here any more.</p>`;
   const L = clListing(it), v = clLast(it);
-  return `${clValOn() ? clvSellHoldHtml(it) : ""}<p class="cl-hint">Your listing, ready to paste into UseMart. Add the photos there from your phone's gallery.</p>
+  return `${clValOn() ? clvSellHoldHtml(it) : ""}<p class="cl-hint">Tap List it on UseMart and the form opens with this filled in. Add your photos there, check it, then press Post.</p>
     <div class="cl-box"><h3>${esc(L.title)}</h3><pre class="cl-listing">${esc(L.text)}</pre>
       ${v ? `<p class="fine">Pricing idea: ${v.src === "sold" ? `you found a sale at ${clRange(v)}` : `your latest ${v.src === "ai" ? "AI estimate (not sold-price evidence)" : "estimate"} is ${clRange(v)}`} - check recent sold prices first.</p>` : `<p class="fine">Check recent sold prices before you set a price.</p>`}</div>
-    <div class="cl-btns"><button class="cl-cta" data-clcopy="${esc(it.id)}">${clIco("copy")} Copy listing</button><a class="cl-ghost" href="${CL_USEMART}" target="_blank" rel="noopener">${clIco("link")} Open UseMart</a></div>
+    <div class="cl-btns"><a class="cl-cta" href="${esc(clUseMartLink(it))}" target="_blank" rel="noopener">${clIco("link")} List it on UseMart</a><button class="cl-ghost" data-clcopy="${esc(it.id)}">${clIco("copy")} Copy listing</button></div>
     <p class="fine">Selling somewhere else? The same text works anywhere you're allowed to list.</p>`;
 }
 
