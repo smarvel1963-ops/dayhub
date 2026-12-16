@@ -28,6 +28,7 @@ const STM_APPS = {
   pethub: ["Pet Hub", "#f97316", "#4a1d0f", "🐾", "Every pet's care and life story.", [["Birthday countdowns for every pet", "🎂"], ["Daily care, meds and shot reminders", "🦮"], ["Vet visits, weight and a pet passport", "🩺"]]],
   cookinghub: ["Cooking Hub", "#d9442e", "#5a1a0e", "🍳", "Tell it what you have and it finds dinner.", [["Dinner Finder: what you can make with what you have", "🥘"], ["Cook Along: one step at a time, with timers", "👩‍🍳"], ["Your family's own cookbook", "📕"]]],
   jobhub: ["Job Hub", "#e2b04a", "#0c1a3e", "💼", "Your next job, found.", [["Today's openings matched to you, with the reasons", "🔭"], ["Career Fit and Resume Studio", "🎯"], ["Your pipeline, with interview reminders", "📊"]]],
+  seniorhub: ["Senior Hub", "#8fc6d1", "#0c2c37", "🧓", "One simple helper for every day.", [["Big buttons, big words, one thing at a time", "👆"], ["Reads your mail to you in plain words", "✉️"], ["Helps you spot a scam", "🛑"]]],
   collectionhub: ["Collection Hub", "#e9b949", "#101f45", "🪙", "Collect it. Track it. Value it.", [["Snap a photo, see what it is and a rough value", "📷"], ["Your whole collection and what you still need", "🗂️"], ["An insurance report of every piece", "🛡️"]]],   // 12/16: it was missing, so it shared as Day Hub
   hubuniverse: ["Hub Universe", "#6366f1", "#1e1b4b", "🌌", "Every Hub app on your phone, in one place.", [["Your hubs orbit you, each with what's going on now", "🪐"], ["What needs you, across all of them", "🔔"], ["Today across everything, in one timeline", "🕒"]]],
 };

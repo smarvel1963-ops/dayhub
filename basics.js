@@ -24,6 +24,7 @@ const BX_HUB = {
   homehub: ["#14b8a6", "Room tasks, upkeep and bills", "Paint colors, filter sizes, who to call."],
   autohub: ["#ef4444", "Service due, papers to renew and bills", "Tire sizes, the shop's number, what the mechanic said."],
   moneyhub: ["#22c55e", "Bills, paydays and renewals", "What to ask the bank, money ideas, account reminders."],
+  seniorhub: ["#175566", "Your plans and bills", "The plumber's name, what the store said, anything to remember."],
   collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
@@ -127,6 +128,7 @@ function bxFamilyDates(F, from, to, add) {
 }
 // Each Hub's own data. Read only - nothing here writes.
 const BX_OWN = {
+  senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
     const H = hh();
@@ -736,6 +738,7 @@ function bxGcalList() {
       one(`${k}:${p.id}`, on, s, { rule: d.slice(5) === "02-29" ? `FREQ=YEARLY;BYMONTH=2;${mdRule(29)}` : "FREQ=YEARLY" }); }));
     P.shots.forEach(s => { const p = pet(s.pet); if (p) one(`ps:${s.id}`, s.due, `💉 ${p.name}: ${s.name || "shot"} due`); });
     P.visits.forEach(v => { const p = pet(v.pet); if (p) one(`pv:${v.id}`, v.date, `🩺 ${p.name}: vet visit${v.reason ? " · " + v.reason : ""}`, { time: bxIsT(v.time) ? v.time : "", where: v.vet || "" }); }); }
+  if (MODE === "senior" && S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => one(`sb:${b.id}`, b.due, `🧾 ${b.who}${b.amt ? " " + money(b.amt) : ""}`));   // Senior Hub: the next time each bill is due
   if (MODE === "job" && S.jh && S.jh.jobs && typeof S.jh.jobs === "object") Object.values(S.jh.jobs).forEach(x => {
     if (!x || !x.id || !x.t) return;
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(x.iv || ""))) one(`ji:${x.id}`, x.iv.slice(0, 10), `👥 Interview: ${x.t}`, { time: x.iv.slice(11, 16), where: x.co || "" });

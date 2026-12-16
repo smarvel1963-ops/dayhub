@@ -656,4 +656,14 @@ MB_TABLES.collection = {
     return [mbForm("🗄️", `Add “${t}” to your collection`, () => clClick({ cladd: "1" }), "form[data-clsave]", { t, year: y })].map(x => ({ ...x, only: true })); },
   now: () => ["list", "scan", "values"] };
 
+MB_TABLES.senior = {                                                       // Senior Hub: "Look for it in the app" opens this bar
+  ready: () => sn().set.hi, dump: "tools", ask: mbAskPut, askWhen: () => aiOn(),
+  go: [["people", "📞", "My people", "call, phone, family, friends, numbers", () => snGo("people")], ["letter", "✉️", "Read my letter", "mail, read this, photo", () => snGo("letter-photo")], ["scam", "🛑", "Is this a scam?", "trick, fake, fraud, gift card, somebody called", () => snGo("scam-ask")],
+    ["sbills", "🧾", "My bills", "pay, owe, due, electric, water", () => snGo("bills")], ["myday", "🔔", "My day", "calendar, plans, today, tomorrow", () => snGo("my-day")], ["papers", "🗂️", "My papers", "title, deed, insurance, taxes, car", () => snGo("papers")], ["fun", "☀️", "Things to do", "places, parks, eat, restaurant", () => snGo("fun")],
+    ["savings", "⭐", "Savings", "benefits, discount, heating help, tax help", () => snGo("savings")], ["near", "🚗", "Help near me", "ride, meals, food, rent, 211", () => snGo("near")], ["card", "🆘", "Emergency card", "911, address, who to call", () => snGo("card")], ["sset", "⚙️", "Settings", "bigger words, color, dark", () => snGo("my-settings")]],
+  find: () => sn().people.map(p => mbFind("snp:" + p.id, "📞", p.n, mbJoin(p.rel, snTel(p.tel)), () => snGo("person", p.id), { w: 5 })).concat(S.events.filter(e => e && e.title).map(e => mbFind("snv:" + e.id, "🔔", e.title, mbWhen(e.day, e.time), () => snGo("my-day"))),
+    sn().bills.map(b => mbFind("snb:" + b.id, "🧾", b.who, b.off ? "Paid" : `due ${mbWhen(b.due)}`, () => snGo("bill", b.id))), snLocked() ? [] : sn().papers.map(p => mbFind("snd:" + p.id, "🗂️", p.t, p.where || "", () => snGo("paper", p.id))), mbNotes()),
+  add: text => [{ ic: "🔔", t: `Remind me: “${snTitle(text).slice(0, 60)}”`, sub: "", sure: true, say: "Add", run: () => { snNewPlan({ title: snTitle(text) }); snGo("add"); } }],
+  now: () => ["myday", "people", "sbills"] };
+
 window.__marvelBar = true;                                                    // all of it is here (ui.js mbGo asks)
