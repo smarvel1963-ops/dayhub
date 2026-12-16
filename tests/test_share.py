@@ -54,7 +54,7 @@ def main():
         check("Share the Magic opens: the title, Share This App, Day Hub's card, its own link", opened(a) and "SHARE THE MAGIC" in t and "Share This App" in t and "DAY HUB" in t
               and a.js("document.getElementById('stmLink').value") == a.js("HOME_URL"), t[:300])
         check("4 pictures to pick: the app and 3 of its features", a.js("document.querySelectorAll('#stmSheet .stm-pick').length") == 4 and "Home" in t)
-        check("8 places to share it", a.js("[...document.querySelectorAll('#stmSheet .stm-tgt')].map(x => x.innerText.trim()).join('|')") == "Text|Messenger|Facebook|FB Groups|Instagram|TikTok|X|Telegram")
+        check("9 places to share it", a.js("[...document.querySelectorAll('#stmSheet .stm-tgt')].map(x => x.innerText.trim()).join('|')") == "Text|Messenger|Facebook|FB Groups|Instagram|TikTok|X|Telegram|Email")
         pic1 = wait_pic(a)
         check("the share picture is really drawn (a 1080 x 1350 PNG)", a.js("STM.canvas.width + 'x' + STM.canvas.height") == "1080x1350", a.js("STM.canvas && STM.canvas.width"))
         a.page.click("#stmSheet .stm-round[data-stmclose]"); a.page.wait_for_timeout(150)
@@ -92,6 +92,8 @@ def main():
         link = a.js("HOME_URL")
         send(a, "text")
         check("Text opens the phone's messages with the message", a.js("window.__nav.slice(-1)[0] || ''").startswith("sms:?&body=") and "Found%20my%20last%20job" in a.js("window.__nav.slice(-1)[0]"))
+        send(a, "email")
+        check("Email opens the phone's email with the app's name and the message", a.js("window.__nav.slice(-1)[0] || ''").startswith("mailto:?subject=Day%20Hub%20by%20Marvel%20Corp&body=") and "Found%20my%20last%20job" in a.js("window.__nav.slice(-1)[0]"))
         send(a, "x")
         u = a.js("window.__open.slice(-1)[0]")
         check("X opens a post with the message and link", u.startswith("https://x.com/intent/post?text=") and urllib.parse.quote(link, safe="") in u, u)
@@ -119,7 +121,8 @@ def main():
         print("\n[3. every other Hub reaches it, with its own name and link]")
         hubs = [("/../cruisehub/", "CRUISE HUB", "hero"), ("/../triphub/", "TRIP HUB", "hero"), ("/../homehub/", "HOME HUB", "hero"), ("/../autohub/", "AUTO HUB", "hero"),
                 ("/../moneyhub/", "MONEY HUB", "hero"), ("/../healthhub/", "HEALTH HUB", "hero"), ("/../familyhub/", "FAMILY HUB", "settings"), ("/../pethub/", "PET HUB", "settings"),
-                ("/../cookinghub/", "COOKING HUB", "settings"), ("/../hubuniverse/", "HUB UNIVERSE", "universe")]
+                ("/../cookinghub/", "COOKING HUB", "settings"), ("/../collectionhub/", "COLLECTION HUB", "settings"), ("/../hubuniverse/", "HUB UNIVERSE", "universe")]
+
         for path, name, how in hubs:
             a = T.App(b, base, path=path, look=None)
             a.page.wait_for_timeout(300)

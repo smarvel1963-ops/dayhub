@@ -28,10 +28,11 @@ const STM_APPS = {
   pethub: ["Pet Hub", "#f97316", "#4a1d0f", "🐾", "Every pet's care and life story.", [["Birthday countdowns for every pet", "🎂"], ["Daily care, meds and shot reminders", "🦮"], ["Vet visits, weight and a pet passport", "🩺"]]],
   cookinghub: ["Cooking Hub", "#d9442e", "#5a1a0e", "🍳", "Tell it what you have and it finds dinner.", [["Dinner Finder: what you can make with what you have", "🥘"], ["Cook Along: one step at a time, with timers", "👩‍🍳"], ["Your family's own cookbook", "📕"]]],
   jobhub: ["Job Hub", "#e2b04a", "#0c1a3e", "💼", "Your next job, found.", [["Today's openings matched to you, with the reasons", "🔭"], ["Career Fit and Resume Studio", "🎯"], ["Your pipeline, with interview reminders", "📊"]]],
+  collectionhub: ["Collection Hub", "#e9b949", "#101f45", "🪙", "Collect it. Track it. Value it.", [["Snap a photo, see what it is and a rough value", "📷"], ["Your whole collection and what you still need", "🗂️"], ["An insurance report of every piece", "🛡️"]]],   // 12/16: it was missing, so it shared as Day Hub
   hubuniverse: ["Hub Universe", "#6366f1", "#1e1b4b", "🌌", "Every Hub app on your phone, in one place.", [["Your hubs orbit you, each with what's going on now", "🪐"], ["What needs you, across all of them", "🔔"], ["Today across everything, in one timeline", "🕒"]]],
 };
 const STM_TARGETS = [["text", "Text", "#22c55e"], ["messenger", "Messenger", "#7c4dff"], ["facebook", "Facebook", "#1877f2"], ["groups", "FB Groups", "#1d5fd1"],
-  ["instagram", "Instagram", "#e1306c"], ["tiktok", "TikTok", "#111111"], ["x", "X", "#111111"], ["telegram", "Telegram", "#229ed9"]];
+  ["instagram", "Instagram", "#e1306c"], ["tiktok", "TikTok", "#111111"], ["x", "X", "#111111"], ["telegram", "Telegram", "#229ed9"], ["email", "Email", "#ea4335"]];   // Email: Scott's master list 12/16, part 5
 const STM_GLYPH = {
   text: '<path d="M12 4C7 4 3 7.4 3 11.6c0 2.3 1.2 4.4 3.2 5.8L5.5 21l4.1-2.1c.8.2 1.6.3 2.4.3 5 0 9-3.4 9-7.6S17 4 12 4z" fill="#fff"/>',
   messenger: '<path d="M12 3C7 3 3 6.7 3 11.4c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.2 1.8.4 2.7.4 5 0 9-3.7 9-8.3S17 3 12 3z" fill="#fff"/><path d="M6.5 14l3.6-3.8 2 2 3.7-2.2-3.6 3.8-2-2z" fill="#7c4dff"/>',
@@ -41,6 +42,7 @@ const STM_GLYPH = {
   tiktok: '<path d="M14 3h3c.2 2 1.6 3.6 3.6 3.8v3c-1.4 0-2.6-.4-3.6-1.1V15a5.5 5.5 0 11-5.5-5.5c.3 0 .6 0 .9.1v3.1a2.5 2.5 0 102 2.4z" fill="#25f4ee" transform="translate(-.6 .5)"/><path d="M14 3h3c.2 2 1.6 3.6 3.6 3.8v3c-1.4 0-2.6-.4-3.6-1.1V15a5.5 5.5 0 11-5.5-5.5c.3 0 .6 0 .9.1v3.1a2.5 2.5 0 102 2.4z" fill="#fe2c55" transform="translate(.6 -.5)"/><path d="M14 3h3c.2 2 1.6 3.6 3.6 3.8v3c-1.4 0-2.6-.4-3.6-1.1V15a5.5 5.5 0 11-5.5-5.5c.3 0 .6 0 .9.1v3.1a2.5 2.5 0 102 2.4z" fill="#fff"/>',
   x: '<path d="M4 4h4.5l4 5.6L17.2 4H20l-6.2 7.2L20.5 20H16l-4.3-6-5.1 6H3.8l6.6-7.6z" fill="#fff"/>',
   telegram: '<path d="M20.5 4.5 3.6 11c-1 .4-1 1.1-.2 1.3l4.3 1.4 1.6 5c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.1-2 4.4 3.2c.8.5 1.4.2 1.6-.8l2.9-13.6c.3-1.2-.4-1.7-1.5-1.3zM9 13.4l8.6-5.4-6.8 6.3-.3 3z" fill="#fff"/>',
+  email: '<rect x="3" y="5.5" width="18" height="13" rx="2.2" fill="#fff"/><path d="M4.2 7.4 12 13l7.8-5.6" fill="none" stroke="#ea4335" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   share: '<path d="M12 3.5v11M7.5 8 12 3.5 16.5 8M5 12.5v6A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -178,7 +180,7 @@ function stmCss() {
 .stm-where { margin-top: 16px; padding: 14px 10px 12px; border-radius: 24px; border: 1.5px solid rgba(160,140,255,.45); background: rgba(30,18,80,.6); }
 .stm-where h3 { margin: 0 0 12px; text-align: center; font: 800 22px "Inter", sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .stm-where h3 .stm-g { width: 26px; height: 26px; color: #f6d88e; }
-.stm-tgts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.stm-tgts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; }
 .stm-tgt { border: 0; background: none; color: #fff; display: grid; justify-items: center; gap: 6px; cursor: pointer; font: 600 12.5px "Inter", sans-serif; padding: 0; }
 .stm-tgt span { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25); }
 .stm-tgt span .stm-g { width: 32px; height: 32px; }
@@ -243,7 +245,7 @@ if (typeof window !== "undefined") window.addEventListener("popstate", () => {
   const p = document.getElementById("stmPrev"); if (p && !p.classList.contains("hidden")) { p.classList.add("hidden"); try { history.pushState({ stm: 1 }, ""); } catch (e) {} return; }
   const el = document.getElementById("stmSheet"); if (el && !el.classList.contains("hidden")) { STM.hist = 0; stmClose(true); }
 });
-const STM_NAME = { "": "your phone's share menu", text: "a text message", messenger: "Messenger", facebook: "Facebook", groups: "a Facebook group", instagram: "Instagram", tiktok: "TikTok", x: "X", telegram: "Telegram" };
+const STM_NAME = { "": "your phone's share menu", text: "a text message", messenger: "Messenger", facebook: "Facebook", groups: "a Facebook group", instagram: "Instagram", tiktok: "TikTok", x: "X", telegram: "Telegram", email: "an email" };
 function stmPreview() {
   const A = stmApp(), p = document.getElementById("stmPrev"); if (!p) return;
   STM.msg = (document.getElementById("stmMsg") || {}).value || STM.msg;
@@ -271,6 +273,7 @@ async function stmSend() {
     const ok = await stmCopyText(msg); stmDownload(); return done(ok ? "📋 Message copied and the picture saved - paste it anywhere" : "The picture is saved - add it to your post");
   }
   if (t === "text") { stmNav(`sms:?&body=${enc(msg)}`); return done("✨ Opening your messages"); }
+  if (t === "email") { stmNav(`mailto:?subject=${enc(A.name + " by Marvel Corp")}&body=${enc(msg)}`); return done("✨ Opening your email"); }
   if (t === "x") { open(`https://x.com/intent/post?text=${enc(msg)}`); return done("✨ X opens with your post"); }
   if (t === "telegram") { open(`https://t.me/share/url?url=${enc(link)}&text=${enc(msg.replace(link, "").trim())}`); return done("✨ Telegram opens with your message"); }
   const copied = await stmCopyText(msg);
