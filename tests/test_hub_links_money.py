@@ -174,7 +174,7 @@ def t_off(b, base):
     check("Play: no question, no switch, no What's New line about it", a.js("STORE_MODE") is True and a.js("hlAskHtml() + hlSettingsHtml()") == "" and "on the same phone" not in t and "on this phone. Show" not in t, t[:300])
     check("Play: nothing shows, Home Hub's bill as before", costs(a) == [] and loose(a) == [] and len(fam(a)["bills"]) == 1); a.close()
     a = phone(b, base, {}, None, more="S.seenVersion = '2.14';"); a.page.wait_for_function("document.querySelector('.whatsnew')", timeout=10000); t = a.page.inner_text("#cards")
-    check("the web app's What's New tells it, in Money Hub", "Use Trip Hub, Cruise Hub, Home Hub or Collection Hub on the same phone?" in t, t[:500]); a.close()
+    check("the web app's What's New has its line, in Money Hub (it shows the newest 12)", a.js("NOTES['2.15'].filter(noteForMe).filter(playOk).some(x => x.includes('Use Trip Hub, Cruise Hub, Home Hub or Collection Hub on the same phone?'))"), t[:500]); a.close()
 
 
 def t_crafted(b, base):

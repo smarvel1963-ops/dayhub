@@ -284,7 +284,7 @@ function dtWeatherHtml() {
   return dtBackHtml("Weather & Alerts") + `<section class="dt-wxhero ${w.cur.is_day ? "" : "night"} ${w.cur.weather_code >= 45 ? "gloomy" : ""}"><span class="dt-k">${esc(w.label)}</span>
       <span class="dt-wxrow"><i aria-hidden="true">${ic}</i><b>${Math.round(w.cur.temperature_2m)}°</b></span><span class="dt-wxword">${esc(word)}</span>
       <small>Feels like ${Math.round(w.cur.apparent_temperature)}° · H ${Math.round(w.day.hi)}° · L ${Math.round(w.day.lo)}°</small></section>
-    <section class="dt-infos">${info("☔", "Rain", w.day.rainFrom ? `Likely from ${fmtTime(w.day.rainFrom)}` : w.day.rain >= 20 ? `${w.day.rain}% chance today` : "None expected today")}
+    <section class="dt-infos">${info("☔", "Rain", w.day.rainFrom ? `Likely from ${fmtTime(w.day.rainFrom)}` : w.day.rain >= 20 ? `${w.day.rain}% chance today` : noRain(w.day.rain) ? "None expected today" : "The rain forecast isn't in yet")}
       ${info("❄️", "Freeze", fz ? `Down to ${Math.round(fz.lo)}° ${when(fz)}` : `None in the next ${ahead.length} days`)}
       ${info("🎒", "What to bring", bring.length ? bring.join(", ") : "Nothing extra today")}</section>` + card;
 }

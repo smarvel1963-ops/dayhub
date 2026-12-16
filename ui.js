@@ -114,7 +114,7 @@ const CARDS = {
     } },
 
   weather: { icon: "🌤️", title: "Weather",
-    meta: () => (WXDATA && WXDATA.here) ? esc(WXDATA.here.label) + (navigator.onLine === false && WX_AT ? ` · updated ${new Date(WX_AT).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "") : "",
+    meta: () => (WXDATA && WXDATA.here) ? esc(WXDATA.here.label) + ((WXDATA.here.stale || navigator.onLine === false) && WX_AT ? ` · updated ${new Date(WXDATA.here.stale || WX_AT).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "") : "",
     body: () => {
       if (!S.city) return `<div class="empty">Add your city or ZIP to see the weather.</div>
         <button class="btn sm" data-open="sheet" style="margin-top:10px">Set location</button>`;
@@ -132,8 +132,8 @@ const CARDS = {
       return cruiseWxBlock() + `${TRAVEL ? `<div class="wx-where">📍 Where you are — ${esc(w.label)}</div>` : ""}${al.length ? `<div class="wx-alerts">${wxAlertHtml(al)}</div>` : ""}<div class="hours">${hours}</div>
         <div class="wx-facts"><div class="fact">Feels like<b>${Math.round(w.cur.apparent_temperature)}°</b></div>
           <div class="fact">Wind<b>${Math.round(w.cur.wind_speed_10m)} mph</b></div>
-          <div class="fact">Sunrise<b>${fmtTime(w.day.sunrise)}</b></div><div class="fact">Sunset<b>${fmtTime(w.day.sunset)}</b></div></div>
-        <div class="days">${days}</div>`;
+          <div class="fact">Sunrise<b>${fmtTime(w.day.sunrise) || "None"}</b></div><div class="fact">Sunset<b>${fmtTime(w.day.sunset) || "None"}</b></div></div>
+        <div class="days">${days}</div>${wxCredit([w.src, ...(TRAVEL && curTrip() ? cruiseWxDays(curTrip()).map(x => (PORTWX[`${x.name}|${x.day}`] || {}).src) : [])])}`;
     } },
 
   todos: { icon: "✅", title: "To-do", add: ["todo", "Add a to-do"],
@@ -440,8 +440,8 @@ const CARDS = {
         if (!S.route[k]) return `<div class="leg"><span>${lbl}</span><span class="empty">not set</span></div>`;
         if (!w) return `<div class="leg"><span>${lbl}: ${esc(S.route[k])}</span><span class="empty">…</span></div>`;
         const [icon, txt] = wmo(w.day.code);
-        return `<div class="leg"><span>${lbl}: ${esc(w.label)}</span><b>${icon} ${Math.round(w.day.hi)}°/${Math.round(w.day.lo)}° · rain ${w.day.rain ?? 0}%</b></div>
-                <div class="empty">${txt}${(w.day.rain ?? 0) >= 50 ? " — <b style='color:var(--red)'>plan for wet roads</b>" : ""}</div>`;
+        return `<div class="leg"><span>${lbl}: ${esc(w.label)}</span><b>${icon} ${Math.round(w.day.hi)}°/${Math.round(w.day.lo)}°${w.day.rain == null ? "" : ` · rain ${w.day.rain}%`}</b></div>
+                <div class="empty">${txt}${w.day.rain >= 50 ? " — <b style='color:var(--red)'>plan for wet roads</b>" : ""}</div>`;
       };
       return leg("from", "From") + leg("to", "To") +
         `<form class="inline-add" data-route="1"><input name="from" placeholder="From: city or ZIP" value="${esc(S.route.from)}">
@@ -669,16 +669,16 @@ function cruiseWxBlock() {
   const days = cruiseWxDays(tr);
   const cr = isCruise(tr);                                                    // v0.97: a regular trip = where you're going
   const head = cr ? `<div class="wx-where">🚢 Where your cruise is${tr.ship ? ` — ${esc(tr.ship)}` : ""}</div>` : `<div class="wx-where">✈️ Where you're going${tr.port ? ` — ${esc(placeName(tr.port))}` : ""}</div>`;
-  if (sd > 15) return `<div class="cruise-wx">${head}<div class="today-line">${cr ? (tr.port ? `⚓ ${esc(tr.port)} on sail day` : "⚓ Sail day") : (tr.port ? `📍 ${esc(tr.port)}` : "📍 Your trip")}: the forecast shows up 16 days before you ${cr ? "sail" : "go"} — ${sd - 15} day${sd - 15 === 1 ? "" : "s"} from now.</div>
+  if (sd > 15) return `<div class="cruise-wx">${head}<div class="today-line">${cr ? (tr.port ? `⚓ ${esc(tr.port)} on sail day` : "⚓ Sail day") : (tr.port ? `📍 ${esc(tr.port)}` : "📍 Your trip")}: the forecast shows up about a week before you ${cr ? "sail" : "go"}, or up to 16 days before outside the US.</div>
     ${!tr.port ? `<div class="fine">${cr ? "Add your departure port (Edit trip) and your port days (🗺️ Ports) to see their weather." : "Add where you're going (Edit trip) to see its weather."}</div>` : ""}${hn ? `<div class="wx-alert">${hn}</div>` : ""}</div>`;
   const rows = days.map(x => { const w = PORTWX[`${x.name}|${x.day}`], when = x.day === today() ? "Today" : x.day === addDays(today(), 1) ? "Tomorrow" : `${dayName(x.day)} ${prettyDate(x.day)}`;
     const tag = x.kind === "sail" ? (cr ? "boarding" : "arrive") : "port day";
-    const wx = !w || w.loading ? `<span class="sub">loading…</span>` : w.none ? `<span class="sub">no forecast for this place</span>`
+    const wx = !w || w.loading ? `<span class="sub">loading…</span>` : w.later ? `<span class="sub">the forecast shows up about a week before</span>` : w.none ? `<span class="sub">no forecast for this place</span>`
       : `<span class="sub">${wmo(w.code)[0]} ${Math.round(w.hi)}°/${Math.round(w.lo)}°${w.rain >= 20 ? ` · rain ${w.rain}%` : ""}${w.uv != null ? ` · UV ${Math.round(w.uv)}` : ""}${w.gust != null ? ` · gusts ${Math.round(w.gust)} mph` : ""}</span>`;
     const al = cruiseWxAlerts(w, x.kind);
     return `<div class="cwx-day"><div><b>${when} · ${esc(x.name)}</b> <span class="tag">${tag}</span>${x.pt && x.pt.allAboard ? ` <span class="tag">all aboard ${hm(x.pt.allAboard)}</span>` : ""}</div>${wx}
       ${al.length ? `<div class="wx-alerts">${al.map(a => `<div class="wx-alert">${a.icon} ${esc(a.text)}</div>`).join("")}</div>` : x.kind && w && !w.loading && !w.none ? `<div class="sub">✅ Nothing to watch for.</div>` : ""}</div>`; }).join("");
-  const none = !days.length ? `<div class="today-line">${!cr ? `📍 ${sd > 0 ? "Add where you're going (Edit trip) to see its weather." : "Enjoy the trip!"}` : `🌊 ${sd > 0 ? "Add your departure port and port days to see their weather." : "At sea — the next port day shows here once it's within 16 days."}`}</div>` : "";
+  const none = !days.length ? `<div class="today-line">${!cr ? `📍 ${sd > 0 ? "Add where you're going (Edit trip) to see its weather." : "Enjoy the trip!"}` : `🌊 ${sd > 0 ? "Add your departure port and port days to see their weather." : "At sea — the next port day shows here once its forecast is out."}`}</div>` : "";
   return `<div class="cruise-wx">${head}${rows}${none}${hn ? `<div class="wx-alert">${hn}</div>` : ""}</div>`;
 }
 // The first cruise-area alert for today or tomorrow, for a hero chip.
@@ -1545,7 +1545,7 @@ document.addEventListener("submit", e => {
   }
   if (f.dataset.remember !== undefined) { const x = (data.text || "").trim(); if (!x) return;
     S.remember.push({ id: uid(), day: addDays(today(), 1), text: x }); save(); render(); toast("📌 Saved for the morning"); return; }
-  if (f.dataset.route) { S.route = { from: data.from.trim(), to: data.to.trim() }; save(); loadWeather(); return; }
+  if (f.dataset.route) { S.route = { from: data.from.trim(), to: data.to.trim() }; if (WXDATA) WXDATA.from = WXDATA.to = null; save(); loadWeather(); return; }
   if (typeof cruiseSubmit === "function" && cruiseSubmit(f, data)) return;   // v0.56 cruise.js
   if (f.dataset.cost) { const tr = S.trips.find(x => x.id === f.dataset.cost), amt = Number(data.amt);
     if (tr && amt > 0) { tr.costs = tr.costs || []; tr.costs.push({ id: uid(), cat: data.cat || "other", what: String(data.what || "").trim(), amt, paid: data.paid === "1" }); save(); render(); buzz(); }

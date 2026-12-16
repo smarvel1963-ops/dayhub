@@ -323,7 +323,7 @@ def main():
         check("Today: 4 points of weather over the schedule, no weather card", a.js("document.querySelectorAll('.dt-hours .dt-h').length") == 4 and not a.js("!!document.querySelector('#cards [data-card=\"weather\"]')"))
         a.page.click(".dt-hours"); a.page.wait_for_timeout(200)
         h = a.page.inner_text(".dt-wxhero")
-        check("the strip opens Weather & Alerts: city, temperature, words, feels like", a.js("DT_SCREEN") == "weather" and "72°" in h and "Feels like" in h and "H 88°" in h, h)
+        check("the strip opens Weather & Alerts: city, temperature, words, feels like", a.js("DT_SCREEN") == "weather" and "74°" in h and "Feels like" in h and "H 88°" in h, h)
         a.page.wait_for_timeout(400)
         check("...at the top, back button on screen", a.js("window.scrollY") == 0 and a.page.is_visible(".dt-back"), a.js("window.scrollY"))
         i = a.page.inner_text(".dt-infos")

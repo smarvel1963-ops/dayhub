@@ -1,6 +1,12 @@
 {
- "version": "2.24",
+ "version": "2.25",
  "notes": {
+  "2.25": [
+   "⛅ All Hubs: Weather for US places now comes straight from the National Weather Service. The weather card says where its numbers come from.",
+   "🚢 Cruise Hub: A US port shows its forecast about a week ahead, without a UV number. Ports outside the US still show up to 16 days ahead.",
+   "🧭 Trip Hub: A US town shows its forecast about a week ahead, without a UV number. Places outside the US still show up to 16 days ahead.",
+   "🌨️ All Hubs: Sleet, freezing rain and snow showers have their own pictures, and if the weather service has a bad hour you see the forecast from a little earlier, with its time."
+  ],
   "2.24": [
    "📖 Pet Hub: Make a Memory Book from your pet's photos and stories. Pick a look and which memories go in, then save one file you can send or print.",
    "📣 Pet Hub: A lost-pet poster with the photo and your number, ready to post or print if you ever need it.",

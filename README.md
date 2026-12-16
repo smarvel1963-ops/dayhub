@@ -11,14 +11,14 @@ screen but could customize by profession"). Tracked on Marvel Desktop -> MOBILE 
 
 ## What works (tested 2026-10-01 in Chrome)
 - Greeting + one-line summary ("93° and cloudy · 0 events · 1 to-do · first stop 7:30 AM")
-- Cards: clock, live weather (Open-Meteo, free, no key), today's calendar, to-dos
+- Cards: clock, live weather (US: the National Weather Service, weather.js; elsewhere: Open-Meteo; free, no key), today's calendar, to-dos
 - Profession packs: General (sunrise/sunset), Trucker/Dispatcher (route weather at both
   ends with a wet-roads warning, today's loads), Trades (jobs), Office (next meeting
   countdown), Sports (placeholder - games come next)
 - Settings: name, city, profession, move / hide any card
 - Installable (manifest + service worker, network-first so updates show at once)
 - All data stays on the phone (localStorage). Nothing is sent anywhere except the city
-  name to the weather service.
+  name to the weather services (privacy.html has the list).
 
 ## Not yet
 - On a PHONE: needs hosting (free: GitHub Pages / Netlify) - GitHub account first.

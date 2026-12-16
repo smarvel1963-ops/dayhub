@@ -44,11 +44,11 @@ function photoUrl(kind, night, pick) {
   return new URL(`photos/${file}.jpg`, BASE_URL).href;
 }
 
-// What the sky is doing: clear | cloudy | rain | snow | storm | fog (WMO codes, Open-Meteo).
+// What the sky is doing: clear | cloudy | rain | snow | storm | fog (WMO codes; 79 = sleet, weather.js).
 function skyKind(code) {
   if (code == null) return "clear";
   if (code >= 95) return "storm";
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if ((code >= 71 && code <= 79) || code === 85 || code === 86) return "snow";
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
   if (code === 45 || code === 48) return "fog";
   if (code >= 2) return "cloudy";

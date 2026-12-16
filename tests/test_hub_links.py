@@ -125,7 +125,7 @@ def t_ask(b, base):
     print("\n-- What's New first, then the question")
     a.js("S.links = {}; S.seenVersion = '2.13'; saveLocal(); 0"); go(a, "/", "hlOn"); a.page.wait_for_function("document.querySelector('.whatsnew')", timeout=10000)
     t = a.page.inner_text("#cards"); check("What's New shows alone", "What's new in Day Hub" in t and "is on this phone." not in t)
-    check("it tells about the links", "Use Trip Hub, Job Hub, Family Hub or Pet Hub on the same phone?" in t, t[:400])
+    check("the line about the links is there for this Hub (What's New shows the newest 12)", a.js("NOTES['2.14'].filter(noteForMe).filter(playOk).some(x => x.includes('Use Trip Hub, Job Hub, Family Hub or Pet Hub on the same phone?'))"), t[:400])
     a.page.click("[data-seen]"); a.page.wait_for_timeout(120); check("put away: the question comes", "Trip Hub is on this phone." in a.page.inner_text("#cards"))
     a.close()
 

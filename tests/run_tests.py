@@ -73,6 +73,23 @@ def forecast_fixture(q):
                       "sunset": [d + "T18:53" for d in days], "weather_code": [61, 63, 1, 0, 1, 2]}}
 
 
+# v2.25 US places get their weather from the National Weather Service (weather.js). The same days as above, in that service's own layout:
+# metric numbers, each with its start (UTC) and how long it holds. Day one = the test phone's own date.
+def nws_fixture(path, at="2026-10-01T08:00:00"):
+    if path.startswith("/points/"):
+        return {"properties": {"forecastGridData": "https://api.weather.gov/gridpoints/TST/1,1", "timeZone": "America/Chicago"}}
+    from datetime import datetime, timedelta, timezone; from zoneinfo import ZoneInfo
+    d0 = datetime.fromisoformat(at[:10]).replace(tzinfo=ZoneInfo("America/Chicago")); C = lambda f: (f - 32) * 5 / 9
+    when = lambda day, hour, n: (d0 + timedelta(days=day)).replace(hour=hour).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00") + f"/PT{n}H"
+    V = lambda rows: {"values": [{"validTime": when(d, h, n), "value": v} for d, h, n, v in rows]}; days = range(8)
+    hi = [88, 80, 79, 82, 84, 83, 83, 83]; lo = [66, 64, 60, 38, 61, 62, 62, 62]; sky = [50, 50, 30, 5, 30, 50, 50, 50]; temp = [(d, h, 1, C(70 + h / 4)) for d in days for h in range(24)]
+    wx = lambda kind, how: [{"coverage": "likely", "weather": kind, "intensity": how}]; dry = [{"coverage": None, "weather": None, "intensity": None}]
+    return {"properties": {"temperature": V(temp), "apparentTemperature": V([(d, h, n, c + 10 / 9) for d, h, n, c in temp]), "maxTemperature": V([(d, 7, 13, C(hi[d])) for d in days]), "minTemperature": V([(d, 0, 9, C(lo[d])) for d in days]),
+        "probabilityOfPrecipitation": V([(0, 0, 15, 10), (0, 15, 4, 70), (0, 19, 5, 10), (1, 0, 3, 60), (1, 3, 21, 10)] + [(d, 0, 24, [0, 0, 10, 0, 5, 20, 20, 20][d]) for d in days if d > 1]),
+        "weather": V([(0, 0, 15, dry), (0, 15, 4, wx("rain", "light")), (0, 19, 5, dry), (1, 0, 3, wx("rain", "moderate")), (1, 3, 21, dry)]), "skyCover": V([(0, 0, 8, 50), (0, 8, 1, 30), (0, 9, 15, 50)] + [(d, 0, 24, sky[d]) for d in days if d]),
+        "windSpeed": V([(d, 0, 24, 6 * 1.609344) for d in days]), "windGust": V([(d, 0, 24, 12 * 1.609344) for d in days])}}
+
+
 # v1.68 HOW IT WORKS: a Hub's very first open on a phone shows a 4-card tour over everything. Every test phone here is brand-new, so it
 # starts with the tour already seen (only where nothing is set, so a test can still clear it). tests/test_tour.py tests the tour itself.
 HUB_IDS = ['dayhub', 'cruisehub', 'triphub', 'homehub', 'autohub', 'moneyhub', 'hubuniverse', 'healthhub', 'familyhub', 'pethub', 'cookinghub', 'jobhub', 'collectionhub']
@@ -95,6 +112,9 @@ def route(ctx):
             return r.fulfill(json={"results": [{"name": name, "latitude": 25.06, "longitude": -77.34, "admin1": "Test", "country_code": "BS"}]})
         if u.netloc == "api.open-meteo.com":
             return r.fulfill(json=forecast_fixture(q))
+        if u.netloc == "api.weather.gov":
+            ctx._nws = getattr(ctx, "_nws", []) + [u.path]
+            return r.fulfill(json=nws_fixture(u.path, getattr(ctx, "_at", "2026-10-01T08:00:00")))
         if u.path.endswith("/version.json") and getattr(ctx, "_version", None):
             return r.fulfill(json=ctx._version)
         if u.netloc == "nominatim.openstreetmap.org":                 # v0.99 trip map place search
@@ -112,7 +132,7 @@ def route(ctx):
         if "zippopotam.us" in u.netloc:
             if u.path.endswith("/00000"):
                 return r.fulfill(status=404, body="{}")
-            return r.fulfill(json={"places": [{"place name": "Boise", "state abbreviation": "ID", "latitude": "43.61", "longitude": "-116.20"}]})
+            return r.fulfill(json={"places": [{"place name": "Boise", "state abbreviation": "ID", "latitude": "35.0900", "longitude": "-92.4400"}]})   # v2.25 on the test phone's own clock (Central)
         if u.netloc == "script.google.com" and "/macros/s/" in u.path:
             body = json.loads(r.request.post_data or "{}")
             ctx._relay = getattr(ctx, "_relay", []) + [body]
@@ -226,7 +246,7 @@ class App:
         wk = browser.browser_type.name == "webkit"
         self.ctx = browser.new_context(viewport={"width": width, "height": height}, timezone_id="America/Chicago",
                                        permissions=[] if wk else ["notifications"], **({"service_workers": "block"} if wk else {}))
-        route(self.ctx)
+        self.ctx._at = at; route(self.ctx)
         # v0.58: Cruise Hub opens on HOME; the older tests expect the cards, so they start on PLAN.
         self.ctx.add_init_script("try { if (!localStorage.getItem('cruisehub.startTab')) localStorage.setItem('cruisehub.startTab', 'plan'); } catch (e) {}")
         # 11/10 (Scott "Yes, all of them"): every Hub's new look is ON for customers. The older checks in here are about the classic look,
@@ -1634,7 +1654,7 @@ def t_v051_cruise_weather(b, base):
     if a.js("briefOpen()"): a.page.click('[data-brief="go"]')
     a.qa("trip", {"ttype": "cruise", "tname": "Alaska", "start": "2027-06-20", "end": "2027-06-27", "line": "Princess", "port": "Seattle"})
     w = a.card("weather")
-    check("far-off cruise: says when the sail-day forecast shows up", "forecast shows up 16 days before you sail" in w, w[:300])
+    check("far-off cruise: says when the sail-day forecast shows up", "forecast shows up about a week before you sail, or up to 16 days before outside the US" in w, w[:300])
     check("Alaska (Seattle) in June: no Caribbean hurricane note", "hurricane" not in w.lower())
     a.close()
     a = App(b, base)

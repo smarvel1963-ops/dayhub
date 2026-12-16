@@ -68,7 +68,7 @@ Made by Marvel Corp.
 |---|---|---|---|---|---|
 | Email address | Yes | No | App functionality (checking a purchase; emailing the unlock code) | Yes (only when unlocking Pro / credits) | The relay keeps a one-way hash, not the email |
 | Other in-app content (text the user sends to the AI) | Yes | **Yes, with Anthropic** as a service provider that processes it | App functionality | Yes (AI helper is optional) | Not stored by us; notes only if the user allows it |
-| Approximate location (city / ZIP typed by the user) | Yes | **Yes, with Open-Meteo** for the weather | App functionality | Required for weather | Typed by the user, not GPS |
+| Approximate location (city / ZIP typed by the user) | Yes | **Yes, with the US National Weather Service and Open-Meteo** for the weather | App functionality | Required for weather | Typed by the user, not GPS |
 | Calendar events | Yes (read on the phone) | No | App functionality | Yes | Google Calendar sync, phone ↔ Google directly |
 | Files and docs (backup) | Stored in the user's own Google Drive | No | Backup | Yes | appDataFolder, hidden |
 | Device or other IDs | Yes (a random phone id the app makes) | No | Fraud prevention (limit a purchase to 3 phones) | Only with a purchase | Hashed on the relay |

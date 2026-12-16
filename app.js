@@ -7,7 +7,7 @@
  * bills due, sunrise/sunset and when the rain starts, with a NOW line.
  * One + button adds anything. Deletes can be undone. Cards fold away.
  *
- * All data stays in this browser (localStorage). Weather: Open-Meteo (free, no
+ * All data stays in this browser (localStorage). Weather: the US National Weather Service (weather.js) and Open-Meteo (free, no
  * key); US ZIPs: Zippopotam.us. Google Calendar: a "My Hubs" calendar of its own (v2.08), through Google's own
  * sign-in; the token lives in memory only (about an hour), events are cached here.
  *
@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.24";
+const VERSION = "2.25";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -469,6 +469,7 @@ const WMO = {
   0: ["☀️", "clear"], 1: ["🌤️", "mostly clear"], 2: ["⛅", "partly cloudy"], 3: ["☁️", "cloudy"],
   45: ["🌫️", "fog"], 48: ["🌫️", "fog"], 51: ["🌦️", "drizzle"], 53: ["🌦️", "drizzle"], 55: ["🌦️", "drizzle"],
   61: ["🌧️", "rain"], 63: ["🌧️", "rain"], 65: ["🌧️", "heavy rain"], 71: ["🌨️", "snow"], 73: ["🌨️", "snow"],
+  56: ["🌧️", "freezing drizzle"], 57: ["🌧️", "freezing drizzle"], 66: ["🌧️", "freezing rain"], 67: ["🌧️", "freezing rain"], 77: ["🌨️", "snow"], 79: ["🌨️", "sleet"], 85: ["🌨️", "snow showers"], 86: ["❄️", "heavy snow showers"],
   75: ["❄️", "heavy snow"], 80: ["🌦️", "showers"], 81: ["🌧️", "showers"], 82: ["⛈️", "heavy showers"],
   95: ["⛈️", "thunderstorms"], 96: ["⛈️", "storms + hail"], 99: ["⛈️", "storms + hail"],
 };
@@ -479,26 +480,35 @@ const wxIcon = (c, isDay = 1) => (!isDay && (c === 0 || c === 1)) ? ["🌙", wmo
 // free, no key. Open-Meteo's name search will "match" a ZIP too, but by guessing
 // (it can land on a same-numbered postcode abroad), so it only gets city names.
 const ZIP = /^\s*(\d{5})(?:-\d{4})?\s*$/;
+// v2.25 weather.js: US weather from the National Weather Service, and "City, ST" looked up the way a ZIP is. `us` on a place = ask them, not
+// Open-Meteo (whose free service is for non-commercial use). Open-Meteo keeps place names with no state, and weather where they don't reach.
+const WX_US = ["US", "PR", "VI", "GU", "MP"];
+let WXJS = null;
+const wxLoad = () => typeof nwForecast === "function" ? Promise.resolve() : WXJS || (WXJS = new Promise((ok, no) => {
+  const s = document.createElement("script"); s.src = new URL("weather.js?v=" + VERSION, BASE_URL).href; s.async = true;
+  s.onload = ok; s.onerror = () => { WXJS = null; s.remove(); no(new Error("weather.js")); }; document.head.appendChild(s); }));
 async function geocode(city) {
   const z = ZIP.exec(city || "");
   if (z) {
     const r = await fetch(`https://api.zippopotam.us/us/${z[1]}`);
     if (!r.ok) return null;                                   // 404 = no such ZIP
     const p = ((await r.json()).places || [])[0];
-    return p ? { lat: Number(p.latitude), lon: Number(p.longitude),
+    return p ? { lat: Number(p.latitude), lon: Number(p.longitude), us: true,
                  label: `${p["place name"]}, ${p["state abbreviation"]} ${z[1]}` } : null;
   }
   const name = city.split(",")[0].trim();
   if (!name) return null;
+  if (city.includes(",")) { const c = await wxLoad().then(() => nwCity(name, city.split(",")[1])).catch(() => null); if (c) return c; }   // "Conway, AR"
   const r = await fetch(`${GEO}?name=${encodeURIComponent(name)}&count=5&language=en`);
   const j = await r.json();
   const st = (city.split(",")[1] || "").trim().toLowerCase();
   const hit = (j.results || []).find(x => !st || (x.admin1 || "").toLowerCase().startsWith(st) ||
                                      (x.admin1_code || "").toLowerCase() === st) || (j.results || [])[0];
-  return hit ? { lat: hit.latitude, lon: hit.longitude, label: `${hit.name}, ${hit.admin1 || hit.country_code}` } : null;
+  return hit ? { lat: hit.latitude, lon: hit.longitude, us: WX_US.includes(hit.country_code), label: `${hit.name}, ${hit.admin1 || hit.country_code}` } : null;
 }
 
 async function forecast(place) {
+  if (place.us) try { await wxLoad(); return await nwForecast(place); } catch (e) { if (!e.gone) throw e; }   // gone = they don't cover that spot: go on
   const q = `latitude=${place.lat}&longitude=${place.lon}` +
             `&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day` +
             `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,weather_code,wind_gusts_10m_max` +
@@ -510,38 +520,47 @@ async function forecast(place) {
   const nowHour = String(j.current.time || "").slice(0, 13);
   const start = Math.max(0, hrs.findIndex(t => t.slice(0, 13) >= nowHour));
   const hourly = hrs.slice(start, start + 12).map((t, k) => { const i = start + k;
-    return { t, temp: H.temperature_2m[i], code: H.weather_code[i], rain: H.precipitation_probability[i] ?? 0, isDay: H.is_day[i] }; });
+    return { t, temp: H.temperature_2m[i], code: H.weather_code[i], rain: H.precipitation_probability[i] ?? null, isDay: H.is_day[i] }; });
   // First hour from NOW, still today, with a 50%+ rain chance.
   let rainFrom = null;
   for (let i = start; i < hrs.length && hrs[i].slice(0, 10) === j.daily.time[0]; i++)
     if ((H.precipitation_probability[i] ?? 0) >= 50) { rainFrom = hrs[i]; break; }
   const D = j.daily;
   const days = D.time.map((d, i) => ({ d, hi: D.temperature_2m_max[i], lo: D.temperature_2m_min[i],
-    rain: D.precipitation_probability_max[i] ?? 0, code: D.weather_code[i], gust: (D.wind_gusts_10m_max || [])[i] ?? null }));
+    rain: D.precipitation_probability_max[i] ?? null, code: D.weather_code[i], gust: (D.wind_gusts_10m_max || [])[i] ?? null }));
   const byHour = {};                                            // "YYYY-MM-DDTHH" -> that hour (weather intelligence)
-  hrs.forEach((t, i) => { byHour[t.slice(0, 13)] = { rain: H.precipitation_probability[i] ?? 0, temp: H.temperature_2m[i], code: H.weather_code[i] }; });
+  hrs.forEach((t, i) => { byHour[t.slice(0, 13)] = { rain: H.precipitation_probability[i] ?? null, temp: H.temperature_2m[i], code: H.weather_code[i] }; });
   // The daily high/low come from a different model run than "now", so they can
   // read 92 while it is 93 out. Never show a high below (or a low above) now.
   days[0].hi = Math.max(days[0].hi, now); days[0].lo = Math.min(days[0].lo, now);
-  return { label: place.label, cur: j.current, hourly, days, byHour,
+  return { src: "om", label: place.label, cur: j.current, hourly, days, byHour,
     day: { hi: days[0].hi, lo: days[0].lo, rain: days[0].rain, code: days[0].code,
            sunrise: D.sunrise[0], sunset: D.sunset[0], rainFrom } };
 }
 
+const noRain = r => r != null && r < 20;                         // v2.25 "no rain" needs a number: no number is not no rain
+// Where the numbers on this screen came from, with a link, under the forecast.
+const WX_SRC = { nws: ["https://www.weather.gov", "US National Weather Service"], om: ["https://open-meteo.com", "Open-Meteo"] };
+function wxCredit(srcs) {
+  const L = [...new Set(srcs)].filter(k => WX_SRC[k]); if (!L.length) return "";
+  return `<div class="fine wx-src">Weather data: ${L.map(k => `<a href="${WX_SRC[k][0]}" target="_blank" rel="noopener">${WX_SRC[k][1]}</a>`).join(" and ")}.${L.includes("nws") ? ` ${esc(APP_NAME)} is not part of the government.` : ""}</div>`;
+}
 let WX_AT = 0;
+let WX_N = 0, WX_ERASED = 0;                                                // WX_ERASED: an answer asked for before Erase is not saved after it (weather.js)
 async function loadWeather() {
   WX_AT = Date.now();
   if (navigator.onLine === false && WXDATA && WXDATA.here) return;          // v0.61 offline: keep the last forecast, don't blank it
-  WXDATA = {};
+  const n = ++WX_N, W = {};                                                 // v2.25 the old forecast stays up until the new one is here (the first answer for a place can take ten seconds)
   try {
-    if (S.city) { const p = await geocode(S.city); if (p) WXDATA.here = await forecast(p); }
+    if (S.city) { const p = await geocode(S.city); if (p) W.here = await forecast(p); }
     if (S.pack === "trucker") {
       for (const leg of ["from", "to"]) {
-        if (S.route[leg]) { const p = await geocode(S.route[leg]); if (p) WXDATA[leg] = await forecast(p); }
+        if (S.route[leg]) { const p = await geocode(S.route[leg]); if (p) W[leg] = await forecast(p); }
       }
     }
-  } catch (e) { WXDATA.error = "Weather unavailable right now."; }
-  render();
+  } catch (e) { W.error = "Weather unavailable right now."; }
+  if (n !== WX_N) return;                                                   // a newer one is on its way (the city was changed)
+  WXDATA = W; render();
   if (briefOpen()) showBrief();
 }
 
@@ -1075,7 +1094,7 @@ function briefLines() {
   const t = today(), w = WXDATA && WXDATA.here, items = dayItems(t), plans = items.filter(isPlan), s = [];
   if (w && w.cur) {
     s.push(`It's ${Math.round(w.cur.temperature_2m)}° and ${wmo(w.cur.weather_code)[1]}, with a high of ${Math.round(w.day.hi)}°` +
-      (w.day.rainFrom ? ` — rain likely after ${fmtTime(w.day.rainFrom)}.` : w.day.rain < 20 ? " and no rain." : "."));
+      (w.day.rainFrom ? ` — rain likely after ${fmtTime(w.day.rainFrom)}.` : noRain(w.day.rain) ? " and no rain." : "."));
   }
   wxAlerts(t).slice(0, 2).forEach(a => s.push(a.text.replace(/[“”]/g, "") + "."));
   const todo = S.todos.filter(x => todoShown(x) && !todoDone(x)).length;
@@ -1127,7 +1146,7 @@ function showBrief() {
     <button class="btn sm ghost" data-brief="speak">🔊 Read it to me</button>
     ${typeof wdBriefHtml === "function" ? wdBriefHtml() : ""}
     ${sec("Weather", w && w.cur ? `<div class="brief-wx"><span class="big">${wmo(w.cur.weather_code)[0]} ${Math.round(w.cur.temperature_2m)}°</span>
-       <span>H ${Math.round(w.day.hi)}° · L ${Math.round(w.day.lo)}°${w.day.rainFrom ? `<br>Rain from ${esc(fmtTime(w.day.rainFrom))}` : w.day.rain >= 20 ? `<br>Rain ${w.day.rain}%` : "<br>No rain"}</span></div>
+       <span>H ${Math.round(w.day.hi)}° · L ${Math.round(w.day.lo)}°${w.day.rainFrom ? `<br>Rain from ${esc(fmtTime(w.day.rainFrom))}` : w.day.rain >= 20 ? `<br>Rain ${w.day.rain}%` : noRain(w.day.rain) ? "<br>No rain" : ""}</span></div>
        ${tips.length ? `<div class="sub">${tips.join(" · ")}</div>` : ""}` : "")}
     ${sec("Today", plans.slice(0, 6).map(i => `<div class="row"><span class="time">${i.t ? hm(i.t) : "All day"}</span><span class="grow">${i.icon} ${esc(i.title)}</span></div>`).join(""))}
     ${sec("Countdowns", briefCountdowns().map(c => `<div class="row"><span class="cd-n">${c.n === 0 ? "🎉" : c.n}</span><span class="grow">${c.icon} ${esc(c.title)}
@@ -1794,7 +1813,7 @@ function morningBrief() {
   const tb = typeof tripBriefParts === "function" ? tripBriefParts(t) : [];   // v1.22 a trip day leads with the trip (trip.js)
   parts.push(...tb);
   if (w) parts.push(`${wmo(w.day.code)[0]} ${Math.round(w.day.lo)}°–${Math.round(w.day.hi)}°` +
-    (w.day.rainFrom ? ` · rain from ${fmtTime(w.day.rainFrom)}` : w.day.rain < 20 ? " · no rain" : ""));
+    (w.day.rainFrom ? ` · rain from ${fmtTime(w.day.rainFrom)}` : noRain(w.day.rain) ? " · no rain" : ""));
   const f = plans.find(i => i.t && i.t >= nowT()) || plans.find(i => i.t);
   if (plans.length || !tb.length) parts.push(plans.length ? `${plans.length} planned${f ? ` · first ${hm(f.t)} ${f.title}` : ""}` : "nothing planned");
   const todo = S.todos.filter(x => todoShown(x) && !todoDone(x)).length;
@@ -2319,23 +2338,24 @@ function seedPerks(tr) {
 }
 const perksLeft = tr => (tr.perks || []).filter(x => x.total > 0 && x.used < x.total);
 
-// Port weather: Open-Meteo daily forecast for the port's day (up to 16 days ahead).
+// Port weather: the forecast for the port's own day (v2.25 US places: the National Weather Service, about a week ahead; others: Open-Meteo, 16 days).
 const PORTWX = {};
 // Weather for one cruise place on one day (a port, or the departure port on sail
-// day). v0.51 adds UV and wind for the cruise-area alerts. Forecasts reach 16 days.
+// day). v0.51 adds UV and wind for the cruise-area alerts. `later` = its forecast isn't out yet (asked again the next day).
 const placeName = n => String(n || "").replace(/\s*\([^)]*\)/g, "").trim();   // "Fort Lauderdale (Port Everglades)" -> "Fort Lauderdale"
 function ensurePlaceWx(name, day) {
   const k = `${name}|${day}`, d = daysUntil(day);
-  if (!name || PORTWX[k] || d < 0 || d > 15) return;
+  if (!name || (PORTWX[k] && !(PORTWX[k].later && PORTWX[k].later !== today())) || d < 0 || d > 15) return;
   PORTWX[k] = { loading: true };
   (async () => {
     try {
       const place = await geocode(placeName(name));
       if (!place) { PORTWX[k] = { none: true }; return; }
+      if (place.us) try { await wxLoad(); PORTWX[k] = await nwDay(place, day) || { none: true, later: today(), lat: place.lat, lon: place.lon }; render(); return; } catch (e) { if (!e.gone) throw e; }
       const q = `latitude=${place.lat}&longitude=${place.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max` +
                 `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&start_date=${day}&end_date=${day}`;
       const j = await (await fetch(`${WX}?${q}`)).json(), D = j.daily, v = a => (a && a[0] != null ? a[0] : null);
-      PORTWX[k] = { hi: v(D.temperature_2m_max), lo: v(D.temperature_2m_min), rain: v(D.precipitation_probability_max) ?? 0, code: v(D.weather_code),
+      PORTWX[k] = { src: "om", hi: v(D.temperature_2m_max), lo: v(D.temperature_2m_min), rain: v(D.precipitation_probability_max), code: v(D.weather_code),
                     uv: v(D.uv_index_max), wind: v(D.wind_speed_10m_max), gust: v(D.wind_gusts_10m_max), lat: place.lat, lon: place.lon };
     } catch (e) { PORTWX[k] = { none: true }; }
     render();
@@ -2366,7 +2386,7 @@ function cruiseWxDays(tr) {
 function cruiseWxAlerts(w, kind) {
   const out = [], add = (icon, text, key) => out.push({ icon, text, key });
   if (!w || w.loading || w.none) return out;
-  if (w.code >= 95) add("⛈️", "Thunderstorms possible — times, tenders and excursions can change. Follow the ship's announcements", "storm");
+  if (w.code >= 95 || w.storm) add("⛈️", "Thunderstorms possible — times, tenders and excursions can change. Follow the ship's announcements", "storm");
   else if (w.rain >= 60) add("☔", `Rain likely (${w.rain}%) — light rain jacket, waterproof phone pouch, zip bags`, "rain");
   else if (w.rain >= 35) add("🌦️", `Showers possible (${w.rain}%) — pack a light layer`, "showers");
   if (w.uv != null && w.uv >= 8) add("🧴", `UV very high (${Math.round(w.uv)}) — reef-safe sunscreen, hat, sunglasses, water`, "uv");
@@ -2421,7 +2441,7 @@ function packSuggest(tr) {
   const when = d => d === today() ? "today" : d === addDays(today(), 1) ? "tomorrow" : `${dayName(d)} ${prettyDate(d)}`;
   cruiseWxDays(tr).forEach(x => { const w = PORTWX[`${x.name}|${x.day}`]; if (!w || w.loading || w.none) return;
     const at = `${placeName(x.name)} ${when(x.day)}`;
-    if (w.rain >= 35 || w.code >= 95) { add("rain jacket", "Light rain jacket", `rain ${w.rain}% at ${at}`, "port"); add("phone pouch", "Waterproof phone pouch", `rain at ${at}`, "port"); }
+    if (w.rain >= 35 || w.code >= 95) { add("rain jacket", "Light rain jacket", w.rain == null ? `storms possible at ${at}` : `rain ${w.rain}% at ${at}`, "port"); add("phone pouch", "Waterproof phone pouch", `rain at ${at}`, "port"); }
     if (w.uv != null && w.uv >= 8) { add("sunscreen", "Reef-safe sunscreen", `UV ${Math.round(w.uv)} at ${at}`, "port"); add("hat", "Sun hat", `UV ${Math.round(w.uv)} at ${at}`, "port"); }
     if (w.hi != null && w.hi >= 90) add("water bottle", "Refillable water bottle", `${Math.round(w.hi)}° at ${at}`, "port");
     if (w.lo != null && w.lo <= 55) add("warm layer", "Warm layer for the deck and evenings", `low ${Math.round(w.lo)}° at ${at}`, "checked"); });
@@ -2623,7 +2643,7 @@ function eraseAll() {
   ERASE_ARMED = 0; snap(); const keepName = S.name;
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
-  CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; document.getElementById("sheet").classList.add("hidden");
+  CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; WX_N++; WX_ERASED = Date.now(); document.getElementById("sheet").classList.add("hidden");
   forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); (MODE === "cooking" ? ["familyhub", "dayhub"] : [APP_ID]).forEach(k => localStorage.removeItem(k + ".wait.v1")); } catch (e) { /* the same; .calx = the closed to-do notes, .wait = groceries on their way (v2.16) */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();
@@ -2679,7 +2699,7 @@ function forgetPhone() {
   try { if (window.google && google.accounts && google.accounts.oauth2) toks.filter(Boolean)
     .filter((t, i, l) => l.indexOf(t) === i).forEach(t => google.accounts.oauth2.revoke(t, () => {})); } catch (e) { /* offline */ }
   GTOKEN = GCANS = DTOKEN = MTOKEN = STOKEN = null; GTOKEN_EXP = DTOKEN_EXP = MTOKEN_EXP = STOKEN_EXP = 0;
-  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.aimeter", "hub.geo"]   // every Hub's purchase email, as the button and the privacy pages say
+  [SHEET_KEY, "hub.sheet", MYCAL_KEY, TOK_KEY, AUTO_KEY, AUTH_NONCE_KEY, PRO_KEY, ...hubProKeys(), FAM_KEY, "dayhub.aipass", "dayhub.ownerok", "hub.aicredits", "hub.aimeter", "hub.geo", "hub.wx"]   // every Hub's purchase email, as the button and the privacy pages say
     .forEach(k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* private mode */ } });
 }
 // v1.29: delete the backup copy in the person's own Google Drive (before, the app said "stays until you delete it"
@@ -2767,8 +2787,8 @@ function dayItems(day) {
   S.packages.filter(p => !p.delivered && p.eta === day).forEach(p => it.push({ t: null, title: `${p.name} arriving`, sub: (CARRIERS[p.carrier] || CARRIERS.other)[0], kind: "pkg", icon: "📦" }));
   const w = WXDATA && WXDATA.here;
   if (w && day === today()) {
-    it.push({ t: w.day.sunrise.slice(11, 16), title: "Sunrise", kind: "sun", icon: "🌅" });
-    it.push({ t: w.day.sunset.slice(11, 16), title: "Sunset", kind: "sun", icon: "🌇" });
+    if (w.day.sunrise) it.push({ t: w.day.sunrise.slice(11, 16), title: "Sunrise", kind: "sun", icon: "🌅" });   // v2.25 far north in winter it never rises
+    if (w.day.sunset) it.push({ t: w.day.sunset.slice(11, 16), title: "Sunset", kind: "sun", icon: "🌇" });
     if (w.day.rainFrom) it.push({ t: w.day.rainFrom.slice(11, 16), title: "Rain likely starts", kind: "rain", icon: "☔" });
   }
   return it.sort((a, b) => (a.t ? 1 : 0) - (b.t ? 1 : 0) || String(a.t).localeCompare(String(b.t)));
@@ -2959,8 +2979,9 @@ function wxAlerts(day) {
     const tp = (hb[`${day}T${h}`] || {}).temp;
     if (tp != null && tp <= 40) add("🧥", `${Math.round(tp)}° at ${hm(x.t)} for “${x.title}” — dress warm`, "cold-plan");
   });
-  if ([95, 96, 99].includes(d.code)) add("⛈️", "Thunderstorms possible — check the sky before you head out", "storm");
+  if ([95, 96, 99].includes(d.code) || d.storm) add("⛈️", "Thunderstorms possible — check the sky before you head out", "storm");
   if ([56, 57, 66, 67].includes(d.code)) add("🧊", "Freezing rain — icy roads and steps, leave early", "ice");
+  if (d.code === 79) add("🧊", "Sleet — icy roads and steps, leave early", "ice");
   if ([71, 73, 75, 77, 85, 86].includes(d.code)) add("❄️", "Snow possible — leave early, scrape the car", "snow");
   if (d.hi >= 95) add("🥵", `Hot one — high ${Math.round(d.hi)}°. Water and shade; never leave kids or pets in the car`, "heat");
   if (d.gust != null && d.gust >= 35) add("💨", `Gusts to ${Math.round(d.gust)} mph — tie down trash cans and patio stuff`, "wind");
@@ -3631,7 +3652,7 @@ function heroHtml() {
   if (TRAVEL) { const cw = cruiseWxChip(); if (cw) chips.unshift(cw); }   // v0.51 cruise-area weather alert
   if (TRAVEL && typeof carChip === "function") { const cc = carChip(curTrip()); if (cc) chips.push(cc); }   // v0.56
   if (w && w.day.rainFrom && !wa.some(a => a.key === "rain-plan")) chips.push(`<span class="chip warn">☔ Rain from ${fmtTime(w.day.rainFrom)}</span>`);
-  else if (w && w.day.rain < 20) chips.push(`<span class="chip good">☀ No rain today</span>`);
+  else if (w && noRain(w.day.rain)) chips.push(`<span class="chip good">☀ No rain today</span>`);
   const nx = nextPlan();
   if (nx) chips.push(`<span class="chip">⏭ ${esc(nx.when)} · ${esc(nx.title)}</span>`);
   const oc = onClock();
