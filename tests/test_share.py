@@ -96,7 +96,7 @@ def main():
         send(a, "text")
         check("Text opens the phone's messages with the message", a.js("window.__nav.slice(-1)[0] || ''").startswith("sms:?&body=") and "Found%20my%20last%20job" in a.js("window.__nav.slice(-1)[0]"))
         send(a, "email")
-        check("Email opens the phone's email with the app's name and the message", a.js("window.__nav.slice(-1)[0] || ''").startswith("mailto:?subject=Day%20Hub%20by%20Marvel%20Corp&body=") and "Found%20my%20last%20job" in a.js("window.__nav.slice(-1)[0]"))
+        check("Email opens the phone's email with the app's name and the message", a.js("window.__nav.slice(-1)[0] || ''").startswith("mailto:?subject=Job%20Hub%20by%20Marvel%20Corp&body=") and "Found%20my%20last%20job" in a.js("window.__nav.slice(-1)[0]"))
         send(a, "x")
         u = a.js("window.__open.slice(-1)[0]")
         check("X opens a post with the message and link", u.startswith("https://x.com/intent/post?text=") and urllib.parse.quote(link, safe="") in u, u)
