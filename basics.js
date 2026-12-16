@@ -24,6 +24,7 @@ const BX_HUB = {
   homehub: ["#14b8a6", "Room tasks, upkeep and bills", "Paint colors, filter sizes, who to call."],
   autohub: ["#ef4444", "Service due, papers to renew and bills", "Tire sizes, the shop's number, what the mechanic said."],
   moneyhub: ["#22c55e", "Bills, paydays and renewals", "What to ask the bank, money ideas, account reminders."],
+  collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
   familyhub: ["#2e86de", "Your family's events, chores and birthdays", "Gift ideas, school codes, the sitter's number."],
