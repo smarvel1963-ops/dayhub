@@ -289,6 +289,25 @@ def third(b, base):                                                             
         if any(":has(" in p for p in parts) and not all(":has(" in p for p in parts): mixed.append(r.strip()[:120])
     check("an older iPhone never loses a whole rule to :has()", not mixed, mixed)
 
+def said(b, base):                                                              # 12/16: the points of the third independent read
+    D = json.load(io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "senior_said.json"), encoding="utf8")); bad = lambda want, got: [(w[0], g) for w, g in zip(want, got) if g != w[1]]
+    print("\n[what she says, the way people say it]"); a = Senior(b, base); out = []
+    for t in sorted({x[0] for x in D["when"]}): a.clock(f"2026-10-01T{t}:00"); L = [x for x in D["when"] if x[0] == t]; r = a.js("l => l.map(t => (w => [w.day || '', w.time || '', w.rep || ''])(snWhen(t)))", [x[1] for x in L]); out += [(x[1], g) for x, g in zip(L, r) if g != x[2:]]
+    check(f"{len(D['when'])} days and times are the ones she said", not out, out); a.clock("2026-10-01T08:00:00")
+    for k, fn, say in (("ride", "snMins", "how long the ride is, or it asks"), ("name", "snWho1", "a doctor, a saint and a U.S. bank keep their names")): r = a.js(f"l => l.map({fn})", [x[0] for x in D[k]]); check(say, not bad(D[k], r), bad(D[k], r))
+    r = a.js("l => l.map(t => snSaid(t).go)", D["help"]); check("'I've fallen' and the like open the Emergency card", all(x == "card" for x in r), list(zip(D["help"], r)))
+    a.js("sn().people = [['s', 'Susan', 'Daughter'], ['k', 'Karen', 'Daughter'], ['t', 'Tom', 'Son'], ['b', 'Billy', 'Grandson'], ['j', 'Dr. Jones', 'Doctor']].map(([id, n, rel], i) => ({ id, n, rel, tel: '501 555 000' + i }))"); r = a.js("l => l.map(snSaid)", [x[0] for x in D["who"]]); check("the person she named, never another one", not bad(D["who"], r), bad(D["who"], r))
+    a.js("snDo('Remind me in 20 minutes to check the oven')"); a.tap("Save it"); check("in 20 minutes: it rings at that minute", a.js("snReminders().filter(r => /oven/.test(r.body)).map(r => hhmm(new Date(r.at))).join()") == "08:20", a.text()[:200]); a.close()
+
+    print("\n[a plan that moved, a letter that went away]"); a = Senior(b, base); a.js("S.events = []; snNewPlan({ title: 'Call the plumber', day: today(), time: '08:20' }); snGo('add-time')"); a.tap("Save it")
+    a.js("SN_ACT.change(S.events[0].id + '|' + today()); SN.draft.time = '15:00'; snRender(true)"); a.tap("Save it"); r = a.js("snReminders().filter(r => /plumber/.test(r.body) && r.at > Date.now()).map(r => hhmm(new Date(r.at)))"); check("a moved plan rings only at its new time", r == ["14:30"], r)
+    a.js("const L = (id, o) => sn().letters.push({ id, at: 5, day: today(), says: 'x', want: 'Send the form back', unsure: '', why: [], do: '', scam: '', ph: [], amt: 0, by: '2026-10-09', ...o }); L('r1', { who: 'Medicare' }); L('r2', { who: 'County Tax Help', amt: 980 }); SN_ACT.remletter('r1'); SN_ACT.tobill('r2|o|new'); snBy('letters', 'r2').scam = 'stop'; save()"); n = a.js("sn().bills.length")
+    a.js("snPop('letter', { v: 'r1' })"); check("throwing a letter away says the reminder stays", "I still remind you about it" in a.text(), a.text()[-200:]); a.tap("Yes, throw it away", pop=True); check("...and it does", a.js("snReminders().some(r => r.title === 'A reminder from your letter')"))
+    a.js("snPop('letter', { v: 'r2' })"); check("a scam letter: its bill goes too, and the box says so", "So does the bill it made" in a.text(), a.text()[-200:]); a.tap("Yes, throw it away", pop=True); check("...the bill is gone and never rings", a.js("sn().bills.length") == n - 1 and not a.js("snReminders().some(r => /County Tax/.test(r.body))"))
+    a.js("sn().bills.push({ id: 'late', who: 'Gas Company', amt: 30, due: '2026-09-25', rep: 'monthly', log: [] }); snPay('late'); save()"); a.go("bill", "late"); check("a bill paid late: the next one can be paid too", "I paid it" in a.text() and "Not paid after all" not in a.text(), a.text()[:300])
+    a.js("sn().bills.push({ id: 'en', who: 'Entergy', amt: 84, due: '2026-10-01', rep: 'monthly', log: [] }); snPay('en'); sn().letters.push({ id: 'p1', at: 5, day: today(), says: 'x', want: '', unsure: '', why: [], do: '', scam: '', ph: [], who: 'Entergy', amt: 84, by: '2026-10-03' }); SN_ACT.tobill('p1|m|')"); check("the paper of a bill she already paid does not bring it back", a.js("snBy('bills', 'en').due") == "2026-11-01" and "already marked" in a.toast(), a.toast()); a.close()
+
+
 def restored(b, base, copy):                                                   # 7.16: the copy is put back on another phone, every time this runs
     n = Senior(b, base, seed=False); n.js("openSettings()"); n.page.wait_for_timeout(150); n.page.set_input_files("#importFile", files=[{"name": "copy.json", "mimeType": "application/json", "buffer": copy}]); n.page.wait_for_timeout(400); n.js("closeSettings()"); n.page.wait_for_timeout(100)
     r = n.js("[S.name, sn().people.length, sn().bills.length, sn().letters.length, sn().papers.length, S.events.length, sn().card.addr]"); check("the copy on a new phone: name, people, bills, letters, papers, plans and the emergency card are all there", r == ["Ruth", 3, 4, 2, 2, 3, "12 Oak Street, Conway"], r)
@@ -314,7 +333,7 @@ def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for f in ([pages] if "look" in sys.argv else [third, second, days, money, letters, around, pages]):
+        for f in ([pages] if "look" in sys.argv else [said, third, second, days, money, letters, around, pages]):
             try: f(b, base)
             except Exception as e: check(f"{f.__name__} ran to the end", False, repr(e)[:900])
         b.close()

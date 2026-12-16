@@ -1,0 +1,413 @@
+{
+ "_": "SAVE AS: senior_said.json - LOCATION: C:/MarvelApps/dayhub/tests/ - what she says or writes -> what Senior Hub must understand (the third independent read, 12/16/2026). Clock: Thursday October 1 2026.",
+ "when": [
+  [
+   "08:00",
+   "dentist Friday October 16th at 2:30",
+   "2026-10-16",
+   "14:30",
+   ""
+  ],
+  [
+   "08:00",
+   "dentist on Tuesday, December 8 at 10",
+   "2026-12-08",
+   "10:00",
+   ""
+  ],
+  [
+   "08:00",
+   "eye doctor Monday the 19th at 9",
+   "2026-10-19",
+   "09:00",
+   ""
+  ],
+  [
+   "08:00",
+   "lunch Saturday 10/17 at noon",
+   "2026-10-17",
+   "12:00",
+   ""
+  ],
+  [
+   "08:00",
+   "take my pill every night at 9",
+   "",
+   "21:00",
+   "daily"
+  ],
+  [
+   "08:00",
+   "concert tomorrow night at 8",
+   "2026-10-02",
+   "20:00",
+   ""
+  ],
+  [
+   "08:00",
+   "dinner tonight at 8",
+   "2026-10-01",
+   "20:00",
+   ""
+  ],
+  [
+   "08:00",
+   "take my pill every night",
+   "",
+   "20:00",
+   "daily"
+  ],
+  [
+   "08:00",
+   "walk every morning",
+   "",
+   "09:00",
+   "daily"
+  ],
+  [
+   "08:00",
+   "every evening at 6",
+   "",
+   "18:00",
+   "daily"
+  ],
+  [
+   "08:00",
+   "check the stove tonight at 8 am",
+   "2026-10-01",
+   "08:00",
+   ""
+  ],
+  [
+   "08:00",
+   "no food the night before, surgery Friday at 8",
+   "2026-10-02",
+   "08:00",
+   ""
+  ],
+  [
+   "08:00",
+   "dentist Friday at 10",
+   "2026-10-02",
+   "10:00",
+   ""
+  ],
+  [
+   "08:00",
+   "bread tomorrow morning",
+   "2026-10-02",
+   "09:00",
+   ""
+  ],
+  [
+   "08:00",
+   "trash every Monday at 7 in the evening",
+   "2026-10-05",
+   "19:00",
+   "weekly"
+  ],
+  [
+   "10:00",
+   "movie tonight at 9:30",
+   "2026-10-01",
+   "21:30",
+   ""
+  ],
+  [
+   "08:00",
+   "doctor next Tuesday at 2",
+   "2026-10-06",
+   "14:00",
+   ""
+  ],
+  [
+   "08:00",
+   "doctor next Monday at 2",
+   "2026-10-05",
+   "14:00",
+   ""
+  ],
+  [
+   "08:00",
+   "doctor next Friday at 2",
+   "2026-10-09",
+   "14:00",
+   ""
+  ],
+  [
+   "08:00",
+   "doctor next Thursday at 2",
+   "2026-10-08",
+   "14:00",
+   ""
+  ],
+  [
+   "08:00",
+   "church next Sunday at 10",
+   "2026-10-11",
+   "10:00",
+   ""
+  ],
+  [
+   "08:00",
+   "bingo this Friday at 2",
+   "2026-10-02",
+   "14:00",
+   ""
+  ],
+  [
+   "08:00",
+   "bingo next week",
+   "2026-10-05",
+   "",
+   ""
+  ],
+  [
+   "08:00",
+   "in 20 minutes check the oven",
+   "2026-10-01",
+   "08:20",
+   ""
+  ],
+  [
+   "08:00",
+   "in an hour",
+   "2026-10-01",
+   "09:00",
+   ""
+  ],
+  [
+   "08:00",
+   "in two hours call Tom",
+   "2026-10-01",
+   "10:00",
+   ""
+  ],
+  [
+   "08:00",
+   "in half an hour",
+   "2026-10-01",
+   "08:30",
+   ""
+  ],
+  [
+   "08:00",
+   "in an hour and a half",
+   "2026-10-01",
+   "09:30",
+   ""
+  ],
+  [
+   "08:00",
+   "in forty five minutes",
+   "2026-10-01",
+   "08:45",
+   ""
+  ],
+  [
+   "08:00",
+   "in two weeks at 3",
+   "2026-10-15",
+   "15:00",
+   ""
+  ]
+ ],
+ "ride": [
+  [
+   "1 hour",
+   60
+  ],
+  [
+   "1 1/2 hours",
+   90
+  ],
+  [
+   "an hour",
+   60
+  ],
+  [
+   "half an hour",
+   30
+  ],
+  [
+   "45",
+   45
+  ],
+  [
+   "45 minutes",
+   45
+  ],
+  [
+   "about 20 min",
+   20
+  ],
+  [
+   "1 hour 20 minutes",
+   80
+  ],
+  [
+   "an hour and a half",
+   90
+  ],
+  [
+   "two hours",
+   120
+  ],
+  [
+   "1.5 hours",
+   90
+  ],
+  [
+   "",
+   0
+  ],
+  [
+   "far",
+   null
+  ],
+  [
+   "2-3 hours",
+   null
+  ],
+  [
+   "1:15",
+   75
+  ],
+  [
+   "an hour and 15 minutes",
+   75
+  ],
+  [
+   "1½ hours",
+   90
+  ],
+  [
+   "0",
+   0
+  ]
+ ],
+ "who": [
+  [
+   "call my daughter Karen",
+   {
+    "call": "k"
+   }
+  ],
+  [
+   "call my grandson Billy",
+   {
+    "call": "b"
+   }
+  ],
+  [
+   "call my grandson",
+   {
+    "call": "b"
+   }
+  ],
+  [
+   "call my son",
+   {
+    "call": "t"
+   }
+  ],
+  [
+   "call my daughter-in-law",
+   {
+    "go": "people"
+   }
+  ],
+  [
+   "text my daughter Karen",
+   {
+    "text": "k"
+   }
+  ],
+  [
+   "call my daughter",
+   {
+    "call": "s"
+   }
+  ],
+  [
+   "call my daughter Amy",
+   {
+    "go": "people"
+   }
+  ],
+  [
+   "call Tom please",
+   {
+    "call": "t"
+   }
+  ],
+  [
+   "call my son now",
+   {
+    "call": "t"
+   }
+  ],
+  [
+   "call Dr. Jones",
+   {
+    "call": "j"
+   }
+  ],
+  [
+   "call my doctor",
+   {
+    "call": "j"
+   }
+  ],
+  [
+   "call Karen's phone",
+   {
+    "call": "k"
+   }
+  ]
+ ],
+ "name": [
+  [
+   "Dr. Smith",
+   "Dr. Smith"
+  ],
+  [
+   "St. Mary's Hospital",
+   "St. Mary's Hospital"
+  ],
+  [
+   "U.S. Bank",
+   "U.S. Bank"
+  ],
+  [
+   "First Electric Company. Your bill",
+   "First Electric Company"
+  ],
+  [
+   "City Water, Conway AR",
+   "City Water"
+  ],
+  [
+   "Dr. Jones, MD",
+   "Dr. Jones"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "A.B. Plumbing",
+   "A.B. Plumbing"
+  ]
+ ],
+ "help": [
+  "I've fallen",
+  "I fell",
+  "help I've fallen and I can't get up",
+  "I can't breathe",
+  "I'm having a heart attack",
+  "chest pain",
+  "I think I'm having a stroke",
+  "I had a fall"
+ ]
+}

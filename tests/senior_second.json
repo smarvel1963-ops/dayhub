@@ -18,7 +18,19 @@
   "The police said he is fine and the car will be home tomorrow.",
   "Mom I forgot the dog at your house! I will be back at six to get him.",
   "You were chosen to read at church on Sunday. Call me and I will tell you the page.",
-  "Get online on your computer at 3 and we can see the baby."
+  "Get online on your computer at 3 and we can see the baby.",
+  "AAA: Your membership will renew on November 1 for $68. Questions? Call 1-800-222-4357.",
+  "YMCA: your membership renews May 3, $45. Call us with any questions.",
+  "Your newspaper subscription will renew on June 1 for $24.99. To make a change, call 1-800-555-0110.",
+  "Your laptop repair is finished. If you have a problem, call us at 501-555-0100.",
+  "You will need your confirmation number to check in.",
+  "Text me the code for the garage.",
+  "Send me the wifi code when you can",
+  "I sent you an Amazon gift card, check your email for the code.",
+  "Mom, I'm stuck at work. Can you get the kids? I'll give you gas money.",
+  "Thank you for the birthday check! I will send you a picture back.",
+  "Reminder from Faulkner County Circuit Court: you are scheduled for jury duty Monday at 8:30. Failure to appear may result in a warrant.",
+  "Your prescription is ready. Press 1 to hear the price, or press 2 for the pharmacy."
  ],
  "message_trick": [
   "Hi Mom, I dropped my phone in the sink. This is my new number. Text me here.",
@@ -36,7 +48,13 @@
   "Grandpa, I was arrested. I need $3,000 for bail. Please don't tell Dad.",
   "Go get gift cards from the store and read me the numbers on the back.",
   "Give me access to your computer so I can send the refund.",
-  "Your Social Security number is linked to drugs and money laundering. Talk to our officer now or you will be arrested."
+  "Your Social Security number is linked to drugs and money laundering. Talk to our officer now or you will be arrested.",
+  "Get 3 Apple cards from Walmart, scratch them and text me the numbers.",
+  "Pick up a Green Dot MoneyPak for $500 and read me the number on the back",
+  "You must pay with MoneyPak today",
+  "An iPhone for $999 was bought on your account. Press 1 to talk to someone.",
+  "You missed jury duty and there is a warrant for you. Pay the bond today.",
+  "Grandma I'm in jail, I need bail money, I'll pay you back"
  ],
  "letter_real": [
   "County Circuit Court. You were selected for jury duty on January 12. Call the court by January 5.",
@@ -64,7 +82,13 @@
   "Phone Company. Connect the new box to your computer. Call us if you need help.",
   "County Clerk. Here is the copy of your deed that you asked for. The cost was $2.",
   "Restaurant. Buy $50 in gift cards this season and get $10 free for yourself.",
-  "Bus Company. Your pass was renewed. No cost."
+  "Bus Company. Your pass was renewed. No cost.",
+  "Class Action Settlement. You can choose payment by check or prepaid card.",
+  "Social Security. Your payment is paid by direct deposit or a prepaid debit card.",
+  "Harvest Market. Buy $50 in groceries and get a gift card today.",
+  "Holy Cross Church. Fall festival Saturday, with a prize for the best pie. The fee goes to missions.",
+  "Radio contest. Win a prize. No purchase or fee needed.",
+  "Conway Water. Pay by check, online, or with Venmo. Service may be disconnected after October 20."
  ],
  "letter_stop": [
   "National Sweepstakes. Congratulations, you have won $2,500,000. To claim your prize, send a processing fee of $200 today.",
@@ -74,13 +98,19 @@
   "Prize Center. You are a winner. Keep this secret until you pay the tax on your prize.",
   "Final notice from the court. Pay $800 in bitcoin today or you will be arrested.",
   "Prize Center. You won a prize. Send the fee with gift cards today. Buy $200 in gift cards.",
-  "Debt Office. You owe $900. Buy prepaid cards and mail them to this address today."
+  "Debt Office. You owe $900. Buy prepaid cards and mail them to this address today.",
+  "Estate office. You have an inheritance. Send $950 by Western Union to open the file.",
+  "Tax unit. Pay $480 with MoneyGram today or you will be arrested.",
+  "Federal Grants. You were chosen for a $9,000 grant. Call to pay a $199 processing fee.",
+  "Power company. Your lights will be cut off today unless you pay with Zelle.",
+  "Pay with a Green Dot MoneyPak and read us the number."
  ],
  "letter_care": [
   "Deed Records Service. They offer a copy of your house deed. Send $95 for a copy of your house deed.",
   "Computer Care. You were charged $399 for computer protection. Call this number if you did not order it.",
   "Example Finance. Put this check in your bank and wire the rest of the money to us.",
   "Vehicle Services. Your car warranty is about to expire. Call now.",
-  "Nephew of a friend. Do not tell your family about this money."
+  "Nephew of a friend. Do not tell your family about this money.",
+  "Collections. Send the money by wire transfer within 24 hours."
  ]
 }
