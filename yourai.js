@@ -191,7 +191,7 @@ function yaClose(fromPop, then) {
 function yaThen() { clearTimeout(YA.then_t); const f = YA.then; YA.then = null; if (!f) return; try { f(); } catch (e) { toast("That isn't here any more"); } if (typeof mbSyncBack === "function") mbSyncBack(); }   // and each Hub's own Back step, as after the Marvel Bar
 function yaPop() {                                                              // app.js's first Back listener: true = it was ours
   if (YA.skip) { YA.skip = 0; setTimeout(yaThen, 0); return true; }
-  if (yaIsOpen()) { YA.hist = 0; yaClose(true); return true; }
+  if (yaIsOpen()) { YA.hist = 0; if (typeof MB !== "undefined") MB.page = ""; yaClose(true); return true; }
   return false;
 }
 function yaWire(el) {

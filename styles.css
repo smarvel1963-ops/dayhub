@@ -425,6 +425,10 @@ details.steps .fine { margin-top: 8px; }
 .future-banner .today-line { font-size: 16px; line-height: 1.45; }
 .future-banner .sub { display: block; margin-top: 2px; }
 /* v0.40: Day Hub Pro box + legal links in the settings fine print */
+/* free and paid, side by side (ui.js proCompare) */
+.pro-cmp { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 15px; line-height: 1.35; }
+.pro-cmp th, .pro-cmp td { padding: 8px 6px; border-bottom: 1px solid rgba(128, 134, 160, .35); text-align: center; vertical-align: middle; } .pro-cmp th[scope=row] { text-align: left; font-weight: 600; } .pro-cmp thead th { font-size: 13px; font-weight: 800; }
+.pro-cmp thead th:first-child { text-align: left; } .pro-cmp td, .pro-cmp thead th:not(:first-child) { width: 22%; font-weight: 800; } .pro-cmp td.y span { font-size: 19px; } .pro-cmp td.n { opacity: .6; } .pro-cmp tr > :last-child { background: rgba(99, 102, 241, .13); }
 .pro-list { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.7; }
 #legalLinks a { color: var(--accent); }
 
@@ -541,6 +545,7 @@ body.shell[data-tab="home"] .fab, body.shell[data-tab="ai"] .fab { display: none
   background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .tl-row:first-child { border-top: 0; }
 .tl-row .tl-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--card); font-size: 17px; }
+.tl-row .grow { flex: 1; min-width: 0; }   /* 12/16: every arrow at the right edge */
 .tl-row .sub { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
 .tl-row .chev { color: var(--dim); font-size: 20px; }
 .tl-row.past { opacity: .5; }

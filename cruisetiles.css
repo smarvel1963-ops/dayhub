@@ -175,7 +175,7 @@ body.ct .btn:not(.ghost):not(.on), body.ct .fab, body.ct .seg button.on, body.ct
 body.ct .btn.ghost { background: #fff; color: #0f2c55; border-color: rgba(15, 44, 85, .2); }          /* outline buttons stay outline (literal navy: #proBox makes --text white) */
 body.ct #proBox .btn.ghost { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .5); }
 body.ct .tl-row.now .tl-ic, body.ct .map-n { background: #5eead4; }
-body.ct .tile.on { box-shadow: 0 0 0 2px #0f766e inset; }
+body.ct .tile.on { background: #0f766e; color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .75) inset; }   /* 12/16: it was see-through, and its word could not be read on the blue */
 body.ct input:focus, body.ct select:focus, body.ct textarea:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .2); }
 /* 2. the chosen tab (bags, lists, trips) */
 body.ct .tab.on { background: #0f2c55; color: #fff; }
@@ -676,7 +676,7 @@ body.ct.ctn .chip.on { background: rgba(247, 201, 72, .18); border-color: var(--
 body.ct.ctn .add-link { color: #7dd3fc; }
 body.ct.ctn .sheet .icon-btn { color: #fff; background: #13295c; border-color: rgba(150, 195, 255, .4); }
 body.ct.ctn .btn.ghost { background: rgba(255, 255, 255, .06); color: var(--text); border-color: rgba(150, 195, 255, .45); }
-body.ct.ctn .tile.on { box-shadow: 0 0 0 2px var(--nt-gold) inset; }
+body.ct.ctn .tile.on { background: var(--nt-gold); color: #1c1206; box-shadow: none; }
 body.ct.ctn .tab.on { background: var(--nt-gold); color: #1c1206; }
 body.ct.ctn .seg button.on { color: #0a0e1c; }
 body.ct.ctn input[type=checkbox].tick:not(:checked) { border-color: rgba(185, 210, 245, .6); background: transparent; }

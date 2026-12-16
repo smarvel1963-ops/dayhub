@@ -5,9 +5,11 @@ SCOTT'S MASTER LIST (12/16/2026, docs/app_standard/MASTER_LIST_FROM_SCOTT_2026-1
   1.10 text size: Regular / Big / Biggest in Settings, kept after reopening, one pick for every Hub on the phone, nothing cut off sideways
   4.8  Undo: every remove button in every Hub offers Undo, and Undo brings the thing back with its picture
   7.15 Erase everything offers a copy first, and one tap never erases
+  1.14 + 4.10 a page opened by hand is on the bar's Last used, and an app closed in the middle of a page offers it again, once
+  6.5  free and paid side by side, from the plan's own list
   2.17 Report a problem / Send an idea: the email has the app, its version and the kind of phone, and nothing the person saved
 
-RUN:   python tests/test_standard.py [hub ...]    (from C:/MarvelApps/dayhub)   Exit 0 = all passed.   SHOTS=<folder> keeps pictures.
+RUN:   python tests/test_standard.py [hub ...]   ("left" = only pick up where you left off and the plans side by side)    (from C:/MarvelApps/dayhub)   Exit 0 = all passed.   SHOTS=<folder> keeps pictures.
 """
 import glob, os, re, sys
 from urllib.parse import unquote
@@ -127,12 +129,47 @@ def code():
     left = sorted({k for k, f in keys if not known.search(k) and k not in WHY}); print("   not covered by name:", left)
     check("none is left out but the ones that only switch something off", set(left) <= {"fhpinoff"}, left)
 
+# A page with a button on the screen: tapped by hand, the app closed on it, opened again.
+def left_off(b, base):
+    print("\n[pick up where you left off]")
+    FIND = """() => { const L = mbGoList().filter(g => g.run && typeof g.run === 'object' && !Array.isArray(g.run) && !MB_NOBACK.test(g.id)); for (const g of L) { const K = Object.entries(g.run); if (!K.length) continue;
+      const e = [...document.querySelectorAll('button, a, [role=button], [tabindex]')].find(x => { const r = x.getBoundingClientRect(); return K.every(([k, v]) => x.dataset[k] === String(v)) && r.width > 20 && r.height > 20 && !x.closest('#mbPanel') && getComputedStyle(x).visibility !== 'hidden'; }); if (e) { e.setAttribute('data-testpick', '1'); return [g.id, g.t]; } } return null; }"""
+    seen = 0
+    for hid in M.HUBS:
+        a = M.app(Phone(b), base, hid, None, width=390, height=844); name = M.HUBS[hid]["name"]; a.page.wait_for_function("window.__marvelBar === true"); g = a.js(FIND)
+        if not g: print(f"  (  {name}: no page button on its first screen)"); a.ctx.close(); continue
+        a.page.locator("[data-testpick]").first.click(); a.page.wait_for_timeout(350); used = a.js("(mbRead().used || []).map(u => u[0])"); deep = a.js("!!history.state && MB.page"); a.page.reload(); a.page.wait_for_function("window.__marvelBar === true"); a.page.wait_for_timeout(700); chip = a.js("(document.getElementById('mbBack') || {}).innerText || ''")
+        check(f"{name}: {g[1]} is on Last used", g[0] in used, used)
+        if deep:
+            seen += 1; r = a.js("(() => { const e = document.getElementById('mbBack'); if (!e) return null; const r = e.getBoundingClientRect(), b = document.getElementById('mbBar').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, r.top >= b.bottom, r.height]; })()")
+            check(f"{name}: opened again, it offers 'Back to {g[1]}' under the bar", chip.endswith(f"Back to {g[1]}") and r and r[0] and r[1] and r[2] >= 44, [chip, r]); shot(a, f"{hid}_back")
+            if r: a.js("typeof briefOpen === 'function' && briefOpen() && closeBrief()"); a.page.wait_for_timeout(250); a.page.click("#mbBack"); a.page.wait_for_timeout(350); check(f"{name}: one touch and it is there", a.js("MB.page") == g[0] and a.js("!document.getElementById('mbBack')"), a.js("MB.page")); a.page.go_back(); a.page.wait_for_timeout(300)
+            a.page.reload(); a.page.wait_for_function("window.__marvelBar === true"); a.page.wait_for_timeout(700); check(f"{name}: after going back to Home it offers nothing", a.js("!document.getElementById('mbBack')"), a.js("JSON.stringify(mbRead())"))
+        a.ctx.close()
+    check("five Hubs have a page button on their first screen to try it with", seen >= 5, seen)
+    print("\n[free and paid side by side]")
+    for hid in ("dayhub", "cruisehub", "triphub", "autohub", "moneyhub", "homehub", "healthhub", "pethub"):
+        a = M.app(Phone(b), base, hid, None, width=360, height=800); r = a.js("(() => { openSettings(); localStorage.removeItem(PRO_KEY); drawProBox(); const t = document.querySelector('#proBox .pro-cmp'); if (!t) return null; const R = [...t.querySelectorAll('tbody tr')].map(x => [...x.children].map(c => c.innerText.trim())); return { head: [...t.querySelectorAll('thead th')].map(x => x.innerText.trim()), rows: R, wide: t.scrollWidth > t.parentElement.clientWidth + 1 }; })()")
+        if r is None: print(f"  (  {hid}: no plan box here)"); a.ctx.close(); continue
+        check(f"{hid}: free on the left, the plan on the right, both with something in it", r["head"][1] == "Free" and len(r["rows"]) >= 5 and any(x[1] == "✓" for x in r["rows"]) and any(x[1] == "–" and x[2] == "✓" for x in r["rows"]) and not r["wide"], r); shot(a, f"{hid}_compare"); a.ctx.close()
+
+def picked(b, base):
+    print("\n[the picked button and the rows, Cruise Hub; the research form, Collection Hub]")
+    for scheme, want in ((None, "light"), ("classic", "classic")):
+        a = M.app(Phone(b), base, "cruisehub", scheme, width=390, height=844); a.page.click("#tabbar button:nth-child(2)"); a.page.wait_for_timeout(500)
+        r = a.js("""(() => { const n = c => (c.match(/[\\d.]+/g) || []).map(Number), L = c => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+          return [...document.querySelectorAll('.tile.on')].filter(e => e.getBoundingClientRect().width).map(e => { const s = getComputedStyle(e), g = n(s.backgroundColor), a = L(n(s.color)), k = L(g); return [(e.innerText || '').trim().slice(-12), g.length === 3 || g[3] === 1, +((Math.max(a, k) + .05) / (Math.min(a, k) + .05)).toFixed(1)]; }); })()""")
+        if want == "light": check("Cruise Hub: the picked button is solid and its word can be read", len(r) > 0 and all(x[1] and x[2] >= 4.5 for x in r), r)
+        e = a.js("[...document.querySelectorAll('.tl-row .chev')].map(x => Math.round(x.getBoundingClientRect().right)).filter(Boolean)"); check(f"Cruise Hub ({want}): every arrow at the same edge", len(set(e)) <= 1, sorted(set(e))); shot(a, f"cruise_picked_{want}"); a.ctx.close()
+    a = M.app(Phone(b), base, "collectionhub", None, width=390, height=844); a.js("showCl('research', false)"); a.page.wait_for_timeout(400)
+    g = a.js("(() => { const f = document.querySelector('[data-clsrq]'), c = f.querySelector('.cl-cta').getBoundingClientRect(), s = f.querySelector('select').getBoundingClientRect(); return Math.round(c.top - s.bottom); })()"); check("Collection Hub: room between the list and Research", g >= 8, g); shot(a, "coll_research"); a.ctx.close()
+
 def main():
     srv, base = T.serve(); hubs = [h for h in sys.argv[1:] if h in M.HUBS] or list(M.HUBS)
     with sync_playwright() as p:
         b = p.chromium.launch()
-        code()
-        undo(b, base, hubs)
+        if "left" in sys.argv: picked(b, base); left_off(b, base); hubs = []
+        else: code(); undo(b, base, hubs); picked(b, base); left_off(b, base)
         for h in hubs: one(b, base, h)
         print("\n[on a computer]")
         a = M.app(b, base, "dayhub", None, width=1200, height=800); a.js("textSizeSet('max')"); a.page.wait_for_timeout(400)

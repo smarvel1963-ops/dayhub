@@ -47,6 +47,7 @@ body.clapp .fine { color: var(--cl-soft); }
 body.clapp .field { color: #dbe5ff; font-weight: 600; }
 body.clapp .cl-sheet input:not([type=checkbox]), body.clapp .cl-sheet select, body.clapp .cl-sheet textarea, body.clapp .cl-panel input:not([type=checkbox]), body.clapp .cl-panel select {
   background: #071330; color: #fff; border: 1px solid var(--cl-line); border-radius: 12px; }
+.cl-form > .cl-cta { margin-top: 12px; }   /* 12/16: it touched the box above it */
 .cl-form .two, .cl-panel .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ---- welcome */

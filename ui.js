@@ -2187,6 +2187,17 @@ function sheetNote() {
   return `<div class="chips" style="margin:0 0 12px">${ask ? `<button class="chip warn" data-cloudask="sheet">📊 ${sheetAskSay()}</button>`
     : `<button class="chip" data-syncall="1">🔄 Tap to sync${sheetRead().dirty ? " · changes waiting" : ""}</button>`}</div>`;
 }
+// Free and paid side by side (Scott's master list 12/16, 6.5): what is free on the left, what the plan adds on the right. The paid rows are the list the
+// plan's own words already had, so the two can never say different things. Plans that start with a free month of everything keep their own words.
+const PRO_FREE = { day: ["Your day, lists and bills", "Reminders", "Budget and trips"], cruise: ["Countdown and payments", "Ports and all-aboard alarms", "Onboard spending, perks, lists, tips"], trip: ["Bookings, map and leave times", "Fix my trip", "Packing, diary, split the cost"],
+  auto: ["Service, fuel and recalls", "Papers, journal and the build sheet"], money: ["Bills, budget and debt payoff", "Subscriptions and the payday planner"], home: ["Every room and outdoor space", "Systems, tasks and projects", "Reminders"],
+  health: ["Meds, readings and appointments", "Steps, sleep and water", "Reminders"], pet: ["Every pet and its care", "The vet, shots and memories", "Reminders"] };
+const PRO_MORE = { auto: [["Cars", "1", "All of them"]], money: [["Accounts", "3", "All of them"]] };
+function proCompare(what) {
+  const free = familyPass() || collectionPass() || jobPass() || cookingPass() ? null : PRO_FREE[MODE], li = [...what.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]).filter(t => !/^\S+ Unlimited/.test(t)); if (!free || !li.length) return what;
+  const yes = `<td class="y"><span aria-label="yes">✓</span></td>`, no = `<td class="n"><span aria-label="no">–</span></td>`, row = (t, a, b) => `<tr><th scope="row">${t}</th>${a}${b}</tr>`;
+  return what.replace(/<ul class="pro-list">[\s\S]*?<\/ul>/, `<table class="pro-cmp"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">${esc(proName())}</th></tr></thead><tbody>${free.map(t => row(t, yes, yes)).join("")}${(PRO_MORE[MODE] || []).map(([t, a, b]) => row(t, `<td>${a}</td>`, `<td>${b}</td>`)).join("")}${li.map(t => row(t, no, yes)).join("")}</tbody></table>`);
+}
 function drawProBox() {
   const g = document.getElementById("proBox"); if (!g) return;
   g.hidden = !switchOn("PRO_GATE"); if (g.hidden) { g.innerHTML = ""; return; }
@@ -2198,7 +2209,7 @@ function drawProBox() {
   if (famNote) { g.innerHTML = `<h3>⭐ ${proName()}</h3>` + famNote; return; }
   const sheetLi = sheetHas() ? `<li>📊 ${{ day: "Your bills, spending and lists", money: "Your bills, budget and spending", home: "Your bills and home projects", auto: "Your cars and their records", trip: "Your trips and what they cost",
     collection: "Your collection and what it's worth", job: "Your saved jobs and their dates" }[MODE]} in your own Google Sheet</li>` : "";   // v2.07, v2.12
-  const what = familyPass()
+  const what = proCompare(familyPass()
     ? `<p class="fine" style="margin-top:0"><b>One purchase, your whole family.</b> Everyone you invite uses it free. Nothing to renew.</p>
        <ul class="pro-list"><li>🤖 The AI helper — on the phones you unlock with your email</li></ul>
        <p class="fine" style="margin-top:4px">No ads, ever. No location tracking.</p>`
@@ -2235,7 +2246,7 @@ function drawProBox() {
        <p class="fine" style="margin-top:4px">Everything else — countdown, payments, ports and all-aboard alarms, onboard spending, perks, lists, tips — is free forever. No ads, ever.</p>`
     : `<ul class="pro-list"><li>🤖 AI helper — Brain dump, Ask Day Hub, Top 3</li><li>🗓️ Two-way Google Calendar sync</li>
     ${switchOn("GMAIL") ? "<li>📬 Plans found in your email</li>" : ""}<li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
-    <p class="fine" style="margin-top:4px">Everything else — every card, reminders, budget, lists, trips — is free forever. No ads, ever.</p>`;
+    <p class="fine" style="margin-top:4px">${MODE === "day" ? "Everything else — every card, reminders, budget, lists, trips — is" : "Everything marked Free is"} free forever. No ads, ever.</p>`);
   const price = familyPass() ? `<p class="fine"><b>${PLAN.FAMILY_PRICE}</b> for your whole family — renews once a year, cancel any time on Whop.</p>`
     : cookingPass() ? `<p class="fine"><b>${PLAN.COOKING_MONTHLY}</b> or <b>${PLAN.COOKING_YEARLY}</b> after your 2 free weeks — cancel any time on Whop.</p>`
     : jobPass() ? `<p class="fine"><b>${PLAN.JOB_MONTHLY}</b> after your free month — cancel any time on Whop.</p>`

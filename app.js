@@ -1456,6 +1456,9 @@ function reminderList() {
     add(`sh:${x.id}`, st, st - lead, "💼 Work shift", `${hm(x.start)} – ${hm(x.end)}`); });
   ["loads", "jobs"].forEach(k => S[k].filter(x => inWin(x.day) && !x.done).forEach(x => { const st = atMs(x.day, x.time);
     add(`${k}:${x.id}`, st, st - lead, `${k === "loads" ? "🚚" : "🔧"} ${x.title}`, hm(x.time)); }));
+  // 12/16 (master list 6.8): a plan set not to renew says so 3 days and 1 day before its last day. Never in the Google Play apps.
+  const pr = STORE_MODE || !switchOn("PRO_GATE") || !switchOn("PRO_LAPSE") || ownerPhone() ? null : proEndsRec(), end = pr && pr.status === "canceling" ? proUntil(pr) : 0;
+  if (end > Date.now()) [3, 1].forEach(n => { const d = addDays(ymd(new Date(end)), -n), at = atMs(d, "10:00"); if (inWin(d)) add(`plan:${n}:${d}`, at, at, `⏳ ${lapsedName(pr)} ends ${n === 1 ? "tomorrow" : "in 3 days"}`, "It's set not to renew. Everything you saved stays on this phone."); });
   const T1 = addDays(today(), 1), plans = dayItems(T1).filter(isPlan), w1 = WXDATA && WXDATA.here && WXDATA.here.days[1];
   if (plans.length || (w1 && w1.rain >= 50)) {
     const at = atMs(today(), "20:00"), f = plans.find(i => i.t);

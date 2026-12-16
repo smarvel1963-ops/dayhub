@@ -156,12 +156,12 @@ function mbAnswers(text) {
 const mbAskRow = text => ({ k: "ask", id: "ask", ic: "✨", t: `Ask ${APP_NAME}'s AI helper`, sub: "Opens Ask with your words in the box. Nothing is sent until you tap there.", run: () => mbT().ask(String(text).trim()) });
 // An empty box: what fits this Hub and the moment, then the last things used
 function mbEmpty() {
-  const by = new Map(MB.list.map(c => [c.id, c])), max = mbMax(), used = (mbRead().used || []).map(u => by.get(u[0])).filter(Boolean).slice(0, max === 4 ? 1 : 3);
+  const by = new Map(MB.list.map(c => [c.id, c])), max = mbMax(), used = (mbRead().used || []).map(u => by.get(u[0])).filter(Boolean).slice(0, max === 4 ? 2 : 4);
   const tips = [], put = r => { const c = typeof r === "string" ? by.get(r.includes(":") ? r : "go:" + r) : r && r.t ? r : null; if (c && !tips.some(x => x.id === c.id) && !used.some(x => x.id === c.id)) tips.push(c); };
   (mbTry(() => mbT().now(new Date().getHours()), []) || []).forEach(put); ["cal", "notes", "calc"].forEach(k => tips.length < 3 && put(k));
   const rows = tips.slice(0, 3).map(c => ({ ...c, tip: 1 })).concat(used.map(c => ({ ...c, last: 1 }))); rows.empty = true; return rows;
 }
-function mbUsed(c) { if (!/^(go|find|hub):/.test(c.id || "") || (c.k === "find" && mbT().quiet)) return; const x = mbRead(); x.used = [[c.id, today()]].concat((x.used || []).filter(u => u && u[0] !== c.id)).slice(0, 8); mbWrite(x); }
+function mbUsed(c) { if (!/^(go|find|hub):/.test(c.id || "") || (c.k === "find" && mbT().quiet)) return; const x = mbRead(); x.used = [[c.id, today()]].concat((x.used || []).filter(u => u && u[0] !== c.id)).slice(0, 12); mbWrite(x); }
 
 // ------------------------------------------------------------ 4. THE BOX ON SCREEN
 const mbEl = () => document.getElementById("mbPanel");
@@ -232,6 +232,7 @@ function mbSyncBack() {                                                         
 function mbPop() {                                                              // app.js's first Back listener asks this before any Hub's: true = it was ours
   if (MB.skip) { MB.skip = 0; setTimeout(mbThen, 0); return true; }
   if (mbIsOpen()) { MB.hist = 0; mbClose(true); return true; }
+  MB.page = "";   // 12/16: a page was left. Here, because the Calendar and Notes keep their Back step to themselves
   return false;
 }
 const MB_DO = { go: "Open", find: "Open", hub: "Open ↗", add: "Add", ask: "Ask", search: "Search" };
@@ -249,7 +250,7 @@ function mbDrawList() {
 }
 const mbParseOn = () => !!mbT().add || mbTry(() => !!mbParse("milk"), false);
 function mbPick(i) {
-  const c = MB.rows[i]; if (!c) return; mbUsed(c); mbClose(false, () => mbRun(c.run));
+  const c = MB.rows[i]; if (!c) return; mbUsed(c); mbClose(false, () => { mbOn(c.id); mbRun(c.run); });
 }
 function mbWire(el) {
   el.addEventListener("click", e => {
@@ -655,5 +656,30 @@ MB_TABLES.collection = {
   add: text => { const m = text.trim().match(/^(?:please\s+)?(?:add|new|got|bought|i got|i bought|log)\s+(?:an?\s+|the\s+|my\s+)?(.{3,80})$/i); if (clPaused() || !m) return []; const t = mbCap(m[1].trim()), y = (t.match(/\b(1[6-9]\d\d|20\d\d)\b/) || [""])[0];
     return [mbForm("🗄️", `Add “${t}” to your collection`, () => clClick({ cladd: "1" }), "form[data-clsave]", { t, year: y })].map(x => ({ ...x, only: true })); },
   now: () => ["list", "scan", "values"] };
+
+// ------------------------------------------------------------ 7. PICK UP WHERE YOU LEFT OFF (Scott's master list 12/16, 1.14 and 4.10)
+// A page opened with a finger goes on "Last used" too. An app that was closed in the middle of a page offers that page again the next time it opens, once,
+// for 10 seconds, right under the bar. Pages only (never a person's own things), kept on this phone with "Last used", gone with its Clear.
+const MB_NOBACK = /^go:(settings|textsize|tell|ask|dump|calc)$/;
+const mbOn = id => { MB.page = /^go:/.test(id || "") && !MB_NOBACK.test(id) ? id : ""; };
+function mbSaw(e) {
+  if (!e.isTrusted || mbIsOpen() || !mbHere() || !mbGrown()) return; const b = e.target.closest && e.target.closest("button, a, [role=button], [tabindex]"); if (!b || b.id === "mbBack") return;
+  const c = mbGoList().find(g => g.run && typeof g.run === "object" && !Array.isArray(g.run) && Object.keys(g.run).length && Object.entries(g.run).every(([k, v]) => b.dataset[k] === String(v)));
+  if (c && !MB_NOBACK.test(c.id)) { mbUsed(c); mbOn(c.id); }
+}
+// Leaving: still inside a page = a Back step is waiting and nobody went back since it was opened
+function mbLeft() { const x = mbRead(), on = MB.page && mbTry(() => !!history.state, false) && !mbIsOpen() && mbHere(); if (on) x.back = [MB.page, Date.now()]; else if (x.back) delete x.back; else return; mbWrite(x); }
+function mbBackOffer() {
+  const x = mbRead(), b = x.back; if (!Array.isArray(b)) return; delete x.back; mbWrite(x);
+  if (!mbHere() || !mbGrown() || !(Date.now() - b[1] < 864e5) || document.querySelector("#tourSheet, dialog[open]") || mbIsOpen()) return;
+  const c = mbGoList().find(g => g.id === b[0]), bar = document.getElementById("mbBar"); if (!c || !bar) return;
+  const el = document.createElement("button"); el.type = "button"; el.id = "mbBack"; el.innerHTML = `<span aria-hidden="true">↩</span> Back to ${esc(c.t)}`;
+  el.style.cssText = `position:fixed;left:50%;transform:translateX(-50%);top:${Math.round(bar.getBoundingClientRect().bottom + 6)}px;z-index:22;max-width:calc(100vw - 32px);min-height:46px;padding:8px 18px;border:0;border-radius:23px;background:#1d1b2e;color:#fff;font:800 ${mbBig() ? 20 : 16}px/1.2 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;box-shadow:0 8px 24px rgba(6,10,30,.4);cursor:pointer`;
+  const off = () => { clearTimeout(t); el.remove(); document.removeEventListener("click", off); }, t = setTimeout(off, 10000);
+  el.addEventListener("click", e => { e.stopPropagation(); off(); mbUsed(c); mbOn(c.id); mbTry(() => mbRun(c.run)); mbSyncBack(); }); document.body.appendChild(el); setTimeout(() => document.addEventListener("click", off), 0);
+}
+document.addEventListener("click", mbSaw, true); window.addEventListener("popstate", () => { MB.page = ""; });
+document.addEventListener("visibilitychange", () => { if (document.hidden) mbLeft(); }); window.addEventListener("pagehide", mbLeft);
+setTimeout(() => mbTry(mbBackOffer), 400);
 
 window.__marvelBar = true;                                                    // all of it is here (ui.js mbGo asks)
