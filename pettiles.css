@@ -188,7 +188,7 @@ body.ptapp #ptSheet .pt-pane { flex: 1; position: relative; }
 .pt-heart { color: var(--pt-coral); font-size: 20px; flex: none; }
 .pt-timeline .pt-x { width: 22px; height: 22px; font-size: 10px; opacity: .5; background: transparent; }
 .pt-timeline .pt-x:hover, .pt-timeline .pt-x:focus-visible { opacity: 1; background: #f6f2ec; }
-.pt-scrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px; }
+.pt-scrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 4px; }
 .pt-scrap figure { margin: 0; background: #fff; padding: 6px 6px 4px; border-radius: 8px; box-shadow: 0 4px 10px rgba(31, 43, 94, .14); transform: rotate(var(--r, 0deg)); }
 .pt-scrap .pt-pic.pt-mempic { width: 100%; height: 76px; border-radius: 4px; }
 .pt-scrap figcaption { font-size: 11px; font-weight: 800; color: var(--pt-navy); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 3px; }
@@ -233,6 +233,7 @@ form:has(input[name=agehow][value=est]:checked) .pt-bdayf { display: none !impor
 .pt-photoin .pt-pic.pt-hero { width: 104px; height: 104px; }
 label.pt-dash { flex: 1; min-width: 150px; border: 2px dashed #e6d6c3; border-radius: 18px; padding: 18px 12px; text-align: center; color: var(--pt-ink); font-weight: 800; font-size: 14px; cursor: pointer; background: #fffdf9; }
 .pt-check2 { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; font-size: 14px; color: var(--pt-ink); margin: 10px 0 0; }
+.pt-check2 input { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--pt-coral); }   /* 12/16: the box sat in the middle of the line */
 .pt-formbtns { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .pt-formbtns .pt-cta { margin: 8px 0 0; width: auto; }
 .pt-danger { display: grid; justify-items: center; gap: 6px; margin: 18px 0 6px; padding-top: 10px; border-top: 1px dashed var(--pt-line); }
@@ -585,3 +586,24 @@ body.ptn .pt-sit, body.ptn .pt-cardwrap, body.ptn .pt-qr, body.ptn .ptp-wallet, 
 body.ptn .pt-brand, body.ptn .pt-title, body.ptn .pt-kicker { color: var(--pt-navy); } body.ptn .pt-title b { color: var(--pt-coral); }
 body.ptn .fine, body.ptn .pt-adv, body.ptn .field, body.ptn .pt-check2 { color: var(--pt-soft); }
 body.ptn .pt-deco { opacity: .55; }
+
+/* ---------- 12/16 petbook.js: the Memory Book and the poster, the journal's chips, the walk timer, bars, tricks; 4 kinds of card */
+.pt-seg.four { border-radius: 24px; } .pt-seg.four button { padding: 9px 4px; font-size: 13.5px; }
+.pt-looks3 { grid-template-columns: repeat(3, 1fr); }
+.pt-bkwrap { position: relative; width: min(100%, 340px); margin: 4px auto 0; aspect-ratio: 1275 / 1650; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 10px 26px rgba(31, 43, 94, .22); display: grid; place-items: center; }
+.pt-bkwrap img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .pt-bkwrap img:not([src]) { display: none; }
+.pt-bknav { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 12px 0 0; color: var(--pt-navy); font-weight: 800; } .pt-bknav button:disabled { opacity: .35; }
+.pt-bklist summary { cursor: pointer; font-weight: 800; color: var(--pt-coral); padding: 8px 0; } .pt-bklist .pt-check2 small { color: var(--pt-soft); }
+.pt-bkchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; } .pt-bkchips label { position: relative; } .pt-bkchips input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.pt-bkchips span { display: block; border: 2px solid var(--pt-line); background: #fff; color: var(--pt-navy); border-radius: 999px; padding: 8px 13px; font: 800 13.5px "Nunito", sans-serif; }
+.pt-bkchips input:checked + span { background: #ffe4d6; border-color: var(--pt-coral); } .pt-bkchips input:focus-visible + span { outline: 3px solid var(--pt-coral); outline-offset: 2px; }
+.pt-bklab { margin: 10px 0 6px; font-weight: 800; color: var(--pt-navy); font-size: 14px; }
+.pt-bktimer { text-align: center; } .pt-bktimer > b { display: block; font: 700 44px "Fredoka", "Nunito", sans-serif; color: var(--pt-coral); font-variant-numeric: tabular-nums; }
+.pt-bkcounts { display: flex; gap: 8px; margin: 12px 0; } .pt-bkcounts span { flex: 1; min-width: 0; }
+.pt-bkbar { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 0; font-weight: 800; color: var(--pt-navy); font-size: 14px; } .pt-bkbar i { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: var(--pt-coral); } .pt-row .pt-bkbar { padding: 5px 0 0; } .pt-bkbar i:not(.low) { background: #6fd3c1; }
+.pt-bktrick ol { margin: 4px 0 10px; padding-left: 20px; color: var(--pt-ink); font-weight: 700; font-size: 14px; } .pt-bktrick li { margin: 4px 0; } .pt-bktrick.done { border-color: #9ddcb5; } .pt-bkwho { margin-bottom: 8px; }
+body.ptn .pt-bkchips span { background: var(--ptn-card2); color: var(--pt-ink); border-color: var(--pt-line); } body.ptn .pt-bkchips input:checked + span { background: rgba(255, 138, 31, .24); border-color: var(--pt-coral); }
+.pt-bkpack { cursor: pointer; } .pt-bkpack input { width: 22px; height: 22px; accent-color: var(--pt-coral); flex: none; margin: 0; } .pt-bkpack:has(input:checked) b { opacity: .6; text-decoration: line-through; }
+/* 12/16 small phones: a whole chip number on the passport, and room for the words beside a memory's photo */
+.pt-passbody dl { min-width: 0; } .pt-passbody dd { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 370px) { .pt-timeline li { flex-wrap: wrap; } .pt-timeline li .pt-pic.pt-mempic { width: 76px; height: 58px; } .pt-timeline li .grow { flex: 1 1 110px; } .pt-timeline li .pt-x { margin-left: auto; } }

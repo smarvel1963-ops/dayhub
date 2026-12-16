@@ -19,6 +19,8 @@
  * 12/05 (Scott: "Yes, build it"), ON: My Pet's World - each pet's page opens on its own world (9 places) with a cartoon of the pet that
  * moves, and a personality (8) that sets its face, how it moves and what it says. Drawn in code on the phone; kept on the pet as p.world;
  * the Care Team carries it. More → My Pet's World (or ✏️ My World on the pet's page) to change it or share it as a picture.
+ * 12/16 (Scott: "run projects thru the nite"), ON: the Memory Book, the lost-pet poster, the health journal, the walk log, costs, supplies, tricks and
+ * the shot record - petbook.js, fetched when Pet Hub opens (ptbLoad) - and two more cards in the Card Studio: party invitation and holiday card.
  * Loaded after ships.js, before ui.js (pet mode). Every top-level name is pt / PT.
  */
 "use strict";
@@ -46,7 +48,8 @@ const PT_TABS = { pet: "🐾 My pet", bday: "🎂 Birthdays & Ages", mem: "🖼�
   pass: "🛂 Pet Passport", bridge: "🌈 Rainbow Bridge", needs: "🔔 Needs you", all: "🐾 Our Happy Crew",
   tag: "🏷️ Lost-pet tag", sit: "🧾 Sitter sheet", card: "🎨 Card Studio",   // 11/28 (Scott: "just work your way through them") - 3 new pages
   team: "👥 Care Team",
-  ach: "🏅 Achievements", badge: "🏅 Badge", world: "🌍 My Pet's World" };                    // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
+  ach: "🏅 Achievements", badge: "🏅 Badge", world: "🌍 My Pet's World",
+  book: "📖 Memory Book", poster: "📣 Lost-pet poster", journal: "📓 Health journal", walks: "👣 Walk log", costs: "💵 Costs", supplies: "📦 Supplies", tricks: "🎓 Tricks", pack: "🧳 Travel checklist" };   // 12/16 petbook.js                   // 12/05 (Scott's top 6: "Achievements & Adventures (shareable badges)")                                                     // 11/28 (Scott: "Yes, build it") - the Family Care Team (petsync.js)
 const PT_ADV = "General information, not veterinary advice - ask your vet.";
 // 12/11 SPOIL MY PET (Scott's 11/25 board, the no-cost part, "Yes, build them"): size, play style and allergies on the profile, a "For <pet>" page of
 // ideas and checklists (written here, from the pet's own profile - no products, no prices, no shop), favorites with hearts, and a Night look to pick.
@@ -126,8 +129,19 @@ function pt() {
   P.meds.forEach(m => { if (!Array.isArray(m.times)) m.times = []; m.times = m.times.filter(isT); if (m.left !== "" && m.left != null) m.left = int(m.left, 0, 99999, 0); });
   P.weights = P.weights.filter(w => Number(w.lb) > 0 && Number(w.lb) < 5000); P.weights.forEach(w => { w.lb = Math.round(Number(w.lb) * 10) / 10; });
   if (P.cur && !P.pets.some(p => p.id === P.cur)) P.cur = "";
+  if (typeof ptbClean === "function") ptbClean(P);               // 12/16 petbook.js: journal, walks, costs, supplies
   return P;
 }
+// 12/16 petbook.js (Memory Book, poster, journal, walks, costs, supplies, tricks): fetched once as Pet Hub opens, and again in a minute if it couldn't be.
+let PTB_LOAD = 0;
+function ptbLoad() {
+  if (typeof ptbClick === "function" || typeof document === "undefined" || typeof BASE_URL === "undefined" || typeof MODE === "undefined" || MODE !== "pet" || Date.now() - PTB_LOAD < 60000) return;
+  PTB_LOAD = Date.now(); const s = document.createElement("script"); s.src = new URL("petbook.js?v=" + (typeof VERSION !== "undefined" ? VERSION : ""), BASE_URL).href;
+  s.onload = () => { try { if (PT_OPEN) { const f = document.querySelector("#ptSheet form"); if (!f || !f.contains(document.activeElement)) showPt(); } else if (ptSet()) render(); } catch (e) { /* the next draw shows them */ } };
+  s.onerror = () => { s.remove(); }; document.head.appendChild(s);
+}
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", ptbLoad);
+const ptbHas = () => typeof PTB_PAGES !== "undefined";
 const ptSet = () => !!(S.pt && S.pt.setup && Array.isArray(S.pt.pets) && S.pt.pets.length);
 const ptPets = () => pt().pets;
 const ptLiving = () => ptPets().filter(p => !p.passed);
@@ -241,6 +255,7 @@ function ptNeeds() {
   ptVisitsNext().filter(v => daysUntil(v.date) <= 2).forEach(v => N.push({ icon: "🩺", text: `${ptPet(v.pet).name}: vet visit`, sub: `${ptRel(v.date)}${v.time ? " at " + hm(v.time) : ""}${v.vet ? " · " + v.vet : ""}`, tab: "health", pet: v.pet }));
   ptMeds().forEach(m => { const r = ptRefill(m); if (r.soon) N.push({ icon: "🧴", text: `Refill ${m.name}`, sub: `${ptPet(m.pet).name} · about ${ptPl(r.days, "day")} left`, tab: "health", pet: m.pet }); });
   ptLiving().forEach(p => { const b = ptNextBday(p); if (b && b.days <= 7) N.push({ icon: "🎂", text: b.days ? `${p.name} turns ${b.turns} in ${ptPl(b.days, "day")}` : `${p.name} turns ${b.turns} today! 🎉`, sub: ptDate(b.date), tab: "bday", pet: p.id }); });
+  if (ptbHas()) N.push(...ptbNeeds());                           // 12/16 a supply running low, a walk still being timed
   return N;
 }
 const ptMeds = () => pt().meds.filter(m => !m.off && ptPet(m.pet) && !ptPet(m.pet).passed);
@@ -321,9 +336,10 @@ function ptNavEnsure() {
 function ptTheme() { if (typeof document === "undefined") return; const p = PT_OPEN ? ptCur() : null; document.body.style.setProperty("--pt-tone", p ? ptTone(p) : "#ff6b57"); }
 function ptPane() {
   const P = { pet: ptPetHtml, bday: ptBdayHtml, mem: ptMemHtml, more: ptMoreHtml, add: ptAddHtml, care: ptCareHtml, health: ptHealthHtml, pass: ptPassHtml, bridge: ptBridgeHtml, needs: ptNeedsHtml, all: ptAllHtml,
-    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml, world: ptWorldHtml, ideas: ptIdeasHtml };   // 12/11 ideas = "For <pet>"   // 11/28 (Scott: "Yes, build it") - Care Team
+    tag: ptTagHtml, sit: ptSitHtml, card: ptCardHtml, team: () => typeof ptsTeamHtml === "function" ? ptsTeamHtml() : "", ach: ptAchHtml, badge: ptBadgeHtml, world: ptWorldHtml, ideas: ptIdeasHtml, ...(ptbHas() ? PTB_PAGES : {}) };   // 12/11 ideas = "For <pet>"   // 11/28 (Scott: "Yes, build it") - Care Team
   if (!ptPets().length && PT_TAB !== "add") return ptAddHtml();
   ptBadgeSweep();                                             // 12/05 - a badge earned by the tap that drew this page
+  if (!P[PT_TAB] && PT_TABS[PT_TAB]) { ptbLoad(); return `<p class="pt-hint">Loading…</p>`; }   // 12/16 petbook.js on its way (it redraws when it lands)
   return (P[PT_TAB] || ptPetHtml)();
 }
 function ptBack() { if (PT_STACK.length) { ptReset(); showPt(PT_STACK.pop(), false); } else hidePt(); }
@@ -435,7 +451,7 @@ function ptPetHtml() {
       <button data-pttab="bday" style="--q:#ffc24d">🎂<b>Birthdays</b><small>${b ? ptDate(b.date) : "Add a birthday"}</small></button>
       <button data-pttab="health" data-ptform="weight" style="--q:#6fd3c1">⚖️<b>Weight</b><small>${lastW ? `${lastW.lb} lb · ${ptDate(lastW.date)}` : "Start a growth chart"}</small></button></div>
     <div class="pt-quick2">${/* 11/28 (Scott: "just work your way through them") - sitter sheet, lost-pet tag, card studio */ ""}
-      <button data-pttab="sit">🧾 Sitter sheet</button><button data-pttab="tag">🏷️ Lost-pet tag</button><button data-pttab="card">🎨 Make a card</button></div>
+      <button data-pttab="sit">🧾 Sitter sheet</button><button data-pttab="tag">🏷️ Lost-pet tag</button><button data-pttab="card">🎨 Make a card</button>${ptbHas() ? `<button data-pttab="book">📖 Memory Book</button><button data-pttab="walks">👣 Walk log</button><button data-pttab="journal">📓 Journal</button>` : ""}</div>
     ${ptFavsBox(p)}
     ${st && PT_STAGE_TIP[st] ? `<p class="pt-tip">💡 <b>${esc(st)}:</b> ${esc(PT_STAGE_TIP[st])} <small>${PT_ADV}</small></p>` : ""}
     <button class="pt-ghost" data-ptedit="${p.id}">✏️ Edit ${esc(p.name)}'s profile</button>`;
@@ -492,7 +508,8 @@ function ptMemHtml() {
     ${pics.length ? `<div class="pt-box"><h3>📖 Scrapbook</h3><div class="pt-scrap">${pics.slice(-9).reverse().map((m, i) => `<figure style="--r:${[-4, 3, -2, 5, -3, 2, -5, 4, -1][i % 9]}deg">${ptMemPic(m)}<figcaption>${esc(m.title)}</figcaption></figure>`).join("")}</div></div>` : ""}
     ${thenP && nowP ? `<div class="pt-box"><h3>🖼️ Then & Now</h3><div class="pt-thennow"><figure>${ptMemPic(thenP)}<figcaption><b>Then</b><small>${p.bday && !p.est ? esc(ptAgeTxt(p, "short", thenP.date)) : ptMonthYr(thenP.date)}</small></figcaption></figure>
         <span class="pt-arrow" aria-hidden="true">➜</span><figure>${ptMemPic(nowP)}<figcaption><b>Now</b><small>${p.bday && !p.est ? esc(ptAgeTxt(p, "short", nowP.date)) : ptMonthYr(nowP.date)}</small></figcaption></figure></div></div>` : ""}
-    ${pics.length >= 2 ? `<button class="pt-slidebtn" data-ptshow="${p.id}"><span class="pt-slidepic">${ptFace(p, "sm")}</span><span class="grow"><b>Play ${esc(p.name)}'s slideshow</b><small>${ptPl(pics.length, "photo")}, oldest first</small></span><span class="pt-play" aria-hidden="true">▶</span></button>` : ""}`;
+    ${pics.length >= 2 ? `<button class="pt-slidebtn" data-ptshow="${p.id}"><span class="pt-slidepic">${ptFace(p, "sm")}</span><span class="grow"><b>Play ${esc(p.name)}'s slideshow</b><small>${ptPl(pics.length, "photo")}, oldest first</small></span><span class="pt-play" aria-hidden="true">▶</span></button>` : ""}
+    ${ptbHas() && J.length ? ptbBookBtn(p) : ""}`;
 }
 function ptMemForm(p) {
   return `<form class="pt-form pt-box" data-ptmem="${p.id}"><h3>📸 New memory for ${esc(p.name)}</h3>
@@ -694,7 +711,7 @@ function ptCareHtml() {
       <div class="pt-two"><label class="field">Day of the week<select name="dow">${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => `<option value="${i}" ${parseDay(t).getDay() === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
         <label class="field">Day of the month<input name="dom" type="number" min="1" max="31" value="${Number(t.slice(8, 10))}" inputmode="numeric"></label></div>
       <p class="fine">Weekly uses the day of the week, monthly the day of the month (flea and heartworm doses, nail trims…).</p>
-      <button class="pt-cta">Add</button></form>`;
+      <button class="pt-cta">Add</button></form>${ptbHas() ? ptbCareWays(p) : ""}`;
 }
 const ptEveryTxt = c => c.every === "weekly" ? `Every ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][Number(c.dow || 0)]}` : c.every === "monthly" ? `Monthly on the ${Number(c.dom || 1)}${["th", "st", "nd", "rd"][(Number(c.dom) % 100 > 10 && Number(c.dom) % 100 < 14) ? 0 : Math.min(Number(c.dom) % 10, 4) % 4] || "th"}` : "Every day";
 
@@ -729,6 +746,7 @@ function ptHealthHtml() {
       ${F === "weight" ? `<form class="pt-form" data-ptweight="${p.id}"><div class="pt-two"><label class="field">Weight (lb)<input name="lb" inputmode="decimal" required placeholder="e.g. 62.5"></label><label class="field">Date<input name="date" type="date" value="${t}" max="${t}"></label></div>
         <div class="pt-formbtns"><button class="pt-cta">Save</button><button type="button" class="pt-ghost" data-ptform="">Cancel</button></div></form>` : ""}
       ${w.length ? ptWeightChart(w) + w.slice(-5).reverse().map(x => `<div class="pt-row"><span class="grow"><b>${x.lb} lb</b><small>${ptDate(x.date)}${p.bday && !p.est ? " · age " + esc(ptAgeTxt(p, "short", x.date)) : ""}</small></span><button class="pt-x" data-ptdel="weights:${x.id}" aria-label="Delete">✕</button></div>`).join("") : `<p class="pt-hint">Weigh-ins draw a growth chart here.</p>`}</div>
+    ${ptbHas() ? ptbHealthWays(p) : ""}
     <p class="fine pt-adv">${PT_ADV}</p>`;
 }
 const ptVisitRow = (v, soon) => `<div class="pt-row${soon ? " pt-soon" : ""}"><span class="pt-careic">${soon ? "📅" : "🩺"}</span><span class="grow"><b>${soon ? ptRel(v.date) : ptDate(v.date)}${v.time ? " · " + hm(v.time) : ""}${v.reason ? " · " + esc(v.reason) : ""}</b><small>${esc(v.vet || "")}${v.cost ? ` · ${esc(v.cost)}` : ""}</small>${v.notes ? `<span class="pt-note">${esc(v.notes)}</span>` : ""}</span>${typeof bxShareBtn === "function" ? bxShareBtn(`pvisit|${v.id}`, "vet visit", "pt-x") : ""}<button class="pt-x" data-ptdel="visits:${v.id}" aria-label="Delete visit">✕</button></div>`;
@@ -753,7 +771,7 @@ function ptPassHtml() {
         ${p.tag ? `<dt>Tag / license</dt><dd>${esc(p.tag)}</dd>` : ""}</dl></div></section>
     <div class="pt-passbtns">${/* 11/28 (Scott: "just work your way through them") - lost-pet tag + sitter sheet */ ""}
       <button class="pt-row" data-pttab="tag"><span class="pt-careic">🏷️</span><span class="grow"><b>Lost-pet tag</b><small>${p.lost ? "A QR code a finder can scan" : "Make a QR tag for the collar"}</small></span><em>›</em></button>
-      <button class="pt-row" data-pttab="sit"><span class="pt-careic">🧾</span><span class="grow"><b>Sitter sheet</b><small>Care, food, meds and who to call - ${CAN_PRINT ? "print or share" : "ready to share"}</small></span><em>›</em></button></div>
+      <button class="pt-row" data-pttab="sit"><span class="pt-careic">🧾</span><span class="grow"><b>Sitter sheet</b><small>Care, food, meds and who to call - ${CAN_PRINT ? "print or share" : "ready to share"}</small></span><em>›</em></button>${ptbHas() ? ptbWay("poster", "📣", "Lost-pet poster", "Ready to post or print if one goes missing") : ""}</div>
     <div class="pt-box"><h3>🆘 If something happens</h3>
       ${p.vet || p.vetPh ? `<a class="pt-row pt-call" href="tel:${esc(String(p.vetPh || "").replace(/[^\d+]/g, ""))}"><span class="pt-careic">🩺</span><span class="grow"><b>${esc(p.vet || "Regular vet")}</b><small>${esc(p.vetPh || "")}</small></span><em>📞</em></a>` : ""}
       ${p.evet || p.evetPh ? `<a class="pt-row pt-call" href="tel:${esc(String(p.evetPh || "").replace(/[^\d+]/g, ""))}"><span class="pt-careic">🚑</span><span class="grow"><b>${esc(p.evet || "Emergency vet")}</b><small>${esc(p.evetPh || "")}</small></span><em>📞</em></a>` : ""}
@@ -785,7 +803,7 @@ function ptBridgeHtml() {
       <p class="pt-forever">Forever in our hearts</p>${p.bday ? `<p class="pt-sub">${esc(ptAgeTxt(p, "long", p.passed))} of love${p.gotcha ? `, ${esc(ptAgeTxt({ bday: p.gotcha }, "long", p.passed) || "")} with your family` : ""}.</p>` : ""}</section>
     <ol class="pt-timeline">${mems.map(m => `<li>${ptMemPic(m)}<span class="grow"><b>${esc(m.title || ptMk(m.kind)[2])}</b><small>${ptDate(m.date)}</small>${m.note ? `<span class="pt-note">${esc(m.note)}</span>` : ""}</span></li>`).join("")}</ol>
     <button class="pt-cta" data-pttab="mem">📸 Add a memory</button>
-    ${ptOf(pt().mems, p.id).filter(m => m.photo).length >= 2 ? `<button class="pt-slidebtn" data-ptshow="${p.id}"><span class="pt-slidepic">${ptFace(p, "sm")}</span><span class="grow"><b>Play ${esc(p.name)}'s slideshow</b><small>Every photo, oldest first</small></span><span class="pt-play" aria-hidden="true">▶</span></button>` : ""}`;
+    ${ptOf(pt().mems, p.id).filter(m => m.photo).length >= 2 ? `<button class="pt-slidebtn" data-ptshow="${p.id}"><span class="pt-slidepic">${ptFace(p, "sm")}</span><span class="grow"><b>Play ${esc(p.name)}'s slideshow</b><small>Every photo, oldest first</small></span><span class="pt-play" aria-hidden="true">▶</span></button>` : ""}${ptbHas() && mems.length ? ptbBookBtn(p) : ""}`;
 }
 
 // ------------------------------------------------------------ NEEDS YOU + MORE
@@ -798,7 +816,7 @@ function ptMoreHtml() {
   const gone = ptPets().filter(p => p.passed).length;
   return tileNav([["✨", "Share Pet Hub", 'data-stm="1"'], ["＋", "Add a pet", 'data-ptnew="1"'], ["🦮", "Daily care", 'data-pttab="care"'], ["🩺", "Health & records", 'data-pttab="health"'], ["🛂", "Pet passport", 'data-pttab="pass"'],
     ["🖼️", "Memories", 'data-pttab="mem"'], ["🎂", "Birthdays", 'data-pttab="bday"'], ["🐾", "All my pets", 'data-pttab="all"'], ...(gone ? [["🌈", "Rainbow Bridge", 'data-pttab="bridge"']] : []),
-    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'], ["🌍", "My Pet's World", 'data-pttab="world"'],   // 11/28 (Scott: "just work your way through them")
+    ["🧾", "Sitter sheet", 'data-pttab="sit"'], ["🎨", "Card Studio", 'data-pttab="card"'], ["🏅", "Achievements", 'data-pttab="ach"'], ["🌍", "My Pet's World", 'data-pttab="world"'], ...(ptbHas() ? ptbTiles() : []),   // 12/16 petbook.js   // 11/28 (Scott: "just work your way through them")
     ...(typeof ptsTeamHtml === "function" ? [["👥", "Care Team", 'data-pttab="team"']] : []),   // 11/28 (Scott: "Yes, build it") - petsync.js
     ptNight() ? ["☀️", "Day look", 'data-ptlookset="day"'] : ["🌙", "Night look", 'data-ptlookset="night"'],   // 12/11 Spoil My Pet: dark + orange, a pick (the cream look stays the default)
     ["📅", "Calendar", 'data-bx="cal"'], ["📝", "Notes", 'data-bx="notes"'], ["🧮", "Calculator", 'data-bx="calc"'],   // v1.73 basics.js
@@ -1032,21 +1050,29 @@ async function ptSitPrint() {
 // The birthday party card on Birthdays & Ages, grown into a studio: Birthday and Gotcha Day cards, 4 looks (Party = that same party
 // card - pink and cream, the party hat, the speech bubble, the cake; Simple; Paw prints; Family day), the pet's photo when there is one,
 // and the owner's own line. Drawn on a canvas on the phone (no image files from the internet); saved or shared as a picture.
-const PT_LOOKS = [["party", "🎉", "Party"], ["simple", "🤍", "Simple"], ["paws", "🐾", "Paw prints"], ["family", "🏡", "Family day"]];
-const PT_CARD = { kind: "", look: "", line: null };      // line null = the ready-made line for that card
+const PT_LOOKS = [["party", "🎉", "Party"], ["simple", "🤍", "Simple"], ["paws", "🐾", "Paw prints"], ["family", "🏡", "Family day"], ["snow", "❄️", "Snow day"]];
+// 12/16 (idea 2 "shareable pet party invitations", idea 21 "holiday cards"): two more cards. The Snow day look is for the holiday card, Party for the rest.
+const PT_CKINDS = [["bday", "🎂", "Birthday"], ["gotcha", "🏡", "Gotcha Day"], ["invite", "🎈", "Party invitation"], ["hol", "🎄", "Holiday card"]];
+const PT_HOLS = ["Happy Holidays", "Merry Christmas", "Happy Hanukkah", "Happy New Year", "Happy Thanksgiving", "Happy Halloween", "Happy Easter", "Happy Valentine's Day"];
+const ptHol = () => PT_HOLS.includes(PT_CARD.hol) ? PT_CARD.hol : (md => md >= "12-27" || md < "01-15" ? "Happy New Year" : "Happy Holidays")(today().slice(5));
+const ptLooksFor = kind => PT_LOOKS.filter(l => kind === "hol" ? l[0] !== "party" : l[0] !== "snow");
+const PT_CARD = { kind: "", look: "", line: null, hol: "", d: "", t: "", w: "" };      // line null = the ready-made line for that card
 let PT_CARDT = 0, PT_CARDN = 0;
 const ptOrd = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const ptCardPet = () => { const c = ptCur(); return c && !c.passed ? c : ptLiving()[0] || null; };
 function ptCardKind(p) {
-  if (PT_CARD.kind === "bday" || PT_CARD.kind === "gotcha") return PT_CARD.kind;
+  if (PT_CKINDS.some(k => k[0] === PT_CARD.kind)) return PT_CARD.kind;
   const b = ptNextBday(p), g = ptNextGotcha(p);
   return g && (!b || g.days < b.days) ? "gotcha" : "bday";
 }
-const ptCardLook = kind => PT_LOOKS.some(l => l[0] === PT_CARD.look) ? PT_CARD.look : kind === "gotcha" ? "family" : "party";
-const ptCardLine = kind => PT_CARD.line != null ? ptTxt(PT_CARD.line, 70) : kind === "gotcha" ? "The best day ever was the day you came home." : "Wishing you treats, toys and belly rubs!";
+const ptCardLook = kind => ptLooksFor(kind).some(l => l[0] === PT_CARD.look) ? PT_CARD.look : kind === "gotcha" ? "family" : kind === "hol" ? "snow" : "party";
+const ptCardLine = kind => PT_CARD.line != null ? ptTxt(PT_CARD.line, 70) : kind === "invite" ? "Treats, games and cake for everyone!" : kind === "hol" ? "Warm wishes from our family to yours." : kind === "gotcha" ? "The best day ever was the day you came home." : "Wishing you treats, toys and belly rubs!";
 function ptCardWords(p, kind) {
   if (kind === "gotcha") { const g = ptNextGotcha(p);
     return { top: "Happy Gotcha Day,", name: p.name + "!", chip: g ? `${ptPl(g.years, "year")} with our family${g.days ? " · " + prettyDate(g.date) : " today"}` : "Part of our family" }; }
+  if (kind === "invite") { const d = ptIsD(PT_CARD.d) ? PT_CARD.d : (ptNextBday(p) || {}).date || "", T = ptIsT(PT_CARD.t) ? hm(PT_CARD.t) : "";   // the party's day: typed, else the next birthday
+    return { top: "You're invited to", name: p.name + "'s Party!", chip: [d ? parseDay(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "", T].filter(Boolean).join(" · ") || "Save the day" }; }
+  if (kind === "hol") return { top: ptHol() + " from", name: p.name + "!", chip: ptHol() === "Happy New Year" && today().slice(5) > "06-30" ? String(Number(today().slice(0, 4)) + 1) : today().slice(0, 4) };
   const b = ptNextBday(p);
   return { top: b ? `Happy ${ptOrd(b.turns)} Birthday,` : "Happy Birthday,", name: p.name + "!", chip: b ? (b.days ? `Turning ${b.turns} · ${prettyDate(b.date)}` : `${b.turns} today!`) : "Another year of love" };
 }
@@ -1056,17 +1082,19 @@ function ptCardHtml() {
   const kind = ptCardKind(p), look = ptCardLook(kind), W = ptCardWords(p, kind);
   setTimeout(ptCardPaint, 0);
   return `${ptPicker("card")}
-    <div class="pt-seg" role="group" aria-label="Which card">${[["bday", "🎂", "Birthday"], ["gotcha", "🏡", "Gotcha Day"]].map(([k, i, l]) => `<button class="${kind === k ? "on" : ""}" data-ptcardkind="${k}" aria-pressed="${kind === k}">${i} ${l}</button>`).join("")}</div>
+    <div class="pt-seg four" role="group" aria-label="Which card">${PT_CKINDS.map(([k, i, l]) => `<button class="${kind === k ? "on" : ""}" data-ptcardkind="${k}" aria-pressed="${kind === k}">${i} ${l}</button>`).join("")}</div>
     <div class="pt-cardwrap"><img id="ptCardImg" alt="${esc(W.top + " " + W.name)}"><span class="pt-hint" id="ptCardWait">Drawing the card…</span></div>
     <h3 class="pt-studioh">Pick a look</h3>
-    <div class="pt-looks" role="group" aria-label="Card look">${PT_LOOKS.map(([k, i, l]) => `<button class="${look === k ? "on" : ""}" data-ptlook="${k}" aria-pressed="${look === k}"><span aria-hidden="true">${i}</span>${l}</button>`).join("")}</div>
-    <div class="pt-form"><label class="field">Your line on the card<input data-ptcardline="1" maxlength="70" placeholder="e.g. Best boy in the whole world" value="${esc(ptCardLine(kind))}"></label></div>
+    <div class="pt-looks" role="group" aria-label="Card look">${ptLooksFor(kind).map(([k, i, l]) => `<button class="${look === k ? "on" : ""}" data-ptlook="${k}" aria-pressed="${look === k}"><span aria-hidden="true">${i}</span>${l}</button>`).join("")}</div>
+    <div class="pt-form">${kind === "hol" ? `<label class="field">Which holiday<select data-ptcardset="hol">${PT_HOLS.map(h => `<option ${ptHol() === h ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>` : ""}
+      ${kind === "invite" ? `<div class="pt-two"><label class="field">Party day<input type="date" data-ptcardset="d" value="${esc(ptIsD(PT_CARD.d) ? PT_CARD.d : (ptNextBday(p) || {}).date || "")}"></label><label class="field">Time<input type="time" data-ptcardset="t" value="${esc(PT_CARD.t)}"></label></div>
+        <label class="field">Where<input data-ptcardset="w" maxlength="40" placeholder="e.g. Our backyard, 12 Oak St" value="${esc(PT_CARD.w)}"></label>` : ""}<label class="field">Your line on the card<input data-ptcardline="1" maxlength="70" placeholder="e.g. Best boy in the whole world" value="${esc(ptCardLine(kind))}"></label></div>
     ${p.photo ? "" : `<p class="pt-hint">No profile photo yet, so ${esc(p.name)}'s ${ptSp(p.species)[1]} goes on the card. <button class="pt-link" data-ptedit="${p.id}">Add a photo</button></p>`}
     ${kind === "gotcha" && !ptIsD(p.gotcha) ? `<p class="pt-hint">Add ${esc(p.name)}'s Gotcha Day to the profile and the card counts the years. <button class="pt-link" data-ptedit="${p.id}">Add it</button></p>` : ""}
     <button class="pt-cta" data-ptcardsave="1">📤 Save or share the card</button>
     <p class="fine pt-adv">Drawn on this phone - nothing is uploaded unless you share it.</p>`;
 }
-const ptCardOpts = () => { const p = ptCardPet(); if (!p) return null; const kind = ptCardKind(p); return { p, kind, look: ptCardLook(kind), line: ptCardLine(kind) }; };
+const ptCardOpts = () => { const p = ptCardPet(); if (!p) return null; const kind = ptCardKind(p); return { p, kind, look: ptCardLook(kind), line: kind === "invite" && ptTxt(PT_CARD.w, 40) ? `${ptTxt(PT_CARD.w, 40)} · ${ptCardLine(kind)}` : ptCardLine(kind) }; };
 async function ptCardPhoto(p) {
   const ids = [p.photo, ...ptOf(pt().mems, p.id).filter(m => m.photo).sort((a, b) => b.date.localeCompare(a.date)).map(m => m.photo)].filter(Boolean);
   for (const id of ids) {
@@ -1117,6 +1145,11 @@ async function ptCardDraw(o) {
     x.fillStyle = "rgba(255,255,255,.42)";
     for (let i = 0; i < 18; i++) ptPaw(x, 60 + Math.abs(rnd(i + 30)) * (W - 120), 50 + Math.abs(rnd(i + 60)) * (H - 100), 60 + Math.abs(rnd(i + 90)) * 40, rnd(i + 5) * 2);
     panel = { fill: "rgba(255,255,255,.94)", shadow: "rgba(31,43,94,.18)" };
+  } else if (look === "snow") {   // 12/16 the holiday card: an evening sky, snowflakes, a hill of snow
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1b3a6b"); g.addColorStop(1, "#7fb2dd"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#ffffff"; for (let i = 0; i < 110; i++) { x.globalAlpha = .35 + Math.abs(rnd(i + 11)) * .6; x.beginPath(); x.arc(Math.abs(rnd(i)) * W, Math.abs(rnd(i + 99)) * H, 3 + Math.abs(rnd(i + 7)) * 9, 0, Math.PI * 2); x.fill(); } x.globalAlpha = 1;
+    x.fillStyle = "#f4f9ff"; x.beginPath(); x.moveTo(0, 1180); x.bezierCurveTo(300, 1080, 620, 1240, W, 1120); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
+    panel = { fill: "#ffffff", shadow: "rgba(20,40,80,.35)" }; ink = "#1b6b4a"; nameInk = "#c8102e"; chipBg = "#dff3e8"; chipInk = "#1b6b4a";
   } else {                        // family day: a sky, a sun, a house around the photo, hearts
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#cdeaff"); g.addColorStop(.55, "#fff6ea"); g.addColorStop(1, "#ffe9d2"); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.fillStyle = "rgba(255,209,102,.85)"; x.beginPath(); x.arc(930, 130, 80, 0, Math.PI * 2); x.fill();
@@ -1146,6 +1179,7 @@ async function ptCardDraw(o) {
   x.fillStyle = chipBg; ptRR(x, cx - cw / 2, chipY, cw, 72, 36); x.fill(); x.fillStyle = chipInk; x.fillText(T.chip, cx, chipY + 50, W - 240);
   x.fillStyle = navy; x.font = F("italic 700", 42, "Nunito"); L.forEach((l, i) => x.fillText(l, cx, b3 + i * 54));
   if (look === "party") { x.font = EMO(130); x.textBaseline = "middle"; x.fillText(kind === "gotcha" ? "🏡" : "🎂", W - 100, H - 100); }
+  if (look === "snow") { x.font = EMO(120); x.textBaseline = "middle"; x.fillText("🌲", 100, 650); x.fillText("🌲", W - 100, 650); }
   x.textBaseline = "alphabetic"; x.globalAlpha = .7; x.fillStyle = navy; x.font = F(800, 30, "Nunito"); x.fillText("Made with Pet Hub 🐾", cx, look === "simple" ? H - 96 : H - 34); x.globalAlpha = 1;
   return c;
 }
@@ -1157,9 +1191,9 @@ async function ptCardPaint() {
 async function ptCardSave() {
   const o = ptCardOpts(); if (!o) return;
   const c = await ptCardDraw(o), blob = await new Promise(r => c.toBlob(r, "image/png")); if (!blob) { toast("Couldn't make the picture on this phone"); return; }
-  const name = `${o.p.name}-${o.kind === "gotcha" ? "gotcha-day" : "birthday"}-card.png`.replace(/[^\w.-]+/g, "-"), file = typeof File !== "undefined" ? new File([blob], name, { type: "image/png" }) : null;
+  const what = { gotcha: "Gotcha Day", invite: "party invitation", hol: "holiday" }[o.kind] || "birthday", name = `${o.p.name}-${what.toLowerCase().replace(/ /g, "-")}-card.png`.replace(/[^\w.-]+/g, "-"), file = typeof File !== "undefined" ? new File([blob], name, { type: "image/png" }) : null;
   if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: `${o.p.name}'s ${o.kind === "gotcha" ? "Gotcha Day" : "birthday"} card` }); toast("🎉 Card shared!"); return; }
+    try { await navigator.share({ files: [file], title: `${o.p.name}'s ${what} card` }); toast("🎉 Card shared!"); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
   const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
@@ -1583,6 +1617,7 @@ async function ptWorldSave() {
 function ptClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
   if (typeof ptsClick === "function" && ptsClick(ds)) return true;    // 11/28 (Scott: "Yes, build it") - Care Team switch + "do it again?"
+  if (ptbHas() && ptbClick(ds)) return true;                           // 12/16 petbook.js
   if (ds.ptshowclose) { ptShowClose(); return true; }
   if (ds.ptshow) { ptShow(ds.ptshow); return true; }
   // 11/28 (Scott: "just work your way through them") - lost-pet tag, sitter sheet, card studio
@@ -1644,7 +1679,7 @@ function ptClick(ds) {
   if (ds.ptremove) { const p = ptPet(ds.ptremove); if (!p) return true;
     if (PT_ARM !== "rm:" + p.id) { PT_ARM = "rm:" + p.id; showPt(); return true; }
     const P = pt(); [p.photo, ...["mems", "papers"].flatMap(k => P[k].filter(x => x.pet === p.id).map(x => x.photo))].forEach(ptPhotoDel);
-    ["care", "meds", "shots", "visits", "weights", "mems", "papers"].forEach(k => { P[k] = P[k].filter(x => x.pet !== p.id); });
+    ["care", "meds", "shots", "visits", "weights", "mems", "papers", "journal", "walks", "costs", "supplies"].forEach(k => { P[k] = (Array.isArray(P[k]) ? P[k] : []).filter(x => x.pet !== p.id); }); if (P.walkOn && P.walkOn.pet === p.id) delete P.walkOn;
     delete P.badges[p.id]; delete P.tally.by[p.id];                   // 12/05 - its badges go with it
     P.pets = P.pets.filter(x => x.id !== p.id); P.cur = ""; ptReset(); save();
     if (!P.pets.length) { P.setup = false; hidePt(); render(); } else { PT_STACK = []; hidePt(); render(); }
@@ -1663,6 +1698,7 @@ function ptTrim() { const P = pt(), cut = addDays(today(), -45); ptFold(P, cut);
 function ptSubmit(f, data) {
   if (typeof MODE === "undefined" || MODE !== "pet") return false;
   const D = f.dataset, P = pt(), t = today();
+  if (ptbHas() && ptbSubmit(f, data)) return true;                     // 12/16 petbook.js
   if (D.ptfavform) { const p = ptPet(D.ptid), k = D.ptfavform;                            // 12/11 Spoil My Pet: a favorite, typed; empty takes it off
     if (p && ptFavKeys(p).includes(k)) { const v = ptTxt(data.v, 40), F = { ...(p.favs || {}) }; if (v) F[k] = v; else delete F[k]; p.favs = F; ptAboutClean(p); save(); }
     PT_FORM = ""; showPt(); return true; }
@@ -1734,6 +1770,7 @@ function ptSubmit(f, data) {
 if (typeof document !== "undefined") document.addEventListener("change", async e => {
   const el = e.target; if (typeof MODE === "undefined" || MODE !== "pet" || !el || !el.dataset) return;
   if (el.dataset.ptpapertype) { el.closest("form").dataset.type = el.value; return; }
+  if (el.dataset.ptcardset) { const k = el.dataset.ptcardset; if (["hol", "d", "t", "w"].includes(k)) { PT_CARD[k] = ptTxt(el.value, 40); ptCardPaint(); } return; }   // 12/16 invitation + holiday card
   if (el.dataset.ptchange) {                                  // 12/11 Change Pet (the dropdown on a pet's page and on For <pet>)
     if (el.value === "+") { ptReset(); PT_EDIT = null; showPt("add"); return; }
     if (ptPet(el.value)) { pt().cur = el.value; save(); ptReset(); showPt(el.dataset.ptchange === "ideas" ? "ideas" : "pet", false); ptNavEnsure(); } return; }
@@ -1785,6 +1822,7 @@ function ptReminders(add, inWin) {
   ptLiving().forEach(p => { const b = ptNextBday(p), g = ptNextGotcha(p);
     if (b) [7, 0].forEach(n => { const d = addDays(b.date, -n); if (inWin(d)) add(`ptb:${p.id}:${b.date}:${n}`, atMs(d, "23:59"), atMs(d, "09:00"), n ? `🎂 ${p.name} turns ${b.turns} in a week` : `🎂 Happy birthday, ${p.name}! ${b.turns} today`, n ? "Treats, a toy or a party hat?" : "Add today's photo to the memories 📸"); });
     if (g && g.years > 0) [0].forEach(n => { const d = g.date; if (inWin(d)) add(`ptg:${p.id}:${d}`, atMs(d, "23:59"), atMs(d, "09:00"), `🏡 ${p.name}'s Gotcha Day`, `${ptPl(g.years, "year")} with your family today`); }); });
+  if (ptbHas()) ptbReminders(add, inWin, atMs);                        // 12/16 supplies
 }
 function ptPulse(add) {
   if (typeof MODE === "undefined" || MODE !== "pet" || !ptSet()) return;

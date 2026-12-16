@@ -402,7 +402,7 @@ def test_sitter_sheet(b, base):
       P.pets.push({ id: 'mo', name: 'Mochi', species: 'cat', bday: '2020-05-01', est: false, color: '#c3a8f5', photo: '', vet: 'Elm Street Vet', vetPh: '555-0100' });
       P.care.push({ id: 'mc', pet: 'mo', kind: 'feed', title: 'Mochi breakfast', every: 'daily', times: ['07:00'], from: '2026-01-01' }); P.cur = p.id; save(); render(); })()""")
     a.js("showPt('pet')")
-    check("Biscuit's page has Sitter sheet, Lost-pet tag and Make a card", a.js("[...document.querySelectorAll('#ptSheet .pt-quick2 button')].map(b => b.dataset.pttab).join()") == "sit,tag,card")
+    check("Biscuit's page has Sitter sheet, Lost-pet tag and Make a card", a.js("[...document.querySelectorAll('#ptSheet .pt-quick2 button')].map(b => b.dataset.pttab).join()").startswith("sit,tag,card"))   # 12/16: the Memory Book and the walk log sit beside them
     reqs = []; a.page.on("request", lambda r: reqs.append(r.url))
     tap(a, '#ptSheet .pt-quick2 [data-pttab=sit]')
     s = norm(a.page.inner_text("#ptSitPrev"))

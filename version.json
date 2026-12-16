@@ -1,6 +1,12 @@
 {
- "version": "2.23",
+ "version": "2.24",
  "notes": {
+  "2.24": [
+   "📖 Pet Hub: Make a Memory Book from your pet's photos and stories. Pick a look and which memories go in, then save one file you can send or print.",
+   "📣 Pet Hub: A lost-pet poster with the photo and your number, ready to post or print if you ever need it.",
+   "📓 Pet Hub: New pages under More: a health journal to share with the vet, a walk log with a timer, what you spend, and supplies that tell you before the food runs out.",
+   "🎓 Pet Hub: Also new: tricks to teach at home, a travel checklist, a one-page shot record, a party invitation and a holiday card."
+  ],
   "2.23": [
    "📤 Apps from Google Play: the Print and Save as PDF buttons did nothing there. Now Share stands in their place and sends the same info."
   ],
