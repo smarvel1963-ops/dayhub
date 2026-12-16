@@ -64,7 +64,7 @@ class Google:
         tok = (req.headers.get("authorization") or "").replace("Bearer ", "")
         if q.get("spaces") == "appDataFolder" or path.startswith("/upload/") or path.endswith("/BK"):       # backup's hidden folder
             self.log.append(("backup", m)); return self.backup(path, m, q, req)
-        kind = ("batch" if path.endswith(":batchUpdate") else "book" if host.startswith("sheets") else "find" if path.endswith("/files") and m == "GET" else {"POST": "create", "PATCH": "patch"}.get(m, "meta"))
+        kind = ("zone" if "updateSpreadsheetProperties" in json.dumps(body) else "batch" if path.endswith(":batchUpdate") else "book" if host.startswith("sheets") else "find" if path.endswith("/files") and m == "GET" else {"POST": "create", "PATCH": "patch"}.get(m, "meta"))
         self.log.append((kind, body if m != "GET" else q))
         if self.fail:
             f = self.fail.pop(0)
@@ -80,8 +80,12 @@ class Google:
                 title, col, end = re.fullmatch(r"'(.*)'!A3:([A-Z])(\d+)", rg).groups(); end = int(end); s = next(x for x in f["sheets"] if x["title"] == title.replace("''", "'")); n = ord(col) - 64
                 if n > s["cols"] or s["rows"] < end: raise Bad(400, msg="exceeds grid limits")
                 v = [x for (row, k), x in s["cells"].items() if 2 <= row < end and k < n and x != ""]; return {"values": [v]} if v else {}
+            if kind == "zone":
+                (v,), = [list(x.values()) for x in body["requests"]]; assert v["fields"] == "timeZone", v
+                if "/" not in v["properties"]["timeZone"]: raise Bad(400, msg="not a time zone")
+                f["tz"] = v["properties"]["timeZone"]; return {"spreadsheetId": f["id"]}
             if kind == "batch": return self.batch(f, body["requests"])
-            return {"sheets": [{"properties": {"sheetId": s["id"], "title": s["title"], "gridProperties": {"rowCount": s["rows"], "columnCount": s["cols"]}}} for s in f["sheets"]]}
+            return {"properties": {"timeZone": f.get("tz", "Etc/GMT")}, "sheets": [{"properties": {"sheetId": s["id"], "title": s["title"], "gridProperties": {"rowCount": s["rows"], "columnCount": s["cols"]}}} for s in f["sheets"]]}
         if path == "/drive/v3/files" and m == "GET":
             mark = re.search(r"appProperties has \{ key='(\w+)' and value='(\w+)' \}", q["q"]); trash = "trashed = true" in q["q"]
             assert mark and "'me' in owners" in q["q"] and "mimeType = 'application/vnd.google-apps.spreadsheet'" in q["q"], q["q"]
@@ -140,8 +144,11 @@ class Google:
             elif kind == "repeatCell":
                 s = need(v["range"]["sheetId"]); g = v["range"]
                 if g["endColumnIndex"] > s["cols"]: raise Bad(400, msg="past the grid")
-                assert v["fields"] in ("userEnteredFormat.textFormat.bold", "userEnteredFormat.numberFormat"), v["fields"]
-                for c in range(g["startColumnIndex"], g["endColumnIndex"]): s["fmt"][("head" if "endRowIndex" in g else "col", c)] = v["cell"]["userEnteredFormat"]
+                assert v["fields"] in ("userEnteredFormat.textFormat.bold", "userEnteredFormat.numberFormat", "userEnteredFormat.wrapStrategy"), v["fields"]
+                assert [*v["cell"]["userEnteredFormat"]] == [v["fields"].split(".")[1]], v                       # what it names is what it sets
+                for c in range(g["startColumnIndex"], g["endColumnIndex"]):
+                    if "endRowIndex" not in g: s["fmt"] = {k: ({a: b for a, b in x.items() if a not in v["cell"]["userEnteredFormat"]} if k[0] == "cell" and k[2] == c and k[1] >= g["startRowIndex"] else x) for k, x in s["fmt"].items()}   # a whole column goes over its cells
+                    for k in ([("col", c)] if "endRowIndex" not in g else [("head", c)] if g["startRowIndex"] == 1 else [("cell", r, c) for r in range(g["startRowIndex"], g["endRowIndex"])]): s["fmt"][k] = {**s["fmt"].get(k, {}), **v["cell"]["userEnteredFormat"]}
             elif kind == "updateCells":
                 s = need(v["range"]["sheetId"]); g = v["range"]; assert v["fields"] == "userEnteredValue" and "endRowIndex" not in g, v["fields"]
                 if len(v["rows"]) > s["rows"] or g["endColumnIndex"] > s["cols"]: raise Bad(400, msg="past the grid")
@@ -280,7 +287,7 @@ def t_money(b, base):
     check("a bill named =1+1 stays words; autopay and cents land", R[1][0] == "=1+1" and R[1][1] == 65.5 and R[1][3] == serial("2026-11-15") and R[1][4:6] == ["No", "Yes"], R[1])
     check("subscriptions under the bills, a yearly one counts 1/12 a month, a cancelled one is out", [r[0] for r in R] == ["Rent", "=1+1", "Music App", "Cloud Box"] and R[3][8:] == ["Every year", 10] and R[2][7] == "Subscription", R)
     fm = G.tab(4202)["fmt"]
-    check("money and date columns are formatted as money and dates", fm[("col", 1)]["numberFormat"]["type"] == "CURRENCY" and fm[("col", 3)]["numberFormat"]["type"] == "DATE" and ("col", 0) not in fm and fm[("head", 0)]["textFormat"]["bold"], fm)
+    check("money and date columns are formatted as money and dates", fm[("col", 1)]["numberFormat"]["type"] == "CURRENCY" and fm[("col", 3)]["numberFormat"]["type"] == "DATE" and "numberFormat" not in fm[("col", 0)] and fm[("head", 0)]["textFormat"]["bold"], fm)
     S = G.rows(4204)
     check("spending: newest first, real dates, + stays words, the account's name", S[0] == [serial("2026-11-12"), "+Corner Market", "Groceries", "", 24.8, "", "Blue Card"], S[0])
     check("moving your own money is its own column, so In and Out add up to the app's numbers", S[3][3:6] == ["", "", -200] and sum(r[3] for r in S if r[3] != "") == 1450 and round(sum(r[4] for r in S if r[4] != ""), 2) == 1286.9, S)
@@ -312,6 +319,43 @@ def t_money(b, base):
     a.close()
 
 
+OLD_LOOK = "(() => { const s = JSON.parse(localStorage.getItem(APP_ID + '.sheet')); delete s.look; delete s.zone; s.sent = 'an older version sent this'; localStorage.setItem(APP_ID + '.sheet', JSON.stringify(s)); })()"
+def t_tidy(b, base):
+    """v2.22 (Scott 12/15, looking at his own sheet): long words wrap, the count of open to-dos is a number and not under Note, and the sheet's clock is his."""
+    print("\n[2b. The sheet is easy to read]")
+    G = Google(); a = phone(b, base, G, "day"); connect(a); f = G.book(); zone = a.js("GTZ")
+    num = lambda s: s["fmt"].get(("cell", 5, 1), {}).get("numberFormat", {}).get("type")
+    wraps = lambda sid: sorted(k[1] for k, x in G.tab(sid)["fmt"].items() if k[0] == "col" and x.get("wrapStrategy") == "WRAP")
+    S = G.grid(4101); row = next(i for i, r in enumerate(S) if r[0] == "To-dos open")
+    check("the open to-dos: a plain number next to the words, nothing under Note", S[row] == ["To-dos open", 2, "", ""] and row == 5 and num(G.tab(4101)) == "NUMBER", (row, S[row], G.tab(4101)["fmt"]))
+    check("the rest of that column is still money", G.tab(4101)["fmt"][("col", 1)]["numberFormat"]["type"] == "CURRENCY" and [k for k in G.tab(4101)["fmt"] if k[0] == "cell"] == [("cell", 5, 1)], G.tab(4101)["fmt"])
+    check("long words wrap in the first column, and where notes and steps are; numbers and dates don't", [wraps(x) for x in (4101, 4102, 4104, 4105)] == [[0, 3], [0], [1], [0, 6]], [wraps(x) for x in (4101, 4102, 4104, 4105)])
+    check("the first line (Updated by...) isn't squeezed into one column", not any(x.get("wrapStrategy") for s in f["sheets"] for k, x in s["fmt"].items() if k[0] == "head"))
+    check("the sheet's clock is the phone's, asked once", f.get("tz") == zone and "/" in zone and len(G.calls("zone")) == 1, (f.get("tz"), zone))
+    a.js("S.bills[0].amount = 143; save()"); settle(a, 30000); a.js("S.bills[0].amount = 144; save()"); settle(a, 30000)
+    check("later updates don't set the looks or the clock again", G.writes() == 3 and len(G.calls("zone")) == 1 and not any(k == "repeatCell" for x in G.calls("batch")[1:] for one in x[1]["requests"] for k in one), G.calls("batch")[-1])
+    # A sheet an older version made: the count under Note, nothing wraps, Google's clock. The person made the Amount column their own color of number, and typed a note beside the list.
+    f["tz"] = "Etc/GMT"; t = G.tab(4101); t["cells"][(5, 3)] = "2"; del t["cells"][(5, 1)]; n0 = G.writes()
+    for s in f["sheets"]: s["fmt"] = {k: {a1: b1 for a1, b1 in x.items() if a1 != "wrapStrategy"} for k, x in s["fmt"].items() if k[0] != "cell"}
+    G.tab(4102)["cols"] = 8; G.tab(4102)["cells"][(3, 6)] = "my own note"; G.tab(4102)["fmt"][("col", 1)] = {"numberFormat": {"type": "NUMBER", "pattern": "0"}}
+    a.js(OLD_LOOK); b2 = phone(b, base, G, "day", keep=a, seed=False); settle(b2, 4000)
+    S = G.grid(4101)
+    check("a sheet from an older version is put right by itself, on the next open", G.writes() == n0 + 1 and S[5] == ["To-dos open", 2, "", ""] and num(G.tab(4101)) == "NUMBER" and wraps(4101) == [0, 3] and wraps(4105) == [0, 6] and f["tz"] == zone, (G.writes() - n0, S[5], wraps(4101), f["tz"]))
+    check("... what the person restyled or typed beside it stays", G.tab(4102)["cells"].get((3, 6)) == "my own note" and G.tab(4102)["fmt"][("col", 1)]["numberFormat"]["pattern"] == "0", G.tab(4102)["fmt"])
+    f["tz"] = "Europe/Paris"; n = len(G.calls("zone")); b2.js("S.bills[0].amount = 150; save()"); settle(b2, 30000)
+    check("a time zone they picked is never changed", G.writes() == n0 + 2 and f["tz"] == "Europe/Paris" and len(G.calls("zone")) == n)
+    b2.close()
+    G = Google(); a = phone(b, base, G, "money"); a.js("window.__n = 0; 0")
+    real = G.api
+    def api(host, path, m, q, body, req):
+        if "updateSpreadsheetProperties" in json.dumps(body): G.log.append(("zone", body)); raise Bad(400, msg="not a time zone")
+        return real(host, path, m, q, body, req)
+    G.api = api; said = connect(a)
+    check("Google won't take the zone: the lists are in all the same, nothing said, not asked again", "My Hubs" in said and len(G.rows(4202)) == 4 and st(a).get("err") in ("", None) and not st(a)["dirty"], (said, st(a)))
+    a.js("S.bills[0].amount = 1; save()"); settle(a, 30000)
+    check("... not even on the next update", len(G.calls("zone")) == 1 and G.rows(4202)[0][1] == 1, len(G.calls("zone"))); a.close()
+
+
 def t_share(b, base):
     print("\n[3. One sheet, one tab = one Hub, and the person's own things are safe]")
     G = Google(); a = phone(b, base, G, "money"); connect(a); f = G.book(); fid = f["id"]
@@ -329,7 +373,7 @@ def t_share(b, base):
     check("Day bills: a late one is due on its own day", G.rows(4102, f)[0] == ["Water", 40, 5, serial("2026-11-05"), "No"], G.rows(4102, f))
     check("Day spending", G.rows(4104, f) == [[serial("2026-11-12"), "Lunch", 12.5], [serial("2026-10-30"), "Spending", 60]], G.rows(4104, f))
     U = {r[0]: r for r in G.rows(4101, f) if r and r[0]}
-    check("Day summary: late bill, the to-do with a date, no pay anywhere", U["Water"][3] == "Bill, late" and U["Renew tags"][3] == "To-do" and U["To-dos open"][3] == "2" and not re.search(r"77777|31\.25|ZZ", text_of(G)), U)
+    check("Day summary: late bill, the to-do with a date, no pay anywhere", U["Water"][3] == "Bill, late" and U["Renew tags"][3] == "To-do" and U["To-dos open"][1:] == [2, "", ""] and not re.search(r"77777|31\.25|ZZ", text_of(G)), U)
     day_before = copy.deepcopy({s["id"]: s for s in f["sheets"]})
     phone(b, base, G, "home", keep=a); connect(a)
     check("Home Hub joins too", len(G.files) == 1 and [s["id"] for s in f["sheets"]][-3:] == [4301, 4302, 4305])
@@ -606,7 +650,7 @@ def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for t in (t_before, t_money, t_share, t_gone, t_phones, t_trouble, t_signin, t_off, t_pro, t_looks):
+        for t in (t_before, t_money, t_tidy, t_share, t_gone, t_phones, t_trouble, t_signin, t_off, t_pro, t_looks):
             if only and t.__name__[2:] not in only: continue
             try: t(b, base)
             except Exception as e: check(f"{t.__name__} ran to the end", False, f"{type(e).__name__}: {str(e)[:600]}")

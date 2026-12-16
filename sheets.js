@@ -28,7 +28,7 @@ const SH_NAMES = { trips: "Trips", jobs: "Jobs" };                        // the
 const shTitle = k => SH_NAMES[k] || `${SH_HUB} ${k[0].toUpperCase()}${k.slice(1)}`;
 const SH_COLOR = { day: { red: .23, green: .51, blue: .96 }, money: { red: .13, green: .7, blue: .37 }, home: { red: .96, green: .62, blue: .04 },
   auto: { red: .86, green: .15, blue: .15 }, trip: { red: .05, green: .58, blue: .63 }, collection: { red: .79, green: .59, blue: .16 }, job: { red: .12, green: .2, blue: .42 } }[MODE] || {};
-const SH_LAYOUT = 1;                     // raise it when the tabs' columns change: every phone then rewrites its tabs once
+const SH_LAYOUT = 2;                     // raise it when the tabs' columns or looks change: every phone then rewrites its tabs once, and sets the looks again once (2 = v2.22: long words wrap, a count is a plain number)
 const SH_ROWS = 5000;                    // the newest rows a Spending tab gets; the tab's first line says so when there are more
 const SH_MONTHS = 24;                    // how many past months the Budget tab goes back
 let SH_DELAY = 7000, SH_GAP = 20000;     // a few seconds after a change (backup goes at 6), and never two updates closer than this
@@ -98,11 +98,11 @@ function shProjects() {
 }
 // ------------------------------------------------------------ v2.12 Auto, Trip, Collection and Job Hub (step 4 of the plan)
 // Each fills in its own list(s) and a Summary. These read the Hub's own helpers (auto.js, trip.js, collection.js, job.js), so a number here is the number in the app.
-const SH_SUM = [["What", "text"], ["Amount", "money"], ["Date", "date"], ["Note", "text"]], shSoon = d => !!shDay(d) && daysUntil(d) <= 7;
+const SH_SUM = [["What", "text"], [MODE === "job" ? "How many" : "Amount", "money"], ["Date", "date"], ["Note", "text"]], shSoon = d => !!shDay(d) && daysUntil(d) <= 7;
 // rows = this Hub's numbers; next = what's due in the next 7 days, late ones too (leave it out where nothing is ever due)
 const shSumTab = (rows, next) => ({ cols: SH_SUM, rows: !next ? rows : [...rows, [], ["Next 7 days"], ...(next.length ? next.sort((a, b) => String(a[2]).localeCompare(String(b[2]))) : [["Nothing due"]])] });
 const shNewest = rows => { const a = rows.sort((x, y) => (shDay(y[0]) || "0").localeCompare(shDay(x[0]) || "0")); return { a: a.slice(0, SH_ROWS), more: a.length > SH_ROWS }; };   // rows that start with their day; the ones without a day go last
-const shCount = n => ["", "", String(n)];
+const shCount = n => [{ n }];                                               // how many, not money: a plain number in the second column (it was a word under "Note" until v2.22; Scott 12/15, his own sheet)
 // A job's follow-up day, as Job Hub's own reminders count it: the day they picked, or a week after applying.
 const shFollow = x => x.fuDone ? "" : x.fu || (x.st === "applied" && shDay(x.appl) ? addDays(x.appl, 7) : "");
 const SH_OWN = {
@@ -163,7 +163,7 @@ const SH_OWN = {
     summary() {
       const L = clItems(), T = clTotals(L), y = today().slice(0, 4), sold = clSoldItems().filter(it => String(it.sold.d || "").slice(0, 4) === y);
       return shSumTab([["Pieces you own", ...shCount(L.length)], ["What you paid, with costs", T.invested], ["What they're worth (middle of your values)", T.value, "", T.unvalued ? `${T.unvalued} not valued yet` : ""],
-        ["Insured for", shSum(L, it => it.ins)], [`Sold in ${y}`, shSum(sold, it => it.sold.price), "", String(sold.length)]]);
+        ["Insured for", shSum(L, it => it.ins)], [`Sold in ${y}`, shSum(sold, it => it.sold.price), "", sold.length ? `${sold.length} sold` : ""]]);
     },
     items() {
       const all = clAllItems(), more = all.length > SH_ROWS, L = (more ? all.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, SH_ROWS) : all.slice()).sort((a, b) => a.t.localeCompare(b.t));
@@ -203,7 +203,7 @@ function shSummary() {
     subs.forEach(s => { if (soon(s.next) && daysUntil(s.next) >= 0) next.push([s.name, s.amt, s.next, "Subscription"]); });
   } else if (MODE === "day") {
     const open = S.todos.filter(t => t && t.title && !todoDone(t));
-    rows.push([`Spent in ${mon}`, shSum(S.money.spends.filter(x => String(x.day || "").slice(0, 7) === m), x => x.amt)], ["To-dos open", "", "", String(open.length)]);
+    rows.push([`Spent in ${mon}`, shSum(S.money.spends.filter(x => String(x.day || "").slice(0, 7) === m), x => x.amt)], ["To-dos open", ...shCount(open.length)]);
     open.forEach(t => { if (soon(t.due)) next.push([t.title, "", t.due, daysUntil(t.due) < 0 ? "To-do, late" : "To-do"]); });
   } else {
     const ps = typeof htProjects === "function" ? htProjects() : [];
@@ -228,14 +228,18 @@ function shHash(tabs) {                                                    // th
 
 // ------------------------------------------------------------ the one request that writes it
 const SH_FORMAT = { money: { type: "CURRENCY", pattern: "\"$\"#,##0.00" }, date: { type: "DATE", pattern: "mmm d, yyyy" }, month: { type: "DATE", pattern: "mmm yyyy" } };
+const SH_PLAIN = { type: "NUMBER", pattern: "#,##0" };
+// Words long enough to run past the column wrap inside their own cell, so the next column never cuts them off. A link stays on one line.
+const shWraps = ([h, kind], c) => kind === "text" && (c === 0 || ["What", "Note", "Still to do"].includes(h));
 function shCell(v, kind) {
   if (v === "" || v == null) return {};                                     // empty: the cell is cleared
   if (kind === "text") return { userEnteredValue: { stringValue: String(v).slice(0, 500) } };
-  const n = kind === "date" || kind === "month" ? (shDay(v) ? shSerial(v) : null) : shNum(v);
+  const n = typeof v === "object" ? shNum(v.n) : kind === "date" || kind === "month" ? (shDay(v) ? shSerial(v) : null) : shNum(v);
   return n == null ? {} : { userEnteredValue: { numberValue: n } };
 }
 // have = the tabs the file has now. fresh = this run just made the file, so its one blank starter tab can go. skip = our tabs the person deleted.
-function shRequests(tabs, have, fresh, skip) {
+// looks = the tabs were made by an older version: wrapping and plain counts are set on them once.
+function shRequests(tabs, have, fresh, skip, looks) {
   const out = [], byId = new Map(have.map(p => [p.sheetId, p])), names = new Set(have.map(p => String(p.title || "").toLowerCase())), wrote = [];
   const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   tabs.forEach(t => {
@@ -253,6 +257,11 @@ function shRequests(tabs, have, fresh, skip) {
     } else if (small) out.push({ updateSheetProperties: { properties: { sheetId: t.id, gridProperties: { rowCount: Math.max(g.rowCount || 0, need + 50), columnCount: Math.max(g.columnCount || 0, n) } }, fields: "gridProperties.rowCount,gridProperties.columnCount" } });
     // How dates and money look is set when the tab is made or grows, not on every update, so the person can restyle a column.
     if (small) t.cols.forEach(([, kind], c) => { if (SH_FORMAT[kind]) out.push({ repeatCell: { range: { sheetId: t.id, startRowIndex: 2, startColumnIndex: c, endColumnIndex: c + 1 }, cell: { userEnteredFormat: { numberFormat: SH_FORMAT[kind] } }, fields: "userEnteredFormat.numberFormat" } }); });
+    if (!old || looks) {
+      t.cols.forEach((x, c) => { if (shWraps(x, c)) out.push({ repeatCell: { range: { sheetId: t.id, startRowIndex: 2, startColumnIndex: c, endColumnIndex: c + 1 }, cell: { userEnteredFormat: { wrapStrategy: "WRAP" } }, fields: "userEnteredFormat.wrapStrategy" } }); });
+    }
+    // A count's line never moves (the Summary's own lines come first, always in the same order), so this too is set once, after the money look above.
+    if (small || looks) t.rows.forEach((r, i) => r.forEach((v, c) => { if (v && typeof v === "object") out.push({ repeatCell: { range: { sheetId: t.id, startRowIndex: i + 2, endRowIndex: i + 3, startColumnIndex: c, endColumnIndex: c + 1 }, cell: { userEnteredFormat: { numberFormat: SH_PLAIN } }, fields: "userEnteredFormat.numberFormat" } }); }));
     const top = `Updated by ${APP_NAME} on ${when}. Change it in the app, not here.${t.note ? " " + t.note : ""}`;
     // The range has no last row, so every leftover row under the list is cleared; it stops at our last column, so a note typed beside it stays.
     out.push({ updateCells: { range: { sheetId: t.id, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: n }, fields: "userEnteredValue",
@@ -309,7 +318,7 @@ async function shFile(mode) {
   }
   const file = await shFetch(`${SH_DRIVE}?fields=${SH_FIELDS}`, { method: "POST", body: JSON.stringify({ name: SH_NAME, mimeType: SH_MIME, appProperties: { [SH_MARK]: "1" } }) });
   if (!file.id) throw shErr("err");
-  sheetSet({ id: file.id, gone: "", sent: "", made: [], left: [], blank: true });   // blank: if the first update fails, the next one still knows the starter tab is ours to remove
+  sheetSet({ id: file.id, gone: "", sent: "", made: [], left: [], look: 0, zone: "", blank: true });   // blank: if the first update fails, the next one still knows the starter tab is ours to remove
   return { file, fresh: true };
 }
 // ---- which phone fills in this Hub's tabs: the file's private mark w_<hub> = "<phone>|<kind of phone>|<1 = the person picked it>
@@ -322,6 +331,15 @@ const shClaim = (id, mark) => shFetch(`${SH_DRIVE}/${encodeURIComponent(id)}?fie
 // The same Hub open in a second window (PC): each window holds its own copy of the data, and the older one must not put its old rows in the sheet.
 const shStale = () => { try { return String((JSON.parse(localStorage.getItem(STORE) || "{}") || {}).updatedAt || "") > String(S.updatedAt || ""); } catch (e) { return false; } };
 const shTyping = () => { const el = document.activeElement; return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
+
+// v2.22 A file an app makes starts out on Google's own clock (GMT). It gets the phone's, once: a zone anybody picked is never changed. By itself and
+// allowed to fail: the clock is never a reason for the lists not to go in.
+async function shZone(id, has) {
+  if (!/^(Etc\/)?(GMT|UTC|UCT|Zulu|Greenwich|Universal)$/i.test(has || "") || /^(Etc\/)?(GMT|UTC)$/i.test(GTZ) || sheetRead().zone === GTZ) return;
+  try { await shFetch(`${SH_API}/${encodeURIComponent(id)}:batchUpdate?fields=spreadsheetId`, { method: "POST", body: JSON.stringify({ requests: [{ updateSpreadsheetProperties: { properties: { timeZone: GTZ }, fields: "timeZone" } }] }) }); }
+  catch (e) { if (e && e.kind !== "err") return; }                          // Google wouldn't take this zone: not asked again
+  sheetSet({ zone: GTZ });
+}
 
 // ------------------------------------------------------------ one update
 // how: "" = by itself · "connect" · "tap" = Update now · "check" = Check again · "new" = Make a new one · "here" = this phone fills it in. -> a word for what happened (shSay)
@@ -351,7 +369,7 @@ async function sheetPush(how = "") {
     if (!sheetOn()) return "off";                                           // turned off, or erased, while Google answered
     if (f.gone) { sheetSet({ gone: f.gone }); return "gone"; }
     const id = f.file.id;
-    if (st.id !== id || st.gone) sheetSet({ id, gone: "", ...(st.id === id ? {} : { sent: "", made: [], left: [] }) });
+    if (st.id !== id || st.gone) sheetSet({ id, gone: "", ...(st.id === id ? {} : { sent: "", made: [], left: [], look: 0, zone: "" }) });
     shShare(id); st = sheetRead();
     const own = shOwner(f.file), mine = !own || own.id === shMe(), sign = shSign(how === "here" || (mine && !!own && own.picked));
     const signed = !!own && ((f.file.appProperties || {})[shMark]) === sign;
@@ -370,7 +388,7 @@ async function sheetPush(how = "") {
     }
     if (mine && st.follow) { sheetSet({ follow: false }); st = sheetRead(); }   // the other phone let go of it
     if (!how && mine && hash === st.sent) { if (!signed) await shClaim(id, sign); sheetSet({ dirty: false, ask: false, err: "" }); return "same"; }   // not signed: backup was turned on or off here since
-    const book = await shFetch(`${SH_API}/${encodeURIComponent(id)}?fields=${encodeURIComponent("sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))")}`);
+    const book = await shFetch(`${SH_API}/${encodeURIComponent(id)}?fields=${encodeURIComponent("properties.timeZone,sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))")}`);
     const have = (book.sheets || []).map(x => ({ sheetId: 0, ...x.properties })), ids = new Set(have.map(p => p.sheetId));
     // A phone with nothing in this Hub (a fresh start, storage cleared) never blanks a sheet that has something in it. Update now does, once the box has said so.
     // v2.12: nor one that was just set up or erased and has no rows to show yet (a to-do or a setting isn't a row in most Hubs).
@@ -380,12 +398,13 @@ async function sheetPush(how = "") {
     const left = how ? [] : [...new Set([...(st.left || []), ...(st.made || [])])].filter(k => tabs.some(t => t.key === k && !ids.has(t.id)));   // ours, and deleted by the person
     let fresh = !!f.fresh;                                                  // made in an earlier try that failed before it was filled in: the starter tab still goes, but only if nobody typed in it
     if (!fresh && st.blank && have.length === 1) fresh = !((await shFetch(`${SH_API}/${encodeURIComponent(id)}/values/A1:Z500?fields=values`)).values || []).length;
-    const W = shRequests(tabs, have, fresh, left);
+    const W = shRequests(tabs, have, fresh, left, st.look !== SH_LAYOUT);
     if (!signed) await shClaim(id, sign);
     if (!sheetOn()) return "off";
     if (W.requests.length) await shFetch(`${SH_API}/${encodeURIComponent(id)}:batchUpdate?fields=spreadsheetId`, { method: "POST", body: JSON.stringify({ requests: W.requests }) });
+    await shZone(id, (book.properties || {}).timeZone);
     SH_FAILS = 0; SH_LAST = Date.now(); SH_NEXT = 0; SH_SLOW = false;
-    sheetSet({ sent: hash, last: new Date().toISOString(), dirty: shHash(sheetTabs()) !== hash, made: W.wrote, left, blank: false, hold: false, ask: false, follow: false, err: "" });
+    sheetSet({ look: SH_LAYOUT, sent: hash, last: new Date().toISOString(), dirty: shHash(sheetTabs()) !== hash, made: W.wrote, left, blank: false, hold: false, ask: false, follow: false, err: "" });
     return "ok";
   } catch (e) {
     const kind = e && e.kind || "err";

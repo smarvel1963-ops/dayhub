@@ -103,7 +103,7 @@ def t_auto(b, base):
           and L[0] == [D("2026-11-05"), "Daily Driver", "Fill-up", "Fuel", 40840, 10, 33.5, "", ""] and L[1][2] == "Service" and L[1][6] == 24.5 and L[1][8] == "=1+1", L)
     check("records: a paper with how long it's good; an extra that's on the car; nothing for one only wished for", L[4][1:8] == ["Daily Driver", "Paper", "Sample Insurance", "", "", 600, D("2026-11-18")] and L[6][2:4] == ["Extra", "Window tint"] and "Roof rack" not in G.text_of(g), (L[4], L[6]))
     check("money, dates and miles look like it", typed(g, I["records"], 0) == "DATE" and typed(g, I["records"], 6) == "CURRENCY" and typed(g, I["cars"], 8) == "CURRENCY" and typed(g, I["cars"], 4) is None, g.tab(I["cars"])["fmt"])
-    U = named(g.rows(I["summary"])); check("summary: cars, this month, the last 12 months", U["Cars"][3] == "2" and U["Spent on your cars in November 2026"][1] == 58 and U["Spent on your cars in the last 12 months"][1] == 804 and all(U[k][3] == "Service, fuel and papers. Extras aren't counted" for k in U if k.startswith("Spent on your cars")), U)
+    U = named(g.rows(I["summary"])); check("summary: cars, this month, the last 12 months", U["Cars"][1] == 2 and U["Cars"][3] == "" and U["Spent on your cars in November 2026"][1] == 58 and U["Spent on your cars in the last 12 months"][1] == 804 and all(U[k][3] == "Service, fuel and papers. Extras aren't counted" for k in U if k.startswith("Spent on your cars")), U)
     check("summary: papers that run out or ran out; service due soon as the app says", U["Sample Insurance: Daily Driver"][2:] == [D("2026-11-18"), "Paper runs out"] and [r for k, r in U.items() if r[3:] == ["Paper, ran out"]][0][2] == D("2026-10-30")
           and sorted(k.split(":")[0] for k, r in U.items() if str(r[3:]).startswith("['Service") and not k.startswith("Spent")) == sorted(a.js("carDue(garage().cars[0], today()).filter(d => d.late || d.days <= 7).map(d => svc(d.key)[2])")), U)
     a.js("garage().cars[0].fuel.push({ id: 'f9', date: '2026-11-12', miles: 41150, gal: 10.5, cost: 36 }); save()"); G.settle(a, 30000); check("a new fill-up goes to the sheet by itself", g.rows(I["records"])[0][4:7] == [41150, 10.5, 36])
@@ -127,10 +127,10 @@ def t_trip(b, base):
     check("the Paid column adds up to what the app says was paid and spent", round(sum(r[5] for r in M if r[5] != ""), 2) == 600 + 140 + 22.4 + 40, M)
     check("newest first, the ones without a day last", [r[0] for r in M][:4] == [D("2026-11-10"), D("2026-11-01"), D("2026-09-01"), D("2026-06-02")] and [r[0] for r in M][4:] == ["", ""], [r[0] for r in M])
     U = named(g.rows(I["summary"]))
-    check("summary: coming up, left to pay, this month's spending", U["Trips coming up"][3] == "1" and U["Left to pay on trips"][1] == 1260 and U["Logged spending on trips in November 2026"][1] == 22.4, U)
+    check("summary: coming up, left to pay, this month's spending", U["Trips coming up"][1] == 1 and U["Left to pay on trips"][1] == 1260 and U["Logged spending on trips in November 2026"][1] == 22.4, U)
     check("summary: the next 7 days", U["Beach week"][2:] == [D("2026-11-16"), "Trip starts"] and U["Beach week: final payment"][1:] == [1200, D("2026-11-14"), "Payment"] and U["Canceled tour: Beach week"][1:] == [75, D("2026-11-17"), "Refund"], U)
     a.js("S.trips[0].refunds[0].got = '2026-11-12'; save()"); G.settle(a, 30000); by = {(r[2], r[4]): r for r in g.rows(I["money"])}; check("a refund that came back moves to Paid, as minus, on its day", by[("Refund", "Canceled tour")] == [D("2026-11-12"), "Beach week", "Refund", "Tour shop", "Canceled tour", -75, ""], by[("Refund", "Canceled tour")])
-    a.js("Object.assign(S.trips[2], { total: 1500, finalDue: '2026-11-15' }); save()"); G.settle(a, 30000); U = named(g.rows(I["summary"])); check("a trip with no day yet: its final payment is there, and in what's left to pay", U["Someday: Japan: final payment"][1:] == [1500, D("2026-11-15"), "Payment"] and U["Left to pay on trips"][1] == 2760 and U["Trips coming up"][3] == "1", U)
+    a.js("Object.assign(S.trips[2], { total: 1500, finalDue: '2026-11-15' }); save()"); G.settle(a, 30000); U = named(g.rows(I["summary"])); check("a trip with no day yet: its final payment is there, and in what's left to pay", U["Someday: Japan: final payment"][1:] == [1500, D("2026-11-15"), "Payment"] and U["Left to pay on trips"][1] == 2760 and U["Trips coming up"][1] == 1, U)
     a.js("localStorage.setItem('dayhub.v1', JSON.stringify({ trips: [{ id: 'd1', type: 'trip', name: 'From Day Hub', start: '2026-12-01', end: '2026-12-03' }] })); save(); render()"); G.settle(a, 30000)
     check("a trip that lives in Day Hub shows here but isn't written as Trip Hub's", a.js("allTrips().some(t => t.id === 'd1')") and "From Day Hub" not in G.text_of(g), [r[0] for r in g.rows(I["trips"])]); a.close()
 
@@ -146,7 +146,7 @@ def t_collection(b, base):
     check("money in whole cents: 5.1 + 0.2 is 5.3", a.js("shSum([5.1, 0.2], x => x)") == 5.3 and a.js("shCent(5.300000000000001)") == 5.3)
     check("by name, A to Z", [r[0] for r in g.rows(I["items"])] == ["=1+1", "Blue Vase", "Silver Dollar 1881"])
     U = named(g.rows(I["summary"])); TT = a.js("clTotals(clItems())")
-    check("summary: the app's own totals, only what they still own", U["Pieces you own"][3] == "2" and U["What you paid, with costs"][1] == TT["invested"] == 85 and U["What they're worth (middle of your values)"][1] == TT["value"] == 100 and U["What they're worth (middle of your values)"][3] == "1 not valued yet" and U["Insured for"][1] == 120 and U["Sold in 2026"][1:] == [55, "", "1"], (U, TT))
+    check("summary: the app's own totals, only what they still own", U["Pieces you own"][1:] == [2, "", ""] and U["What you paid, with costs"][1] == TT["invested"] == 85 and U["What they're worth (middle of your values)"][1] == TT["value"] == 100 and U["What they're worth (middle of your values)"][3] == "1 not valued yet" and U["Insured for"][1] == 120 and U["Sold in 2026"][1:] == [55, "", "1 sold"], (U, TT))
     check("no 'Next 7 days' where nothing is ever due", "Next 7 days" not in U, U)
     a.js("for (let i = 0; i < 5100; i++) cl().items['q' + i] = { id: 'q' + i, t: 'Piece ' + String(i).padStart(4, '0'), cat: 'coins', at: 100 + i, vals: [] }; save()"); G.settle(a, 30000)
     L = g.rows(I["items"]); check("5,103 pieces: the newest 5,000 and the tab says so", len(L) == 5000 and L[0][0] == "Piece 0100" and "The newest 5,000 are here" in g.grid(I["items"])[0][0], (len(L), L[0][0], g.grid(I["items"])[0][0])); a.close()
@@ -160,7 +160,7 @@ def t_job(b, base):
     check("a job: company, place, stage, its dates and link", pad(R["Operations Manager"])[1:] == [D("2026-11-01"), "Operations Manager", "Sample Foods", "Little Rock, AR", st["interview"], D("2026-11-02"), D("2026-11-16"), "", "https://example.com/jobs/1"], R["Operations Manager"])
     check("applied with no day picked: follow up a week later, as the app reminds; done = nothing", pad(R["=1+1"])[8] == D("2026-11-11") and pad(R["Clerk"])[8] == "" and pad(R["Buyer"])[8] == D("2026-10-20"), (R["=1+1"], R["Clerk"]))
     check("newest first; a link that isn't a web page is left out", [r[1] for r in L] == ["Shift Lead", "=1+1", "Operations Manager", "Buyer", "Clerk"] and "javascript" not in G.text_of(g), L)
-    U = named(g.rows(I["summary"])); check("summary: how many at each stage", [U[st[k]][3] for k in ("saved", "applied", "interview", "offer", "closed")] == ["1", "2", "1", "0", "1"], U)
+    U = named(g.rows(I["summary"])); check("summary: how many at each stage", [U[st[k]][1] for k in ("saved", "applied", "interview", "offer", "closed")] == [1, 2, 1, 0, 1] and all(g.tab(I["summary"])["fmt"][("cell", 2 + i, 1)]["numberFormat"]["type"] == "NUMBER" for i in range(5)) and g.grid(I["summary"])[1][:2] == ["What", "How many"], U)
     check("summary: interviews and follow-ups, late ones too", U["Operations Manager, Sample Foods"][2:] == [D("2026-11-16"), "Interview"] and U["=1+1"][2:] == [D("2026-11-11"), "Follow up, late"] and U["Buyer, Old Co"][3] == "Follow up, late" and "Clerk, Done Co" not in U, U)
     check("no pay of any kind: not a number, not a heading", not re.search(r"9876\d|[Pp]ay|[Ss]alary|\$", G.text_of(g)), G.text_of(g)[:600]); a.close()
 
@@ -281,8 +281,8 @@ def t_looks(b, base):
         page = a.ctx.new_page(); page.set_viewport_size({"width": 1500, "height": 900})
         import datetime
         for s in g.book()["sheets"]:
-            rows = g.grid(s["id"]); fm = s["fmt"]; kind = lambda c: (fm.get(("col", c)) or {}).get("numberFormat", {}).get("type")
-            def cell(v, c, r): return "" if v == "" else html.escape((f"${v:,.2f}" if kind(c) == "CURRENCY" else (datetime.date(1899, 12, 30) + datetime.timedelta(days=v)).strftime("%b %-d, %Y" if os.name != "nt" else "%b %#d, %Y") if kind(c) == "DATE" else f"{v:,}") if isinstance(v, (int, float)) and r > 1 else str(v))
+            rows = g.grid(s["id"]); fm = s["fmt"]; kind = lambda c, r=-1: (fm.get(("cell", r, c)) or fm.get(("col", c)) or {}).get("numberFormat", {}).get("type")
+            def cell(v, c, r): return "" if v == "" else html.escape((f"${v:,.2f}" if kind(c, r) == "CURRENCY" else (datetime.date(1899, 12, 30) + datetime.timedelta(days=v)).strftime("%b %-d, %Y" if os.name != "nt" else "%b %#d, %Y") if kind(c) == "DATE" else f"{v:,}") if isinstance(v, (int, float)) and r > 1 else str(v))
             page.set_content("<style>body{font:14px Arial;margin:14px;display:inline-block}table{border-collapse:collapse}td{border:1px solid #d5d5d5;padding:4px 8px;white-space:nowrap}tr:nth-child(2) td{font-weight:bold;background:#f1f3f4}p{margin:8px 0;color:#1a73e8;font-weight:bold}</style><table>"
                              + "".join("<tr>" + (f"<td colspan={len(rows[1])}>{html.escape(str(row[0]))}</td>" if r == 0 else "".join(f"<td>{cell(v, c, r)}</td>" for c, v in enumerate(row))) + "</tr>" for r, row in enumerate(rows)) + f"</table><p>{html.escape(s['title'])}</p>")
             page.locator("body").screenshot(path=os.path.join(SHOTS, f"sheet_{s['title'].replace(' ', '_').lower()}.png"))

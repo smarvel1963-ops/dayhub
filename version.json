@@ -1,6 +1,10 @@
 {
- "version": "2.21",
+ "version": "2.22",
  "notes": {
+  "2.22": [
+   "📊 Google Sheet: long names wrap so you can read all of them, and the number of open to-dos sits next to the words instead of under Note.",
+   "🕒 Google Sheet: the sheet now uses your own time zone."
+  ],
   "2.21": [
    "✨ Update ready moved to the top: when a new version is out, the big green button is now across the top of every screen. Tap it and you're up to date."
   ],
