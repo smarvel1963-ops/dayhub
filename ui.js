@@ -2094,6 +2094,9 @@ function proEndsIn() {                  // days left on a plan set NOT to renew 
   const d = daysUntil(ymd(new Date(end)));
   return d <= 7 ? Math.max(0, d) : -1;
 }
+// 12/16 (master list 6.7 + 6.9): the buyer's own plan page, and a card that didn't go through. Never in the Google Play apps.
+const proPayBad = () => { if (STORE_MODE || !switchOn("PRO_GATE") || ownerPhone()) return false; const p = proEndsRec(); return !!p && p.status === "past_due"; };
+const proManage = (say = "Manage my plan") => STORE_MODE || !PLAN.MANAGE_URL ? "" : `<a class="btn sm ghost" href="${esc(PLAN.MANAGE_URL)}" target="_blank" rel="noopener" data-promanage="1">${say}</a>`;
 const proEndsWhen = d => d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
 // The unlock the paused line talks about: this hub's own, or (hubs Day Hub Pro covers) the Day Hub one.
 const lapsedRec = () => { const own = proState(), day = readPro(DAY_PRO_KEY); return own.buyer || !dayRides() || !day.buyer ? own : day; };
@@ -2189,7 +2192,8 @@ function drawProBox() {
   const syncLine = syncPaused() ? `<p class="fine" style="margin-top:0">⏸ <b>${w.say} ${w.many ? "are" : "is"} paused.</b> Your info is safe — on this phone${w.many ? " and in your Google Drive, and restoring a backup still works" : ", and the sheet stays in your Google Drive"}. ${!STORE_MODE && r.buyer && !r.ok ? `Renew ${esc(lapsedName(r))}, then tap Unlock below` : "Tap Unlock below"} and ${w.many ? "they pick up where they left off" : "it picks up where it left off"}.</p>`
     : ends < 0 ? "" : STORE_MODE ? (uses ? `<p class="fine" style="margin-top:0">⏳ ${w.say} ${w.many ? "end" : "ends"} ${proEndsWhen(ends)} on this phone.</p>` : "")
     : `<p class="fine" style="margin-top:0">⏳ <b>Ends ${proEndsWhen(ends)}</b> — it's set not to renew. Renew on Whop to keep ${uses ? (w.many ? `automatic ${w.say}` : "your Google Sheet up to date") : "it"}.</p>`;
-  g.innerHTML = `<h3>⭐ ${proName()}</h3>` + syncLine + (ownerPhone()
+  const payLine = proPayBad() ? `<p class="fine" style="margin-top:0">💳 <b>Your last payment didn't go through.</b> Update your card on Whop to keep ${esc(lapsedName(proEndsRec()))} on. Your info is safe.</p><div class="foot-actions">${proManage("Update my card")}</div>` : "";
+  g.innerHTML = `<h3>⭐ ${proName()}</h3>` + payLine + syncLine + (ownerPhone()
     ? `<div class="leg"><span>✅ Pro — this is the owner's phone</span></div>`
     : proViaDayHub() || proCopyOfDay()
     ? `<div class="leg"><span>✅ Included with your ${PLAN.NAME} on this phone</span></div>
@@ -2197,7 +2201,7 @@ function drawProBox() {
        <p class="fine" style="margin-top:6px">To take it off this phone, use Remove in Day Hub: ⚙ → ${PLAN.NAME}.</p>`
     : (familyPass() ? typeof fhBought === "function" && fhBought() : isPro())
     ? `<div class="leg"><span>✅ ${p.product === "dayhub" && hubPass() && !familyPass() ? `Included with ${PLAN.NAME}` : `${proName()} is on`} · ${who} · checked ${prettyDate(ymd(new Date(p.checked)))}</span></div>
-       <div class="foot-actions"><button class="btn sm ghost" data-pro="check">Check now</button><button class="btn sm ghost" data-pro="remove">Remove from this phone</button></div>
+       <div class="foot-actions"><button class="btn sm ghost" data-pro="check">Check now</button>${p.status === "friend" ? "" : proManage()}<button class="btn sm ghost" data-pro="remove">Remove from this phone</button></div>
        <p class="fine" style="margin-top:6px">${familyPass() ? `Your whole family is covered. Your own purchase can sit on up to ${PLAN.MAX_PHONES} of your phones.` : `One purchase works on up to ${PLAN.MAX_PHONES} phones.`} Removing it here frees this phone's spot${iosAlone() ? "" : " and takes it off every Hub on this phone"}.</p>`
     : STORE_MODE                                                    // v1.50 Play Store app: no price, no buy, no Whop
     ? what + `<p class="fine">Already have ${proName()}? Enter your email to unlock it on this phone.</p>

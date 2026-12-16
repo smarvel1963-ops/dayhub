@@ -54,6 +54,7 @@ const PLAN = Object.freeze({
   MONTHLY: "$4.99/month",
   YEARLY: "$29.99/year",
   WHOP_CHECKOUT_URL: "https://whop.com/commander-marvel-por-picks/day-hub-pro",
+  MANAGE_URL: "https://whop.com/@me/settings/memberships/",   // the buyer's own Whop page: change the card, change or stop the plan (12/16, master list 6.7). Web only.
   CONTACT_EMAIL: "smarvel1963@gmail.com",
   // What Pro unlocks. Everything else (all the cards, reminders, budget, lists,
   // trips...) is free forever and works with no account.

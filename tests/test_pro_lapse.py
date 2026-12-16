@@ -193,6 +193,21 @@ def main():
         check("no sync on: plain 'Day Hub Pro ends in 5 days', no syncing wording", "Day Hub Pro ends in 5 days" in h and "automatic syncing" not in h, h[-300:])
         a.close()
 
+        print("\n[7b. manage my plan, and a payment that failed (12/16)]")
+        a = phone(b, base, PRO_OK); a.js("openSettings()"); a.page.wait_for_timeout(200)
+        check("a paying buyer has 'Manage my plan', to their own page on Whop", a.js("(document.querySelector('#proBox [data-promanage]') || {}).href") == "https://whop.com/@me/settings/memberships/"
+              and "didn't go through" not in a.page.inner_text("#proBox") and "didn't go through" not in top(a))
+        a.js("closeSettings()"); a.js(pro(status="past_due")); h = top(a)
+        check("a failed payment: Home says so", "Your last payment didn't go through" in h, h[-300:])
+        a.js("openSettings()"); a.page.wait_for_timeout(200)
+        check("...and Settings says what to do, with the button, and Pro stays on meanwhile", "Update your card on Whop" in a.page.inner_text("#proBox") and "Update my card" in a.page.inner_text("#proBox") and a.js("isPro()"))
+        a.js("closeSettings()"); a.js(pro(status="friend")); a.js("openSettings()"); a.page.wait_for_timeout(200)
+        check("someone who has it free gets no plan button", a.js("!document.querySelector('#proBox [data-promanage]')"))
+        a.close()
+        a = phone(b, base, pro(status="past_due"), path="/?src=play"); h = top(a); a.js("openSettings()"); a.page.wait_for_timeout(200)
+        check("the Play app: no payment notice, no plan button, no Whop", "payment" not in h and a.js("!document.querySelector('[data-promanage]')") and "Whop" not in a.page.inner_text("#proBox"), h[-200:])
+        a.close()
+
         print("\n[8. the Play app: no Pro wording]")
         a = phone(b, base, PRO_ENDED, path="/?src=play")
         h = top(a)

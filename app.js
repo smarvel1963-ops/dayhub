@@ -3687,6 +3687,7 @@ function heroHtml() {
   if (syncPaused()) chips.unshift(`<button class="chip warn" data-open="sheet" data-prolapse="1">⏸ ${esc(pausedLine())} · ⚙</button>`);
   else { const d = proEndsIn(), uses = S.gcal.connected || S.sync.on || sheetOn(), w = syncWhat();
     if (d >= 0 && (uses || !STORE_MODE)) chips.unshift(`<button class="chip" data-open="sheet" data-prolapse="1">⏳ ${STORE_MODE ? `${w.say} ${w.many ? "end" : "ends"} ${proEndsWhen(d)} on this phone` : `${esc(lapsedName(proEndsRec()))} ends ${proEndsWhen(d)}${uses ? " · renew to keep automatic syncing" : ""}`} · ⚙</button>`); }
+  if (proPayBad()) chips.unshift(`<button class="chip warn" data-open="sheet" data-prolapse="1">💳 Your last payment didn't go through · tap to fix it</button>`);   // 12/16
   if (!TRAVEL && h >= 4 && h < 12 && (S.name || hasData(S))) chips.push(`<button class="chip" data-brief="open">☀️ Morning brief</button>`);
   // v1.50 (Scott 10/17: "when needed it should flash and draw attention to it"): the update chip pulses until tapped.
   // v1.58.15: an update waiting is no longer a chip here - one big bar sits on every screen instead (paintUpd)
