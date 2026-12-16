@@ -43,6 +43,7 @@ const STM_GLYPH = {
   x: '<path d="M4 4h4.5l4 5.6L17.2 4H20l-6.2 7.2L20.5 20H16l-4.3-6-5.1 6H3.8l6.6-7.6z" fill="#fff"/>',
   telegram: '<path d="M20.5 4.5 3.6 11c-1 .4-1 1.1-.2 1.3l4.3 1.4 1.6 5c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.1-2 4.4 3.2c.8.5 1.4.2 1.6-.8l2.9-13.6c.3-1.2-.4-1.7-1.5-1.3zM9 13.4l8.6-5.4-6.8 6.3-.3 3z" fill="#fff"/>',
   email: '<rect x="3" y="5.5" width="18" height="13" rx="2.2" fill="#fff"/><path d="M4.2 7.4 12 13l7.8-5.6" fill="none" stroke="#ea4335" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  play: '<path d="M6 4.2v15.6a.8.8 0 001.2.7l13-7.8a.8.8 0 000-1.4l-13-7.8a.8.8 0 00-1.2.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   share: '<path d="M12 3.5v11M7.5 8 12 3.5 16.5 8M5 12.5v6A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -56,11 +57,11 @@ let STM = { pick: 0, target: "", qr: true, msg: "", img: "", qrCanvas: null, qrB
 function stmApp() {
   const a = STM_APPS[typeof APP_ID !== "undefined" ? APP_ID : "dayhub"] || STM_APPS.dayhub;
   const link = typeof HOME_URL !== "undefined" ? HOME_URL : location.href.split(/[?#]/)[0];
-  return { name: a[0], c1: a[1], c2: a[2], emoji: a[3], tag: a[4], feats: a[5], link, icon: new URL("icon-512.png", link).href };
+  return { name: a[0], c1: a[1], c2: a[2], emoji: a[3], tag: a[4], feats: a[5], link, play: typeof playLink === "function" ? playLink() : "", icon: new URL("icon-512.png", link).href };
 }
 const stmScreens = A => [{ k: "home", title: A.name, sub: A.tag, emoji: A.emoji }, ...A.feats.map(([f, e]) => ({ k: "feat", title: f, sub: A.name, emoji: e }))];
 const stmPitch = A => `Check out ${A.name} by Marvel Corp - ${A.tag.replace(/\.$/, "")}. ${A.feats[0][0]}. Free to try:`;
-const stmMessage = A => `${(STM.msg || stmPitch(A)).trim()} ${A.link}`;
+const stmMessage = A => `${(STM.msg || stmPitch(A)).trim()} ${A.link}${A.play ? `\nOn Google Play: ${A.play}` : ""}`;   // 12/16: the Hubs that are public there (features.js PLAY_ON)
 
 // ---------------------------------------------------------------- the share picture (1080 x 1350, drawn on the phone)
 function stmLoadImg(src) { return new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
@@ -114,6 +115,7 @@ async function stmDraw(A, s) {
   x.textAlign = qr ? "left" : "center"; const tx = qr ? 330 : W / 2;
   x.fillStyle = "#ffffff"; x.font = "800 50px Inter, Arial, sans-serif"; x.fillText(qr ? "Scan to try it free" : "Try it free", tx, by + 100);
   x.fillStyle = "#f6d88e"; x.font = "600 32px Inter, Arial, sans-serif"; stmWrap(x, A.link.replace(/^https?:\/\//, ""), qr ? W - 420 : W - 200).slice(0, 2).forEach((l, i) => x.fillText(l, tx, by + 150 + i * 40));
+  if (A.play) { x.fillStyle = "#ffffff"; x.font = "700 30px Inter, Arial, sans-serif"; x.fillText("Also on Google Play", tx, by + 205); }
   return c;
 }
 async function stmRender() {
@@ -168,6 +170,7 @@ function stmCss() {
 .stm-link { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 18px; border: 1.5px solid rgba(160,140,255,.45); background: rgba(30,18,80,.75); }
 .stm-link > .stm-g { width: 22px; height: 22px; color: #f6d88e; flex: none; }
 .stm-link input { flex: 1; min-width: 0; border: 0; border-radius: 12px; padding: 10px; background: #e6e0ff; color: #2b1a6e; font: 600 13.5px "Inter", sans-serif; }
+.stm-play { margin-top: 8px; } .stm-play span { flex: 1; min-width: 0; display: grid; } .stm-play small { font: 600 12.5px "Inter", sans-serif; color: #dcd4ff; } .stm-play b { font: 800 16px "Inter", sans-serif; } .stm-play a { color: #f6d88e; font: 800 15px "Inter", sans-serif; padding: 12px 8px; }
 .stm-copy { width: 40px; height: 40px; border-radius: 12px; border: 0; background: linear-gradient(180deg, #ffe08a, #f2c14e); color: #1a1408; display: grid; place-items: center; cursor: pointer; flex: none; }
 .stm-copy .stm-g { width: 20px; height: 20px; }
 .stm-qrt { display: flex; align-items: center; gap: 6px; font: 700 12.5px/1.15 "Inter", sans-serif; flex: none; cursor: pointer; }
@@ -220,6 +223,7 @@ function stmHtml() {
     <div class="stm-picks">${S.map((s, i) => `<button class="stm-pick ${STM.pick === i ? "on" : ""}" data-stmpick="${i}" aria-pressed="${STM.pick === i}"><span class="stm-mini"><i>${s.emoji}</i><em>${esc(i ? s.title.split(/[:,-]/)[0] : A.name)}</em></span>${i ? esc(s.title.split(/[:,-]/)[0].split(" ").slice(0, 2).join(" ")) : "Home"}</button>`).join("")}</div>
     <div class="stm-link">${stmSvg("link")}<input id="stmLink" value="${esc(A.link)}" readonly aria-label="Your app link"><button class="stm-copy" data-stmcopy="1" aria-label="Copy the link">${stmSvg("copy")}</button>
       <label class="stm-qrt">Include<br>QR code<input type="checkbox" id="stmQr" ${STM.qr ? "checked" : ""} aria-label="Include the QR code"></label></div>
+    ${A.play ? `<div class="stm-link stm-play">${stmSvg("play")}<span><small>Also on</small><b>Google Play</b></span><a href="${esc(A.play)}" target="_blank" rel="noopener">See it</a><button class="stm-copy" data-stmcopy="play" aria-label="Copy the Google Play link">${stmSvg("copy")}</button></div>` : ""}
     <div class="stm-msg"><label for="stmMsg">Your message</label><textarea id="stmMsg" rows="3" maxlength="400">${esc(STM.msg || stmPitch(A))}</textarea></div>
     <section class="stm-where"><h3>${stmSvg("plane")}Share it anywhere</h3>
       <div class="stm-tgts">${STM_TARGETS.map(([k, l, c]) => `<button class="stm-tgt ${k === "instagram" ? "ig" : ""} ${STM.target === k ? "on" : ""}" data-stmto="${k}" aria-pressed="${STM.target === k}"><span style="background:${c}">${stmSvg(k)}</span>${l}</button>`).join("")}</div></section>
@@ -289,7 +293,7 @@ function stmWire(el) {
     if (d.stminfo) return toast("Pick a picture, check your message, choose where - then Preview & Share. Some apps need you to finish posting there.");
     if (d.stmpick !== undefined) { STM.pick = Number(d.stmpick); STM.msg = (document.getElementById("stmMsg") || {}).value || STM.msg; el.querySelectorAll(".stm-pick").forEach((x, i) => { x.classList.toggle("on", i === STM.pick); x.setAttribute("aria-pressed", String(i === STM.pick)); }); return stmRender(); }
     if (d.stmto) { STM.target = STM.target === d.stmto ? "" : d.stmto; el.querySelectorAll(".stm-tgt").forEach(x => { const on = x.dataset.stmto === STM.target; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); }); return; }
-    if (d.stmcopy) return stmCopyText(stmApp().link).then(ok => toast(ok ? "🔗 Link copied" : "Couldn't copy on this phone - hold the link to copy it"));
+    if (d.stmcopy) return stmCopyText(d.stmcopy === "play" ? stmApp().play : stmApp().link).then(ok => toast(ok ? "🔗 Link copied" : "Couldn't copy on this phone - hold the link to copy it"));
     if (d.stmgo) return stmPreview();
     if (d.stmback) return document.getElementById("stmPrev").classList.add("hidden");
     if (d.stmsend) return stmSend();

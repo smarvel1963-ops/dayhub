@@ -21,7 +21,7 @@ const SWITCHES = Object.freeze({
   PRO_LAPSE: true,    // ON 2026-11-01 (Scott "Yes, fix it"): Calendar sync + Drive backup PAUSE when Pro ends, with notices + smarter re-checks (v1.58b). OFF = they keep running after Pro ends, as before.
   AI_PUBLIC: true,    // ON 2026-10-03 (Scott: "turn it on"). Relay also needs Script Property AI_PUBLIC=true. OFF = only the owner passphrase works.
   GMAIL: false,       // Gmail -> plans. Waits on Google's restricted-scope verification.
-  STORE: false,       // "Get it on Google Play" link. Waits on the Play listing going live.
+  STORE: true,        // ON 2026-12-16 (Scott's master list, part 5 "Google Play download link"): "Get it on Google Play" for the Hubs in PLAY_ON below.
   CRUISE_PASS: true,  // ON 2026-10-07 (Scott: "go"). Whop prod_D1Rb57NYoYxR5 + relay v5 (deploy v10) live; unlock tested OK with the 10/7 test buy.
   TRIP_PASS: true,    // ON 2026-10-11 (Scott: "get it completed and listed today"). Whop prod_xFJeMtq6FYVgk + relay v6 (deploy v11) + TRIP_PRODUCT_ID live.
   AI_CREDITS: true,   // ON 2026-10-11 (Scott "ok"). Whop packs visible, relay v8 (deploy 13) counts PAYMENTS; marvelcalls test buy = 200 questions.
@@ -54,7 +54,6 @@ const PLAN = Object.freeze({
   MONTHLY: "$4.99/month",
   YEARLY: "$29.99/year",
   WHOP_CHECKOUT_URL: "https://whop.com/commander-marvel-por-picks/day-hub-pro",
-  PLAY_STORE_URL: "",
   CONTACT_EMAIL: "smarvel1963@gmail.com",
   // What Pro unlocks. Everything else (all the cards, reminders, budget, lists,
   // trips...) is free forever and works with no account.
@@ -137,6 +136,9 @@ const STORE_MODE = (() => {
 // v2.23 (found by the store pictures 12/16): the Google Play apps have no print screen, so window.print() does nothing there. A print or "Save as PDF" button
 // is drawn only where it works; in the Play apps Share stands in its place. Every print button asks this one line.
 const CAN_PRINT = !STORE_MODE && !/MarvelHubApp|; wv\)/.test(typeof navigator !== "undefined" && navigator.userAgent || "") && typeof window !== "undefined" && typeof window.print === "function";
+// The Hubs that are PUBLIC on Google Play (each address opened 12/16). Add a Hub here the day Google publishes it; a Hub that isn't public never shows a link.
+const PLAY_ON = Object.freeze(["dayhub", "moneyhub", "autohub", "pethub", "familyhub", "cookinghub"]);
+const playLink = () => typeof APP_ID !== "undefined" && PLAY_ON.includes(APP_ID) && switchOn("STORE") ? "https://play.google.com/store/apps/details?id=com.marvelcorp." + APP_ID : "";
 const hubHref = u => STORE_MODE && u ? u + (u.includes("?") ? "&" : "?") + "src=play" : u;
 
 const OWNER_KEY = "dayhub.owner";

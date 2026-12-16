@@ -1777,8 +1777,8 @@ function drawInstallBox() {
     : INSTALL_EVT ? `<button class="btn sm" data-install="1">📲 Install ${APP_NAME}</button>`
     : isIOS() ? `<p class="fine" style="margin-top:0">Tap <b>Share</b> (the square with the arrow) → <b>Add to Home Screen</b>. Open ${APP_NAME} from that icon — iPhone only sends reminders to installed apps.</p>`
     : `<p class="fine" style="margin-top:0">In your browser menu <b>⋮</b> choose <b>Install app</b> or <b>Add to Home screen</b>.</p>`) +
-    (switchOn("STORE") && PLAN.PLAY_STORE_URL && !standalone() && !isIOS()
-      ? `<a class="btn sm ghost" style="margin-top:8px" href="${esc(PLAN.PLAY_STORE_URL)}" target="_blank" rel="noopener">▶ Get it on Google Play</a>` : "");
+    (playLink() && !STORE_MODE && !standalone() && !isIOS()
+      ? `<a class="btn sm ghost" style="margin-top:8px" href="${esc(playLink())}" target="_blank" rel="noopener">▶ Get it on Google Play</a>` : "");
 }
 
 // --------------------------------------------------------------- packages

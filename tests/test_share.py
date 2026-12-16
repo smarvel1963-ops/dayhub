@@ -57,6 +57,8 @@ def main():
         check("9 places to share it", a.js("[...document.querySelectorAll('#stmSheet .stm-tgt')].map(x => x.innerText.trim()).join('|')") == "Text|Messenger|Facebook|FB Groups|Instagram|TikTok|X|Telegram|Email")
         pic1 = wait_pic(a)
         check("the share picture is really drawn (a 1080 x 1350 PNG)", a.js("STM.canvas.width + 'x' + STM.canvas.height") == "1080x1350", a.js("STM.canvas && STM.canvas.width"))
+        check("Day Hub is public on Google Play: the page has its link, and the message names it", a.js("document.querySelector('#stmSheet .stm-play a').href") == "https://play.google.com/store/apps/details?id=com.marvelcorp.dayhub"
+              and "On Google Play: https://play.google.com/store/apps/details?id=com.marvelcorp.dayhub" in a.js("stmMessage(stmApp())"))
         a.page.click("#stmSheet .stm-round[data-stmclose]"); a.page.wait_for_timeout(150)
         check("the back arrow closes it", not opened(a))
         a.page.click("#hero .stm-hero"); a.page.wait_for_timeout(300); a.page.go_back(); a.page.wait_for_timeout(200)
@@ -75,6 +77,7 @@ def main():
         a.page.click("#jhSheet .jh-mrow[data-stm]"); a.page.wait_for_function("typeof stmOpen === 'function' && !!document.getElementById('stmSheet')")
         t = a.js("document.getElementById('stmSheet').innerText")
         check("it's Job Hub's: name, tagline, link", "JOB HUB" in t and "Your next job, found." in t and a.js("document.getElementById('stmLink').value").endswith("/jobhub/"), t[:300])
+        check("Job Hub isn't on Google Play: no link and no mention", a.js("!document.querySelector('#stmSheet .stm-play') && !stmMessage(stmApp()).includes('Google Play')"))
         check("it sits over Job Hub's own page (nothing behind it closes)", a.js("JH_OPEN") and a.js("getComputedStyle(document.getElementById('stmSheet')).zIndex") == "9000")
         p0 = wait_pic(a)
         a.page.click("#stmSheet [data-stmpick='2']"); a.page.wait_for_timeout(200)
