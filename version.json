@@ -1,6 +1,17 @@
 {
- "version": "2.25",
+ "version": "2.27",
  "notes": {
+  "2.27": [
+   "🔠 All Hubs: Text size is in Settings now: Regular, Big or Biggest.",
+   "↩️ All Hubs: Closed the app in the middle of a page? The next time you open it, it offers to take you back there.",
+   "🗑️ All Hubs: Remove anything and Undo is right there, pictures too. Erase offers to save a copy first.",
+   "💬 All Hubs: Report a problem or Send an idea, in Settings.",
+   "📋 All Hubs: Free and Pro side by side, a button to manage your plan, and a reminder before a plan ends.",
+   "🏷️ Collection Hub: List it on UseMart opens UseMart's form with your listing already filled in. You check it and post it."
+  ],
+  "2.26": [
+   "🔢 All Hubs: The last line on Home and in Settings now says how many times the app has been downloaded, Google Play and our website added up. Two dashes mean the first count isn't in yet."
+  ],
   "2.25": [
    "⛅ All Hubs: Weather for US places now comes straight from the National Weather Service. The weather card says where its numbers come from.",
    "🚢 Cruise Hub: A US port shows its forecast about a week ahead, without a UV number. Ports outside the US still show up to 16 days ahead.",

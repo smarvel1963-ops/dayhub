@@ -1745,3 +1745,6 @@ body.ptapp .sheet-body:not(.pt-sheet), body.ckapp .sheet-body:not(.ck-sheet) { c
 .erase-ask b { font-size: 17px; } .erase-ask p { margin: 0; font-size: 15px; line-height: 1.45; }
 .erase-ask .foot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; } .erase-ask .btn { min-height: 48px; width: 100%; }
 .erase-ask .erase-go { background: var(--red, #dc2626); color: #fff; }
+
+/* v2.26 the last line of Home: the version and how many downloads (ui.js verFoot). Under everything, whatever order a look puts its parts in; its own dark pill, so it reads on any art, light or dark */
+#verFoot { order: 999; grid-column: 1 / -1; column-span: all; align-self: center; justify-self: center; width: fit-content; max-width: calc(100% - 20px); margin: 10px auto 14px; padding: 6px 14px; border-radius: 14px; background: rgba(10, 14, 28, .74); color: #f1f4ff; text-align: center; font-size: 13px; line-height: 1.4; font-weight: 600; text-shadow: none; } #verFoot small { display: block; font-size: 12px; font-weight: 500; color: #d5dcf0; } .arrange-link:has(+ #verFoot) { margin-bottom: 4px; }

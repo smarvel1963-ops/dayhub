@@ -1,0 +1,18 @@
+{
+ "asOf": "2026-12-16",
+ "apps": {
+  "dayhub": { "play": null, "web": null },
+  "cruisehub": { "play": null, "web": null },
+  "triphub": { "play": null, "web": null },
+  "homehub": { "play": null, "web": null },
+  "autohub": { "play": null, "web": null },
+  "moneyhub": { "play": null, "web": null },
+  "healthhub": { "play": null, "web": null },
+  "familyhub": { "play": null, "web": null },
+  "pethub": { "play": null, "web": null },
+  "cookinghub": { "play": null, "web": null },
+  "jobhub": { "play": null, "web": null },
+  "collectionhub": { "play": null, "web": null },
+  "hubuniverse": { "play": null, "web": null }
+ }
+}

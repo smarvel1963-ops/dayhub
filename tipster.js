@@ -247,13 +247,7 @@ function tipTappable(e) {
 // Home, with nothing on top of it: the Home tab of whichever look, no sheet or page open, nothing laid over the middle of the screen.
 function tipOnHome() {
   const b = document.body; if (!b || ["hub-locked", "tour-on", "bx-on"].some(c => b.classList.contains(c))) return false;
-  if (typeof TAB !== "undefined" && TAB !== "home") return false;
-  if (MODE === "money" && typeof MT_TAB !== "undefined" && MT_TAB !== "home") return false;
-  if (MODE === "health" && typeof HW_TAB !== "undefined" && HW_TAB !== "home") return false;
-  if ((typeof PT_OPEN !== "undefined" && PT_OPEN) || (typeof CK_OPEN !== "undefined" && CK_OPEN) || (typeof JH_OPEN !== "undefined" && JH_OPEN) || (typeof HH_OPEN !== "undefined" && HH_OPEN)
-    || (typeof MH_OPEN !== "undefined" && MH_OPEN) || (typeof FH_OPEN !== "undefined" && FH_OPEN) || (typeof UNI_OPEN !== "undefined" && UNI_OPEN)) return false;
-  if ((typeof DT_SCREEN !== "undefined" && DT_SCREEN) || (typeof CT_SCREEN !== "undefined" && CT_SCREEN) || (typeof TT_SCREEN !== "undefined" && TT_SCREEN)   // a new look's full screen,
-    || (typeof HT_SCREEN !== "undefined" && HT_SCREEN) || (MODE === "auto" && typeof AT !== "undefined" && AT && (AT.page || AT.car))) return false;          // opened from Home
+  if (!onHomePage()) return false;
   if ([...document.querySelectorAll(".sheet:not(.hidden), dialog[open], #stmSheet:not(.hidden), #bxSheet:not(.hidden), #tourSheet:not(.hidden)")].some(e => e.getClientRects().length)) return false;
   const mid = tipTopAt(innerWidth / 2, innerHeight / 2);
   return !!mid && !!mid.closest("#cards, #hero");
