@@ -327,12 +327,13 @@ const sReady = () => STOKEN && Date.now() < STOKEN_EXP;
 
 function load() {
   let s, raw = null;
-  try { raw = localStorage.getItem(STORE); } catch (e) { /* private mode */ }
+  try { raw = SAVED_RAW = localStorage.getItem(STORE); } catch (e) { /* private mode */ }
   HUB_FIRST_OPEN = raw === null;                                  // v1.68: nothing of this Hub on this phone yet = its first open (the tour)
   if (raw === null && MODE === "cruise") return normalize(adoptFromDayHub());
   try { s = JSON.parse(raw || "{}"); }
-  catch (e) { s = {}; if (sheetOn()) sheetSet({ hold: 1, sent: "" }); }        // v2.12: what was saved can't be read, so this Hub starts empty: its Google Sheet stays as it is
-  return normalize(s);
+  catch (e) { s = {}; SAVED_RAW = null; if (sheetOn()) sheetSet({ hold: 1, sent: "" }); }        // v2.12: what was saved can't be read, so this Hub starts empty: its Google Sheet stays as it is
+  s = normalize(s); if (raw === null) SAVED_RAW = JSON.stringify(s);      // a brand-new phone: two windows opened before anything was typed join too
+  return s;
 }
 // Start-up AND restore/import both come through here (v0.17 restore skipped it,
 // so an old backup could stop reminders). Bad or old-shape data is repaired
@@ -417,8 +418,81 @@ function normalize(raw) {
   if (!Array.isArray(s.mail.found)) s.mail.found = [];
   return safeIds(s);
 }
+// 12/16 TWO WINDOWS OF ONE APP (the installed app and a browser tab keep their things in the same place). Every save writes everything, so a window that was
+// opened earlier used to write its old copy over what was just typed in the other one. Now a window takes in what another one saved (the "storage" message,
+// and again when it is looked at), and a save that finds something it hasn't seen joins the two: both windows' changes stay, what either took off stays off.
+// When both changed the very same thing, the window that saves last wins. SAVED_RAW = the saved text this window last read or wrote; null = don't join (Erase).
+let SAVED_RAW = null, ADOPTING = false, SAVE_HUSH = 0;
+function merge3(base, mine, his) {
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b), obj = x => !!x && typeof x === "object" && !Array.isArray(x);
+  if (same(mine, base) || same(mine, his)) return his;
+  if (same(his, base)) return mine;
+  if (obj(mine) && obj(his)) {
+    const b = obj(base) ? base : {}, out = {}, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    for (const k of new Set([...Object.keys(his), ...Object.keys(mine)])) {
+      if (k === "__proto__") continue;
+      if (has(mine, k) && has(his, k)) out[k] = merge3(b[k], mine[k], his[k]);
+      else { const one = has(mine, k) ? mine[k] : his[k]; if (!has(b, k) || !same(one, b[k])) out[k] = one; }      // new, or changed by one while the other took it off: it stays
+    }
+    return out;
+  }
+  if (Array.isArray(mine) && Array.isArray(his)) {
+    const b = Array.isArray(base) ? base : [], L = [b, mine, his], ids = a => a.map(x => obj(x) && (typeof x.id === "string" || typeof x.id === "number") ? String(x.id) : null);
+    if (L.every(a => { const i = ids(a); return !i.includes(null) && new Set(i).size === i.length; })) {
+      const at = a => new Map(a.map(x => [String(x.id), x])), B = at(b), M = at(mine), H = at(his), out = [];
+      for (const x of his) { const k = String(x.id); if (M.has(k)) out.push(merge3(B.get(k), M.get(k), x)); else if (!B.has(k) || !same(x, B.get(k))) out.push(x); }
+      mine.forEach((x, i) => { const k = String(x.id); if (H.has(k) || (B.has(k) && same(x, B.get(k)))) return; const before = i && out.findIndex(y => String(y.id) === String(mine[i - 1].id)); if (!i) out.unshift(x); else if (before >= 0) out.splice(before + 1, 0, x); else out.push(x); });
+      return out;
+    }
+    if (L.every(a => a.every(x => x === null || typeof x !== "object"))) return [...his.filter(x => mine.includes(x) || !b.includes(x)), ...mine.filter(x => !his.includes(x) && !b.includes(x))];
+  }
+  return mine;
+}
+function joinWindows(raw) {
+  const his = JSON.parse(raw); if (!his || typeof his !== "object" || Array.isArray(his)) throw new Error("not a save");
+  graft(S, normalize(merge3(JSON.parse(SAVED_RAW), JSON.parse(JSON.stringify(S)), his))); SAVED_RAW = raw;
+}
+// Puts the joined things INTO what this window already holds, entry by entry, instead of swapping it: a form that is open, or an answer still on its way,
+// keeps hold of the same entry, so what it writes next isn't lost.
+function graft(t, m) {
+  const obj = x => !!x && typeof x === "object" && !Array.isArray(x), put = (a, b) => (obj(a) && obj(b)) || (Array.isArray(a) && Array.isArray(b)) ? graft(a, b) : b;
+  if (Array.isArray(t)) {
+    const byId = new Map(t.filter(x => obj(x) && x.id !== undefined).map(x => [String(x.id), x])), next = m.map(x => obj(x) && x.id !== undefined && byId.has(String(x.id)) ? put(byId.get(String(x.id)), x) : x);
+    t.splice(0, t.length); next.forEach(x => t.push(x)); return t;
+  }
+  for (const k of Object.keys(t)) if (!Object.prototype.hasOwnProperty.call(m, k)) delete t[k];
+  for (const k of Object.keys(m)) t[k] = put(t[k], m[k]);
+  return t;
+}
+function otherWindow() {                                               // another window of this app saved: take it in before anything is done here
+  if (ADOPTING || !S || SAVED_RAW === null) return;
+  try { const raw = localStorage.getItem(STORE); if (raw === null || raw === SAVED_RAW) return; joinWindows(raw); } catch (e) { return; }
+  if (UNDO) { UNDO = null; UNDO_PICS = []; document.getElementById("toast").classList.remove("show"); }                       // its Undo would put the old things back over the new ones
+  const el = document.activeElement; if (document.hidden || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;       // drawn when it is looked at, and never under someone's typing
+  ADOPTING = true; try { render(); } catch (e) { console.warn("Could not redraw what another window saved", e); } finally { ADOPTING = false; }           // drawing never saves here: two windows would answer each other for ever
+}
+window.addEventListener("storage", e => { if (e.key === STORE) otherWindow(); });
+window.addEventListener("focus", otherWindow); window.addEventListener("pageshow", otherWindow);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) otherWindow(); });                                // before ui.js's own (it draws)
 function saveLocal() {
-  try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* private mode */ }
+  if (ADOPTING) return;
+  try {
+    const now = localStorage.getItem(STORE);
+    if (now !== null && SAVED_RAW !== null && now !== SAVED_RAW) try { joinWindows(now); } catch (e) { /* what is there can't be read: this copy replaces it, as before */ }
+    const raw = JSON.stringify(S); localStorage.setItem(STORE, raw); SAVED_RAW = raw;
+    const b = document.getElementById("saveLost"); if (b) b.remove();
+  } catch (e) { saveLost(); }
+}
+// 12/16 A save that didn't work used to say nothing. All the Hubs on a phone share one small space, so it can fill up.
+function saveLost() {
+  if (document.getElementById("saveLost") || Date.now() < SAVE_HUSH) return;
+  const el = document.createElement("div"); el.id = "saveLost"; el.setAttribute("role", "alert");
+  el.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:9999;max-width:520px;margin:0 auto;padding:14px 16px;border-radius:16px;background:#7f1d1d;color:#fff;font:700 16px/1.4 Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45)";
+  el.innerHTML = `<div style="padding-right:36px">Your last change isn't saved. This phone has no room left for ${esc(APP_NAME)}, or this is a private window.</div><div style="display:flex;gap:8px;margin-top:10px"><button type="button">Save a copy</button><button type="button">Try again</button></div><button type="button" aria-label="Close" style="position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">✕</button>`;
+  const [copy, again, shut] = el.querySelectorAll("button"); shut.onclick = e => { e.stopPropagation(); SAVE_HUSH = Date.now() + 600000; el.remove(); };       // said again in 10 minutes
+  [copy, again].forEach((x, i) => { x.style.cssText = `flex:1;min-height:48px;border-radius:12px;border:2px solid #fff;font:800 16px Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;cursor:pointer;${i ? "background:transparent;color:#fff" : "background:#fff;color:#7f1d1d"}`; });
+  copy.onclick = e => { e.stopPropagation(); exportData(); }; again.onclick = e => { e.stopPropagation(); el.remove(); saveLocal(); if (!document.getElementById("saveLost")) toast("Saved"); };
+  document.body.appendChild(el);
 }
 // Every change is saved on the phone at once; with backup on it also goes to
 // the user's Drive a few seconds later (one upload per burst of edits).
@@ -2656,7 +2730,7 @@ function eraseAll() {
   ERASE_ARMED = 0; snap(); const keepName = S.name;
   // NOT closeSettings(): that saves the still-open form, which would write the
   // old name / city straight back into the erased app (caught by the test suite).
-  CLOUD_PENDING = null; S = blank(); saveLocal(); WXDATA = null; WX_N++; WX_ERASED = Date.now(); document.getElementById("sheet").classList.add("hidden");
+  CLOUD_PENDING = null; S = blank(); SAVED_RAW = null; saveLocal(); WXDATA = null; WX_N++; WX_ERASED = Date.now(); document.getElementById("sheet").classList.add("hidden");
   forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); (MODE === "cooking" ? ["familyhub", "dayhub"] : [APP_ID]).forEach(k => localStorage.removeItem(k + ".wait.v1")); } catch (e) { /* the same; .calx = the closed to-do notes, .wait = groceries on their way (v2.16) */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();

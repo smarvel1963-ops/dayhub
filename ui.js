@@ -2474,7 +2474,7 @@ catch (e) {
   document.getElementById("bootSave").onclick = () => { const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([localStorage.getItem(STORE) || ""], { type: "application/json" }));
     a.download = `${APP_ID}-saved-data.json`; document.body.appendChild(a); a.click(); };
-  document.getElementById("bootReset").onclick = () => { S = blank(); saveLocal(); if (sheetOn()) sheetSet({ hold: 1, sent: "" }); location.reload(); };   // v2.12: the Google Sheet may be the only copy left
+  document.getElementById("bootReset").onclick = () => { S = blank(); SAVED_RAW = null; saveLocal(); if (sheetOn()) sheetSet({ hold: 1, sent: "" }); location.reload(); };   // v2.12: the Google Sheet may be the only copy left
 }
 hcLoad();
 hlLoad();                                                              // v2.14 the links between the Hubs (hublinks.js)
