@@ -37,6 +37,18 @@ WIDE = """() => { const W = innerWidth, o = []; if (document.documentElement.scr
     if (!ok && getComputedStyle(e).position !== 'fixed' && !e.closest('svg')) o.push((e.className || e.tagName).toString().slice(0, 40) + ' to ' + Math.round(r.right)); }
   return o.slice(0, 6); }"""
 
+# words that don't fit: cut short at the top of Home or in a button, under a button at the top, or wider than their own button
+FITS = """(() => { const o = [], vis = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && +s.opacity > .05 && r.width > 1 && r.height > 1; };
+  const B = [...document.querySelectorAll('button, a.btn, [role=button]')].filter(vis), T = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (T.nextNode()) { const n = T.currentNode, p = n.parentElement, w = n.data.trim(); if (!w || !p || !/[a-z0-9]/i.test(w) || p.closest('svg, script, style, #toast, #mbBar, #verFoot, option') || !vis(p)) continue;
+    const g = document.createRange(); g.selectNodeContents(n); const R = [...g.getClientRects()].filter(r => r.width > 1); if (!R.length) continue;
+    const t = Math.min(...R.map(r => r.top)), l = Math.min(...R.map(r => r.left)), r = Math.max(...R.map(r => r.right)), b = Math.max(...R.map(r => r.bottom)), own = p.closest('button, a.btn, [role=button]'); if (t + scrollY > 1400 || r < 0 || l > innerWidth) continue; let long = false;
+    for (let e = p; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) { if (t < 170 && !own || w.length <= 14) o.push('cut short: ' + w.slice(0, 30)); long = true; break; } }
+    if (own && !long) { const q = own.getBoundingClientRect(); if (l < q.left - 1 || r > q.right + 1) o.push('wider than its button: ' + w.slice(0, 30)); }
+    else if (!own && t < 170 && t >= 0) for (const x of B) { const q = x.getBoundingClientRect(); if (x.contains(p) || p.contains(x) || q.width > innerWidth * .8 || getComputedStyle(x).position === 'fixed') continue; if (R.some(z => z.left < q.right - 2 && z.right > q.left + 2 && z.top < q.bottom - 4 && z.bottom > q.top + 4)) { o.push('under a button: ' + w.slice(0, 30)); break; } } }
+  for (const x of B) { const q = x.getBoundingClientRect(); if (q.top >= 0 && q.top < 170 && q.left < innerWidth && q.right > innerWidth + 1 && !x.closest('.chips')) o.push('off the edge: ' + (x.getAttribute('aria-label') || x.innerText || '').trim().slice(0, 30)); }
+  return [...new Set(o)].slice(0, 8); })()"""
+
 def one(b, base, hid):
     name = M.HUBS[hid]["name"]; print(f"\n[{name}]")
     for width in (360, 412):
@@ -59,10 +71,10 @@ def one(b, base, hid):
             check("Big: the page is laid out 313 wide and fills the screen", abs(a.js("innerWidth") - 313) <= 2, a.js("innerWidth")); check("Big is marked", a.js("document.querySelector('#textBox .on').dataset.textsize") == "big")
             shot(a, f"{hid}_set_big"); a.js("closeSettings()")
         else: a.js("textSizeSet('big')"); a.page.wait_for_timeout(350)
-        check(f"Big on a {width}-wide phone: nothing sideways on Home", a.js(WIDE) == [], a.js(WIDE)); shot(a, f"{hid}_{width}_big")
+        check(f"Big on a {width}-wide phone: nothing sideways on Home", a.js(WIDE) == [], a.js(WIDE)); check("...every word fits", a.js(FITS) == [], a.js(FITS)); shot(a, f"{hid}_{width}_big")
         a.js("textSizeSet('max')"); a.page.wait_for_timeout(350); want = max(300, round(width / 1.3))
         check(f"Biggest: laid out {want} wide", abs(a.js("innerWidth") - want) <= 2, a.js("innerWidth"))
-        check("...nothing sideways on Home", a.js(WIDE) == [], a.js(WIDE)); shot(a, f"{hid}_{width}_max")
+        check("...nothing sideways on Home", a.js(WIDE) == [], a.js(WIDE)); check("...every word fits", a.js(FITS) == [], a.js(FITS)); shot(a, f"{hid}_{width}_max")
         M.fresh(a); check("opened again: still Biggest", abs(a.js("innerWidth") - want) <= 2 and a.js("textSize()") == "max", a.js("innerWidth"))
         if width == 412:
             a.page.goto(base + M.HUBS["dayhub" if hid != "dayhub" else "pethub"]["path"]); a.page.wait_for_function("typeof render === 'function'"); a.page.wait_for_timeout(300)
@@ -161,6 +173,7 @@ def picked(b, base):
           return [...document.querySelectorAll('.tile.on')].filter(e => e.getBoundingClientRect().width).map(e => { const s = getComputedStyle(e), g = n(s.backgroundColor), a = L(n(s.color)), k = L(g); return [(e.innerText || '').trim().slice(-12), g.length === 3 || g[3] === 1, +((Math.max(a, k) + .05) / (Math.min(a, k) + .05)).toFixed(1)]; }); })()""")
         if want == "light": check("Cruise Hub: the picked button is solid and its word can be read", len(r) > 0 and all(x[1] and x[2] >= 4.5 for x in r), r)
         e = a.js("[...document.querySelectorAll('.tl-row .chev')].map(x => Math.round(x.getBoundingClientRect().right)).filter(Boolean)"); check(f"Cruise Hub ({want}): every arrow at the same edge", len(set(e)) <= 1, sorted(set(e))); shot(a, f"cruise_picked_{want}"); a.ctx.close()
+    a = M.app(Phone(b), base, "triphub", "classic", width=390, height=844); e = a.js("[...document.querySelectorAll('.rn-row .chev')].map(x => Math.round(x.getBoundingClientRect().right)).filter(Boolean)"); check("Trip Hub (classic): every arrow at the same edge", len(e) > 1 and len(set(e)) == 1, e); a.ctx.close()
     a = M.app(Phone(b), base, "collectionhub", None, width=390, height=844); a.js("showCl('research', false)"); a.page.wait_for_timeout(400)
     g = a.js("(() => { const f = document.querySelector('[data-clsrq]'), c = f.querySelector('.cl-cta').getBoundingClientRect(), s = f.querySelector('select').getBoundingClientRect(); return Math.round(c.top - s.bottom); })()"); check("Collection Hub: room between the list and Research", g >= 8, g); shot(a, "coll_research"); a.ctx.close()
 

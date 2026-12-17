@@ -224,3 +224,7 @@ body.mt .mh-refer-h { margin: 8px 0 6px; font-size: 13px; letter-spacing: .07em;
 body.mt .mh-refer-row small, body.mt .mh-refer-fine { color: var(--mt-dim); opacity: 1; }
 body.mt .mh-refer-go { background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a843 58%, #9c6d1c); color: #2a1c05; border: 1px solid var(--mt-gold-hi); }
 body.mt .mh-refer-x { color: var(--mt-gold-hi); }
+/* 12/16 biggest letters (a phone laid out 300 to 345 wide): the name is whole and never runs under a button */
+@media (max-width: 345px) { body.mt .mt-top { gap: 6px; } body.mt .mt-top .mt-logo { width: 32px; height: 36px; } body.mt .mt-top .mt-brand { font-size: 22px; }
+  body.mt .mt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.mt .mt-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 346px) and (max-width: 400px) { body.mt .mt-top .mt-brand { font-size: 28px; } }   /* 12/16: "Money H…" on a 360-wide phone */

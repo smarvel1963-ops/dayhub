@@ -294,3 +294,5 @@ body.ht.htn .ht-valyoy.up { color: #7fd99a; } body.ht.htn .ht-valyoy.down { colo
 body.ht.htn .ht-phdel, body.ht.htn .ht-pdel { color: #ffb4a8 !important; }
 body.ht.htn .ht-paints button[aria-pressed=true] { border-color: #f2c14e; box-shadow: 0 0 0 2px #f2c14e; }
 body.ht.htn .hos-ring b, body.ht.htn .hpv b { color: var(--ht-ink); }
+/* 12/16 biggest letters (a phone laid out 300 to 345 wide): the name is whole and never runs under a button */
+@media (max-width: 345px) { body.ht .ht-top { gap: 5px; } body.ht .ht-hero .ht-brand b { font-size: 19.5px; } body.ht .ht-brand small.ht-by { font-size: 9.5px; letter-spacing: .04em; white-space: nowrap; } }
