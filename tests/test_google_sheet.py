@@ -484,7 +484,7 @@ def t_phones(b, base):
     a.page.clock.run_for(5000); a.js("S.bills.push({ id: 'w', name: 'Added in window one', amount: 5, day: 8, paid: '', auto: false, cat: 'housing', url: '' }); save()"); settle(a, 60000)
     two.evaluate("window.dispatchEvent(new Event('online')); 0"); two.clock.run_for(60000); two.wait_for_timeout(300)
     check("two windows of one Hub: the older one never puts its old rows back", "Added in window one" in text_of(G), G.rows(4202))
-    said = two.evaluate("sheetPush('tap')"); check("...not even on a tap: it says which window to use", said == "old" and "Added in window one" in text_of(G), said)
+    said = two.evaluate("sheetPush('tap')"); check("...and a tap there sends the newest rows: it took in window one's changes (12/16)", said != "old" and "Added in window one" in text_of(G) and two.evaluate("S.bills.some(x => x.id === 'w')"), said)
     a.close()
 
     G = Google(); a = phone(b, base, G, "money"); connect(a); rows = G.rows(4202); w = G.writes()
