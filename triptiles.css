@@ -434,3 +434,5 @@ body.tt.ttn .trip-map { border-color: rgba(96, 182, 255, .8); }
 body.tt.ttn #helpSheet .help-btn[data-help="contacts"] { background: #13295c; color: var(--text); border-color: rgba(150, 195, 255, .5); }
 body.tt.ttn #bookSheet .leave-line b { color: #fdba74; }
 body.tt.ttn #wrapSheet .wrap-stat { background: #13295c; border-color: rgba(150, 195, 255, .35); }
+/* 12/16 biggest letters (a phone laid out 300 to 345 wide): the name is whole and never runs under a button */
+@media (max-width: 345px) { body.tt .tt-top { gap: 5px; } body.tt .tt-hero .tt-brand b { font-size: 20px; } body.tt .tt-brand small.tt-by { font-size: 9px; letter-spacing: .04em; white-space: nowrap; } }

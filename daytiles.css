@@ -354,3 +354,5 @@ body.dt .pulse .pdial { display: none; }
   body.dt.dt-art[data-tab="home"] #hero .pulse .pdial { display: block; width: min(100%, 162px); height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35)); }
   body.dt.dt-art[data-tab="home"] #hero .verdict { font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .75); }
 }
+/* 12/16 biggest letters (a phone laid out 300 to 345 wide): the name is whole and never runs under a button */
+@media (max-width: 345px) { body.dt.dt-art[data-tab="home"] #hero .hero-top { justify-content: flex-start; } body.dt.dt-art[data-tab="home"] #hero .hero-top::after { font-size: 12.5px; margin-top: 8px; } }
