@@ -26,7 +26,7 @@ const TIP_LOOK = {
   homehub: ["🏡", "#14b8a6", "#134e4a"], autohub: ["🚗", "#ef4444", "#3f1012"], moneyhub: ["💰", "#22c55e", "#064e3b"],
   healthhub: ["❤️", "#2dd4bf", "#0f3d3a"], familyhub: ["👨‍👩‍👧", "#2e86de", "#3b1d6e"], pethub: ["🐾", "#f97316", "#4a1d0f"],
   cookinghub: ["🍳", "#d9442e", "#5a1a0e"], jobhub: ["💼", "#e2b04a", "#0c1a3e"], hubuniverse: ["🌌", "#6366f1", "#1e1b4b"],
-  collectionhub: ["🪙", "#e9b949", "#101f45"],
+  collectionhub: ["🪙", "#e9b949", "#101f45"], seniorhub: ["🧓", "#8fc6d1", "#0c2c37"],
 };
 // "Did you know?" - [id, words, Show me (optional), a switch it needs (optional)]. Each line is a feature that is really in that Hub.
 // Show me: tools:cal / tools:notes / tools:calc (basics.js), share (Share the Magic), tour (How it works), data (Settings -> My data),
@@ -115,6 +115,7 @@ const TIP_TIPS = {
     ["iv", "Add an interview time and Job Hub reminds you."],
     ["fu", "Set a follow-up date on a job so you remember to check back."],
     ["cal", "Interviews and follow-ups show on the Calendar in ⚙ Settings → Tools.", "tools:cal"]],
+  seniorhub: [["num", "Every button has a number. Someone on the phone can say: press 3."], ["scam", "Not sure about a message or a call? Press 3 on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."]],
   collectionhub: [   // 12/16: it was missing, so he would have given Day Hub's tips here
     ["snap", "Snap a photo of a piece and the AI helper suggests what it is and a rough value. You check every detail before it's saved."],
     ["sets", "Sets & Progress shows how far along each set is and what's still missing."],

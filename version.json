@@ -1,6 +1,9 @@
 {
- "version": "2.27",
+ "version": "2.28",
  "notes": {
+  "2.28": [
+   "🧓 Senior Hub is here, our newest app: big buttons, big words and one thing on each page. People to call, bills, plans, papers and help near you."
+  ],
   "2.27": [
    "🔠 All Hubs: Text size is in Settings now: Regular, Big or Biggest.",
    "↩️ All Hubs: Closed the app in the middle of a page? The next time you open it, it offers to take you back there.",

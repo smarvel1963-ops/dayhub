@@ -49,6 +49,10 @@ const TOUR_APPS = {
   jobhub: ["#e2b04a", "#0c1a3e", "Your next move starts here.", [
     ["🔭", "Matched to you", "Today's openings matched to what you're looking for, with the reasons."],
     ["🎯", "Resume to offer", "Career Fit and Resume Studio, then every application in your pipeline, with interview reminders."]]],
+  seniorhub: ["#8fc6d1", "#0c2c37", "One simple helper for every day.", [
+    ["🔢", "Press a number", "Every button has a number, so someone on the phone can say which one."],
+    ["✉️", "Read my letter", "Take a picture of your mail. With the AI helper on, it tells you in plain words who sent it and what they want."]],
+    ["🔒", "Yours, on this phone", "Your people, letters and papers stay on this phone. The pictures are never in the backup."]],
   collectionhub: ["#e9b949", "#040b1f", "Collect it. Track it. Value it.", [   // v1.79 Collection Hub
     ["📷", "Snap & Value", "Snap a photo of a piece. With the AI helper on, it suggests what it is and a rough value - you check every detail."],
     ["🛡️", "Insure and export", "Value history for every piece, an insurance report and a spreadsheet of your whole collection."]],
