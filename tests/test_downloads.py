@@ -180,7 +180,7 @@ def play(b, base):
 
 def pages():
     J = json.load(open(os.path.join(ROOT, "dayhub", "downloads.json"), encoding="utf-8")); ok = lambda v: v is None or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)
-    check("downloads.json: the 13 Hubs, whole numbers or null, and a real day", sorted(J["apps"]) == sorted(M.HUBS) and all(ok(x["play"]) and ok(x["web"]) and set(x) == {"play", "web"} for x in J["apps"].values()) and re.match(r"^\d{4}-\d\d-\d\d$", J["asOf"]), J)
+    check("downloads.json: the 14 Hubs, whole numbers or null, and a real day", sorted(J["apps"]) == sorted([*M.HUBS, "seniorhub"]) and all(ok(x["play"]) and ok(x["web"]) and set(x) == {"play", "web"} for x in J["apps"].values()) and re.match(r"^\d{4}-\d\d-\d\d$", J["asOf"]), J)
     for hid in M.HUBS:
         p = open(os.path.join(ROOT, hid, "privacy.html"), encoding="utf-8").read()
         check(f"{hid}: the privacy page says it", p.count("<td>The download count (website version, from version 2.26)</td>") == 1 and p.count("The app's name is all we get, nothing about you or your phone.") == 1 and "The Google Play app sends nothing for this." in p)
