@@ -509,7 +509,7 @@ def t_notes_data(b, base):
     path = dl.value.path(); doc = json.load(open(path, encoding="utf-8"))
     check("Download my data gives a Day Hub backup file", doc.get("app") == "dayhub" and doc["data"]["notes"][0]["text"] == "Gate code 9981")
     a.page.click('[data-data="erase"]')
-    check("Erase needs a second tap", a.js("S.notes.length") == 1 and "Tap again" in a.page.inner_text("#dataBox"))
+    check("Erase needs a second tap", a.js("S.notes.length") == 1 and "Erase everything in Day Hub on this phone?" in a.page.inner_text("#dataBox"))
     a.page.click('[data-data="erase"]')
     check("second tap erases", a.js("S.notes.length") == 0 and a.js("S.city") == "")
     a.page.click('[data-undo]')
@@ -1282,7 +1282,7 @@ def t_v039_short_home(b, base):
 def t_v040_switches(b, base):
     print("\n[v0.40 switchboard: everything OFF by default, owner switches, Pro key, legal pages, manifest]")
     a = App(b, base); setup(a)
-    check("switchboard: PRO_GATE + AI_PUBLIC on (10/3), PRO_LAPSE on (11/1), CRUISE_PASS on (10/7), TRIP_PASS + AI_CREDITS on (10/11), MONEY_PASS on (10/18), FAMILY_SYNC on (11/07 Phase B), FAMILY_PASS on (11/08), COOKING_PASS on (11/15), JOB_PASS on (11/18), COLLECTION_PASS on (11/27, v1.79), TINY_TIPSTER on (11/21, v1.74), APP_SEND + VOICE_FILL on (11/24, v1.78), GOOGLE_SHEET on (12/12, v2.07), MARVEL_BAR on (12/12, v2.09), MONEY_BIZ on (12/13, v2.11), GMAIL + STORE + UNIVERSE_PASS + CHALLENGES + TRAVEL_CAL OFF", a.js("SWITCHES.APP_SEND === true && SWITCHES.VOICE_FILL === true && SWITCHES.GOOGLE_SHEET === true && SWITCHES.MARVEL_BAR === true && SWITCHES.MONEY_BIZ === true && SWITCHES.COOKING_PASS === true && SWITCHES.JOB_PASS === true && SWITCHES.COLLECTION_PASS === true && SWITCHES.FAMILY_PASS === true && SWITCHES.CHALLENGES === false && SWITCHES.PRO_GATE === true && SWITCHES.PRO_LAPSE === true && SWITCHES.AI_PUBLIC === true && !SWITCHES.GMAIL && !SWITCHES.STORE && SWITCHES.CRUISE_PASS === true && SWITCHES.TRIP_PASS === true && SWITCHES.AI_CREDITS === true && SWITCHES.HOME_VALUE === true && SWITCHES.AUTO_PASS === true && SWITCHES.MONEY_PASS === true && SWITCHES.UNIVERSE_PASS === false && SWITCHES.FAMILY_SYNC === true && SWITCHES.TINY_TIPSTER === true && Object.keys(SWITCHES).join() === 'PRO_GATE,TRAVEL_CAL,PRO_LAPSE,AI_PUBLIC,GMAIL,STORE,CRUISE_PASS,TRIP_PASS,AI_CREDITS,AUTO_PASS,UNIVERSE_PASS,CHALLENGES,FAMILY_SYNC,COOKING_PASS,JOB_PASS,COLLECTION_PASS,FAMILY_PASS,HUB_PAN,MONEY_PASS,HOME_VALUE,TINY_TIPSTER,APP_SEND,VOICE_FILL,GOOGLE_SHEET,MONEY_BIZ,MARVEL_BAR,WEB_VISIT_COUNT'"))
+    check("switchboard: PRO_GATE + AI_PUBLIC on (10/3), PRO_LAPSE on (11/1), CRUISE_PASS on (10/7), TRIP_PASS + AI_CREDITS on (10/11), MONEY_PASS on (10/18), FAMILY_SYNC on (11/07 Phase B), FAMILY_PASS on (11/08), COOKING_PASS on (11/15), JOB_PASS on (11/18), COLLECTION_PASS on (11/27, v1.79), TINY_TIPSTER on (11/21, v1.74), APP_SEND + VOICE_FILL on (11/24, v1.78), GOOGLE_SHEET on (12/12, v2.07), MARVEL_BAR on (12/12, v2.09), MONEY_BIZ on (12/13, v2.11), GMAIL + UNIVERSE_PASS + CHALLENGES + TRAVEL_CAL OFF, STORE on (12/16, his master list part 5)", a.js("SWITCHES.APP_SEND === true && SWITCHES.VOICE_FILL === true && SWITCHES.GOOGLE_SHEET === true && SWITCHES.MARVEL_BAR === true && SWITCHES.MONEY_BIZ === true && SWITCHES.COOKING_PASS === true && SWITCHES.JOB_PASS === true && SWITCHES.COLLECTION_PASS === true && SWITCHES.FAMILY_PASS === true && SWITCHES.CHALLENGES === false && SWITCHES.PRO_GATE === true && SWITCHES.PRO_LAPSE === true && SWITCHES.AI_PUBLIC === true && !SWITCHES.GMAIL && SWITCHES.STORE === true && SWITCHES.CRUISE_PASS === true && SWITCHES.TRIP_PASS === true && SWITCHES.AI_CREDITS === true && SWITCHES.HOME_VALUE === true && SWITCHES.AUTO_PASS === true && SWITCHES.MONEY_PASS === true && SWITCHES.UNIVERSE_PASS === false && SWITCHES.FAMILY_SYNC === true && SWITCHES.TINY_TIPSTER === true && Object.keys(SWITCHES).join() === 'PRO_GATE,TRAVEL_CAL,PRO_LAPSE,AI_PUBLIC,GMAIL,STORE,CRUISE_PASS,TRIP_PASS,AI_CREDITS,AUTO_PASS,UNIVERSE_PASS,CHALLENGES,FAMILY_SYNC,COOKING_PASS,JOB_PASS,COLLECTION_PASS,FAMILY_PASS,HUB_PAN,MONEY_PASS,HOME_VALUE,TINY_TIPSTER,APP_SEND,VOICE_FILL,GOOGLE_SHEET,MONEY_BIZ,MARVEL_BAR,WEB_VISIT_COUNT'"))
     check("plan: approved price, contact, Whop checkout", a.js("PLAN.MONTHLY") == "$4.99/month" and a.js("PLAN.YEARLY") == "$29.99/year" and a.js("PLAN.CONTACT_EMAIL") == "smarvel1963@gmail.com" and a.js("PLAN.WHOP_CHECKOUT_URL") == "https://whop.com/commander-marvel-por-picks/day-hub-pro")
     check("PRO_GATE on, free phone: Pro features locked, free ones open", a.js("!['ai','gcal','mail','sync'].some(can) && ['reminders','budget'].every(can)"))
     a.page.click("#settingsBtn")
@@ -1363,7 +1363,8 @@ def t_v040_switches(b, base):
     # STORE: Play link only when switched on AND a URL exists
     a = App(b, base); setup(a)
     a.page.click("#settingsBtn")
-    check("STORE off: no Google Play link", "Google Play" not in a.page.inner_text("#installBox"))
+    check("STORE on: Day Hub is public on Google Play, so Settings links to its own page there", a.js("(document.querySelector('#installBox a[href*=\"play.google.com\"]') || {}).href") == "https://play.google.com/store/apps/details?id=com.marvelcorp.dayhub")
+    check("...and only the six public Hubs have one", a.js("PLAY_ON.slice().sort().join()") == "autohub,cookinghub,dayhub,familyhub,moneyhub,pethub", a.js("PLAY_ON"))
     a.close()
     # legal pages + manifest (plain pages: no app to wait for)
     ctx = b.new_context(); route(ctx); pg = ctx.new_page()

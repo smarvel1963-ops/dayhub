@@ -261,6 +261,7 @@ em.up, em.down { font-style: normal; }
 }
 .cls-mrow { gap: 6px 9px; padding: 9px; } .cls-mrow .cl-thumb { width: 44px; height: 44px; } .cls-mrow .cl-thumb i { font-size: 22px; }
 .cls-acts { gap: 5px; } .cls-acts .cl-chip { font-size: 12px; padding: 5px 9px; }
+@media (max-width: 340px) { .cl-home .cl-top .cl-brand { gap: 6px; min-width: 0; } .cl-home .cl-top .cl-logo { width: 30px; height: 30px; } .cl-home .cl-top .cl-bt b { font-size: 16.5px; } .cl-htabs { gap: 3px; } .cl-htab { padding: 8px 0; font-size: 10.5px; min-width: 0; letter-spacing: -.1px; } }   /* 12/16: the bell stuck out 12 px with the Biggest letters */
 @media (min-width: 360px) { .cl-home .cl-top .cl-bt b { white-space: nowrap; font-size: 18px; } }   /* Home's name on one line beside the menu + bell (wraps under 360 px) */
 /* ---- 11/29 later: Learn guides, Why it's collectible, Collector Radar, Keep values current */
 .cls-guide summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #fff; }
