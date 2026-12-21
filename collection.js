@@ -977,7 +977,18 @@ function clReportHtml() {
         <td>${it.cost ? clMoney(it.cost) : "–"}</td><td>${v ? clRange(v) + (v.src === "ai" ? "*" : "") : "–"}</td><td>${it.ins ? clMoney(it.ins) : "–"}</td></tr>`; }).join("") || `<tr><td colspan="5">No items yet.</td></tr>`}</tbody>
       <tfoot><tr><td><b>Total</b></td><td></td><td>${clMoney(T.invested)}</td><td>${clMoney(T.value)}</td><td>${clMoney(ins)}</td></tr></tfoot></table>
     <p class="fine">Values are the owner's own estimates, sale prices they found, or an AI helper's guess (marked *) - not appraisals. Photos are kept in Collection Hub on the owner's phone.</p></div>
-    <div class="cl-btns no-print">${CAN_PRINT ? `<button class="cl-cta" data-clprint="1">${clIco("print")} Print or save as PDF</button>` : `<button class="cl-cta" data-clrepshare="1">${clIco("link")} Share the report</button>`}<button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory (CSV)</button></div>`;
+    <div class="cl-btns no-print">${CAN_PRINT ? `<button class="cl-cta" data-clprint="1">${clIco("print")} Print or save as PDF</button>` : `<button class="cl-cta" data-clpdf="1" style="grid-column:1/-1">${clIco("file")} Save as PDF</button><button class="cl-ghost" data-clrepshare="1">${clIco("link")} Share the report</button>`}<button class="cl-ghost" data-clcsv="1">${clIco("file")} Export Inventory (CSV)</button></div>`;
+}
+// 12/21 (Scott): the report as a PDF FILE, for the Play apps (they can't print) - the same table and the same words as the printed page.
+function clReportPdf() {
+  const L = clItems().slice().sort((a, b) => clVal(b) - clVal(a)), T = clTotals(L), ins = L.reduce((s, it) => s + it.ins, 0);
+  return pdfMake("Collection Insurance Report", [{ h: "Collection Insurance Report" }, { p: [S.name, prettyD(today()), clPl(L.length, "item")].filter(Boolean).join(" · "), gray: true }, { gap: 10 },
+    { table: { cols: [{ t: "Item", w: 0.36 }, { t: "Grade / cert", w: 0.19 }, { t: "Cost", w: 0.13, r: 1 }, { t: "Value", w: 0.18, r: 1 }, { t: "Insured", w: 0.14, r: 1 }],
+      rows: L.length ? L.map(it => { const v = clLast(it); return [`${it.t}\n${[clCat(it.cat)[1], it.year].filter(Boolean).join(" · ")}`, [it.grade, it.cert ? "#" + it.cert : ""].filter(Boolean).join(" · ") || "–",
+        it.cost ? clMoney(it.cost) : "–", v ? clRange(v) + (v.src === "ai" ? "*" : "") : "–", it.ins ? clMoney(it.ins) : "–"]; }) : [["No items yet.", "", "", "", ""]],
+      foot: ["Total", "", clMoney(T.invested), clMoney(T.value), clMoney(ins)] } },
+    { gap: 12 }, { p: "Values are the owner's own estimates, sale prices they found, or an AI helper's guess (marked *) - not appraisals. Photos are kept in Collection Hub on the owner's phone.", small: true, gray: true }],
+    "Made with Collection Hub");
 }
 // The same report as words, for a phone that can't print (the Play apps).
 function clReportText() {
@@ -1141,7 +1152,7 @@ function clMoreHtml() {
     <button class="cl-row" data-cltab="learn">${clIco("file")}<span class="grow"><b>Learn</b><small>Guides for what you collect</small></span></button>
     <button class="cl-row" data-cltab="radar">${clIco("target")}<span class="grow"><b>Collector Radar</b><small>Keys, sets your pieces fit, grading worth checking</small></span></button>
     <button class="cl-row" data-cltab="prefs">${clIco("layers")}<span class="grow"><b>What You Collect</b><small>The kinds that show first</small></span></button>
-    <button class="cl-row" data-cltab="report">${clIco("shield")}<span class="grow"><b>Insurance Report</b><small>${CAN_PRINT ? "Print or save as PDF" : "Every piece and its value, ready to share"}</small></span></button>
+    <button class="cl-row" data-cltab="report">${clIco("shield")}<span class="grow"><b>Insurance Report</b><small>${CAN_PRINT ? "Print or save as PDF" : "Save it as a PDF, or share it"}</small></span></button>
     <button class="cl-row" data-clcsv="1">${clIco("file")}<span class="grow"><b>Export Inventory</b><small>A spreadsheet file (CSV) of every piece</small></span></button>
     <button class="cl-row" data-clgrade="">${clIco("scale")}<span class="grow"><b>Should I Get It Graded?</b><small>Raw vs graded, after fees</small></span></button>
     <button class="cl-row" data-clask="1">${clIco("spark")}<span class="grow"><b>Ask Collection Hub</b><small>Questions about your own collection</small></span></button>
@@ -1192,6 +1203,7 @@ function clClick(ds) {
   if (ds.clcloud === "toggle") { const C = cl(); C.cloud.on = C.cloud.on === false; save(); if (C.cloud.on) clCloudSync(true); showCl(); return true; }
   if (ds.clcloud === "wipe") { if (CL_ARM !== "wipe") { CL_ARM = "wipe"; showCl(); return true; } clCloudWipe(); return true; }
   if (ds.clcsv) { clDownload(`collection-hub-inventory-${today()}.csv`, clCsv(), "text/csv"); toast("📄 Inventory saved as a spreadsheet file"); return true; }
+  if (ds.clpdf) { try { pdfSave(`collection-insurance-report-${today()}.pdf`, clReportPdf()); toast("📄 Your PDF is ready"); } catch (e) { toast("Couldn't make the PDF - Share the report still works"); } return true; }
   if (ds.clrepshare) { clShareText("Collection Insurance Report", clReportText(), "📋 Report copied"); return true; }
   if (ds.clprint) { try { window.print(); } catch (e) { toast("Printing isn't available here - export the CSV instead"); } return true; }
   if (ds.clcopy) {

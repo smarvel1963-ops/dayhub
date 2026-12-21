@@ -638,6 +638,40 @@ function wrapText(tr) {
   if (body) L.push("", body);
   return L.join("\n");
 }
+// 12/21 (Scott): the wrap-up as a PDF FILE, for the Play apps (they can't print). The same facts as the printed page - the numbers, each day,
+// the best moments and the money - and no more: no confirmation numbers, no cabin.
+function wrapPdf(tr) {
+  const W = wrapStats(tr), D = tripDiary(tr), word = W.cruise ? "cruise" : "trip", pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, P = [];
+  const yr = tr.start ? " " + parseDay(tr.end || tr.start).getFullYear() : "", wk = d => parseDay(d).toLocaleDateString("en-US", { weekday: "long" });
+  const nm = pdfStr(tr.name).trim() || (W.cruise ? "Our cruise" : "Our trip");   // a name made only of emoji has no letters the PDF can draw
+  P.push({ h: `${nm}: ${word} wrap-up` });
+  P.push({ p: [tr.ship, !W.cruise && tr.port && placeName(tr.port), tr.start && `${prettyDate(tr.start)}${tr.end && tr.end !== tr.start ? ` - ${prettyDate(tr.end)}` : ""}${yr}`,
+    Number(tr.travelers) > 1 && `${tr.travelers} of you`].filter(Boolean).join(" · "), gray: true });
+  P.push({ p: [pl(W.len, "day"), W.cruise ? pl(W.ports.length, "port") : pl(tripBookings(tr).length, "booking"), W.cruise ? pl(W.sea, "sea day") : pl(W.days.length, "diary day"), pl(W.best, "best day")].join(" · "), bold: true });
+  if (W.cruise && W.ports.length) P.push({ p: "Ports: " + W.ports.slice().sort((a, b) => a.day.localeCompare(b.day)).map(p => p.name).join(" -> ") });
+  const BK = { flight: "flight", hotel: "hotel", car: "rental car", train: "train", ticket: "ticket", dinner: "dinner" };
+  if (Object.keys(W.kinds).length) P.push({ p: "Bookings: " + Object.entries(W.kinds).map(([k, c]) => pl(c, BK[k] || "booking")).join(", ") });
+  const best = W.days.map(d => D[d].best).filter(Boolean);
+  if (best.length) { P.push({ h2: "Best moments" }); best.forEach(b => P.push({ p: "• " + b })); }
+  P.push({ h2: "Day by day" }); let any = 0;
+  if (tr.start) for (let d = tr.start, n = 1; d <= (tr.end || tr.start) && n < 400; d = addDays(d, 1), n++) {
+    const e = D[d] || {}, musts = wrapMusts(tr, d); if (!diaryHas(e) && !musts.length) continue; any = 1;
+    P.push({ gap: 4 }, { p: `Day ${n} · ${dayKind(tr, d).title} · ${wk(d)} ${prettyDate(d)}`, bold: true });
+    if (e.text) P.push({ p: e.text }); if (e.best) P.push({ p: "Best moment: " + e.best, gray: true });
+    if (musts.length) P.push({ p: "Must-sees: " + musts.map(f => f.title).join(" · "), gray: true });
+  }
+  if (!any) P.push({ p: "Nothing written in the diary yet.", gray: true });
+  const rows = [W.total > 0 && [`${W.cruise ? "Cruise" : "Trip"} cost (fare + extras)`, money(W.total)], W.spent > 0 && [W.cruise ? "Onboard spending you logged" : "Spending you logged", money(W.spent)],
+    W.bill !== null && ["Final ship bill", money(W.bill)]].filter(Boolean), cats = Object.entries(W.cats).sort((a, b) => b[1] - a[1]);
+  if (rows.length || cats.length) {
+    P.push({ h2: "Money" });
+    if (rows.length) P.push({ table: { head: false, cols: [{ w: 0.7 }, { w: 0.3, r: 1 }], rows } });
+    if (cats.length) P.push({ gap: 6 }, { table: { cols: [{ t: "Spending by kind", w: 0.7 }, { t: "", w: 0.3, r: 1 }], rows: cats.map(([c, v]) => [c, money(v)]) } });
+  }
+  P.push({ gap: 14 }, { p: `Made from your own ${word} in ${APP_NAME}. Nothing is sent anywhere.`, small: true, gray: true });
+  return pdfMake(`${nm} wrap-up`, P, `Made with ${APP_NAME}`);
+}
+const wrapPdfName = tr => `${String(tr.name || "").replace(/[^\w ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "trip"}-wrap-up.pdf`;
 function showWrap() {
   const tr = curTrip(); if (!tr) return;
   let el = document.getElementById("wrapSheet");
@@ -671,8 +705,8 @@ function showWrap() {
       ${money3.map(([l, v]) => `<div class="row"><span class="grow">${l}</span><b>${v}</b></div>`).join("")}
       ${Object.entries(W.cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="row"><span class="grow sub">${esc(c)}</span><span>${money(v)}</span></div>`).join("")}` : ""}
     <div class="foot-actions no-print" style="margin-top:12px;flex-wrap:wrap">
-      <button class="btn sm" data-wrapshare="${tr.id}">📤 Share</button>${CAN_PRINT ? `<button class="btn sm ghost" data-wrapprint="1">🖨️ Save as PDF</button>` : ""}</div>
-    <p class="fine no-print">${CAN_PRINT ? "Save as PDF: in the print screen pick <b>Save as PDF</b> (iPhone: pinch out on the preview, then share). " : ""}Made from your own ${word} — nothing is sent anywhere.</p></div>`;
+      <button class="btn sm" data-wrapshare="${tr.id}">📤 Share</button>${CAN_PRINT ? `<button class="btn sm ghost" data-wrapprint="1">🖨️ Save as PDF</button>` : `<button class="btn sm ghost" data-wrappdf="${tr.id}">📄 Save as PDF</button>`}</div>
+    <p class="fine no-print">${CAN_PRINT ? "Save as PDF: in the print screen pick <b>Save as PDF</b> (iPhone: pinch out on the preview, then share). " : "Save as PDF makes a file you can keep or send. "}Made from your own ${word} — nothing is sent anywhere.</p></div>`;
   el.classList.remove("hidden");
 }
 function wrapClick(ds) {
@@ -682,6 +716,9 @@ function wrapClick(ds) {
     if (navigator.share) navigator.share({ title: `${tr.name} wrap-up`, text }).catch(() => {});
     else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast("📋 Wrap-up copied — paste it anywhere"), () => toast("Couldn't copy on this phone"));
     else toast("Couldn't copy on this phone");
+    return true; }
+  if (ds.wrappdf) { const tr = S.trips.find(t => t.id === ds.wrappdf); if (!tr) return true;
+    try { pdfSave(wrapPdfName(tr), wrapPdf(tr)); toast("📄 Your PDF is ready"); } catch (e) { toast("Couldn't make the PDF - Share still works"); }
     return true; }
   if (ds.wrapprint) { document.body.classList.add("print-wrap");
     const done = () => { document.body.classList.remove("print-wrap"); window.removeEventListener("afterprint", done); };
