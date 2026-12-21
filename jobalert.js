@@ -131,12 +131,13 @@ function jhaHtml() {
 if (typeof document !== "undefined") document.addEventListener("change", e => { const t = e.target; if (typeof MODE === "undefined" || MODE !== "job" || !t || !t.dataset || !t.dataset.jhalert) return; if (t.checked) jhaTurnOn(); else jhaTurnOff(); });
 // Tapping the alert opens Smart Alerts: the worker opens Job Hub with ?alerts=1, or tells the open one.
 // The jobs it counted are the ones shown first there, whatever day they were posted.
-let JHA_TOLD = [];
-const jhaTold = () => JHA_TOLD;
+let JHA_TOLD = [], JHA_TOLDAY = "";
+const jhaTold = () => JHA_TOLD, jhaToldToday = () => JHA_TOLDAY === today() ? JHA_TOLD : [];   // left open overnight: yesterday's are not this morning's
 async function jhaOpen() {
   if (typeof MODE === "undefined" || MODE !== "job" || !jhSet() || jhPaused()) return;
   try { JHA_TOLD = jhaOn() ? (await jmBoxGet("last") || []).filter(x => typeof x === "string").slice(0, 12) : []; } catch (e) { JHA_TOLD = []; }
-  JH_STACK = []; jhReset(); showJh("alerts", false); jhNavEnsure();
+  JHA_TOLDAY = today(); JH_STACK = []; jhReset(); showJh("alerts", false); jhNavEnsure();
+  jhStale(); if (typeof jdKeep === "function") jdKeep();           // 12/21 yesterday's list still open: get today's. Then Done for you starts the letter for the best one (jobdone.js)
 }
 if (typeof window !== "undefined" && typeof MODE !== "undefined" && MODE === "job") {
   if (/[?&]alerts=1(&|$)/.test(location.search)) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* fine */ } window.addEventListener("load", () => setTimeout(jhaOpen, 80)); }

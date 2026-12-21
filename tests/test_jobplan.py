@@ -74,7 +74,7 @@ class Site:
                     return self.out(json.dumps(body).encode(), "application/json")
                 if p in ("/jobhub/", "/jobhub/index.html") and me.oldpage:
                     t = open(os.path.join(root, "jobhub", "index.html"), encoding="utf-8").read()
-                    for f in ("jobmatch.js", "jobkit.js", "jobalert.js"): t = t.replace(f'  <script src="../dayhub/{f}"></script>\n', "")
+                    for f in ("jobmatch.js", "jobkit.js", "jobalert.js", "jobdone.js"): t = t.replace(f'  <script src="../dayhub/{f}"></script>\n', "")
                     return self.out(t.replace('  <link rel="stylesheet" href="../dayhub/jobmatch.css">\n', "").encode(), "text/html; charset=utf-8")
                 return super().do_GET()
             def out(self, b, t):

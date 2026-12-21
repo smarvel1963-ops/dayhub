@@ -36,7 +36,7 @@ const YA_DO = {
   family: [["🧹", "Share out the chores", "A fair week for everyone.", "tasks"], ["🍲", "Plan the week's dinners", "Then put them on the family's menu in one tap.", "meals"], YA_ASK("“What's everyone doing tomorrow?”")],
   pet: [YA_ASK("“Which shots are due soon?” Never veterinary advice.")],
   cooking: [["🗓️", "Fill your empty days", "Dinners for the week, from your own recipes.", "week"], ["🔁", "Swap an ingredient", "Open any recipe and pick what you're out of.", "book"], YA_ASK("“What can I make with chicken and rice?”")],
-  job: [["✉️", "Write a cover letter", "From your own resume and the job you picked.", "letters"], ["📄", "Tidy your resume", "Bring in a file and it sorts it into place.", "cvin"], ["🎤", "Get ready for an interview", "Likely questions for a job you saved.", "pipe"], YA_ASK("“How do I follow up after an interview?”")],
+  job: [["✅", "Done for you", "Once a day, a letter for the best new job. Off until you turn it on.", "done"], ["✉️", "Write a cover letter", "From your own resume and the job you picked.", "letters"], ["📄", "Tidy your resume", "Bring in a file and it sorts it into place.", "cvin"], ["🎤", "Get ready for an interview", "Likely questions for a job you saved.", "pipe"], YA_ASK("“How do I follow up after an interview?”")],
   collection: [["📸", "Snap and value a piece", "What it looks like, and a rough value to check.", "scan"], ["🔄", "Refresh your values", "A fresh look at up to 10 pieces for each credit.", "refresh"], ["🔎", "Research a piece", "Looks up real sales. Uses 5 or 6 credits.", "list"], YA_ASK("“What's my most valuable piece?”")],
   universe: [YA_ASK("It answers from your to-dos, lists, bills and dates."), YA_DUMP],
 };

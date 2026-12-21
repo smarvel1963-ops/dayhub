@@ -1,6 +1,9 @@
 {
- "version": "2.27",
+ "version": "2.29",
  "notes": {
+  "2.29": [
+   "💼 Job Hub: Done For You. Turn it on in Smart Alerts and once a day the best new job gets a cover letter, ready for you to read, change and send. It never sends or applies for you."
+  ],
   "2.27": [
    "🔠 All Hubs: Text size is in Settings now: Regular, Big or Biggest.",
    "↩️ All Hubs: Closed the app in the middle of a page? The next time you open it, it offers to take you back there.",
