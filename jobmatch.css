@@ -22,3 +22,16 @@
 .jh-ans input, .jh-ans textarea, .jh-ans select { display: block; width: 100%; box-sizing: border-box; background: rgba(5, 14, 38, .85); color: var(--jh-ink); border: 1px solid var(--jh-line); border-radius: 10px; padding: 10px 12px; font: 500 14.5px "Inter", sans-serif; }
 .jh-shared { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--jh-line2); background: rgba(23, 165, 140, .12); color: #e6ecfa; font: 500 13.5px/1.45 "Inter", sans-serif; overflow-wrap: anywhere; }
 .jh-shared b { color: #fff; }
+/* 12/21 Done for you (jobdone.js) */
+.jh-actions.one { grid-template-columns: 1fr; }
+.jd-card { border-color: var(--jh-teal2); }
+.jd-card.jd-ready { border-color: rgba(242, 193, 78, .6); box-shadow: 0 0 0 1px rgba(242, 193, 78, .18), 0 10px 26px rgba(0, 0, 0, .28); }
+.jd-top { display: flex; align-items: center; gap: 6px; color: #ffe08a; font: 700 12.5px "Inter", sans-serif; }
+.jd-top .jh-i { width: 16px; height: 16px; }
+.jd-say { margin: 7px 0 0; color: #dbe3f7; font: 500 15px/1.5 "Inter", sans-serif; overflow-wrap: anywhere; }
+.jd-say b { color: #fff; }
+.jd-job { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: rgba(5, 14, 38, .6); border: 1px solid var(--jh-line); overflow-wrap: anywhere; }
+.jd-job b { display: block; color: #fff; font: 700 15px/1.35 "Inter", sans-serif; }
+.jd-job span { display: block; margin-top: 2px; color: var(--jh-soft); font: 500 13px "Inter", sans-serif; }
+.jd-text { white-space: pre-line; margin: 8px 0 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--jh-line); color: #e6ecfa; font: 500 14.5px/1.55 "Inter", sans-serif; overflow-wrap: anywhere; }
+.jd-sw, .jd-swbox { margin-top: 14px; }

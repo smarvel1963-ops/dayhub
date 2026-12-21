@@ -35,7 +35,7 @@ if (typeof document !== "undefined" && typeof jmScore === "undefined" && documen
 const JH_NAV = [["home", "home", "Home"], ["radar", "radar", "Radar"], ["resume", "doc", "Resume"], ["pipe", "pipe", "Pipeline"], ["alerts", "bell", "Alerts"]];
 const JH_TABS = { radar: "Job Radar", job: "Is This Job Right for Me?", fit: "Career Fit", emp: "Employer", track: "Saved Role Tracker", resume: "Resume Studio",
   tailor: "Tailor To a Job", edit: "Edit My Resume", exp: "Experience", pipe: "Opportunity Pipeline", alerts: "Smart Alerts", prefs: "What I'm Looking For",
-  paste: "Check a Job I Found", more: "More", letters: "Cover Letters", letter: "Cover Letter", apply: "Application Kit", cvin: "Add My Resume", answers: "My Usual Answers" };
+  paste: "Check a Job I Found", more: "More", letters: "Cover Letters", letter: "Cover Letter", apply: "Application Kit", cvin: "Add My Resume", answers: "My Usual Answers", done: "Done For You" };
 const JH_STAGES = [["saved", "bookmark", "Saved"], ["applied", "send", "Applied"], ["interview", "users", "Interview"], ["offer", "trophy", "Offer"]];
 const JH_STAGES5 = [...JH_STAGES, ["closed", "check", "Closed"]];
 const JH_W0 = { pay: 30, match: 25, remote: 20, exp: 15, ind: 10 };
@@ -119,7 +119,7 @@ function jh() {
   V.skills = jhArr(V.skills, 60, 40);
   V.email = jhTxt(V.email, 90); V.phone = jhTxt(V.phone, 30); V.city = jhTxt(V.city, 60); V.link = jhTxt(V.link, 120);   // 11/29 contact lines (resume + the kit's copy boxes; never sent to AI)
   J.letters = Array.isArray(J.letters) ? J.letters.filter(o).map(l => ({ id: /^l-[\w-]{1,40}$/.test(String(l.id || "")) ? String(l.id) : "l-" + uid(), t: jhTxt(l.t, 80) || "Cover letter", job: jhTxt(l.job, 120),
-    text: String(l.text == null ? "" : l.text).slice(0, 6000), at: jhIsD(l.at) ? l.at : today(), ai: l.ai === true, ed: l.ed === true })).filter(l => l.text.trim()).slice(0, 40) : [];   // 11/29 Cover Letters
+    text: String(l.text == null ? "" : l.text).slice(0, 6000), at: jhIsD(l.at) ? l.at : today(), ai: l.ai === true, ed: l.ed === true, dfy: l.dfy === true })).filter(l => l.text.trim()).slice(0, 40) : [];   // 11/29 Cover Letters
   if (!o(J.jobs)) J.jobs = {};
   Object.keys(J.jobs).forEach(id => { const x = J.jobs[id]; if (!o(x)) { delete J.jobs[id]; return; }
     x.id = String(id).slice(0, 120); x.t = jhTxt(x.t, 120) || "Job"; x.co = jhTxt(x.co, 80); x.loc = jhTxt(x.loc, 80); x.url = /^https?:\/\//.test(String(x.url || "")) ? String(x.url).slice(0, 500) : "";
@@ -135,6 +135,7 @@ function jh() {
   J.seen = jhTxt(J.seen, 40); J.mon = J.mon !== false;
   J.seenIds = Array.isArray(J.seenIds) ? J.seenIds.filter(x => typeof x === "string").map(x => x.slice(0, 120)).slice(-300) : [];   // alerts already shown
   if (J.setup && !jhIsD(J.setupDay)) J.setupDay = today();
+  if (typeof jdClean === "function") J.dfy = jdClean(J.dfy);   // 12/21 Done for you (jobdone.js); a page from before it leaves it alone
   return J;
 }
 const jhSet = () => !!(S.jh && S.jh.setup);
@@ -217,12 +218,16 @@ function jhLoad(force) {
   JH_FEEDBUSY = true; JH_FEEDERR = "";
   fetch(JOBHUB_URL + "jobs.json?v=" + today()).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(j => {
     const rows = jhRows(j, JH_F_ORDER);
-    JH_FEED = { made: String(j.made || ""), credit: String(j.credit || ""), counts: j.counts && typeof j.counts === "object" ? j.counts : {}, base: rows };
+    JH_FEED = { made: String(j.made || ""), credit: String(j.credit || ""), counts: j.counts && typeof j.counts === "object" ? j.counts : {}, base: rows, at: Date.now() };
     jhFeedSet(rows); if (JH_GOV && JH_GOV.on) JH_GOV.on = "";
   }).catch(e => { JH_FEEDERR = "Couldn't load today's jobs - check your connection."; }).then(() => { JH_FEEDBUSY = false; jhRefresh(); });
 }
 if (typeof window !== "undefined") window.addEventListener("online", () => { if (typeof MODE === "undefined" || MODE !== "job" || !jhSet()) return; jhGovAgain(); if (JH_FEEDERR) jhLoad(true); else jhLoad(); });
 function jhGovAgain() { if (!JH_GOV) return; if (JH_GOV.err) { JH_GOV = null; return; } if (JH_GOV.st) { let n = 0; Object.keys(JH_GOV.st).forEach(k => { if (JH_GOV.st[k] === "err") { delete JH_GOV.st[k]; n++; } }); if (n) JH_GOV.on = ""; } }   // federal files that failed are asked for once more
+// 12/21 The day the list was built, on this phone's clock, and the app left open overnight: it still holds yesterday's list when the morning alert is
+// tapped, so today's is asked for (once every 2 hours at most; the robot builds it about 4:40 AM Central).
+function jhListDay() { const d = JH_FEED && JH_FEED.made ? new Date(JH_FEED.made) : null; return d && !isNaN(d) ? ymd(d) : today(); }
+function jhStale() { if (!JH_FEED || JH_FEEDBUSY || jhListDay() >= today() || Date.now() - (JH_FEED.at || 0) < 7200000) return false; JH_FEED.at = Date.now(); jhLoad(true); return true; }
 // FEDERAL JOBS (USAJOBS, 12/13): jobs/gov/index.json says which states have some and where; only the states within reach of the person's
 // place are downloaded (+ the remote ones). Not there, or none today: nothing changes. Like everything here, the choice is made on the phone.
 const jhGovGet = f => fetch(JOBHUB_URL + "jobs/gov/" + f + ".json?v=" + today()).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
@@ -543,7 +548,7 @@ function jhNavEnsure() {
 function jhPane() {
   const P = { radar: jhRadarHtml, job: jhJobHtml, fit: jhFitHtml, emp: jhEmpHtml, track: jhTrackHtml, resume: jhResumeHtml, tailor: jhTailorHtml, edit: jhEditHtml, exp: jhExpHtml,
     pipe: jhPipeHtml, alerts: jhAlertsHtml, prefs: jhPrefsHtml, paste: jhPasteHtml, more: jhMoreHtml, letters: jhLettersHtml, letter: jhLetterHtml, apply: jhKitHtml, cvin: jhImportHtml,
-    answers: typeof jkAnsHtml === "function" ? jkAnsHtml : jhMoreHtml };
+    answers: typeof jkAnsHtml === "function" ? jkAnsHtml : jhMoreHtml, done: typeof jdPageHtml === "function" ? jdPageHtml : jhMoreHtml };
   return (P[JH_TAB] || jhRadarHtml)();
 }
 function jhBack() { if (JH_STACK.length) { jhReset(); showJh(JH_STACK.pop(), false); } else hideJh(); }
@@ -580,7 +585,7 @@ function jhSetupHtml() {
 
 // ------------------------------------------------------------ HOME: Career Command Center
 function jhDashHtml() {
-  jhNavEnsure(); jhLoad(); jhVocabLoad(); if (typeof jhaKeep === "function") jhaKeep();
+  jhNavEnsure(); jhLoad(); jhVocabLoad(); if (typeof jhaKeep === "function") jhaKeep(); if (typeof jdKeep === "function") jdKeep();
   if (typeof document !== "undefined") document.body.classList.add("jhapp");
   const J = jh(), M = J.me, all = jhMatches(0, true), top = all.slice(0, 3);
   let strong = 0; for (const j of all) { if (jhScore(j) >= 70) strong++; else break; }
@@ -596,7 +601,7 @@ function jhDashHtml() {
       <button class="jh-tile" data-jhtab="radar">${jhIco("target")}<b>${JH_FEED ? strong : "…"}</b><small>Matches</small>${nNew ? `<em class="up">+${nNew} new</em>` : `<em>for you</em>`}</button>
       <button class="jh-tile" data-jhtab="pipe">${jhIco("cal")}<b>${ivs.length}</b><small>Interviews</small><em>This week</em></button>
       <button class="jh-tile" ${best ? `data-jhjob="${esc(best.id)}"` : 'data-jhtab="prefs"'}>${jhIco("coins")}<b>${best ? jhMoney(best.max || best.min) : "—"}</b><small>Top Salary</small>${best ? (up > 0 ? `<em class="up">↑ +${up}%</em>` : `<em class="cl">${esc(best.t)}</em>`) : `<em>Set your pay</em>`}</button></div>
-    ${jhTrialHtml()}
+    ${jhTrialHtml()}${typeof jdSpot === "function" ? jdSpot() : ""}
     <div class="jh-sec"><h3 class="jh-h3">Top Job Matches for You</h3><button class="jh-all" data-jhtab="radar" data-jhroot="1">View All ›</button></div>
     ${top.length ? top.map(j => jhRowHtml(j, "Match")).join("") : `<p class="jh-empty">${JH_FEEDERR ? esc(JH_FEEDERR) : !JH_FEED ? "Loading today's openings…" : "No openings match yet - try another job title under What I'm Looking For."}</p>`}
     <div class="jh-sec"><h3 class="jh-h3">Top Jobs in the Market</h3><button class="jh-all" data-jhtab="radar" data-jhroot="1">View All ›</button></div>
@@ -825,8 +830,10 @@ function jhStepHtml(a) {
 function jhAlertsHtml() {
   const J = jh(), steps = jhNextSteps(), all = J.mon || (typeof jhaTold === "function" && jhaTold().length) ? jhNew() : [], nw = all.slice(0, Math.max(3, all.filter(a => a.told).length));
   const html = `${jhHero("bell", "Smart", "Alerts", "Real-time updates on new matches, interviews, and next steps, so you never miss an opportunity.")}
+    ${typeof jdSpot === "function" ? jdSpot() : ""}
     <label class="jh-mon">${jhIco("wave", "jh-monic")}<span class="grow"><b>Monitoring for Opportunities</b><small>Get alerts for new matches, interview updates, and follow-ups.</small></span><input type="checkbox" class="jh-switch" data-jhmon="1" ${J.mon ? "checked" : ""} aria-label="Monitoring for opportunities"></label>
     ${typeof jhaHtml === "function" ? jhaHtml() : ""}
+    ${typeof jdSwitchHtml === "function" ? jdSwitchHtml() : ""}
     <div class="jh-sec"><h3 class="jh-h3">Alert Timeline</h3><button class="jh-all" data-jhclose="1" data-open="sheet">Manage ›</button></div>
     <div class="jh-timeline">${nw.map(({ k, j }) => `<button class="jh-alert new" data-jhjob="${esc(j.id)}"><span class="jh-aic">${jhIco(k === "follow" ? "building" : "search")}</span><span class="grow"><b>${k === "follow" ? "New Opening" : "New Match"}</b><small>${esc(j.t)}${j.co ? " at " + esc(j.co) : ""}${k === "match" ? ` (${jhScore(j)}% fit)` : ""}</small></span><em>${esc(jhDayWord(j.d))}</em>${jhIco("right", "jh-go")}</button>`).join("")}
       ${all.length > nw.length ? `<button class="jh-link" data-jhtab="radar" data-jhroot="1">${all.length - nw.length} more new ${all.length - nw.length === 1 ? "match" : "matches"} on Job Radar ›</button>` : ""}
@@ -978,6 +985,7 @@ function jhMoreHtml() {
     ${row('data-jhtab="prefs"', "filter", "Preferences", "Update your goals, location, pay, and importance rates.")}
     ${row('data-jhtab="paste"', "search", "Check a Job I Found", "Analyze any job posting for fit, pay, and key insights.")}
     ${row('data-jhtab="letters"', "mail", "Cover Letters", "Your saved letters - a general one and one for each job.")}
+    ${typeof jdPageHtml === "function" ? row('data-jhtab="done"', "check", "Done For You", J.dfy.on ? "On. The best new job gets a letter once a day." : "A letter for the best new job, once a day. Off until you turn it on.") : ""}
     ${typeof jkAnsHtml === "function" ? row('data-jhtab="answers"', "list", "My Usual Answers", "The questions every application asks, ready to copy with a tap.") : ""}
     ${row('data-jhtab="cvin"', "upload", "Add My Resume From a File", "Bring in a Word or text file, or paste it.")}
     ${row('data-bx="cal"', "cal", "Calendar", "Your interviews and follow-ups by month.")}
@@ -1011,6 +1019,7 @@ function jhCvFromForm() {           // keep what's typed in Edit My Resume when 
 function jhClick(ds) {
   if (typeof MODE === "undefined" || MODE !== "job") return false;
   if (typeof jkClick === "function" && jkClick(ds)) return true;
+  if (typeof jdClick === "function" && jdClick(ds)) return true;
   const J = jh();
   if (ds.jhclose && !ds.ask && !ds.open) { hideJh(); render(); return true; }
   if (ds.jhclose) { hideJh(); return false; }           // Ask / ⚙ from More: close ours, let the engine open its own
@@ -1191,7 +1200,7 @@ function jhLetterWrap(body) {
   return `Dear Hiring Manager,\n\n${String(body || "").trim()}\n\nThank you for your time and consideration.\n\nSincerely,\n${sign}`.trim();
 }
 function jhLetterStart(jobId, opening) {
-  const J = jh(), V = J.cv, x = jobId && J.jobs[jobId], j = x ? jhJob(jobId) : null, role = x ? x.t : J.me.titles[0] || "", co = x ? x.co : "";
+  const J = jh(), V = J.cv, j = jobId ? jhJob(jobId) : null, x = (jobId && J.jobs[jobId]) || j, role = x ? x.t : J.me.titles[0] || "", co = x ? x.co : "";
   const kw = (j && j.kw ? j.kw : []).filter(k => !/^years:/.test(k)).map(k => k.toLowerCase());
   const hits = t => kw.reduce((n, k) => n + (t.toLowerCase().includes(k) ? 1 : 0), 0);
   const lines = V.exp.flatMap((e, i) => e.bul.map(b => ({ b, i }))).filter(o => /\d/.test(o.b)).sort((a, b) => hits(b.b) - hits(a.b) || a.i - b.i).slice(0, 3);
@@ -1212,14 +1221,15 @@ function jhAiJob(id) {
   const resume = { headline: V.head || undefined, summary: V.sum || undefined, experience: V.exp.slice(0, 8).map(e => ({ title: e.t, company: e.co || undefined, dates: jhDates(e) || undefined, lines: e.bul })), skills: V.skills.slice(0, 30) };
   return resume.headline || resume.summary || resume.experience.length || resume.skills.length ? { job, resume } : null;
 }
-async function jhLetterAI(id) {
+async function jhLetterAI(id, once) {   // once: Done for you asks by itself, so quietly, and never pays twice for one letter
   const inp = jhAiJob(id); if (!inp) throw new Error("Add your experience in Resume Studio first - the letter only uses what's on your resume.");
-  let body = "";
-  try { const a = aiJSON((await aiCall("xjob_cover", JSON.stringify(inp))).text); body = a && typeof a.text === "string" ? a.text.trim() : ""; }
-  catch (e) { if (!/unknown task/i.test(String(e && e.message || e))) throw e; }   // a relay without the full-letter task yet: the opening + the starter
+  let body = "", got = false; const bad = () => Object.assign(new Error("The AI helper's answer didn't come through - try again."), { paid: true });   // paid: an answer came, so it may have used a credit
+  try { const r = await aiCall("xjob_cover", JSON.stringify(inp), undefined, { quiet: !!once }); got = true; const a = aiJSON(r.text); body = a && typeof a.text === "string" ? a.text.trim() : ""; }
+  catch (e) { if (got || !/unknown task/i.test(String(e && e.message || e))) throw e; }   // a relay without the full-letter task yet: the opening + the starter
   if (body) return jhLetterWrap(body);
-  const a = aiJSON((await aiCall("xjob_letter", JSON.stringify(inp))).text);
-  if (!a || typeof a.text !== "string" || a.text.trim().length < 10) throw new Error("The AI helper's answer didn't come through - try again.");
+  if (once && got) throw bad();
+  const a = aiJSON((await aiCall("xjob_letter", JSON.stringify(inp), undefined, { quiet: !!once })).text);
+  if (!a || typeof a.text !== "string" || a.text.trim().length < 10) throw bad();
   return jhLetterStart(id, a.text.trim());
 }
 function jhLetterSave(job, text, ai, t) {
@@ -1287,18 +1297,18 @@ function jhLettersHtml() {
   const J = jh(), L = J.letters;
   return `${jhHero("mail", "Cover", "Letters", "Every letter you've made - a general one and one for each job - ready to edit, copy or send.")}
     <div class="jh-actions"><button class="jh-btn gold" data-jhletnew="">${jhIco("plus")} New Cover Letter</button></div>
-    ${L.length ? L.map(l => { const x = l.job && J.jobs[l.job]; return `<button class="jh-row" data-jhlet="${esc(l.id)}">${jhIco("doc")}<span class="grow"><b>${esc(l.t)}</b><small>${x ? esc(x.t + (x.co ? " · " + x.co : "")) : l.job ? "A job no longer in your pipeline" : "General - any job"}</small><small class="jh-loc">${esc(jhDayWord(l.at))} · ${jhPl(l.text.split(/\s+/).filter(Boolean).length, "word")}${l.ai ? " · ✨ AI" : ""}</small></span>${jhIco("right", "jh-go")}</button>`; }).join("")
+    ${L.length ? L.map(l => { const x = l.job && J.jobs[l.job]; return `<button class="jh-row" data-jhlet="${esc(l.id)}">${jhIco("doc")}<span class="grow"><b>${esc(l.t)}</b><small>${x ? esc(x.t + (x.co ? " · " + x.co : "")) : l.dfy && l.job ? "Done for you. The job isn't saved yet" : l.job ? "A job no longer in your pipeline" : "General - any job"}</small><small class="jh-loc">${esc(jhDayWord(l.at))} · ${jhPl(l.text.split(/\s+/).filter(Boolean).length, "word")}${l.ai ? " · ✨ AI" : ""}</small></span>${jhIco("right", "jh-go")}</button>`; }).join("")
       : `<p class="jh-empty">No cover letters yet. Tap New Cover Letter - it starts from your resume - or tap ♥ on a job and its letter is made for you.</p>`}
     <p class="fine jh-center">Your letters stay on this phone (and in your backup).</p>`;
 }
 function jhLetterHtml() {
   const J = jh(), l = J.letters.find(y => y.id === JH_LET);
   if (!JH_LETDRAFT) JH_LETDRAFT = l ? { t: l.t, job: l.job, text: l.text } : { t: "", job: JH_LETJOB, text: jhLetterStart(JH_LETJOB) };
-  const d = JH_LETDRAFT, jobs = Object.values(J.jobs).filter(x => x.st !== "closed" || x.id === d.job), x = d.job && J.jobs[d.job], busy = JH_KITBUSY["d:" + (l ? l.id : "new")];
+  const d = JH_LETDRAFT, jobs = Object.values(J.jobs).filter(x => x.st !== "closed" || x.id === d.job), x = d.job && (J.jobs[d.job] || jhJob(d.job)), busy = JH_KITBUSY["d:" + (l ? l.id : "new")];
   return `<div class="jh-pagehead"><h1 class="jh-title">${l ? "Edit" : "New"} <span class="g">Cover Letter</span></h1><p class="jh-sub">Read it over and make it sound like you. Nothing is sent until you send it.</p></div>
     <form class="jh-panel jh-form" data-jhletf="${esc(l ? l.id : "new")}">
       ${jhFld("bag", "Name of this letter", `<input name="t" maxlength="80" value="${esc(d.t)}" placeholder="${esc(x ? x.t + (x.co ? " - " + x.co : "") : "General cover letter")}">`)}
-      ${jhFld("target", "For", `<select name="job" data-jhletjob="1"><option value="">General - any job</option>${jobs.map(y => `<option value="${esc(y.id)}" ${y.id === d.job ? "selected" : ""}>${esc(y.t)}${y.co ? " · " + esc(y.co) : ""}</option>`).join("")}</select>`)}
+      ${jhFld("target", "For", `<select name="job" data-jhletjob="1"><option value="">General - any job</option>${d.job && !J.jobs[d.job] ? `<option value="${esc(d.job)}" selected>${esc(x ? x.t + (x.co ? " · " + x.co : "") : "The job it was written for")}</option>` : ""}${jobs.map(y => `<option value="${esc(y.id)}" ${y.id === d.job ? "selected" : ""}>${esc(y.t)}${y.co ? " · " + esc(y.co) : ""}</option>`).join("")}</select>`)}
       ${jhFld("doc", "Letter", `<textarea name="text" rows="16" maxlength="6000" data-jhcount="6000" data-jhletdraft="1">${esc(d.text)}</textarea>`, `<em class="jh-cnt">${d.text.length.toLocaleString()} / 6,000</em>`)}
       <button class="jh-cta">${jhIco("save")} Save Letter</button></form>
     ${busy ? `<p class="hx-busy">✨ Writing it…</p>` : ""}
@@ -1542,7 +1552,7 @@ function jhSubmit(f, data) {
   const D = f.dataset, J = jh();
   if (D.jhsetup) { jhPrefsSave(data, J.me); if (!J.me.titles.length) { toast("What job are you looking for?"); return true; }
     J.setup = true; J.setupDay = today(); save(); jhNavEnsure(); render(); buzz(); window.scrollTo(0, 0); toast("🔭 Job Radar is on - here's today's best"); if (typeof jkShareOpen === "function") jkShareOpen(); return true; }
-  if (D.jhletf) { const id = D.jhletf, t = String(data.text || "").slice(0, 6000), job = J.jobs[data.job] ? data.job : "";
+  if (D.jhletf) { const id = D.jhletf, t = String(data.text || "").slice(0, 6000), job = J.jobs[data.job] || (data.job && J.letters.some(y => y.id === id && y.job === data.job)) ? data.job : "";
     if (!t.trim()) { JH_MSG = "The letter is empty - write it, or tap Start From My Resume."; jhMsgShow(); return true; }
     let l = J.letters.find(y => y.id === id);
     if (l) { l.text = t; l.job = job; l.t = jhTxt(data.t, 80) || l.t; l.at = today(); l.ed = true; l.ai = !!(JH_LETDRAFT && JH_LETDRAFT.ai) || l.ai; }
