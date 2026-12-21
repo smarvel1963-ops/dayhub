@@ -137,7 +137,89 @@ const STORE_MODE = (() => {
 // prices / Whop links too. The web app's links stay plain.
 // v2.23 (found by the store pictures 12/16): the Google Play apps have no print screen, so window.print() does nothing there. A print or "Save as PDF" button
 // is drawn only where it works; in the Play apps Share stands in its place. Every print button asks this one line.
+// 12/21: and where a page printed to make a PDF, the Play apps now make the PDF file itself (pdfMake below), beside Share.
 const CAN_PRINT = !STORE_MODE && !/MarvelHubApp|; wv\)/.test(typeof navigator !== "undefined" && navigator.userAgent || "") && typeof window !== "undefined" && typeof window.print === "function";
+// 12/21 (Scott, "whichever is best"): a real PDF FILE where the phone can't print. The Play apps have no print screen, so there the Trip / Cruise
+// wrap-up and the Collection insurance report make the PDF themselves and save it (the Play app asks where to keep it; Chrome downloads it). The website keeps
+// its print buttons. Plain letter-size pages in Helvetica, a font every PDF reader has: headings, words, simple tables, page numbers. Letters that font
+// can't draw (emoji) are left out. pdfMake(title, parts, foot) -> Blob. A part is { h }, { h2 }, { p, small, gray, bold }, { gap }, or
+// { table: { cols: [{ t, w, r }], rows: [[...]], foot, head } } - w = its share of the width, r = right-aligned, head: false = no header row;
+// a cell may hold "\n" for a second, smaller grey line.
+const PDF_MAP = { 0x20ac: 128, 0x201a: 130, 0x192: 131, 0x201e: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x2c6: 136, 0x2030: 137, 0x160: 138, 0x2039: 139, 0x152: 140,
+  0x17d: 142, 0x2018: 145, 0x2019: 146, 0x201c: 147, 0x201d: 148, 0x2022: 149, 0x2013: 150, 0x2014: 151, 0x2dc: 152, 0x2122: 153, 0x161: 154, 0x203a: 155, 0x153: 156, 0x17e: 158, 0x178: 159 };
+const PDF_SUB = { "\u2192": "->", "\u2190": "<-", "\u2248": "~", "\u2212": "-", "\u00a0": " ", "\u2009": " ", "\u202f": " " };
+const PDF_WD = [   // Helvetica and Helvetica-Bold letter widths, space to ~ (thousandths of the letter size)
+  [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+   667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+  [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,
+   667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]];
+function pdfStr(s) {   // words -> the letters the PDF's own font reads (one byte each); line breaks kept, emoji left out and the gaps they leave closed up
+  let o = "";
+  for (const ch of String(s == null ? "" : s).normalize("NFC")) {
+    if (PDF_SUB[ch] !== undefined) { o += PDF_SUB[ch]; continue; }
+    const u = ch.codePointAt(0);
+    o += u === 10 ? "\n" : u === 9 || u === 13 ? " " : u >= 32 && u < 127 || u > 160 && u <= 255 ? ch : PDF_MAP[u] ? String.fromCharCode(PDF_MAP[u]) : "";
+  }
+  return o.split("\n").map(l => l.replace(/ {2,}/g, " ").trim()).join("\n");
+}
+const pdfCw = (c, b) => c >= 32 && c < 127 ? PDF_WD[b ? 1 : 0][c - 32] : c === 151 || c === 133 || c === 137 ? 1000 : c === 149 ? 350 : c >= 145 && c <= 148 ? 333 : c >= 192 && c <= 222 ? 722 : 556;
+const pdfW = (s, size, b) => [...s].reduce((n, ch) => n + pdfCw(ch.charCodeAt(0), b), 0) * size / 1000;
+function pdfWrap(s, size, b, room) {   // one pdfStr line -> lines that fit the room (a word longer than the room is cut)
+  const out = []; let line = "";
+  for (let word of s.split(" ").filter(Boolean)) {
+    while (pdfW(word, size, b) > room) { let k = word.length - 1; while (k > 1 && pdfW(word.slice(0, k), size, b) > room) k--; if (line) { out.push(line); line = ""; } out.push(word.slice(0, k)); word = word.slice(k); }
+    const next = line ? line + " " + word : word;
+    if (line && pdfW(next, size, b) > room) { out.push(line); line = word; } else line = next;
+  }
+  out.push(line); return out;
+}
+const pdfEsc = s => s.replace(/[\\()]/g, "\\$&").replace(/[\x80-\xff]/g, c => "\\" + c.charCodeAt(0).toString(8).padStart(3, "0"));
+function pdfMake(title, parts, foot) {
+  const PW = 612, PH = 792, M = 50, X1 = PW - M, TW = X1 - M, pages = [];
+  let ops, y;
+  const page = () => { ops = []; pages.push(ops); y = PH - M; };
+  const need = h => { if (y - h >= M + 20) return false; page(); return true; };
+  const text = (s, x, yy, size, b, gray) => { if (s) ops.push(`${gray ? "0.42" : "0"} g BT /F${b ? 2 : 1} ${size} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pdfEsc(s)}) Tj ET`); };
+  const rule = (yy, g, w) => ops.push(`${g} G ${w} w ${M} ${yy.toFixed(1)} m ${X1} ${yy.toFixed(1)} l S`);
+  const lines = (s, size, b, gray) => { for (const para of pdfStr(s).split("\n")) for (const l of pdfWrap(para, size, b, TW)) { need(size * 1.45); y -= size * 1.45; text(l, M, y, size, b, gray); } };
+  const table = T => {
+    const xs = [], ws = T.cols.map(c => c.w * TW); ws.reduce((x, w) => (xs.push(x), x + w), M);
+    const S = 9.5, pad = 4, cell = (v, i, b) => pdfStr(v).split("\n").map((s, k) => ({ size: k ? S - 1.5 : S, b: b && !k, gray: k > 0, ls: pdfWrap(s, k ? S - 1.5 : S, b && !k, ws[i] - pad * 2) }));
+    const row = (vals, kind) => {
+      const cs = vals.map((v, i) => cell(v, i, kind !== "body")), h = Math.max(...cs.map(c => c.reduce((n, p) => n + p.ls.length * p.size * 1.3, 0))) + 7;
+      if (need(h) && kind !== "head" && T.head !== false) row(T.cols.map(c => c.t), "head");
+      if (kind === "foot") rule(y, 0.2, 0.8);
+      cs.forEach((c, i) => { let yy = y - 2; c.forEach(p => p.ls.forEach(l => { yy -= p.size * 1.3; text(l, T.cols[i].r ? xs[i] + ws[i] - pad - pdfW(l, p.size, p.b) : xs[i] + pad, yy, p.size, p.b, p.gray || kind === "head"); })); });
+      y -= h; if (kind !== "foot") rule(y + 2, kind === "head" ? 0.35 : 0.86, kind === "head" ? 0.8 : 0.5);
+    };
+    if (T.head !== false) row(T.cols.map(c => c.t), "head");
+    (T.rows || []).forEach(r => row(r, "body")); if (T.foot) row(T.foot, "foot");
+  };
+  page();
+  for (const P of parts) {
+    if (P.gap) y -= P.gap;
+    else if (P.h) { lines(P.h, 19, true); y -= 3; }
+    else if (P.h2) { need(46); y -= 12; lines(P.h2, 12.5, true); rule(y - 5, 0.35, 0.8); y -= 9; }
+    else if (P.table) table(P.table);
+    else if (P.p !== undefined) lines(P.p, P.small ? 8.5 : 10.5, !!P.bold, !!P.gray);
+  }
+  const n = pages.length, T = pdfStr(title), F = pdfStr(foot || "");
+  pages.forEach((o, i) => { ops = o; text(`${T} - page ${i + 1} of ${n}`, M, 30, 8, false, true); text(F, X1 - pdfW(F, 8, false), 30, 8, false, true); });
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Title (${pdfEsc(T)}) /Producer (Marvel Corp) /CreationDate (D:${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}Z) >>`], kids = [];
+  pages.forEach(o => { const c = o.join("\n"); objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${objs.length} 0 R >>`); kids.push(objs.length); });
+  objs[1] = `<< /Type /Pages /Kids [${kids.map(k => k + " 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"; const at = [];
+  objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(x => String(x).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${out.length}\n%%EOF\n`;
+  return new Blob([Uint8Array.from(out, c => c.charCodeAt(0))], { type: "application/pdf" });
+}
+function pdfSave(name, blob) {   // the Play app takes the file and asks where to keep it (its hub_bridge.js); Chrome downloads it
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = String(name).replace(/[\\/:*?"<>|]+/g, "_");
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
 // The Hubs that are PUBLIC on Google Play (each address opened 12/16). Add a Hub here the day Google publishes it; a Hub that isn't public never shows a link.
 const PLAY_ON = Object.freeze(["dayhub", "moneyhub", "autohub", "pethub", "familyhub", "cookinghub"]);
 const playLink = () => typeof APP_ID !== "undefined" && PLAY_ON.includes(APP_ID) && switchOn("STORE") ? "https://play.google.com/store/apps/details?id=com.marvelcorp." + APP_ID : "";
