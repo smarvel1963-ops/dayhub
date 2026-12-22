@@ -1,0 +1,211 @@
+/* SAVE AS: granttiles.css - LOCATION: C:/MarvelApps/dayhub/granttiles.css
+ * GRANT HUB - the look Scott picked 12/21/2026, "Design 3, light green and tan", taken over from the approved pages
+ * (docs/new_apps/grant_hub/designs/app.css). Warm paper, forest green buttons, sage badges, his botanical drawings. Every status is a color AND words.
+ * Everything sits under #ghApp or body.ghapp, so no other Hub can be touched by it. Word size: the engine's own (features.js textSizeApply grows the
+ * whole page). Dark: html[data-ghdark]. Tests: tests/test_grant.py. */
+body.ghapp { --paper: #f6f0e1; --paper2: #ece3cd; --card: #fbf8ee; --line: #d6c7a3; --line2: #e6dcc3; --ink: #1d2b20; --ink2: #4c5a4e; --green: #1f4f2c; --green2: #2c6a3b;
+  --sage: #dce8d0; --sagei: #24502d; --gold: #8a5d12; --goldbg: #f8e4b6; --goldi: #5f3f07; --no: #f4d8cf; --noi: #8a2b1b; --focus: #b57d14;
+  --a-tint: #e3e8d5; --a-sage: #8eaa86; --a-warm: #edc35f; --a-ink: #24472b; --shade: 0 1px 0 rgba(80, 60, 20, .06);
+  --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif; --sans: Inter, "Segoe UI", Roboto, Arial, sans-serif; color-scheme: light; }
+html[data-ghdark] body.ghapp { --paper: #121a14; --paper2: #19241b; --card: #1b261d; --line: #3d4d3c; --line2: #2b382c; --ink: #eef0e2; --ink2: #b9c4b3; --green: #2e7440; --green2: #3a8a50;
+  --sage: #233a27; --sagei: #b7e0bd; --gold: #e6bd68; --goldbg: #3d3218; --goldi: #f3d68f; --no: #3e211b; --noi: #ffb4a3; --focus: #e6bd68;
+  --a-tint: #1f2c22; --a-sage: #4a6c51; --a-warm: #c39b45; --a-ink: #cfe2c9; --shade: none; color-scheme: dark; }
+html:has(body.ghapp) { background: var(--paper2, #ece3cd); }
+body.ghapp { background: var(--paper2); color: var(--ink); max-width: none; padding: 0; margin: 0; min-height: 100vh; font: 400 16px/1.4 var(--serif); -webkit-text-size-adjust: 100%; overflow-wrap: break-word; }
+/* the engine's own screen stays hidden: this Hub draws its own */
+body.ghapp #hero, body.ghapp #cards, body.ghapp #fab, body.ghapp > nav:not(#ghApp nav), body.ghapp #mbBtn, body.ghapp .mb-fab { display: none !important; }
+body.ghapp.gh-lockscroll { overflow: hidden; }
+body.ghapp #sheet label:has(#setPack), body.ghapp #sheet h3:has(+ #cardList) { display: none !important; }   /* its own rule: an older phone that does not know :has() drops only this one */
+body.ghapp #sheet :is(#setPack, #cardList, #setJump, #simpleBox, #sceneBox, #tourSetBtn) { display: none !important; }   /* this Hub has its own */
+body.ghapp #updBar { position: sticky; top: 0; z-index: 30; }
+body.ghapp #toast { left: 50%; bottom: 6.2rem; max-width: min(92vw, 27rem); background: #22301f; color: #fff; font: 500 1rem/1.35 var(--sans); border-radius: .6rem; z-index: 60; }
+body.ghapp #toast button { color: #fff; text-decoration: underline; background: none; min-height: 2.75rem; }
+
+#ghApp, #ghApp * { box-sizing: border-box; }
+#ghApp [hidden] { display: none !important; }
+#ghApp button, #ghApp input, #ghApp textarea, #ghApp select { font: inherit; color: inherit; }
+#ghApp button { cursor: pointer; }
+#ghApp :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#ghApp h1:focus, #ghApp h2:focus { outline: 0; }
+#ghApp .gh-i { flex: none; display: block; }
+#ghApp main.gh-main { max-width: 30rem; margin: 0 auto; min-height: 100vh; background: var(--paper); background-image: radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .35), transparent 70%); padding-bottom: 6.5rem; position: relative; }
+html[data-ghdark] #ghApp main.gh-main { background-image: radial-gradient(120% 60% at 50% 0%, rgba(120, 160, 110, .08), transparent 70%); }
+#ghApp section.gh-s { padding: 0 1rem 1.2rem; position: relative; }
+#ghApp p { margin: .3rem 0; }
+/* his drawings, traced; their colors follow bright and dark */
+#ghArt { position: absolute; width: 0; height: 0; overflow: hidden; }
+#ghApp .gh-art { display: block; width: 100%; height: auto; }
+.tint { fill: var(--a-tint); } .sage { fill: var(--a-sage); } .warm { fill: var(--a-warm); } .ink { fill: var(--a-ink); }
+#ghApp .gh-art.wide { width: calc(100% + 1rem); margin: 0 -.5rem; }
+#ghApp .gh-hd { position: relative; }
+#ghApp .gh-spr { position: absolute; top: 0; height: 100%; max-height: 96px; width: 54px; pointer-events: none; opacity: .95; z-index: 0; }
+#ghApp .gh-spr.l { left: 0; } #ghApp .gh-spr.r { right: 0; }
+/* the top: back, the name, Marvel Corp */
+#ghApp .gh-top { display: grid; grid-template-columns: 2.9rem 1fr 2.9rem; align-items: center; gap: .3rem; padding: .7rem 0 .3rem; position: relative; z-index: 2; }
+#ghApp .gh-logo { display: flex; align-items: center; justify-content: center; gap: .45rem; flex-wrap: wrap; min-width: 0; text-align: left; }
+#ghApp .gh-logo svg { width: 1.6rem; height: 2rem; fill: var(--green); color: var(--green); }
+#ghApp .gh-logo b { font: 700 1.12rem/1 var(--serif); color: var(--green); letter-spacing: -.01em; }
+html[data-ghdark] #ghApp .gh-logo b, html[data-ghdark] #ghApp .gh-logo svg { color: var(--sagei); fill: var(--sagei); }
+#ghApp .gh-logo .bar { width: 1px; align-self: stretch; background: var(--line); margin: 0 .2rem; }
+#ghApp .gh-logo small { font: 600 .82rem/1.2 var(--sans); letter-spacing: .18em; color: var(--ink2); }
+#ghApp .gh-rd { width: 2.9rem; height: 2.9rem; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); padding: 0; }
+#ghApp .gh-rd:hover { background: var(--line2); }
+#ghApp h1 { font: 700 2.15rem/1.08 var(--serif); margin: .5rem 0 .6rem; text-align: center; letter-spacing: -.015em; position: relative; z-index: 1; padding: 0; text-wrap: balance; }
+#ghApp .gh-hd.s h1, #ghApp .gh-hd.s .gh-sub { padding: 0 56px; }
+#ghApp h1.left { text-align: left; padding: 0; font-size: 1.9rem; }
+#ghApp h2 { font: 700 1.35rem/1.15 var(--serif); margin: 0 0 .35rem; }
+#ghApp h3 { font: 700 1.12rem/1.2 var(--serif); margin: 0; }
+#ghApp .gh-sub { text-align: center; color: var(--ink); font-size: 1.12rem; margin: -.2rem 0 .7rem; position: relative; z-index: 1; }
+#ghApp .gh-lead { color: var(--ink2); font-size: 1.05rem; margin: -.3rem 0 .5rem; }
+#ghApp .gh-fine { color: var(--ink2); font-size: .92rem; }
+#ghApp .gh-ctr { text-align: center; }
+#ghApp .gh-gold { color: var(--gold); display: flex; align-items: center; justify-content: center; gap: .4rem; font-weight: 600; }
+#ghApp .gh-terms { font-size: .85rem; margin-top: .8rem; }
+/* ornament: a line, italic gold words, a line */
+#ghApp .gh-orn { display: grid; grid-template-columns: minmax(1rem, 1fr) fit-content(80%) minmax(1rem, 1fr); align-items: center; gap: .7rem; margin: .7rem 0 .55rem; color: var(--gold); font: italic 500 1.22rem/1.2 var(--serif); text-align: center; }
+#ghApp .gh-orn::before, #ghApp .gh-orn::after { content: ""; height: 1px; background: var(--gold); opacity: .55; }
+/* cards: paper with a double rule, like his board */
+#ghApp .gh-card { background: var(--card); border: 1px solid var(--line); border-radius: .45rem; box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--line2), var(--shade); padding: .9rem; margin: .6rem 0; position: relative; z-index: 1; }
+#ghApp .gh-card.flat { box-shadow: var(--shade); }
+#ghApp .gh-card.hot { background: var(--goldbg); border-color: #e3c37f; box-shadow: none; color: var(--goldi); }
+#ghApp .gh-card.red { background: var(--no); border-color: #d9a597; box-shadow: none; color: var(--noi); }
+html[data-ghdark] #ghApp .gh-card.hot { border-color: #6c5524; } html[data-ghdark] #ghApp .gh-card.red { border-color: #6e3a2e; }
+#ghApp .gh-card p .gh-i, #ghApp .gh-wait .gh-i { display: inline-block; vertical-align: -.3em; margin-right: .2rem; }
+#ghApp .gh-gcard { display: grid; grid-template-columns: minmax(5rem, 34%) 1fr; gap: .7rem; align-items: center; }
+#ghApp .gh-due { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+#ghApp .gh-quote { white-space: pre-line; }
+#ghApp details.gh-more summary { color: var(--green); font-weight: 600; min-height: 2.75rem; padding: .5rem 0; cursor: pointer; }
+html[data-ghdark] #ghApp details.gh-more summary { color: var(--sagei); }
+#ghApp .gh-wait { margin: 0; color: var(--ink2); }
+@media (prefers-reduced-motion: no-preference) { #ghApp .gh-wait .gh-i { animation: gh-turn 1.2s linear infinite; } }
+@keyframes gh-turn { to { transform: rotate(360deg); } }
+/* buttons */
+#ghApp .gh-btn { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; width: 100%; min-height: 3.2rem; padding: .55rem 1rem; margin: .55rem 0; border: 0; border-radius: .5rem; background: var(--green); color: #fff; font: 600 1.2rem/1.2 var(--serif); text-align: center; position: relative; z-index: 1; }
+#ghApp .gh-btn:hover { background: var(--green2); }
+#ghApp .gh-btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); font-weight: 500; justify-content: flex-start; text-align: left; }
+#ghApp .gh-btn.ghost .grow { flex: 1 1 8rem; } #ghApp .gh-btn.ghost:hover { background: var(--line2); }
+#ghApp .gh-btn.red { background: #8a2b1b; } html[data-ghdark] #ghApp .gh-btn.red { background: #a5402d; }
+#ghApp .gh-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin: .55rem 0; }
+#ghApp .gh-two .gh-btn { margin: 0; }
+#ghApp .gh-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; margin: .5rem 0 .2rem; }
+#ghApp .gh-ans { min-height: 3rem; border: 1px solid var(--line); background: var(--card); border-radius: .5rem; font: 500 1.15rem/1.1 var(--serif); padding: .4rem; }
+#ghApp .gh-ans:hover, #ghApp .gh-ans.on { background: var(--sage); border-color: var(--green2); color: var(--sagei); }
+#ghApp .gh-ans.on { font-weight: 700; box-shadow: inset 0 0 0 2px var(--green2); }
+#ghApp .gh-alink { display: block; border: 0; background: none; color: var(--green); text-decoration: underline; text-underline-offset: .2em; padding: .5rem 0; min-height: 2.75rem; font-weight: 600; text-align: left; }
+html[data-ghdark] #ghApp .gh-alink { color: var(--sagei); }
+#ghApp .gh-src { border: 0; background: none; padding: .2rem .1rem; min-height: 2.75rem; min-width: 2.75rem; color: var(--green); font: 600 .85rem var(--sans); text-decoration: underline; text-underline-offset: .2em; display: inline-flex; align-items: center; gap: .2rem; }
+html[data-ghdark] #ghApp .gh-src { color: var(--sagei); }
+#ghApp .gh-taskweb { margin: -.3rem 0 .2rem 2.35rem; }
+/* list rows */
+#ghApp .gh-list { background: var(--card); border: 1px solid var(--line); border-radius: .45rem; margin: .6rem 0; overflow: hidden; position: relative; z-index: 1; box-shadow: var(--shade); }
+#ghApp .gh-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; width: 100%; min-height: 3.4rem; padding: .55rem .8rem; border: 0; border-top: 1px solid var(--line2); background: none; text-align: left; font: 500 1.15rem/1.25 var(--serif); color: var(--ink); text-decoration: none; }
+#ghApp .gh-list > :first-child { border-top: 0; } #ghApp button.gh-row:hover, #ghApp a.gh-row:hover { background: var(--line2); }
+#ghApp .gh-row .t { flex: 1 1 7rem; min-width: 0; } #ghApp .gh-row .t small { display: block; font: 400 .9rem/1.3 var(--serif); color: var(--ink2); margin-top: .1rem; }
+#ghApp .gh-row .chev { margin-left: auto; color: var(--ink2); }
+#ghApp .gh-row .ri { display: flex; align-items: center; gap: .5rem; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+/* badges: color plus words, always */
+#ghApp .gh-b { display: inline-block; font: 600 .82rem/1.2 var(--sans); padding: .22rem .55rem; border-radius: .35rem; background: var(--sage); color: var(--sagei); }
+#ghApp .gh-b.warn { background: var(--goldbg); color: var(--goldi); } #ghApp .gh-b.no { background: var(--no); color: var(--noi); }
+#ghApp .gh-b.dim { background: var(--line2); color: var(--ink2); }
+/* the eligibility rules */
+#ghApp .gh-rule { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .55rem .1rem; border-top: 1px solid var(--line2); }
+#ghApp .gh-rule .t { flex: 1 1 8rem; min-width: 0; font-size: 1.12rem; } #ghApp .gh-rule .t small { display: block; color: var(--ink2); font-size: .88rem; }
+#ghApp .gh-rule .ri { display: flex; align-items: center; gap: .3rem; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+#ghApp .gh-dot { width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--green); color: #fff; }
+#ghApp .gh-dot.q { background: #a86d0d; } #ghApp .gh-dot.no { background: #8a2b1b; } #ghApp .gh-dot .gh-i { width: 1.05rem !important; height: 1.05rem !important; }
+#ghApp .gh-rule.ask { background: var(--goldbg); color: var(--goldi); border-radius: .4rem; padding: .55rem .6rem; border-top: 0; margin: .3rem 0 0; }
+#ghApp .gh-rule.ask .t { font-weight: 600; } #ghApp .gh-rule.ask .t small { color: var(--goldi); }
+#ghApp .gh-card.red .gh-rule .t small { color: var(--noi); }
+#ghApp .gh-count { color: var(--gold); font: italic 500 1.3rem/1.2 var(--serif); }
+/* progress, tasks */
+#ghApp .gh-prog { height: .9rem; background: var(--line2); border-radius: 1rem; overflow: hidden; margin: .5rem 0 .7rem; } #ghApp .gh-prog i { display: block; height: 100%; background: var(--green); border-radius: 1rem; }
+#ghApp .gh-task { display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; border-top: 1px solid var(--line2); font-size: 1.12rem; width: 100%; background: none; text-align: left; min-height: 3rem; color: var(--ink); }
+#ghApp .gh-card > .gh-task:first-of-type, #ghApp h3 + .gh-task { border-top: 0; }
+#ghApp .gh-task .box { width: 1.6rem; height: 1.6rem; border: 2px solid var(--ink2); border-radius: .3rem; flex: none; display: grid; place-items: center; }
+#ghApp .gh-task.y .box { background: var(--green); border-color: var(--green); color: #fff; }
+#ghApp .gh-task.y .t { color: var(--ink2); }
+#ghApp .gh-task .t { flex: 1 1 8rem; min-width: 0; } #ghApp .gh-task .t small { display: block; color: var(--ink2); font-size: .88rem; }
+/* facts table on a grant */
+#ghApp .gh-facts { display: grid; grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr); gap: .1rem .8rem; margin: .2rem 0; }
+#ghApp .gh-facts dt { color: var(--ink2); font-size: .95rem; padding: .45rem 0; border-top: 1px solid var(--line2); }
+#ghApp .gh-facts dd { margin: 0; padding: .45rem 0; border-top: 1px solid var(--line2); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+#ghApp .gh-facts dd .gh-src { overflow-wrap: anywhere; text-align: left; }
+#ghApp .gh-facts dt:first-of-type, #ghApp .gh-facts dd:first-of-type { border-top: 0; }
+html[data-text="max"] #ghApp .gh-facts { grid-template-columns: 1fr; } html[data-text="max"] #ghApp .gh-facts dd { border-top: 0; padding-top: 0; }
+/* typing boxes: the shared voice fill puts a mic at the right end of each */
+#ghApp label { display: block; font-weight: 600; font-size: 1.05rem; margin-top: .3rem; }
+#ghApp .gh-field { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); margin: .3rem 0 .7rem; position: relative; z-index: 1; }
+#ghApp .gh-field:focus-within { border-color: var(--green2); box-shadow: 0 0 0 2px var(--sage); }
+#ghApp .gh-field input, #ghApp .gh-field textarea { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: .7rem .8rem; font-size: 1.1rem; outline: none; resize: vertical; line-height: 1.35; }
+#ghApp .gh-field textarea { min-height: 6.2rem; }
+#ghApp .gh-field input[type=date] { min-height: 3rem; }
+#ghApp .gh-field .lead { display: grid; place-items: center; padding-left: .7rem; color: var(--ink2); }
+#ghApp ::placeholder { color: var(--ink2); opacity: .8; }
+#ghApp .gh-cc { text-align: right; color: var(--ink2); font: 500 .85rem var(--sans); margin-top: -.5rem; }
+#ghApp .gh-miss { background: var(--goldbg); color: var(--goldi); padding: .1rem .35rem; border-radius: .25rem; font-weight: 600; }
+/* search with hints */
+#ghApp .gh-search { margin: .4rem 0 .3rem; position: relative; z-index: 3; }
+#ghApp .gh-search .gh-field { border-radius: .6rem; margin: 0; }
+#ghApp .gh-hints { list-style: none; margin: .3rem 0 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; position: relative; z-index: 3; }
+#ghApp .gh-hints:empty { display: none; }
+#ghApp .gh-hints button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3rem; padding: .45rem .8rem; border: 0; border-top: 1px solid var(--line2); background: none; text-align: left; font-size: 1.05rem; flex-wrap: wrap; }
+#ghApp .gh-hints li:first-child button { border-top: 0; } #ghApp .gh-hints button:hover { background: var(--sage); }
+#ghApp .gh-hints button .t { flex: 1 1 8rem; min-width: 0; } #ghApp .gh-hints mark { background: var(--goldbg); color: inherit; border-radius: .15rem; }
+#ghApp .gh-hints em { font: 600 .82rem var(--sans); color: var(--ink2); font-style: normal; }
+/* chips: kinds of grant, the Find tabs, the Ask starters */
+#ghApp .gh-chips { display: flex; gap: .4rem; flex-wrap: wrap; margin: .5rem 0; }
+#ghApp .gh-chips button { min-height: 2.75rem; border: 1px solid var(--line); background: var(--card); border-radius: 2rem; padding: .3rem .85rem; font: 600 .9rem var(--sans); color: var(--ink); text-align: left; }
+#ghApp .gh-chips button.on, #ghApp .gh-chips button:hover { background: var(--green); color: #fff; border-color: var(--green); }
+/* the five tabs */
+#ghApp nav.gh-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(60, 50, 20, .08); }
+#ghApp nav.gh-tabs .gh-in { max-width: 30rem; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: .25rem; padding: .4rem .45rem calc(.45rem + env(safe-area-inset-bottom)); }
+#ghApp nav.gh-tabs button { border: 0; background: none; border-radius: .6rem; min-height: 3.6rem; display: grid; justify-items: center; align-content: center; gap: .15rem; padding: .3rem .1rem; font: 500 .82rem/1.1 var(--sans); color: var(--ink); }
+#ghApp nav.gh-tabs button .gh-i { width: 1.6rem !important; height: 1.6rem !important; }
+#ghApp nav.gh-tabs button.on { background: var(--green); color: #fff; }
+/* popups */
+#ghApp section.gh-pop { display: flex; position: fixed; inset: 0; z-index: 40; background: rgba(25, 32, 22, .5); align-items: flex-end; justify-content: center; padding: 0; }
+#ghApp .gh-sheet { background: var(--paper); width: 100%; max-width: 30rem; max-height: 88vh; overflow: auto; border-radius: 1rem 1rem 0 0; padding: 1.2rem 1.1rem 1.4rem; box-shadow: 0 -6px 30px rgba(0, 0, 0, .25); position: relative; }
+#ghApp .gh-sheet h2 { font-size: 1.6rem; text-align: center; } #ghApp .gh-sheet > p { text-align: center; font-size: 1.1rem; }
+#ghApp .gh-spin { width: 5rem; height: 5rem; margin: .3rem auto .6rem; border-radius: 50%; display: grid; place-items: center; background: var(--sage); color: var(--sagei); }
+/* switches */
+#ghApp .gh-sw { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.4rem; padding: .55rem .8rem; border: 0; border-top: 1px solid var(--line2); background: none; text-align: left; font: 500 1.12rem/1.25 var(--serif); flex-wrap: wrap; color: var(--ink); }
+#ghApp .gh-list > .gh-sw:first-child { border-top: 0; } #ghApp .gh-sw .t { flex: 1 1 8rem; min-width: 0; } #ghApp .gh-sw .t small { display: block; font-size: .9rem; line-height: 1.3; margin-top: .1rem; color: var(--ink2); font-weight: 400; }
+#ghApp .gh-sw em { width: 3.2rem; height: 1.9rem; border-radius: 1rem; background: var(--line); position: relative; flex: none; margin-left: auto; }
+#ghApp .gh-sw em::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: left .15s; }
+#ghApp .gh-sw[aria-checked="true"] em { background: var(--green); } #ghApp .gh-sw[aria-checked="true"] em::after { left: 1.5rem; }
+#ghApp .gh-sw u { text-decoration: none; font: 600 .82rem var(--sans); color: var(--ink2); }
+/* the stages of an application */
+#ghApp .gh-stages { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .2rem; list-style: none; padding: 0; }
+#ghApp .gh-stages li { font: 600 .82rem/1.2 var(--sans); padding: .25rem .5rem; border-radius: 1rem; background: var(--line2); color: var(--ink2); }
+#ghApp .gh-stages li.done { background: var(--sage); color: var(--sagei); } #ghApp .gh-stages li.now { background: var(--green); color: #fff; }
+/* big numbers (funding totals, the budget) */
+#ghApp .gh-big2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin: .6rem 0; }
+#ghApp .gh-big2 .gh-card { margin: 0; text-align: center; } #ghApp .gh-big2 b { display: block; font: 700 1.9rem/1.35 var(--serif); color: var(--green); overflow-wrap: anywhere; } html[data-ghdark] #ghApp .gh-big2 b { color: var(--sagei); }
+#ghApp .gh-big2 .gold b { color: var(--gold); }
+/* calendar */
+#ghApp .gh-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: .2rem; text-align: center; }
+#ghApp .gh-cal span { font: 600 .82rem var(--sans); color: var(--ink2); padding: .3rem 0; }
+#ghApp .gh-cal b { font: 500 1rem/1 var(--serif); padding: .5rem 0; border-radius: .4rem; min-height: 2.4rem; display: grid; place-items: center; }
+#ghApp .gh-cal b.d { background: var(--green); color: #fff; font-weight: 700; } #ghApp .gh-cal b.r { background: var(--goldbg); color: var(--goldi); font-weight: 700; } #ghApp .gh-cal b.today { outline: 2px solid var(--gold); }
+#ghApp .gh-calh { display: flex; align-items: center; justify-content: space-between; gap: .5rem; } #ghApp .gh-calh h2 { margin: 0; text-align: center; flex: 1; }
+/* calculator */
+#ghApp .gh-sum { font: 700 2.4rem/1.1 var(--serif); text-align: right; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; margin: .4rem 0 .7rem; overflow-wrap: anywhere; }
+#ghApp .gh-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: .45rem; }
+#ghApp .gh-pad button { min-height: 3.6rem; border: 1px solid var(--line); background: var(--card); border-radius: .5rem; font: 600 1.35rem var(--sans); color: var(--ink); }
+#ghApp .gh-pad button.op { background: var(--sage); color: var(--sagei); } #ghApp .gh-pad button.eq { grid-column: 1 / -1; background: var(--green); color: #fff; border: 0; }
+#ghApp .gh-pad button:hover { filter: brightness(.96); }
+/* the apps list */
+#ghApp .gh-ap { width: 2.8rem; height: 2.8rem; border-radius: .7rem; flex: none; background: var(--sage); object-fit: cover; }
+#ghApp .gh-row em.send { font: 700 .85rem var(--sans); font-style: normal; color: var(--green); border: 1px solid var(--green); border-radius: 1rem; padding: .3rem .7rem; margin-left: auto; }
+html[data-ghdark] #ghApp .gh-row em.send { color: var(--sagei); border-color: var(--sagei); }
+/* the writer's preview, a file's picture, help */
+#ghApp .gh-pv { background: #fffdf6; color: #1d2b20; border: 1px solid var(--line); padding: 1rem; border-radius: .3rem; font-size: 1.02rem; white-space: normal; }
+html[data-ghdark] #ghApp .gh-pv { background: #f2ecdc; }
+#ghApp .gh-pv .gh-miss { background: #f8e4b6; color: #5f3f07; }
+#ghApp .gh-pv .gh-fine { color: #4c5a4e; }
+#ghApp .gh-view img { max-width: 100%; border-radius: .3rem; display: block; margin: auto; }
+#ghApp details.gh-q { border-top: 1px solid var(--line2); padding: .2rem .8rem; } #ghApp .gh-list > details.gh-q:first-child { border-top: 0; }
+#ghApp details.gh-q summary { font-weight: 600; font-size: 1.08rem; padding: .6rem 0; cursor: pointer; min-height: 2.75rem; }
+/* a computer: the phone column in the middle, his paper around it */
+@media (min-width: 900px) { body.ghapp { background: var(--paper2) radial-gradient(circle at 20% 20%, rgba(255, 255, 255, .3), transparent 60%); } #ghApp main.gh-main { box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(60, 50, 20, .12); } }
+@media (max-width: 350px) { #ghApp h1 { font-size: 1.8rem; } #ghApp .gh-hd.s h1, #ghApp .gh-hd.s .gh-sub { padding: 0 40px; } #ghApp .gh-spr { width: 38px; } }
