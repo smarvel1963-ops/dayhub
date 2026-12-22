@@ -39,6 +39,7 @@ const YA_DO = {
   job: [["✅", "Done for you", "Once a day, a letter for the best new job. Off until you turn it on.", "done"], ["✉️", "Write a cover letter", "From your own resume and the job you picked.", "letters"], ["📄", "Tidy your resume", "Bring in a file and it sorts it into place.", "cvin"], ["🎤", "Get ready for an interview", "Likely questions for a job you saved.", "pipe"], YA_ASK("“How do I follow up after an interview?”")],
   collection: [["📸", "Snap and value a piece", "What it looks like, and a rough value to check.", "scan"], ["🔄", "Refresh your values", "A fresh look at up to 10 pieces for each credit.", "refresh"], ["🔎", "Research a piece", "Looks up real sales. Uses 5 or 6 credits.", "list"], YA_ASK("“What's my most valuable piece?”")],
   senior: [["✉️", "Read a letter", "Who sent it, what it says and what they want.", "letter"], ["🛑", "Check a message", "A second look when the list of tricks isn't sure.", "scam"], YA_ASK("“What do I have on Friday?”")],
+  emergency: [YA_ASK("“What is still open on my checklist?” It answers from your own checklist, supplies and plans. Never emergency advice: in an emergency, call 911.")],
   universe: [YA_ASK("It answers from your to-dos, lists, bills and dates."), YA_DUMP],
 };
 
