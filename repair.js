@@ -326,7 +326,7 @@ function rpPaint(box) {                                                         
   box.querySelectorAll("[data-rpsrc]").forEach(async el => { const id = el.dataset.rpsrc; el.removeAttribute("data-rpsrc"); const u = await rpFileUrl(id); if (!u) { el.classList.add("rp-gone"); return; } if (el.tagName === "A") el.href = u; else el.src = u; });
 }
 function rpType(e) {
-  const t = e.target, k = t.dataset && t.dataset.rpf; if (t.hasAttribute && t.hasAttribute("data-rphint")) rpHints(t); if (!k) return;     // the search boxes have hints and no field
+  const t = e.target, k = t.dataset && t.dataset.rpf; if (e.type === "input" && t.hasAttribute && t.hasAttribute("data-rphint")) rpHints(t); if (!k) return;     // hints while typing only: a rebuild on "change" (leaving the box) would eat the tap on a hint
   if (t.type === "file") { const file = t.files && t.files[0]; if (!file) return; t.value = "";
     if (k === "__import") return rpImport(file); if (k.startsWith("__photo:")) return rpAddPhoto(k.slice(8), file);
     RP.pend[k] = file; rpRender(true); return; }

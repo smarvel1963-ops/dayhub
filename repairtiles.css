@@ -109,7 +109,7 @@ body.rpapp #toast button { color: #fff; text-decoration: underline; background: 
 #rpApp .rp-panel, #rpApp .rp-card { background: #fff; border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 2px 8px #1a397006; }
 #rpApp .rp-panel { padding: 18px; min-width: 0; }
 #rpApp .rp-panel.rp-inner { box-shadow: none; margin-top: 12px; padding: 14px; background: #fcfbfa; }
-#rpApp .rp-sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+#rpApp .rp-sh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; } #rpApp .rp-sh > * { min-width: 0; }
 #rpApp .rp-sh h2 { font-size: 1.1rem; letter-spacing: -.3px; } #rpApp .rp-sh h2 small { font-weight: 500; color: var(--muted); font-size: .85rem; margin-left: 6px; }
 #rpApp .rp-h3 { font-size: .95rem; margin: 14px 0 6px; }
 #rpApp .rp-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
@@ -269,6 +269,7 @@ body.rpapp #toast button { color: #fff; text-decoration: underline; background: 
   #rpApp .rp-table td::before { content: attr(data-label); display: block; font-size: .8125rem; color: var(--muted); margin-bottom: 2px; }
   #rpApp .rp-right { max-width: 44%; } #rpApp .rp-right .rp-badge { white-space: normal; text-align: right; } #rpApp .rp-chipbtn { white-space: normal; text-align: center; }
   #rpApp .rp-formacts { justify-content: stretch; } #rpApp .rp-formacts .rp-btn { flex: 1 1 auto; }
+  #rpApp .rp-line > div:has(> .rp-right .rp-chipbtn) { flex-wrap: wrap; row-gap: 8px; } #rpApp .rp-line .rp-right:has(.rp-chipbtn) { max-width: none; flex: 1 0 100%; align-items: flex-start; padding-left: 48px; }   /* a phone: "Mark done" goes under the task, so the name keeps its room */
   body.rpapp #toast { bottom: 5.6rem; }
 }
 #rpApp [data-appsend] small { font-size: .88rem; }   /* the Send-an-app line on More: 13 px or more */

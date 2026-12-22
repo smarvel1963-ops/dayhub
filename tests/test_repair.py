@@ -365,7 +365,7 @@ def full(a):                                                         # a phone w
     a.go("assistant"); a.js(f"RP.send = rpItemsToSend().find(x => x.k === 'j:{J}'); RP.chat = [{{ q: 'What should I check first?', item: 'Repair: Washer won\\'t drain', a: 'Unplug it first. Then check the drain hose for a kink and the filter for a sock. If it still shows E21, the maker\\'s manual says what that code means for your model. General help, not a guarantee.', hit: [], at: Date.now() }}]")
     return {"J": J, "H": H, "I": I["Washing machine"], "P": P}
 
-SHOT_CSS = "body.rp-shot #rpApp .rp-topbar, body.rp-shot #rpApp .rp-tabs, body.rp-shot #updBar { position: static !important; } body.rp-shot #toast, body.rp-shot .toast { visibility: hidden !important; }"
+SHOT_CSS = "body.rp-shot #rpApp .rp-topbar, body.rp-shot #rpApp .rp-tabs, body.rp-shot #updBar { position: static !important; } body.rp-shot #rpApp .rp-side { position: static !important; height: auto !important; } body.rp-shot #toast, body.rp-shot .toast { display: none !important; transition: none !important; }"
 def shot(a, f):                                                      # a whole-page picture that looks like the screen: bars where they sit at the top, no "Saved" note
     if not SHOTS: return
     a.page.add_style_tag(content=SHOT_CSS); a.js("document.body.classList.add('rp-shot'); scrollTo(0, 0)"); a.wait(60)
