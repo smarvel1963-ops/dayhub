@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.30";
+const VERSION = "2.31";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -2274,7 +2274,7 @@ async function updCheckNow() {
   toast(UPDATE ? "✨ Update ready: tap Update now" : ok ? `✓ You have the newest ${APP_NAME} (${VERSION})` : "No connection: try again in a bit");
 }
 // What's New reaches back over old releases, and the Play app shows no Pro or price words outside the unlock box.
-const playOk = x => !STORE_MODE || !/\bPro\b|whop|trial|\bsubscribe\b|\bupgrade to\b|\$\d|Hubs? on the same phone/i.test(x);   // v2.14: the links between Hubs aren't offered in the Play apps yet
+const playOk = x => !STORE_MODE || !/\bPro\b|whop|trial|\bsubscribe\b|\bupgrade to\b|\$\d|Hubs? on the same phone|\bmedicine list\b/i.test(x);   // 2.31: Senior Hub's medicines page is not in the Play app   // v2.14: the links between Hubs aren't offered in the Play apps yet
 function whatsNewHtml() {
   // Brand-new user: nothing is "new". Someone who used Day Hub before this
   // feature existed (has data, no mark yet) sees this release's notes once.
@@ -2756,7 +2756,7 @@ function eraseVault() {
     if (MODE === "family" && u.fh) { u.fh.photos = []; u.fh.docs = []; if (u.fh.tree && typeof u.fh.tree === "object") Object.values(u.fh.tree).forEach(x => { if (x && typeof x === "object") delete x.pic; }); }
     if (MODE === "pet" && u.pt) { (u.pt.pets || []).forEach(x => { if (x && typeof x === "object") x.photo = ""; }); ["mems", "papers"].forEach(k => (u.pt[k] || []).forEach(x => { if (x && typeof x === "object") x.photo = ""; })); }   // v1.61
     if (MODE === "cooking" && u.ck) (u.ck.mine || []).forEach(x => { if (x && typeof x === "object") { x.photo = ""; x.card = ""; } });   // v1.64
-    if (MODE === "senior" && u.sn && typeof u.sn === "object") { const L = k => Array.isArray(u.sn[k]) ? u.sn[k].filter(x => x && typeof x === "object") : []; L("letters").forEach(x => { x.ph = []; }); ["papers", "bills"].forEach(k => L(k).forEach(x => { x.ph = ""; })); L("people").forEach(x => { x.pic = ""; }); }   // Senior Hub
+    if (MODE === "senior" && u.sn && typeof u.sn === "object") { const L = k => Array.isArray(u.sn[k]) ? u.sn[k].filter(x => x && typeof x === "object") : []; L("letters").forEach(x => { x.ph = []; }); ["papers", "bills"].forEach(k => L(k).forEach(x => { x.ph = ""; })); L("people").forEach(x => { x.pic = ""; }); if (u.sn.meds && typeof u.sn.meds === "object") { u.sn.meds.list = []; u.sn.meds.allerg = []; } }   // Senior Hub (2.31: and the medicine and allergy pictures)
     if (MODE === "collection" && u.cl && u.cl.items && typeof u.cl.items === "object") Object.values(u.cl.items).forEach(x => { if (x && typeof x === "object") x.ph = []; });   // v1.79
     if (MODE === "home" && u.house && Array.isArray(u.house.projects)) u.house.projects.forEach(x => { if (x && typeof x === "object") { delete x.before; delete x.after; } });   // v2.05 project photos
     if (MODE === "auto" && u.garage && Array.isArray(u.garage.cars)) u.garage.cars.forEach(c => { if (c && typeof c === "object") { c.photos = []; c.cover = ""; } });

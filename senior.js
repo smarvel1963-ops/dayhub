@@ -17,6 +17,12 @@
 // ------------------------------------------------------------ 1. the record
 const SN_COLORS = [["sky", "Sky"], ["garden", "Garden"], ["coastal", "Coastal"], ["heritage", "Heritage"]];
 const SN_FOLD = [["house", "home", "House"], ["car", "car", "Car"], ["insurance", "shield", "Insurance"], ["taxes", "bill", "Taxes"], ["cards", "star", "Cards and IDs"]];
+// 2.31 (Scott 12/21: "senior can have a place for them to store photos of their med list", "allergies as well"): pictures of the medicine list and
+// of the allergies, and a typed allergies line that shows on the Emergency card. On this phone only, and never in what the AI helper sees.
+// NOT in the Google Play app: Play lets only company accounts publish health features (Health Hub was turned down 10/22), so there it stays hidden
+// and that app's Health form stays "none". Not behind the papers lock: it is meant for the doctor and for whoever comes to help.
+const SN_MEDS_MAX = 6, snMedsOn = () => typeof STORE_MODE === "undefined" || !STORE_MODE;
+const snPhs = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && x && x.length < 100).slice(0, SN_MEDS_MAX);
 const snArr = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object" && !Array.isArray(x) && SAFE_ID.test(String(x.id || "")));
 const snObj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 const snTxt = (v, n = 200) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
@@ -32,6 +38,7 @@ function sn() {
   d.bills = d.bills.filter(b => snIsD(b.due)); d.bills.forEach(b => { b.who = snTxt(b.who, 60) || "A bill"; b.amt = Math.max(0, Number(b.amt) || 0); b.log = (Array.isArray(b.log) ? b.log : []).filter(x => x && snIsD(x.on)); });
   d.act = (Array.isArray(d.act) ? d.act : []).filter(x => x && typeof x.t === "string" && Number(x.at) > 0).slice(-300);
   d.done = snObj(d.done); d.card = snObj(d.card); d.share = { day: true, bills: true, scam: true, act: false, ...snObj(d.share) }; d.fired = snObj(d.fired); d.lock = d.lock && typeof d.lock === "object" && d.lock.h ? d.lock : null;
+  const M = d.meds = snObj(d.meds); M.list = snPhs(M.list); M.allerg = snPhs(M.allerg); M.atext = snTxt(M.atext, 200);   // 2.31
   SN_OK = d; return d;
 }
 const snBy = (k, id) => sn()[k].find(x => x.id === id) || null;
@@ -252,7 +259,7 @@ function snSaid(raw) {
   if (!chore && (m = q.match(/^(please )?(text|message|write to|send a message to)\s+(.+)$/))) { const p = who(m[3]); return p ? { text: p.id } : { go: "people" }; }
   if (/^(my )?(day|calendar|plans?)$/.test(q)) return { tell: "next" };
   if (!ques && (m = t.match(/\b(?:remind me(?: to| about| that)?|remember(?: to)?|don['’]?t (?:let me )?forget(?: to)?|add|put)\b\s+(.*)/i) || (chore ? [t, t] : null))) { const x = snWhen(m[1]); return { add: { title: snTitle(dumpClean(x.rest) || m[1]), day: x.day || "", time: x.time || "", rep: x.rep || "", ...(x.soon && (mine || x.soon <= 45) ? { lead: 0 } : {}) } }; }
-  const L = [[/\bread\b.*\b(letter|mail|this)\b|\b(letter|mail)\b/, "letter-photo"], [/\bbills?\b|\b(pay|paid)\b/, "bills"], [/\b(papers?|title|deed|insurance)\b/, "papers"], [/\b(saving|savings|benefits?|discounts?)\b/, "savings"], [/\b(things to do|places?|eat|restaurants?|bored)\b/, "fun"], [/\b(emergency)\b/, "card"],
+  const L = [[/\bread\b.*\b(letter|mail|this)\b|\b(letter|mail)\b/, "letter-photo"], ...(snMedsOn() ? [[/\b(medicines?|medications?|meds|pills?|prescriptions?|allerg\w*)\b/, "meds"]] : []), [/\bbills?\b|\b(pay|paid)\b/, "bills"], [/\b(papers?|title|deed|insurance)\b/, "papers"], [/\b(saving|savings|benefits?|discounts?)\b/, "savings"], [/\b(things to do|places?|eat|restaurants?|bored)\b/, "fun"], [/\b(emergency)\b/, "card"],
     [/\b(calculator|add up|how much is)\b/, "calc"], [/\b(setting|settings|bigger|color|dark)\b/, "my-settings"], [/\b(people|family|phone numbers?)\b/, "people"], [/\b(local help|near me|ride|meals?)\b/, "near"], [/\b(help|lost|stuck)\b/, "help"], [/\b(home|today|start)\b/, "today"]];
   const g = L.find(x => x[0].test(q)); return g ? { go: g[1] } : { ask: t0 };
 }
@@ -312,6 +319,7 @@ function snBody(what) {                                                        /
   if (k === "scam") { const C = snBy("checks", id); return C ? `${hi}I got this: “${C.text}”\nThe scam check said: ${C.v === "stop" ? "Stop, it looks like a scam." : C.v === "care" ? "Be careful." : "It looks normal."}\nCan you look at it with me?` : ""; }
   if (k === "bill") { const b = snBy("bills", id); return b ? `${hi}A bill: ${b.who}, ${money(b.amt)}, ${b.off ? "paid" : `pay by ${snLong(b.due)}`}.` : ""; }
   if (k === "paper") { const p = snBy("papers", id); return p ? `${hi}A paper: ${p.t}.${p.where ? ` The real one is here: ${p.where}` : ""}` : ""; }
+  if (k === "meds") { const M = sn().meds; return `${hi}${M.list.length ? "My medicine list is in the picture." : "My medicines and allergies."}${M.atext ? `\nI am allergic to: ${M.atext}` : ""}`; }
   if (k === "spot") { const p = (SN.spots || []).find(x => x.id === id); return p ? `${hi}Do you want to go to ${p.n} with me? It is in ${p.t}${p.st ? `, ${p.st}` : ""}.${/^https:\/\//.test(p.site || "") ? `\n${p.site}` : ""}` : ""; }
   if (k === "day") return snShareText();
   if (k === "month") { const from = Date.now() - 31 * 864e5; return `${hi}What I did in the last month:\n` + sn().act.filter(a => a.at > from).map(a => `${snShort(ymd(new Date(a.at)))}: ${a.t}`).slice(-60).join("\n"); }
@@ -325,7 +333,7 @@ function snShareText() {                                                       /
   if (H.act) { const a = sn().act.filter(x => ymd(new Date(x.at)) === t); if (a.length) L.push("What I did: " + a.slice(-8).map(x => x.t).join(" ")); }
   return `${me ? `${me}’s day` : "My day"}, from Senior Hub:\n` + (L.join("\n") || "Nothing is switched on to share.");
 }
-const snPics = what => { const [k, id] = String(what).split(":"); return k === "letter" ? (snBy("letters", id) || {}).ph || [] : k === "paper" ? [].concat((snBy("papers", id) || {}).ph || []) : k === "bill" ? [].concat((snBy("bills", id) || {}).ph || []) : []; };
+const snPics = what => { const [k, id] = String(what).split(":"); return k === "letter" ? (snBy("letters", id) || {}).ph || [] : k === "paper" ? [].concat((snBy("papers", id) || {}).ph || []) : k === "bill" ? [].concat((snBy("bills", id) || {}).ph || []) : k === "meds" ? [...sn().meds.list, ...sn().meds.allerg] : []; };
 async function snSendOut(text, title, pics) {                                  // "Someone else": the phone's own share list, or copied
   try { const files = []; for (const p of pics || []) { const d = await snGet(p); if (d) files.push(snFile(d)); } const x = files.length && navigator.canShare && navigator.canShare({ files }) ? { files, text, title } : { text, title };
     if (navigator.share) { await navigator.share(x); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -382,6 +390,7 @@ const SN_FORM = {
   "person-edit": a => { const p = a && snBy("people", a); SN.f = p ? { pn: p.n, prel: p.rel, ptel: p.tel } : {}; SN.ppic = p ? p.pic || "" : undefined; },
   "bill-edit": a => { const b = a && snBy("bills", a); SN.bfrom = ""; SN.f = b ? { bwho: b.who, bamt: b.amt ? b.amt.toFixed(2) : "", bdue: b.due, btel: b.tel || "" } : {}; SN.brep = b ? b.rep || "" : "monthly"; },
   "card-edit": () => { const c = sn().card; SN.f = { cn: c.n || S.name || "", caddr: c.addr || "", cnote: c.note || "" }; },
+  "med-edit": () => { SN.f = { matext: sn().meds.atext || "" }; },
   "paper-edit": a => { const p = a && snBy("papers", a); SN.f = { pt: p ? p.t : "", pwhere: p ? p.where || "" : "" }; SN.pp = p ? p.ph || "" : ""; SN.pf = p ? p.f : "house"; } };
 function snForm(page, arg, f, more) { SN.form = `${page}:${arg}`; SN.f = f; if (more) Object.assign(SN, more); snGo(page, arg); }   // a new form that starts with something in it
 
@@ -502,6 +511,12 @@ const SN_ACT = {
   nopic: v => snForm("paper-edit", "", { pt: "", pwhere: "" }, { pp: "", pf: SN_FOLD.some(x => x[0] === v) ? v : "house" }), editpaper: v => { if (snBy("papers", v)) snGo("paper-edit", v); }, fold: v => { SN.pf = v; snRender(true); },
   savepaper: v => { const t = snTxt(SN.f.pt, 60); if (!t) return snSay("What is this paper? Type a name."); let p = v ? snBy("papers", v) : null; const isNew = !p; if (p) snap(); if (!p) { p = { id: uid(), day: today() }; sn().papers.push(p); } p.t = t; p.f = SN.pf; p.where = snTxt(SN.f.pwhere, 160); p.ph = SN.pp || ""; SN.f = {}; if (isNew) snLog("You added a paper."); save(); SN.back = [["today", ""], ["papers", ""]]; snGo("paper", p.id, true); snSay("Saved. It stays on this phone.", !isNew); },
   droppaper: v => { const p = snBy("papers", v); if (p) { snap(); sn().papers = sn().papers.filter(x => x.id !== v); if (p.ph && !sn().letters.some(L => L.ph.includes(p.ph)) && !sn().bills.some(b => b.ph === p.ph)) snDrop(p.ph); save(); snSay("Thrown away.", true); } SN.pop = null; SN.back = [["today", ""]]; snGo("papers", "", true); },
+  // ---- medicines and allergies (2.31)
+  medadd: v => { if (!snMedsOn()) return; const k = v === "allerg" ? "allerg" : "list"; if (sn().meds[k].length >= SN_MEDS_MAX) return snSay("That is a lot of pictures. Throw one away first.");
+    snPick(true, async f => { let id; try { id = await snPut(await snShrink(f, 1600)); } catch (e) { return snSay("That isn’t a picture."); } snap(); sn().meds[k].push(id); snLog(k === "list" ? "You added a picture of your medicine list." : "You added a picture about your allergies."); save(); SN.zoom = false; snGo("medpic", `${k}|${id}`); snSay("Saved. It stays on this phone."); }); },
+  medtext: () => { if (snMedsOn()) snGo("med-edit"); },
+  savemedtext: () => { snap(); sn().meds.atext = snTxt(SN.f.matext, 200); SN.f = {}; save(); SN.back = [["today", ""], ["more", ""]]; snGo("meds", "", true); snSay("Saved. It stays on this phone.", true); },
+  dropmed: v => { const [w, id] = v.split("|"), k = w === "allerg" ? "allerg" : "list", M = sn().meds; if (M[k].includes(id)) { snap(); M[k] = M[k].filter(x => x !== id); if (!M.list.includes(id) && !M.allerg.includes(id)) snDrop(id); save(); snSay("Thrown away.", true); } SN.pop = null; SN.back = [["today", ""], ["more", ""]]; snGo("meds", "", true); },
   zoom: () => { SN.zoom = !SN.zoom; snRender(true); }, code: v => snCode(v), lockon: () => { if (sn().lock) { snPop("unlock"); } else { SN.code = ""; snPop("setlock"); } }, lockoff: () => { sn().lock = null; SN.open = false; SN.pop = null; snSave(); snSay("Your papers are not locked now."); }, locknow: () => { SN.open = false; snGo("today"); snSay("Locked."); },
   forgot: async () => { const L = sn().lock; if (!L) return; const now = await snTrueNow(); if (!now) return snSay("This needs the internet. Try again when you are online."); if (sn().lock !== L) return; if (L.forgot && now - L.forgot > SN_FORGOT) { sn().lock = null; SN.open = false; snSave(); snSay("It is open. You can set a new code in Settings."); } else { if (L.forgot) snSay("Not yet. It opens one day after you asked."); else L.forgot = now; snSave(); } },
   // ---- sharing
@@ -550,10 +565,10 @@ async function snSpots() {
 // What the engine's other parts ask this Hub
 const snOwn = d => snOcc(d).filter(o => o.k !== "g" || aiSeesCal());           // app.js: the person's own yes for the AI helper to see Google events
 const snContext = () => ({ today: snOwn(today()).map(o => ({ time: o.t, title: o.title, done: o.done })), next_days: [1, 2, 3, 4, 5, 6].flatMap(i => snOwn(addDays(today(), i)).map(o => ({ day: o.d, time: o.t, title: o.title }))).slice(0, 30), bills: sn().bills.filter(b => !b.off).map(b => ({ who: b.who, amount: b.amt, due: b.due })).slice(0, 30) });   // never letters, papers, phone numbers or scam checks
-const snCount = d => { const x = snObj(d && d.sn); return ["people", "bills", "letters", "papers", "checks"].reduce((n, k) => n + (Array.isArray(x[k]) ? x[k].length : 0), 0); };
+const snCount = d => { const x = snObj(d && d.sn), M = snObj(x.meds); return ["people", "bills", "letters", "papers", "checks"].reduce((n, k) => n + (Array.isArray(x[k]) ? x[k].length : 0), 0) + (Array.isArray(M.list) ? M.list.length : 0) + (Array.isArray(M.allerg) ? M.allerg.length : 0) + (M.atext ? 1 : 0); };
 // Pictures nobody points at any more (a form left half done, a person taken off the list): found when the app opens, thrown away 30 days later.
 async function snTidy() {
-  const D = sn(), use = new Set([...D.people.map(p => p.pic), ...D.bills.map(b => b.ph), ...D.papers.map(p => p.ph), ...D.letters.flatMap(L => L.ph || [])].filter(Boolean)); if (!use.size) return;   // an empty record (just erased, or a fresh copy) decides nothing
+  const D = sn(), use = new Set([...D.people.map(p => p.pic), ...D.bills.map(b => b.ph), ...D.papers.map(p => p.ph), ...D.letters.flatMap(L => L.ph || []), ...D.meds.list, ...D.meds.allerg].filter(Boolean)); if (!use.size) return;   // an empty record (just erased, or a fresh copy) decides nothing
   try { const ids = await snIdb("readonly", s => s.getAllKeys()), now = Date.now(), O = snObj(D.orph), N = {}; let old = []; ids.filter(i => !use.has(i)).forEach(i => { N[i] = Number(O[i]) || now; if (now - N[i] > 30 * 864e5) old.push(i); }); old.forEach(i => { delete N[i]; });
     if (old.length) await snIdb("readwrite", s => { old.forEach(i => s.delete(i)); }); if (JSON.stringify(N) !== JSON.stringify(O)) { D.orph = N; saveLocal(); } } catch (e) { /* private mode */ }
 }

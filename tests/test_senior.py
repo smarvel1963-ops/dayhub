@@ -55,11 +55,11 @@ D.bills.push({ id: 'b1', who: 'City Water', amt: 41.5, was: 38.2, due: '2026-10-
 D.letters.push({ id: 'l1', at: 1, day: '2026-09-30', who: 'City Water. Your water company.', says: 'Your water bill went up this month. You used a little more water than last month.', want: 'Pay $41.50 by October 5.', by: '2026-10-05', amt: 41.5, unsure: 'The page number at the bottom is cut off.', ph: ['pic1'], scam: '', why: [], do: '' }, { id: 'l2', at: 2, day: '2026-09-28', who: 'National Prize Center.', says: 'It says you won a prize and must send a fee.', want: 'Send $200 in gift cards.', by: '', amt: 200, unsure: '', ph: [], scam: 'stop', why: ['Nobody honest asks for gift cards.'], do: 'Do not pay.' });
 D.checks.push({ id: 'c1', at: 1, v: 'stop', text: 'Grandma it is me, I am in jail. Send gift cards.', why: ['Nobody honest asks for gift cards.', 'They want it kept secret.'], do: 'Hang up. Call that person yourself.', src: 'message' }, { id: 'c2', at: 2, v: 'care', text: 'Your parcel is waiting', why: ['I can not tell if it is real.'], do: 'Do not touch the link.', src: 'message' }, { id: 'c3', at: 3, v: 'fine', text: 'See you at church on Sunday', why: ['It does not ask for anything.'], do: '', src: 'message' });
 D.papers.push({ id: 'd1', f: 'car', t: 'Car title', where: 'In the blue box in the hall closet', ph: 'pic1', day: '2026-09-20' }, { id: 'd2', f: 'house', t: 'House deed', where: '', ph: '', day: '2026-09-20' });
-D.act.push({ at: Date.now() - 3600000, t: 'You paid Phone, $35.00.' }, { at: Date.now() - 864e5, t: 'You called Karen.' }); D.card = { n: 'Ruth Example', addr: '12 Oak Street, Conway', note: 'The key is with Linda next door.' }; S.city = '72032';
+D.act.push({ at: Date.now() - 3600000, t: 'You paid Phone, $35.00.' }, { at: Date.now() - 864e5, t: 'You called Karen.' }); D.card = { n: 'Ruth Example', addr: '12 Oak Street, Conway', note: 'The key is with Linda next door.' }; D.meds = { list: ['pic1'], allerg: [], atext: 'Penicillin' }; S.city = '72032';
 SN.spots = [{ id: 'sp1', n: 'Petit Jean State Park', k: 'park', t: 'Morrilton', st: 'AR', mi: 22, w: 'Easy overlooks you can reach by car.', site: 'https://www.arkansasstateparks.com/', ll: [35, -92], ph: { by: 'Someone', lic: 'CC BY 2.0' } }, { id: 'sp2', n: 'Test Diner', k: 'town', eat: 'Southern', t: 'Conway', st: 'AR', mi: 3, w: 'Plate lunches.', ll: [35, -92] }];
 """ % PIC
 
-PAGES = [("welcome", ""), ("welcome-size", ""), ("welcome-helper", ""), ("today", ""), ("my-day", ""), ("add", ""), ("add-time", ""), ("add-more", ""), ("plan", "e1|2026-10-01"), ("plan", "e2|2026-10-01"), ("people", ""), ("person", "p1"), ("person", "p3"), ("person-edit", "p1"), ("person-edit", ""),
+PAGES = [("meds", ""), ("medpic", "list|pic1"), ("med-edit", ""), ("welcome", ""), ("welcome-size", ""), ("welcome-helper", ""), ("today", ""), ("my-day", ""), ("add", ""), ("add-time", ""), ("add-more", ""), ("plan", "e1|2026-10-01"), ("plan", "e2|2026-10-01"), ("people", ""), ("person", "p1"), ("person", "p3"), ("person-edit", "p1"), ("person-edit", ""),
     ("letter-photo", ""), ("letter", "l1"), ("letter", "l2"), ("see", "pic1"), ("letters", ""), ("scam-ask", ""), ("scam-tell", ""), ("scam-call", ""), ("scam", "c1"), ("scam", "c2"), ("scam", "c3"), ("scam-paid", ""), ("tricks", ""), ("trick", "family"),
     ("bills", ""), ("bill", "b1"), ("bill", "b4"), ("bill-edit", ""), ("calc", ""), ("papers", ""), ("folder", "car"), ("folder", "cards"), ("paper", "d1"), ("paper", "d2"), ("paper-edit", "d1"), ("help", ""), ("near", ""), ("card", ""), ("card-edit", ""), ("helper", ""), ("helper-view", ""), ("activity", ""),
     ("new", ""), ("send-app", ""), ("my-settings", ""), ("fun", ""), ("eat", ""), ("spot", "sp1"), ("savings", "")]
@@ -329,11 +329,37 @@ def around(b, base):
     sw = io.open(os.path.join(os.path.dirname(T.ROOT), "seniorhub", "sw.js"), encoding="utf8").read() if os.path.exists(os.path.join(os.path.dirname(T.ROOT), "seniorhub", "sw.js")) else io.open("C:/MarvelApps/seniorhub/sw.js", encoding="utf8").read(); html = io.open("C:/MarvelApps/seniorhub/index.html", encoding="utf8").read()
     need = re.findall(r'(?:src|href)="(\.\./dayhub/[^"]+)"', html); check("the offline worker keeps every file the page uses", all(f'"{f}"' in sw for f in need), [f for f in need if f'"{f}"' not in sw])
 
+def meds(b, base):                                                             # 2.31 (Scott 12/21): pictures of the medicine list, and the allergies
+    print("\n[medicines and allergies]"); a = Senior(b, base); a.go("more"); check("More has Medicines and allergies", "Medicines and allergies" in a.text(), a.text()[:300])
+    a.tap("Medicines and allergies"); a.page.wait_for_timeout(120); t = a.text(); check("...it opens the page, with the picture and the allergy", a.at() == "meds" and "See my medicine list" in t and "Penicillin" in t, [a.at(), t[:400]])
+    with a.page.expect_file_chooser() as c: a.tap("Add another picture")
+    c.value.set_files(picture()); a.page.wait_for_timeout(700); L = a.js("sn().meds.list"); check("a new picture of the list is kept and shown", len(L) == 2 and a.at() == f"medpic:list|{L[1]}" and a.js("!!document.querySelector('#snApp img[data-snimg]')"), [L, a.at()])
+    a.js("snTidy()"); a.page.wait_for_timeout(300); check("...and the clean-up never counts it as left over", L[1] not in (a.js("Object.keys(sn().orph || {})") or []), a.js("sn().orph"))
+    a.tap("Throw it away"); a.tap("Yes, throw it away", pop=True); a.page.wait_for_timeout(200); check("throwing a picture away asks first, then it goes", a.js("sn().meds.list.length") == 1 and a.at() == "meds", [a.js("sn().meds.list"), a.at()])
+    a.tap("Change my allergies"); a.fill("matext", "Penicillin, bee stings"); a.tap("Save it"); a.page.wait_for_timeout(150); check("the allergies can be written and saved", a.js("sn().meds.atext") == "Penicillin, bee stings" and a.at() == "meds", [a.js("sn().meds.atext"), a.at()])
+    with a.page.expect_file_chooser() as c: a.tap("Take a picture of an allergy card")
+    c.value.set_files(picture()); a.page.wait_for_timeout(700); check("a picture about the allergies is kept on its own", a.js("sn().meds.allerg.length") == 1 and a.at().startswith("medpic:allerg|"), a.at())
+    a.go("card"); t = a.text(); check("the Emergency card shows the allergies and opens the medicines page", "I am allergic to" in t and "Penicillin, bee stings" in t and "My medicines and allergies" in t, t[:500])
+    a.tap("My medicines and allergies"); check("...one touch from the Emergency card", a.at() == "meds", a.at())
+    body = a.js("snBody('meds')"); pics = a.js("snPics('meds')"); check("Show sends the words and every picture", "I am allergic to: Penicillin, bee stings" in body and len(pics) == 2, [body, pics])
+    check("saying “my medicines” opens it", a.js("snSaid('show me my medicines')").get("go") == "meds", a.js("snSaid('show me my medicines')"))
+    check("the AI helper never sees it", "Penicillin" not in json.dumps(a.js("snContext()")) and "pic1" not in json.dumps(a.js("snContext()")))
+    with a.page.expect_download() as d: a.js("exportData()")
+    raw = io.open(d.value.path(), "rb").read().decode("utf-8"); m = json.loads(raw)["data"]["sn"]["meds"]
+    check("a saved copy keeps the allergies, and no picture goes in it", m.get("atext") == "Penicillin, bee stings" and "data:image" not in raw, [m, len(raw)])
+    p = Senior(b, base); p.js("sessionStorage.setItem('hub.store', 'play')"); p.reopen(); check("(the Google Play app is on)", p.js("STORE_MODE") is True)
+    p.go("more"); check("Google Play app: not on More", "Medicines and allergies" not in p.text(), p.text()[:300])
+    p.go("card"); t = p.text(); check("Google Play app: not on the Emergency card", "allergic" not in t and "medicines" not in t.lower(), t[:400])
+    p.go("meds"); check("Google Play app: the page itself does not open", "Medicines and allergies" not in p.text() and "Penicillin" not in p.text(), p.text()[:200])
+    check("Google Play app: saying “my medicines” does not go there", p.js("snSaid('show me my medicines')").get("go") != "meds", p.js("snSaid('show me my medicines')"))
+    check("Google Play app: the 2.31 note about it is not shown", p.js("playOk('🧓 Senior Hub: Take a picture of your medicine list')") is False and a.js("playOk('🧓 Senior Hub: Take a picture of your medicine list')") is True)
+
+
 def main():
     srv, base = T.serve()
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for f in ([pages] if "look" in sys.argv else [said, third, second, days, money, letters, around, pages]):
+        for f in ([pages] if "look" in sys.argv else [said, third, second, days, money, letters, meds, around, pages]):
             try: f(b, base)
             except Exception as e: check(f"{f.__name__} ran to the end", False, repr(e)[:900])
         b.close()

@@ -1,6 +1,9 @@
 {
- "version": "2.30",
+ "version": "2.31",
  "notes": {
+  "2.31": [
+   "🧓 Senior Hub: a new place for your medicines and allergies, under More and on your Emergency card. Take a picture of your medicine list, write what you are allergic to, and show it to your doctor or to anyone who helps you. It stays on your phone."
+  ],
   "2.30": [
    "🧓 Senior Hub has a new look, Active Life: a blue bar on top, five tabs at the bottom (Today, Savings, Explore, Circle and More) and bright pictures. Everything you had is still there, two touches or less from Today. New reminders now let you pick when the alert rings."
   ],
