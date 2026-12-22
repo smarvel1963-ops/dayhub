@@ -457,3 +457,10 @@ body.jhapp .jh-lock .hl-link { color: #ffe08a; font: 600 15px "Inter", sans-seri
 .jh-file input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .jh-rcontact { color: #5a6275; font-size: 11.5px; margin-top: 2px; }
 a.jh-inpipe { text-decoration: none; box-sizing: border-box; }   /* 11/29 the tracker's "Check my email from ..." link */
+/* 12/21 Big / Biggest text on a phone (laid out 345 wide or less): the pay and the match move to their own line under the job, so a long pay
+   ("$260K - $300K") never covers the title and the company isn't cut short. Found on 12/21's real list (Together AI); the live 2.27 did the same. */
+.jh-row .jh-loc { white-space: normal; align-items: flex-start; }   /* every size: the town and job type wrap instead of stopping mid-word ("Full-tim") */
+@media (max-width: 345px) {
+  .jh-row { flex-wrap: wrap; }
+  .jh-row > .jh-rt { flex: 1 1 100%; max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: 55px; box-sizing: border-box; }
+}

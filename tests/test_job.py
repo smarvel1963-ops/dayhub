@@ -91,6 +91,9 @@ def phone(b, base, width=390, fail=False, setup=True):
         a.page.click(f + ".jh-cta"); a.page.wait_for_timeout(300)
         a.js("S.jh.me.minPay = 75000; JH_SCORES = null; save(); render()"); a.page.wait_for_timeout(150)
     return a
+class Mobile:                                                                  # a phone, not a computer: Big / Biggest lay the page out narrower (12/21)
+    def __init__(self, b): self.b = b; self.browser_type = b.browser_type
+    def new_context(self, **k): return self.b.new_context(is_mobile=True, has_touch=True, device_scale_factor=2, **k)
 def openjob(a, id_): a.js(f"jhClick({{ jhjob: '{id_}' }})"); a.page.wait_for_timeout(250)
 
 
@@ -591,6 +594,19 @@ def main():
             if not no_sideways(a): bad.append(how)
         check("no sideways scroll at 360 px on any Job Hub page", not bad, bad)
         a.close()
+
+        print("\n[Big and Biggest text: a long pay never covers the job (12/21, Together AI on that day's real list)]")
+        ROWFIT = """(() => { const r = document.querySelector('#cards .jh-row'); if (!r) return 'no job row';
+          r.querySelector('.grow > b').textContent = 'Staff Product Manager, AI Infrastructure (Fleet Management)'; r.querySelector('.grow > small').textContent = 'Together AI';
+          r.querySelector('.jh-pay').textContent = '$260K \u2013 $300K'; const o = [], R = e => e.getBoundingClientRect();
+          const t = R(r.querySelector('.grow > b')), p = R(r.querySelector('.jh-pay')), m = R(r.querySelector('.jh-pill')), co = r.querySelector('.grow > small');
+          for (const [n, q] of [['pay', p], ['match', m]]) if (q.left < t.right - 1 && q.right > t.left + 1 && q.top < t.bottom - 1 && q.bottom > t.top + 1) o.push(n + ' covers the title');
+          if (co.scrollWidth > co.clientWidth + 1) o.push('company cut short'); const lo = r.querySelector('.jh-loc'); lo.lastChild.textContent = 'Little Rock, AR · 12 mi · Full-time'; if (lo.scrollWidth > lo.clientWidth + 1) o.push('town line cut short'); if (p.right > R(r).right + 1 || p.left < R(r).left) o.push('pay outside the row');
+          if (document.documentElement.scrollWidth > innerWidth + 1) o.push('sideways'); return o; })()"""
+        for w in (360, 412):
+            for size in ("big", "max"):
+                a = phone(Mobile(b), base, width=w); a.js(f"textSizeSet('{size}')"); a.page.wait_for_timeout(350)
+                check(f"{w} px, {'Big' if size == 'big' else 'Biggest'}: the pay and the match sit clear of the title, the company shows whole", a.js(ROWFIT) == [], a.js(ROWFIT)); a.close()
         b.close()
     srv.shutdown()
     real = [e for e in T.ERRORS if "Failed to load resource" not in e]
