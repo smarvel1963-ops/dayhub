@@ -1,0 +1,308 @@
+/* SAVE AS: legacytiles.css - LOCATION: C:/MarvelApps/dayhub/legacytiles.css
+ * LEGACY HUB - "Green & Gold" from Scott's design package (12/21/2026): evergreen header with leaves, gold buttons, ivory page, sage cards,
+ * serif headings. Big words and big touch targets (every button 44px or more). Every status is a color AND words.
+ * Everything sits under #lgApp or body.lgapp, so no other Hub can be touched by it. Word size: the engine's own (features.js textSizeApply
+ * grows the whole page). Stronger contrast: html[data-lghi]. Calmer screen: html[data-lgcalm]. Tests: tests/test_legacy.py. */
+body.lgapp { --ever: #163a2a; --ever2: #0f2a1e; --green: #2f5d3a; --greend: #1f4d2e; --ivory: #f8f4ea; --ivory2: #ece5d3; --card: #fffdf7; --line: #e3dccb; --line2: #cdbf9e;
+  --ink: #1b2a20; --ink2: #4a5a4e; --sage: #e3ebdb; --sagei: #1f4d2e; --gold: #8f6620; --goldl: #dcb664; --goldk: #74500f; --warnbg: #f8e4b6; --warni: #6b4708;
+  --nobg: #f6d6cd; --noi: #8a2b1b; --focus: #b8861f; --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif; --sans: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  color-scheme: light; background: var(--ivory2); color: var(--ink); max-width: none; padding: 0; margin: 0; min-height: 100vh; font: 400 16px/1.45 var(--sans); -webkit-text-size-adjust: 100%; overflow-wrap: break-word; }
+html[data-lghi] body.lgapp { --ink: #000; --ink2: #1e1e1e; --line: #6d6d6d; --line2: #3d3d3d; --sage: #d2e0c6; --gold: #6e4c10; --goldk: #4f3507; --warnbg: #f4d58f; }
+html:has(body.lgapp) { background: var(--ivory2, #ece5d3); }
+html[data-lgcalm] body.lgapp *, html[data-lgcalm] body.lgapp *::before, html[data-lgcalm] body.lgapp *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { body.lgapp * { transition: none !important; animation: none !important; } }
+/* the engine's own screen stays hidden: this Hub draws its own */
+body.lgapp #hero, body.lgapp #cards, body.lgapp #fab, body.lgapp > nav:not(#lgApp nav), body.lgapp #mbBtn, body.lgapp .mb-fab { display: none !important; }
+body.lgapp.lg-lockscroll { overflow: hidden; }
+body.lgapp #sheet label:has(#setPack), body.lgapp #sheet h3:has(+ #cardList) { display: none !important; }
+body.lgapp #sheet :is(#setPack, #cardList, #setJump, #simpleBox, #sceneBox, #tourSetBtn) { display: none !important; }
+body.lgapp #updBar { position: sticky; top: 0; z-index: 30; }
+body.lgapp #toast { left: 50%; bottom: 6.4rem; max-width: min(92vw, 27rem); background: var(--ever2); color: #fff; font: 500 1rem/1.35 var(--sans); border-radius: .7rem; z-index: 60; }
+body.lgapp #toast button { color: #fff; text-decoration: underline; background: none; min-height: 2.75rem; }
+#lgPrint { display: none; }
+
+#lgApp, #lgApp * { box-sizing: border-box; }
+#lgApp [hidden] { display: none !important; }
+#lgApp button, #lgApp input, #lgApp textarea, #lgApp select { font: inherit; color: inherit; }
+#lgApp button { cursor: pointer; background: none; border: 0; padding: 0; }
+#lgApp :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#lgApp h1:focus, #lgApp h2:focus { outline: 0; }
+#lgApp h1, #lgApp h2, #lgApp h3 { font-family: var(--serif); color: var(--greend); margin: 0; line-height: 1.2; }
+#lgApp h2 small, #lgApp h1 small { font: 500 .85em var(--sans); color: var(--ink2); }
+#lgApp h2 .lg-ref { display: block; font-size: .68em; margin-top: .15rem; }   /* "Account ending in 4417" under the account's name */
+#lgApp p { margin: .35rem 0; }
+#lgApp .lg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#lgApp .lg-i { width: 1.35em; height: 1.35em; flex: none; display: inline-block; vertical-align: -.25em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#lgApp .lg-i .lg-dotf { fill: currentColor; } #lgApp .lg-i .lg-fillhalf { fill: currentColor; opacity: .35; }
+#lgApp .lg-i.big { width: 3rem; height: 3rem; stroke-width: 1.3; color: var(--green); }
+#lgApp .lg-i.lg-round { width: 2.6rem; height: 2.6rem; padding: .55rem; border-radius: 50%; background: var(--sage); color: var(--greend); stroke-width: 1.6; }
+#lgApp main.lg-main { max-width: 34rem; margin: 0 auto; min-height: 100vh; background: var(--ivory); padding-bottom: 6.8rem; position: relative; }
+#lgApp section.lg-s { padding: 0 0 1rem; position: relative; }
+#lgApp .lg-wait { color: var(--ink2); font-style: italic; padding: 2rem 1rem; text-align: center; }
+
+/* the evergreen band with leaves */
+#lgApp .lg-band { position: relative; overflow: hidden; display: flex; align-items: center; gap: .4rem; min-height: 3.9rem; padding: .45rem .7rem .55rem 1rem; background: var(--ever); color: #fff; border-radius: 0 0 50% 50% / 0 0 1rem 1rem; }
+#lgApp .lg-leaves { position: absolute; left: -.4rem; top: -.2rem; width: 7.5rem; height: auto; opacity: .95; pointer-events: none; }
+#lgApp .lg-brand { position: relative; display: flex; align-items: center; gap: .4rem; font: 600 1.35rem var(--serif); color: #fff; margin-left: 2.2rem; }
+#lgApp .lg-back + .lg-brand { margin-left: .2rem; }
+#lgApp .lg-logo { width: 1.75rem; height: 1.75rem; color: var(--goldl); }
+#lgApp .lg-back { position: relative; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .1); }
+#lgApp .lg-tools { position: relative; margin-left: auto; display: flex; align-items: center; gap: .15rem; }
+#lgApp .lg-tools button { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; color: #fff; position: relative; }
+#lgApp .lg-tools .lg-i { width: 1.45rem; height: 1.45rem; }
+#lgApp .lg-dot { position: absolute; top: .55rem; right: .6rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--goldl); border: 2px solid var(--ever); }
+#lgApp .lg-face { width: 2.3rem; height: 2.3rem; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; flex: none; background: var(--sage); color: var(--greend); font: 700 .9rem var(--sans); border: 2px solid var(--goldl); }
+#lgApp .lg-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#lgApp .lg-face.big { width: 3.9rem; height: 3.9rem; font-size: 1.2rem; }
+#lgApp .lg-face.huge { width: 7rem; height: 7rem; font-size: 2rem; }
+#lgApp .lg-title { padding: 1rem 1rem .3rem; }
+#lgApp .lg-title h1 { font-size: 2.05rem; font-weight: 700; }
+#lgApp .lg-sub { color: var(--ink2); font-size: 1rem; }
+#lgApp .lg-title .lg-acts { margin-top: .4rem; }
+
+/* cards and pictures */
+#lgApp .lg-card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; margin: .8rem 1rem; padding: 1rem; box-shadow: 0 1px 2px rgba(40, 50, 30, .05); }
+#lgApp .lg-card-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-bottom: .4rem; }
+#lgApp .lg-card-h h2, #lgApp .lg-card > h2 { font-size: 1.35rem; display: flex; align-items: center; gap: .4rem; }
+#lgApp .lg-h2 { font-size: 1.35rem; margin: 1rem 1rem .5rem; }
+#lgApp .lg-card .lg-h2 { margin: 1rem 0 .4rem; }
+#lgApp .lg-hero { position: relative; margin: .6rem 1rem 0; border-radius: 1rem; overflow: hidden; aspect-ratio: 16 / 6.2; background: var(--sage); }
+#lgApp .lg-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#lgApp .lg-scene { width: 100%; height: 100%; display: block; }
+#lgApp .lg-hero-btn { position: absolute; right: .6rem; bottom: .6rem; display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: .35rem .85rem; border-radius: 999px; background: #fffdf7; color: var(--greend); font: 600 .92rem var(--sans); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+#lgApp .lg-banner { margin: .4rem 1rem 0; height: 7.5rem; border-radius: 1rem; overflow: hidden; }
+#lgApp .lg-gone { display: none !important; }
+#lgApp .lg-muted { color: var(--ink2); }
+#lgApp .lg-fine { color: var(--ink2); font-size: .86rem; margin: .5rem 1rem; }
+#lgApp .lg-card .lg-fine { margin: .5rem 0 0; }
+#lgApp .lg-c { text-align: center; justify-content: center; }
+#lgApp .lg-prose { font: 400 1.08rem/1.62 var(--serif); white-space: normal; }
+#lgApp .lg-paper { background: #fffdf2; border: 1px solid var(--line); border-radius: .7rem; padding: 1rem 1.1rem; }
+#lgApp .lg-readpic { width: 100%; max-height: 18rem; object-fit: cover; border-radius: .8rem; display: block; margin-bottom: .6rem; }
+#lgApp audio { width: 100%; margin: .4rem 0; }
+
+/* buttons */
+#lgApp .lg-btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.95rem; padding: .55rem 1.1rem; border-radius: .75rem; font: 600 1rem/1.2 var(--sans); border: 1.5px solid transparent; text-decoration: none; text-align: center; }
+#lgApp .lg-btn.sm { min-height: 2.75rem; padding: .4rem .85rem; font-size: .95rem; }
+#lgApp .lg-gold { background: linear-gradient(180deg, #a5782a, var(--gold)) var(--gold); color: #fff; border-color: var(--goldk); }
+#lgApp .lg-ghost { background: var(--card); color: var(--greend); border-color: var(--line2); }
+#lgApp .lg-sage { background: var(--sage); color: var(--sagei); border-color: #c9d8bb; }
+#lgApp .lg-danger { background: var(--noi); color: #fff; }
+#lgApp .lg-wide { width: 100%; }
+#lgApp .lg-link { display: inline-flex; align-items: center; gap: .2rem; min-height: 2.75rem; color: var(--goldk); font: 600 .95rem var(--sans); text-decoration: underline; text-underline-offset: 3px; }
+#lgApp .lg-link .lg-i { width: 1em; height: 1em; }
+#lgApp .lg-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; align-items: center; }
+#lgApp .lg-file { position: relative; overflow: hidden; cursor: pointer; }
+#lgApp .lg-file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
+#lgApp .lg-file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+#lgApp .lg-x { position: absolute; top: .6rem; right: .6rem; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--sage); color: var(--greend); }
+
+/* badges and notes */
+#lgApp .lg-badge { display: inline-block; padding: .18rem .6rem; border-radius: 999px; font: 600 .82rem/1.3 var(--sans); white-space: nowrap; background: #efe9da; color: var(--ink2); }
+#lgApp .lg-badge.ok { background: var(--sage); color: var(--sagei); } #lgApp .lg-badge.warn { background: var(--warnbg); color: var(--warni); } #lgApp .lg-badge.no { background: var(--nobg); color: var(--noi); }
+#lgApp .lg-note { display: flex; gap: .6rem; align-items: flex-start; margin: .8rem 1rem; padding: .75rem .9rem; background: #eef3e8; border: 1px solid #d3dfc8; border-radius: .8rem; font-size: .95rem; }
+#lgApp .lg-card .lg-note, #lgApp .lg-form .lg-note { margin: 0 0 .6rem; }
+#lgApp .lg-note .lg-i { color: var(--green); margin-top: .1rem; }
+#lgApp .lg-note.warn { background: #fbf0d6; border-color: #e8cf93; } #lgApp .lg-note.warn .lg-i { color: var(--goldk); }
+#lgApp .lg-err { background: var(--nobg); color: var(--noi); padding: .6rem .8rem; border-radius: .6rem; font: 600 .95rem var(--sans); margin: .6rem 0; }
+#lgApp .lg-empty { text-align: center; padding: .9rem .4rem; }
+#lgApp .lg-empty h3 { font-size: 1.2rem; margin: .4rem 0 .2rem; }
+#lgApp .lg-empty p { color: var(--ink2); margin-bottom: .7rem; }
+
+/* readiness ring, totals, donut */
+#lgApp .lg-ready-in { display: grid; grid-template-columns: 8.6rem 1fr; gap: .9rem; align-items: center; margin-top: .4rem; }
+#lgApp .lg-ring { width: 8.6rem; height: 8.6rem; display: block; }
+#lgApp .lg-ring-bg { fill: none; stroke: #dfe8d6; stroke-width: 14; } #lgApp .lg-ring-fg { fill: none; stroke: var(--greend); stroke-width: 14; stroke-linecap: round; }
+#lgApp .lg-ring-n { font: 700 30px var(--serif); fill: var(--ink); text-anchor: middle; } #lgApp .lg-ring-l { font: 500 13px var(--sans); fill: var(--ink2); text-anchor: middle; }
+#lgApp .lg-sig { list-style: none; margin: 0; padding: 0; }
+#lgApp .lg-sig button { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.75rem; text-align: left; font-size: .95rem; }
+#lgApp .lg-sig .lg-i { width: 1.4rem; height: 1.4rem; color: var(--ink2); }
+#lgApp .lg-sig li.ok .lg-i circle { fill: var(--greend); stroke: var(--greend); } #lgApp .lg-sig li.ok .lg-i path { stroke: #fff; stroke-width: 2.2; }
+#lgApp .lg-ready-r .lg-btn { margin-top: .4rem; }
+#lgApp .lg-total-b { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; width: 100%; text-align: left; align-items: center; }
+#lgApp .lg-total-l { display: flex; gap: .6rem; align-items: center; border-right: 1px solid var(--line); padding-right: .6rem; }
+#lgApp .lg-total-l > span { display: flex; flex-direction: column; min-width: 0; }
+#lgApp .lg-total-l b { font: 600 1.1rem var(--serif); color: var(--greend); } #lgApp .lg-total-l strong { font: 700 1.7rem/1.15 var(--serif); color: var(--ink); overflow-wrap: anywhere; } #lgApp .lg-total-l small { color: var(--ink2); }
+#lgApp .lg-legend { list-style: none; margin: 0; padding: 0; font-size: .86rem; }
+#lgApp .lg-legend li { display: grid; grid-template-columns: .75rem 1fr auto; gap: .4rem; align-items: center; min-height: 1.5rem; }
+#lgApp .lg-legend i { width: .7rem; height: .7rem; border-radius: 50%; display: block; }
+#lgApp .lg-legend em { font-style: normal; font-weight: 600; }
+#lgApp .lg-legend-l { font-size: .95rem; } #lgApp .lg-legend-l li { grid-template-columns: .75rem 1fr auto auto; min-height: 2.2rem; border-bottom: 1px solid var(--line); }
+#lgApp .lg-legend-l b { min-width: 5.5rem; text-align: right; }
+#lgApp .lg-alloc { display: grid; gap: .8rem; }
+#lgApp .lg-donut { width: 11rem; height: 11rem; margin: 0 auto; display: block; }
+#lgApp .lg-dn { font: 700 15px var(--serif); fill: var(--ink); text-anchor: middle; } #lgApp .lg-dnl { font: 500 11px var(--sans); fill: var(--ink2); text-anchor: middle; }
+#lgApp .lg-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .6rem; margin: .6rem 1rem; }
+#lgApp .lg-stat { background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: .8rem; display: flex; flex-direction: column; gap: .2rem; }
+#lgApp .lg-stat span { color: var(--ink2); font-size: .9rem; } #lgApp .lg-stat strong { font: 700 1.4rem/1.2 var(--serif); color: var(--ink); }
+#lgApp .lg-stat.lg-sagebg { background: var(--sage); }
+
+/* lists */
+#lgApp .lg-rows, #lgApp .lg-checks, #lgApp .lg-log, #lgApp .lg-plain { list-style: none; margin: 0; padding: 0; }
+#lgApp .lg-rows > li > button, #lgApp .lg-rows > li > a { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.3rem; padding: .55rem 0; text-align: left; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+#lgApp .lg-rows > li:last-child > button { border-bottom: 0; }
+#lgApp .lg-rt { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: .1rem; }
+#lgApp .lg-rt b { font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; } #lgApp .lg-rt small { color: var(--ink2); font-size: .87rem; overflow-wrap: anywhere; }
+#lgApp .lg-rt .lg-badge { white-space: normal; max-width: 100%; }   /* a long kind ("Life insurance") wraps on a small phone or at the biggest words */
+#lgApp .lg-ex { color: var(--ink2); font-size: .9rem; }
+#lgApp .lg-rows > li > button > .lg-i:last-child { color: var(--ink2); width: 1.1rem; }
+#lgApp .lg-val { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; text-align: right; max-width: 45%; }
+#lgApp .lg-val strong { font: 700 1.05rem var(--serif); } #lgApp .lg-val small { color: var(--ink2); font-size: .82rem; }
+#lgApp .lg-thumb { width: 2.6rem; height: 2.6rem; border-radius: .55rem; object-fit: cover; flex: none; }
+#lgApp .lg-plain li { padding: .45rem 0 .45rem 1.3rem; position: relative; } #lgApp .lg-plain li::before { content: ""; position: absolute; left: .2rem; top: 1rem; width: .45rem; height: .45rem; border-radius: 50%; background: var(--goldl); }
+#lgApp .lg-log li { padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .93rem; } #lgApp .lg-log small { color: var(--ink2); margin-right: .3rem; font-size: .88rem; }
+#lgApp .lg-dl { display: grid; grid-template-columns: auto 1fr; gap: 0 .8rem; margin: .6rem 0; text-align: left; }
+#lgApp .lg-dl dt { display: flex; align-items: center; gap: .45rem; color: var(--ink2); padding: .5rem 0; border-bottom: 1px solid var(--line); }
+#lgApp .lg-dl dd { margin: 0; font-weight: 600; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+
+/* quick actions, tiles, chips, segmented */
+#lgApp .lg-qa { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin: 0 1rem .4rem; }   /* 4 across only where the words fit (wide phones, tablets) */
+@media (min-width: 480px) { #lgApp .lg-qa:not(.lg-qa2) { grid-template-columns: repeat(4, 1fr); } }
+#lgApp .lg-qa.lg-qa2 { grid-template-columns: 1fr 1fr; margin-top: .6rem; }
+#lgApp .lg-qa button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 5.4rem; padding: .5rem .3rem; border-radius: .9rem; background: var(--sage); color: var(--greend); font: 600 .88rem/1.2 var(--sans); text-align: center; border: 1px solid #d2dfc6; }
+#lgApp .lg-qa .lg-i { width: 1.75rem; height: 1.75rem; }
+#lgApp .lg-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .6rem 1rem; }
+#lgApp .lg-card .lg-tiles { margin: 0; }
+#lgApp .lg-tiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 5.3rem; padding: .5rem .3rem; border-radius: .9rem; background: var(--card); border: 1px solid var(--line); color: var(--greend); font: 600 .88rem/1.2 var(--sans); text-align: center; }
+#lgApp .lg-tiles .lg-i { width: 1.7rem; height: 1.7rem; color: var(--green); }
+#lgApp .lg-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 1rem; }
+#lgApp .lg-card .lg-chips { margin: .4rem 0; }
+#lgApp .lg-chips button { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: .35rem .9rem; border-radius: 999px; border: 1.5px solid var(--line2); background: var(--card); color: var(--greend); font: 600 .92rem var(--sans); }
+#lgApp .lg-chips button.on { background: var(--greend); border-color: var(--greend); color: #fff; }
+#lgApp .lg-chips .lg-i { width: 1.1rem; height: 1.1rem; }
+#lgApp .lg-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+#lgApp .lg-seg button { min-height: 2.95rem; border-radius: .7rem; border: 1.5px solid var(--line2); background: var(--card); font-weight: 600; color: var(--greend); }
+#lgApp .lg-seg button.on { background: var(--greend); border-color: var(--greend); color: #fff; }
+#lgApp .lg-sw .lg-toggle { width: 3.1rem; height: 1.8rem; border-radius: 1rem; background: #cbc2ab; position: relative; flex: none; }
+#lgApp .lg-sw .lg-toggle::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: left .15s; }
+#lgApp .lg-sw .lg-toggle.on { background: var(--greend); } #lgApp .lg-sw .lg-toggle.on::after { left: 1.5rem; }
+#lgApp .lg-kinds { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 1rem; }
+#lgApp .lg-kinds span { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 999px; background: var(--sage); color: var(--sagei); font-size: .88rem; }
+
+/* family */
+#lgApp .lg-tree { display: flex; flex-direction: column; gap: .9rem; }
+#lgApp .lg-gen { position: relative; }
+#lgApp .lg-gen + .lg-gen::before { content: ""; position: absolute; left: 50%; top: -.9rem; height: .9rem; border-left: 2px solid #b9caa9; }
+#lgApp .lg-genl { display: inline-block; padding: .2rem .6rem; border-radius: .5rem; background: var(--sage); color: var(--sagei); font: 600 .82rem var(--sans); margin-bottom: .4rem; }
+#lgApp .lg-genrow { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+#lgApp .lg-node { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 6.4rem; padding: .4rem .2rem; border-radius: .8rem; text-align: center; }
+#lgApp .lg-node b { font-size: .92rem; line-height: 1.2; } #lgApp .lg-node small { color: var(--ink2); font-size: .82rem; }
+#lgApp .lg-node.lg-past .lg-face { filter: grayscale(.6); }
+#lgApp .lg-tl { list-style: none; margin: .4rem 0 0; padding: 0 0 .6rem; display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x mandatory; }
+#lgApp .lg-tl li { flex: none; width: 8.4rem; scroll-snap-align: start; }
+#lgApp .lg-tl button { display: flex; flex-direction: column; gap: .2rem; width: 100%; text-align: center; }
+#lgApp .lg-tl img, #lgApp .lg-tlart { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .6rem; display: grid; place-items: center; background: var(--sage); color: var(--green); }
+#lgApp .lg-tl b { font-size: .92rem; } #lgApp .lg-tl small { color: var(--ink2); font-size: .82rem; }
+#lgApp .lg-person { text-align: center; } #lgApp .lg-person .lg-face { margin: 0 auto .4rem; }
+#lgApp .lg-contact { display: grid; gap: .5rem; }
+#lgApp .lg-about { display: flex; gap: .9rem; align-items: center; }
+#lgApp .lg-meedit { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; min-height: 3rem; }
+#lgApp .lg-chap { list-style: none; margin: 0; padding: 0; }
+#lgApp .lg-chap button { display: flex; gap: .8rem; width: 100%; text-align: left; padding: .7rem 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+#lgApp .lg-chap img, #lgApp .lg-chart { width: 4.4rem; height: 4.4rem; border-radius: .6rem; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--sage); color: var(--green); }
+#lgApp .lg-chart .lg-i { width: 1.8rem; height: 1.8rem; }
+
+/* memories */
+#lgApp .lg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+#lgApp .lg-grid button { position: relative; aspect-ratio: 1; border-radius: .55rem; overflow: hidden; background: var(--sage); }
+#lgApp .lg-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#lgApp .lg-gridart { display: grid; place-items: center; width: 100%; height: 100%; color: var(--green); }
+#lgApp .lg-grid button > span:last-child { position: absolute; left: 0; right: 0; bottom: 0; padding: .25rem .4rem; background: #163a2a; color: #fff; font: 600 .82rem/1.2 var(--sans); text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+#lgApp .lg-vid, #lgApp .lg-fav { position: absolute; top: .3rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 25, 15, .6); color: #fff; }
+#lgApp .lg-vid { left: .3rem; } #lgApp .lg-fav { right: .3rem; color: var(--goldl); } #lgApp .lg-vid .lg-i, #lgApp .lg-fav .lg-i { width: 1rem; height: 1rem; }
+#lgApp .lg-view { background: var(--ever2); border-radius: .8rem; overflow: auto; display: flex; justify-content: center; align-items: center; max-height: 72vh; }
+#lgApp .lg-view img, #lgApp .lg-view video { max-width: 100%; max-height: 72vh; display: block; transform-origin: center top; transition: transform .15s; }
+#lgApp .lg-viewbar { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+#lgApp .lg-prev { max-width: 100%; max-height: 14rem; border-radius: .6rem; display: block; margin: .3rem 0; }
+
+/* assets, beneficiaries, wishes, trusted, checklist */
+#lgApp .lg-share { display: flex; gap: .45rem; align-items: flex-start; padding: .5rem .7rem; border-radius: .6rem; font-size: .93rem; margin: 0 0 .3rem; }
+#lgApp .lg-share.ok { background: var(--sage); color: var(--sagei); } #lgApp .lg-share.warn { background: var(--warnbg); color: var(--warni); font-weight: 600; }
+#lgApp .lg-wishes { display: grid; gap: .6rem; margin: .6rem 1rem; }
+#lgApp .lg-wish { display: flex; gap: .8rem; align-items: center; padding: .9rem; border-radius: 1rem; background: var(--card); border: 1px solid var(--line); text-align: left; width: 100%; }
+#lgApp .lg-wishi { width: 3rem; height: 3rem; border-radius: .8rem; background: var(--sage); color: var(--greend); display: grid; place-items: center; flex: none; }
+#lgApp .lg-wishi .lg-i { width: 1.6rem; height: 1.6rem; }
+#lgApp .lg-wish b { font: 700 1.12rem var(--serif); color: var(--greend); }
+#lgApp .lg-wishf { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .82rem; color: var(--ink2); margin-top: .35rem; }
+#lgApp .lg-trust-h { display: flex; gap: .8rem; align-items: center; }
+#lgApp .lg-secs button { font-size: .86rem; }
+#lgApp .lg-checks li { display: flex; align-items: center; gap: .3rem; border-bottom: 1px solid var(--line); }
+#lgApp .lg-checks li:last-child { border-bottom: 0; }
+#lgApp .lg-tick { flex: 1; display: flex; gap: .65rem; align-items: center; text-align: left; min-height: 3.1rem; padding: .3rem 0; }
+#lgApp .lg-tick > span { display: flex; flex-direction: column; } #lgApp .lg-tick small { color: var(--ink2); font-size: .85rem; }
+#lgApp .lg-tick .lg-i { width: 1.6rem; height: 1.6rem; color: var(--ink2); }
+#lgApp .lg-checks li.done .lg-tick .lg-i circle { fill: var(--greend); stroke: var(--greend); } #lgApp .lg-checks li.done .lg-tick .lg-i path { stroke: #fff; stroke-width: 2.2; }
+#lgApp .lg-checks li.done b { color: var(--ink2); font-weight: 500; }
+#lgApp .lg-mini { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; color: var(--ink2); flex: none; }
+
+/* forms */
+#lgApp .lg-form { padding-bottom: 1.2rem; }
+#lgApp .lg-field { display: flex; flex-direction: column; gap: .3rem; margin: .75rem 0; font: 600 .95rem var(--sans); color: var(--ink); }
+#lgApp .lg-welcome .lg-field, #lgApp .lg-search .lg-field { margin: .75rem 1rem; }
+#lgApp .lg-field input, #lgApp .lg-field textarea, #lgApp .lg-field select, #lgApp .lg-search input { font: 400 1.05rem/1.35 var(--sans); min-height: 3rem; padding: .6rem .75rem; border: 1.5px solid var(--line2); border-radius: .65rem; background: #fff; color: var(--ink); width: 100%; }
+#lgApp .lg-field textarea { min-height: 7rem; resize: vertical; font-family: var(--serif); font-size: 1.08rem; }
+#lgApp .lg-field select { appearance: auto; }
+#lgApp .lg-money { display: flex; align-items: center; border: 1.5px solid var(--line2); border-radius: .65rem; background: #fff; }
+#lgApp .lg-money b { padding: 0 .1rem 0 .8rem; color: var(--ink2); } #lgApp .lg-money.lg-pct b { padding: 0 .8rem 0 .1rem; }
+#lgApp .lg-field .lg-money input { border: 0; background: transparent; }
+#lgApp .lg-check { display: flex; align-items: center; gap: .65rem; min-height: 2.95rem; font-size: 1rem; cursor: pointer; }
+#lgApp .lg-check input { width: 1.45rem; height: 1.45rem; accent-color: var(--greend); flex: none; }
+#lgApp .lg-ticks { border: 0; padding: 0; margin: .75rem 0; } #lgApp .lg-ticks legend { font: 600 .95rem var(--sans); padding: 0; margin-bottom: .2rem; }
+#lgApp .lg-filef > span { font: 600 .95rem var(--sans); }
+#lgApp .lg-formacts { position: sticky; bottom: 5.6rem; background: var(--card); padding: .6rem 0 .2rem; margin-bottom: 0; }
+
+/* search with hints */
+#lgApp .lg-search { margin: .6rem 1rem; position: relative; }
+#lgApp .lg-search-in { margin-top: .2rem; }
+#lgApp .lg-hints { list-style: none; margin: .3rem 0 0; padding: 0; background: var(--card); border-radius: .8rem; }
+#lgApp .lg-hints:not(:empty) { border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(30, 40, 20, .12); }
+#lgApp .lg-hints button { display: flex; justify-content: space-between; gap: .6rem; align-items: center; width: 100%; min-height: 3rem; padding: .45rem .8rem; text-align: left; border-bottom: 1px solid var(--line); }
+#lgApp .lg-hints .t { display: flex; flex-direction: column; } #lgApp .lg-hints small { color: var(--ink2); font-size: .82rem; }
+#lgApp .lg-hints em { font-style: normal; font-size: .82rem; color: var(--sagei); background: var(--sage); border-radius: 999px; padding: .1rem .55rem; white-space: nowrap; }
+#lgApp .lg-hints mark { background: #f6dd9c; color: inherit; border-radius: .2rem; }
+#lgApp .lg-hints .none { padding: .7rem .8rem; color: var(--ink2); }
+
+/* assistant */
+#lgApp .lg-msgs { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+#lgApp .lg-q { align-self: flex-end; max-width: 88%; background: #f3e4c0; border-radius: 1rem 1rem .2rem 1rem; padding: .55rem .85rem; }
+#lgApp .lg-q small { display: block; color: var(--warni); font-size: .82rem; margin-top: .2rem; }
+#lgApp .lg-a { align-self: flex-start; max-width: 94%; background: var(--sage); border-radius: 1rem 1rem 1rem .2rem; padding: .6rem .9rem; font-family: var(--serif); font-size: 1.04rem; }
+#lgApp .lg-aerr { background: var(--nobg); color: var(--noi); }
+#lgApp .lg-tasks button { text-align: left; }
+#lgApp .lg-sending { background: #fbf0d6; border: 1px solid #e8cf93; border-radius: .8rem; padding: .7rem .8rem; margin: .4rem 0; }
+#lgApp .lg-pick .lg-rt small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }   /* two lines at most, never off its box */
+#lgApp [data-appsend] small { font-size: .88rem; }   /* the Send-an-app line on More: 13 px or more */
+#lgApp .lg-pre summary { min-height: 2.75rem; display: flex; align-items: center; font-weight: 600; color: var(--goldk); cursor: pointer; }
+#lgApp .lg-pre pre { white-space: pre-wrap; font: 400 .86rem/1.45 var(--sans); max-height: 22rem; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: .6rem; padding: .8rem; }
+#lgApp .lg-qa-d { border-bottom: 1px solid var(--line); }
+#lgApp .lg-qa-d summary { min-height: 3rem; display: flex; align-items: center; font: 600 1.02rem var(--sans); cursor: pointer; padding: .4rem 0; color: var(--greend); }
+#lgApp .lg-qa-d p { color: var(--ink2); padding-bottom: .6rem; }
+#lgApp .lg-lock { text-align: center; } #lgApp .lg-lock .lg-field { text-align: left; }
+#lgApp .lg-appsend { margin-top: .6rem; }
+
+/* welcome */
+#lgApp .lg-band-w { justify-content: center; }
+#lgApp .lg-band-w .lg-brand { margin-left: 0; font-size: 1.5rem; }
+#lgApp .lg-promise { list-style: none; margin: .6rem 1rem; padding: 0; display: grid; gap: .6rem; }
+#lgApp .lg-promise li { display: flex; gap: .7rem; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: .9rem; padding: .75rem .85rem; }
+#lgApp .lg-promise .lg-i { width: 1.7rem; height: 1.7rem; color: var(--green); }
+#lgApp .lg-welcome > .lg-btn { margin: .4rem 1rem 0; width: calc(100% - 2rem); }
+
+/* bottom bar */
+#lgApp .lg-tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 34rem); display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; padding: .4rem .5rem calc(.4rem + env(safe-area-inset-bottom)); background: var(--ever); z-index: 40; }
+#lgApp .lg-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 3.6rem; border-radius: .75rem; color: #dfe9da; font: 600 .84rem var(--sans); }
+#lgApp .lg-tabs button.on { background: var(--green); color: #fff; }
+#lgApp .lg-tabs .lg-i { width: 1.5rem; height: 1.5rem; }
+
+/* popups */
+#lgApp .lg-pop { position: fixed; inset: 0; background: rgba(10, 25, 15, .55); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+#lgApp .lg-sheet { background: var(--ivory); width: 100%; max-width: 34rem; max-height: 88vh; overflow: auto; border-radius: 1.2rem 1.2rem 0 0; padding: 1.4rem 1.1rem calc(1.6rem + env(safe-area-inset-bottom)); position: relative; box-shadow: 0 -6px 30px rgba(0, 0, 0, .25); }
+#lgApp .lg-sheet h2 { font-size: 1.5rem; padding-right: 3rem; margin-bottom: .4rem; }
+
+@media (max-width: 430px) { #lgApp .lg-total-b { grid-template-columns: 1fr; } #lgApp .lg-total-l { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 .6rem; } }
+@media (max-width: 380px) { #lgApp .lg-ready-in { grid-template-columns: 1fr; justify-items: center; } #lgApp .lg-tiles { grid-template-columns: 1fr 1fr; }
+  #lgApp .lg-brand { margin-left: .2rem; font-size: 1.15rem; } #lgApp .lg-back + .lg-brand b { display: none; } #lgApp .lg-leaves { opacity: .5; } }
+@media (min-width: 720px) { #lgApp main.lg-main { box-shadow: 0 0 0 1px var(--line); } }
+
+/* printing a packet or a letter: only the packet prints */
+@media print { body.lg-printing > *:not(#lgPrint) { display: none !important; } body.lg-printing #lgPrint { display: block; color: #000; font: 12pt/1.5 Georgia, serif; } #lgPrint h1 { font-size: 18pt; } #lgPrint pre { white-space: pre-wrap; font: inherit; } }

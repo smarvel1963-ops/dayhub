@@ -754,6 +754,7 @@ function render() {
   if (LAST_DAY && LAST_DAY !== t && VIEW === LAST_DAY) VIEW = t;
   LAST_DAY = t;
   if (MODE === "senior" && typeof snRender === "function") { snRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Senior Hub draws its own page (senior.js); nothing else of this screen is used
+  if (MODE === "legacy" && typeof lgRender === "function") { lgRender(); mbLoad(); paintUpd(); aiPaint(); return; }     // Legacy Hub draws its own pages (legacy.js, legacypages.js)
   paintHero();
   const LOCK = hubLockHtml();                                                 // v1.65 the lock screen, and nothing else
   document.body.classList.toggle("hub-locked", !!LOCK);
@@ -1999,6 +2000,7 @@ function mbColor() { return MODE === "collection" ? "#c08a2b" : typeof bxHub ===
 function mbHere() {                                                         // not on a set-up or lock screen, and not on a page that has its own search box on top
   const c = document.getElementById("cards");
   if (MODE === "senior") return false;                                     // its own "Say what you need" button is there instead
+  if (MODE === "legacy") return false;                                     // Legacy Hub: its own search with hints is there instead
   if (!switchOn("MARVEL_BAR") || !c || document.body.classList.contains("hub-locked") || mbRead().off) return false;
   return !c.querySelector(HUB_HELLO + ', input[type="search"]');
 }
@@ -2508,8 +2510,8 @@ checkUpdate();
 setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
-if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior" && MODE !== "legacy") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior" && MODE !== "legacy") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";
