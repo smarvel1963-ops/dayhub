@@ -34,12 +34,12 @@ const VERSION = "2.30";
 // HUB UNIVERSE (10/17, app #7): "universe" + universe.js - every hub on this phone in one place.
 // HEALTH HUB (10/17, app #8): "health" + health.js - meds, appointments, vitals, sleep, water, steps; data stays on the phone.
 // FAMILY HUB (10/25, app #9): "family" + family.js - calendar, chores + allowances, lists, roles; on this phone first, sharing behind FAMILY_SYNC.
-const MODE = ["cruise", "trip", "home", "auto", "money", "universe", "health", "family", "pet", "cooking", "job", "collection", "senior"].includes(window.DH_MODE) ? window.DH_MODE : "day";
+const MODE = ["cruise", "trip", "home", "auto", "money", "universe", "health", "family", "pet", "cooking", "job", "collection", "senior", "repair"].includes(window.DH_MODE) ? window.DH_MODE : "day";
 const TRAVEL = MODE === "cruise" || MODE === "trip";
 const TW = MODE === "cruise" ? "cruise" : "trip";                // the word this hub uses for its trips
-const APP_NAME = { cruise: "Cruise Hub", trip: "Trip Hub", home: "Home Hub", auto: "Auto Hub", money: "Money Hub", universe: "Hub Universe", health: "Health Hub", family: "Family Hub", pet: "Pet Hub", cooking: "Cooking Hub", job: "Job Hub", collection: "Collection Hub", senior: "Senior Hub" }[MODE] || "Day Hub";
+const APP_NAME = { cruise: "Cruise Hub", trip: "Trip Hub", home: "Home Hub", auto: "Auto Hub", money: "Money Hub", universe: "Hub Universe", health: "Health Hub", family: "Family Hub", pet: "Pet Hub", cooking: "Cooking Hub", job: "Job Hub", collection: "Collection Hub", senior: "Senior Hub", repair: "Repair Hub" }[MODE] || "Day Hub";
 const BASE_URL = new URL(".", (document.currentScript && document.currentScript.src) || location.href).href;   // where app.js lives
-const APP_ID = { cruise: "cruisehub", trip: "triphub", home: "homehub", auto: "autohub", money: "moneyhub", universe: "hubuniverse", health: "healthhub", family: "familyhub", pet: "pethub", cooking: "cookinghub", job: "jobhub", collection: "collectionhub", senior: "seniorhub" }[MODE] || "dayhub";
+const APP_ID = { cruise: "cruisehub", trip: "triphub", home: "homehub", auto: "autohub", money: "moneyhub", universe: "hubuniverse", health: "healthhub", family: "familyhub", pet: "pethub", cooking: "cookinghub", job: "jobhub", collection: "collectionhub", senior: "seniorhub", repair: "repairhub" }[MODE] || "dayhub";
 const CRUISE_URL = new URL("../cruisehub/", BASE_URL).href;    // Cruise Hub's own address (repo smarvel1963-ops/cruisehub)
 const TRIP_URL = new URL("../triphub/", BASE_URL).href;        // Trip Hub's own address (repo smarvel1963-ops/triphub)
 const HOMEHUB_URL = new URL("../homehub/", BASE_URL).href;    // Home Hub's own address (repo smarvel1963-ops/homehub)
@@ -52,8 +52,9 @@ const PETHUB_URL = new URL("../pethub/", BASE_URL).href;
 const JOBHUB_URL = new URL("../jobhub/", BASE_URL).href;   // Job Hub's own address (repo smarvel1963-ops/jobhub, app #12, 11/17)
 const COLLECTIONHUB_URL = new URL("../collectionhub/", BASE_URL).href;   // v1.79 Collection Hub's own address (repo smarvel1963-ops/collectionhub, app #13, 11/27)
 const SENIORHUB_URL = new URL("../seniorhub/", BASE_URL).href;   // Senior Hub's own address (repo smarvel1963-ops/seniorhub, app #14, Scott 12/16 "Yes, build it")
+const REPAIRHUB_URL = new URL("../repairhub/", BASE_URL).href;   // Repair Hub's own address (Scott's design package 12/21; its repo is not made yet)
 const COOKINGHUB_URL = new URL("../cookinghub/", BASE_URL).href;  // Cooking Hub's own address (repo smarvel1963-ops/cookinghub, app #11, 11/15)  // Pet Hub's own address (repo smarvel1963-ops/pethub, app #10, 11/13)
-const HOME_URL = { cruise: CRUISE_URL, trip: TRIP_URL, home: HOMEHUB_URL, auto: AUTOHUB_URL, money: MONEYHUB_URL, universe: UNIVERSE_URL, health: HEALTHHUB_URL, family: FAMILYHUB_URL, pet: PETHUB_URL, cooking: COOKINGHUB_URL, job: JOBHUB_URL, collection: COLLECTIONHUB_URL, senior: SENIORHUB_URL }[MODE] || BASE_URL;     // this app's own folder (its sw.js lives here)
+const HOME_URL = { cruise: CRUISE_URL, trip: TRIP_URL, home: HOMEHUB_URL, auto: AUTOHUB_URL, money: MONEYHUB_URL, universe: UNIVERSE_URL, health: HEALTHHUB_URL, family: FAMILYHUB_URL, pet: PETHUB_URL, cooking: COOKINGHUB_URL, job: JOBHUB_URL, collection: COLLECTIONHUB_URL, senior: SENIORHUB_URL, repair: REPAIRHUB_URL }[MODE] || BASE_URL;     // this app's own folder (its sw.js lives here)
 
 const STORE = APP_ID + ".v1";
 const WX = "https://api.open-meteo.com/v1/forecast";
@@ -221,7 +222,7 @@ const gmailAllowed = () => switchOn("GMAIL") || S.mail.on || !!S.mail.found.leng
 // reminders and bills, and in the Trips card as a row with an Open button.
 // A cruise Cruise Hub took over from Day Hub (S.adopted) is shown from Cruise
 // Hub in both, so there is one live copy. Off: Settings -> Hub family.
-const SIB = TRAVEL || MODE === "home" || MODE === "auto" || MODE === "money" || MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior"
+const SIB = TRAVEL || MODE === "home" || MODE === "auto" || MODE === "money" || MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior" || MODE === "repair"
   ? { id: "dayhub", name: "Day Hub", store: "dayhub.v1", file: "dayhub.json", url: BASE_URL, icon: "☀️" }
   : { id: "cruisehub", name: "Cruise Hub", store: "cruisehub.v1", file: "cruisehub.json", url: CRUISE_URL, icon: "🚢" };
 const FAM_KEY = APP_ID + ".family";              // the other hub's trips from its Drive backup (a cache)
@@ -281,7 +282,7 @@ async function famDriveRefresh() {
 }
 
 // ---------------------------------------------------------------- packs
-const BASE = TRAVEL ? ["trips", "inbox", "schedule", "weather", "todos", "lists"] : MODE === "home" ? ["weather", "home", "bills", "todos", "lists"] : MODE === "auto" ? ["weather", "bills", "todos", "lists"] : MODE === "money" ? ["todos", "lists"] : MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior" ? [] : ["inbox", "trips", "top3", "schedule", "errands", "leave", "routines", "reset", "tomorrow", "work", "payday", "budget", "weather", "todos", "notes", "future", "packages", "bills", "home", "auto", "people", "countdowns", "lists"];
+const BASE = TRAVEL ? ["trips", "inbox", "schedule", "weather", "todos", "lists"] : MODE === "home" ? ["weather", "home", "bills", "todos", "lists"] : MODE === "auto" ? ["weather", "bills", "todos", "lists"] : MODE === "money" ? ["todos", "lists"] : MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior" || MODE === "repair" ? [] : ["inbox", "trips", "top3", "schedule", "errands", "leave", "routines", "reset", "tomorrow", "work", "payday", "budget", "weather", "todos", "notes", "future", "packages", "bills", "home", "auto", "people", "countdowns", "lists"];
 const PACKS = {
   general:  { label: "General",              cards: [] },
   trucker:  { label: "Trucker / Dispatcher", cards: ["route", "loads"] },
@@ -531,7 +532,7 @@ const money = n => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractio
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* no haptics */ } };
 
 function cardOrder() {
-  const want = [...BASE, ...(TRAVEL || MODE === "home" || MODE === "auto" || MODE === "money" || MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior" ? [] : PACKS[S.pack].cards), ...(MODE === "universe" ? [] : ["family"])];   // v1.52 Universe's orbits are the family   // v0.50 Hub family card: always last
+  const want = [...BASE, ...(TRAVEL || MODE === "home" || MODE === "auto" || MODE === "money" || MODE === "universe" || MODE === "health" || MODE === "family" || MODE === "pet" || MODE === "cooking" || MODE === "job" || MODE === "collection" || MODE === "senior" || MODE === "repair" ? [] : PACKS[S.pack].cards), ...(MODE === "universe" ? [] : ["family"])];   // v1.52 Universe's orbits are the family   // v0.50 Hub family card: always last
   let order = (S.order || []).filter(k => want.includes(k));
   // A card new in this version goes to its DEFAULT place, not to the bottom
   // of someone's saved order.
@@ -1521,6 +1522,7 @@ const iosAlone = () => navigator.standalone === true;   // an iPhone or iPad hom
 const atMs = (day, t) => { const d = parseDay(day); const [h, m] = t.split(":").map(Number); d.setHours(h, m, 0, 0); return d.getTime(); };
 function reminderList() {
   if (MODE === "senior" && typeof snReminders === "function") return snReminders();   // Senior Hub: its plans, bills and "tell me again" (senior.js)
+  if (MODE === "repair" && typeof rpReminders === "function") return rpReminders();   // Repair Hub: its own upkeep, warranty and follow-up dates (repair.js)
   const R = S.remind, lead = R.lead * 60000, out = [];
   const from = addDays(today(), -1), to = addDays(today(), 2), inWin = d => d >= from && d <= to;
   const add = (key, start, at, title, body) => out.push({ key, start, at, title, body });
@@ -1694,7 +1696,7 @@ const ALARM_APP = "com.marvelcorp." + (location.pathname.split("/").filter(Boole
 function alarmItems() {
   const R = S.remind, now = Date.now();
   if (!R.on || !can("reminders")) return [];                    // reminders off: an empty list clears every alarm
-  return reminderList().filter(r => r.at > now + 5000 && r.at < now + (MODE === "senior" ? SN_AHEAD : 3) * 86400000 && !R.fired[r.key])   // Senior Hub: 45 days, for someone who does not open it every day
+  return reminderList().filter(r => r.at > now + 5000 && r.at < now + (MODE === "senior" ? SN_AHEAD : MODE === "repair" ? 45 : 3) * 86400000 && !R.fired[r.key])   // Senior Hub: 45 days, for someone who does not open it every day
     .sort((x, y) => x.at - y.at).slice(0, 60)
     .map(r => ({ k: r.key, at: r.at, t: r.title,
       b: remSoon(r, r.at) ? `${r.body} · in ${Math.max(1, Math.round((r.start - r.at) / 60000))} min` : r.body }));
@@ -2201,7 +2203,7 @@ function drawMailBox() {
 // skipped it, so no phone was told about any of them (Scott 11/03: "show on front screen update ready").
 let UPDATE = null, NOTES = null;
 // v1.41: one version.json serves every hub. A note that starts with another hub's name ("🚗 Auto Hub: ...") shows only in that hub.
-const noteForMe = x => { const m = String(x).match(/^[^A-Za-z]*((?:Day|Cruise|Trip|Home|Auto|Money|Health|Family|Pet|Cooking|Job|Collection|Senior) Hub|Hub Universe):/); return (!m || m[1] === APP_NAME) && !(MODE === "family" && /Also show my Google events here/.test(x)) && !(typeof aiKid === "function" && aiKid() && /Your AI/.test(x)); };   // v2.10 Family Hub's own button says something else   // v1.53 + Health Hub   // v1.52 + Hub Universe   // v1.45 + Money Hub (its notes were showing in every hub)
+const noteForMe = x => { const m = String(x).match(/^[^A-Za-z]*((?:Day|Cruise|Trip|Home|Auto|Money|Health|Family|Pet|Cooking|Job|Collection|Senior|Repair) Hub|Hub Universe):/); return (!m || m[1] === APP_NAME) && !(MODE === "family" && /Also show my Google events here/.test(x)) && !(typeof aiKid === "function" && aiKid() && /Your AI/.test(x)); };   // v2.10 Family Hub's own button says something else   // v1.53 + Health Hub   // v1.52 + Hub Universe   // v1.45 + Money Hub (its notes were showing in every hub)
 let UPD_ASKED = 0;
 async function checkUpdate() {
   UPD_ASKED = Date.now();
@@ -2706,6 +2708,7 @@ function savePerMonth(tr) {
 // v0.17: a file the user keeps (no Google needed), loading one back, and
 // erasing the phone - two taps, and Undo still works.
 function exportData() {
+  if (MODE === "repair" && typeof rpExport === "function") return rpExport();   // Repair Hub: its records live in its own vault, not in S
   const data = backupData();
   const body = JSON.stringify({ app: APP_ID, v: VERSION, savedAt: new Date().toISOString(), data }, null, 1);
   const a = document.createElement("a");
@@ -2715,6 +2718,7 @@ function exportData() {
   toast("Backup file saved ✓");
 }
 function importData(file) {
+  if (MODE === "repair" && typeof rpImport === "function") return rpImport(file);   // Repair Hub: its own copy file
   const r = new FileReader();
   r.onload = () => {
     try {
@@ -2738,7 +2742,7 @@ function eraseAll() {
   forgetPhone(); eraseVault(); try { localStorage.setItem(APP_ID + ".tipster", JSON.stringify({ born: today() })); } catch (e) { /* private mode */ } try { localStorage.removeItem(APP_ID + ".mb"); localStorage.removeItem(APP_ID + ".calx"); (MODE === "cooking" ? ["familyhub", "dayhub"] : [APP_ID]).forEach(k => localStorage.removeItem(k + ".wait.v1")); } catch (e) { /* the same; .calx = the closed to-do notes, .wait = groceries on their way (v2.16) */ }   // v2.09 the Marvel Bar's "last used" goes too. v1.74 Tiny Tipster's notebook is wiped too, and a fresh start gets a quiet day like a first open
   if (typeof tipStop === "function") tipStop();
   render();
-  toast(`Erased${keepName ? ", " + keepName : ""}`, true);
+  toast(`Erased${keepName ? ", " + keepName : ""}`, MODE !== "repair");   // Repair Hub: its records live only in its vault, so Undo couldn't bring them back - no Undo there
 }
 // v1.57 (Play review): Health Hub's Records-vault photos live in their own IndexedDB on this phone (healthhub.vault,
 // never in S or the backup), so Erase empties and deletes that database too - nothing is left behind. Undo brings
@@ -2747,7 +2751,7 @@ function eraseAll() {
 // Auto Hub's full-size car photos (autohub.photos). Every Hub app shares this phone's storage, so each one clears ONLY
 // its own database - never another hub's. Money Hub also drops a shared file not yet opened (the moneyhub-share cache).
 // The car's small cover picture (c.thumb) is ordinary data in S and the backup, so Undo keeps it; the photo list goes.
-const ERASE_DBS = { health: "healthhub.vault", money: "moneyhub.vault", auto: "autohub.photos", family: "familyhub.photos", pet: "pethub.photos", home: "homehub.photos", cooking: "cookinghub.photos", collection: "collectionhub.photos", senior: "seniorhub.photos" };   // v1.79 Collection Hub: every piece's photos   // v1.64 Cooking Hub: dish + recipe-card photos   // v1.61 Pet Hub: profile, memory and passport photos   // v1.59 Family Hub: photos, profile photos, documents
+const ERASE_DBS = { health: "healthhub.vault", money: "moneyhub.vault", auto: "autohub.photos", family: "familyhub.photos", pet: "pethub.photos", home: "homehub.photos", cooking: "cookinghub.photos", collection: "collectionhub.photos", senior: "seniorhub.photos", repair: "repairhub.vault" };   // Repair Hub: every record, photo and file, kept on this phone only   // v1.79 Collection Hub: every piece's photos   // v1.64 Cooking Hub: dish + recipe-card photos   // v1.61 Pet Hub: profile, memory and passport photos   // v1.59 Family Hub: photos, profile photos, documents
 function eraseVault() {
   const name = ERASE_DBS[MODE]; if (!name) return;
   try { if (UNDO) { const u = JSON.parse(UNDO);
@@ -2770,7 +2774,7 @@ function eraseVault() {
   if (MODE === "money" && typeof caches !== "undefined") caches.delete("moneyhub-share").catch(() => {});
   if (typeof indexedDB === "undefined") return;
   const del = () => { try { indexedDB.deleteDatabase(name); } catch (e) { /* private mode */ } };
-  const clear = MODE === "health" ? () => hhIdb("readwrite", s => s.clear()) : MODE === "money" ? () => mvTx("readwrite", s => s.clear()) : MODE === "family" ? () => fhpIdb("readwrite", s => s.clear()) : MODE === "pet" ? () => ptIdb("readwrite", s => s.clear()) : MODE === "cooking" ? () => ckIdb("readwrite", s => s.clear()) : MODE === "senior" ? () => snIdb("readwrite", s => s.clear()) : MODE === "collection" ? () => clIdb("readwrite", s => s.clear()) : MODE === "home" ? () => htIdb("readwrite", s => s.clear()) : () => photoTx("readwrite", s => s.clear());
+  const clear = MODE === "health" ? () => hhIdb("readwrite", s => s.clear()) : MODE === "money" ? () => mvTx("readwrite", s => s.clear()) : MODE === "family" ? () => fhpIdb("readwrite", s => s.clear()) : MODE === "pet" ? () => ptIdb("readwrite", s => s.clear()) : MODE === "cooking" ? () => ckIdb("readwrite", s => s.clear()) : MODE === "senior" ? () => snIdb("readwrite", s => s.clear()) : MODE === "repair" ? () => rpWipe() : MODE === "collection" ? () => clIdb("readwrite", s => s.clear()) : MODE === "home" ? () => htIdb("readwrite", s => s.clear()) : () => photoTx("readwrite", s => s.clear());
   try { clear().then(del, del); } catch (e) { del(); }
 }
 // v1.29 (store audit L-M1): Erase used to reset only the planner. It now also signs this phone out of Google
@@ -2813,7 +2817,7 @@ function drawDataBox(armed, saved) {
   const g = document.getElementById("dataBox"); if (!g) return;
   if (!armed) ERASE_ARMED = 0;
   g.innerHTML = `<h3>Your data</h3>${armed ? `<div id="eraseAsk" class="erase-ask" role="alertdialog" aria-labelledby="eraseAskT"><b id="eraseAskT">Erase everything in ${esc(APP_NAME)} on this phone?</b>
-      <p>${saved ? "Your copy is saved. To bring it back later, use “Load a backup file”." : "Save a copy first, and you can load it back any time."}${ERASE_DBS[MODE] ? " Photos and scanned papers aren't in the copy." : ""}</p>
+      <p>${saved ? "Your copy is saved. To bring it back later, use “Load a backup file”." : "Save a copy first, and you can load it back any time."}${ERASE_DBS[MODE] && MODE !== "repair" ? " Photos and scanned papers aren't in the copy." : ""}</p>
       <button class="btn" data-data="copyfirst">${saved ? "⬇️ Save it again" : "⬇️ Save a copy first"}</button>
       <div class="foot-actions"><button class="btn ghost" data-data="keep">Keep everything</button><button class="btn erase-go" data-data="erase">🗑️ Erase now</button></div></div>` : ""}<div class="foot-actions" style="flex-wrap:wrap">
       <button class="btn sm ghost" data-data="export">⬇️ Download my data</button>
@@ -3425,6 +3429,7 @@ function aiPlanner() {
     : MODE === "cooking" && typeof ckContext === "function" ? { kitchen: ckContext(), ...out }
     : MODE === "job" && typeof jhContext === "function" ? { jobHunt: jhContext(), ...out }
     : MODE === "senior" && typeof snContext === "function" ? { mine: snContext(), ...out }
+    : MODE === "repair" && typeof rpContext === "function" ? { today: out.today, repair: rpContext() }   // Repair Hub: ONLY the one repair or item the person chose to send - none of the planner, photos or files
     : MODE === "collection" && typeof clContext === "function" ? { collection: clContext(), ...out } : out);   // v1.79 Ask Collection Hub (where pieces are kept never sent)   // v1.66 Ask Job Hub (current pay never sent)   // v1.64 Ask Cooking Hub   // v1.61 Ask Pet Hub   // v1.59 Ask Family Hub: first names, what this person may see   // v1.53 Ask Health Hub: only the person's own logged data   // v1.42 Ask Money Hub   // v1.39 Ask Auto Hub
   let j = pack();
   if (j.length > 14000) { out.notes = out.notes.slice(-5); out.schedule = out.schedule.filter(x => x.day <= d(7)); j = pack(); }
@@ -3483,6 +3488,7 @@ function showAsk() {
        : MODE === "auto" ? `Ask in plain words — "When did I last change the oil?" — and Auto Hub answers from your own garage.`
        : MODE === "family" ? `Ask in plain words — "What's everyone doing tomorrow?" — and Family Hub answers from your own family calendar, chores and lists.`
        : MODE === "senior" ? `Ask in plain words — "What do I have on Friday?" — and Senior Hub answers from your own plans and bills.`
+       : MODE === "repair" ? `Ask in plain words — "What should I check first?" — and Repair Hub answers about the one repair you chose to send. General help, not a guarantee; for gas, wiring, water heaters, garage-door springs, brakes, airbags and refrigerant it says to call a licensed pro.`
        : MODE === "collection" ? `Ask in plain words — "What's my most valuable piece?" — and Collection Hub answers from your own collection. Values are estimates, never appraisals.`
        : MODE === "job" ? `Ask in plain words — "How do I follow up after an interview?" — and Job Hub answers from your search, your resume and your pipeline. It never makes up experience.`
        : MODE === "cooking" ? `Ask in plain words — "What can I make with chicken and rice?" — and Cooking Hub answers from its recipes, your pantry and your week. Not nutrition or health advice.`
@@ -3500,6 +3506,7 @@ async function askDayHub(q) {
   askWho(); const row = { q, a: "…thinking" }; ASK_BUSY = true; ASK_LOG.unshift(row); showAsk();
   // Cruise Hub: the relay's "ask" job answers only from the JSON; the trip block holds the cruise facts.
   const lead = TRAVEL ? `(Asked in ${APP_NAME} - answer about my ${TW}, using the "trip" section first.) ` : MODE === "auto" ? `(Asked in Auto Hub - answer about my cars, using the "garage" section first. Say plainly when something isn't logged.) `
+    : MODE === "repair" ? (typeof RP_LEAD === "string" ? RP_LEAD : `(Asked in Repair Hub - safety first: for gas, electrical panels and wiring, water heaters, garage-door springs, brakes, airbags and refrigerant, say only to call a licensed pro. Answer about the one item in the "repair" section.) `)   // Repair Hub: its safety rules (repair.js)
     : MODE === "senior" ? `(Asked in Senior Hub - answer from the "mine" section first: today's plans, the next days and bills. Short, plain sentences. Never say someone owes money, qualifies for something, is sick or is safe. Say plainly when something isn't in it.) `
     : MODE === "collection" ? `(Asked in Collection Hub - answer from the "collection" section first: the person's own pieces, what they paid and the values they recorded with where each value came from. Never invent prices or say what something is "worth" as fact; an AI estimate is not sold-price evidence - suggest checking recent sold prices. Where pieces are kept is private and not included.) `
     : MODE === "job" ? `(Asked in Job Hub - answer from the "jobHunt" section first: what they're looking for, their resume lines and skills, and their pipeline of saved jobs. Help with interviews, follow-ups and resume wording. Never invent experience, qualifications or employers; say plainly when something isn't there.) `

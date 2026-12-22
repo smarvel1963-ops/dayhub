@@ -25,6 +25,7 @@ const BX_HUB = {
   autohub: ["#ef4444", "Service due, papers to renew and bills", "Tire sizes, the shop's number, what the mechanic said."],
   moneyhub: ["#22c55e", "Bills, paydays and renewals", "What to ask the bank, money ideas, account reminders."],
   seniorhub: ["#175566", "Your plans and bills", "The plumber's name, what the store said, anything to remember."],
+  repairhub: ["#c95008", "Maintenance and warranty dates", "Model numbers, what the repair pro said, parts to look for."],
   collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
@@ -128,6 +129,7 @@ function bxFamilyDates(F, from, to, add) {
 }
 // Each Hub's own data. Read only - nothing here writes.
 const BX_OWN = {
+  repair(from, to, add) { if (typeof rpDates === "function") rpDates().forEach(x => add(x.d, x.t, x.k === "d" ? "🛡️" : "🔧", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Repair Hub: its upkeep and warranty dates, on this phone only
   senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
