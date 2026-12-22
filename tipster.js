@@ -115,7 +115,7 @@ const TIP_TIPS = {
     ["iv", "Add an interview time and Job Hub reminds you."],
     ["fu", "Set a follow-up date on a job so you remember to check back."],
     ["cal", "Interviews and follow-ups show on the Calendar in ⚙ Settings → Tools.", "tools:cal"]],
-  seniorhub: [["num", "Every button has a number. Someone on the phone can say: press 3."], ["scam", "Not sure about a message or a call? Press 3 on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."]],
+  seniorhub: [["tabs", "The five buttons at the bottom take you anywhere: Today, Savings, Explore, Circle and More."], ["scam", "Not sure about a message or a call? Touch Scam check on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."]],
   collectionhub: [   // 12/16: it was missing, so he would have given Day Hub's tips here
     ["snap", "Snap a photo of a piece and the AI helper suggests what it is and a rough value. You check every detail before it's saved."],
     ["sets", "Sets & Progress shows how far along each set is and what's still missing."],

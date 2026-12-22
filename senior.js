@@ -7,7 +7,7 @@
  * HOW IT IS BUILT, AND WHY IT IS NOT LIKE THE OTHER HUBS:
  *  - one page at a time in its own box (#snApp). The engine redraws every minute; this only touches the page when something on it changed, and never
  *    while someone is typing, so a half-typed word is never lost.
- *  - every button has words, a picture and a number. A helper on the phone can say "press 3". The number keys work on a computer.
+ *  - every button has words and a picture. 12/21 Active Life: the numbers are hidden on screen (five tabs at the bottom instead); the number keys still work on a computer.
  *  - never more than two taps from Today; Back is always top left and does what the phone's own Back does.
  *  - plans are the engine's own events (S.events), so the calendar, Google Calendar, search and backup know them. Everything else is in S.sn.
  *  - it never says someone owes money, qualifies, is sick or is safe. "Looks normal" always says what to do if it asks for money.
@@ -27,7 +27,7 @@ function sn() {
   if (S.sn && S.sn === SN_OK) return S.sn;
   const d = S.sn = snObj(S.sn);
   d.set = { hi: false, color: "sky", dark: false, talk: false, rate: "slow", quiet: true, ...snObj(d.set) }; if (!SN_COLORS.some(c => c[0] === d.set.color)) d.set.color = "sky";
-  ["people", "bills", "letters", "checks", "papers", "again"].forEach(k => { d[k] = snArr(d[k]); });
+  ["people", "bills", "letters", "checks", "papers", "again"].forEach(k => { d[k] = snArr(d[k]); }); d.saved = (Array.isArray(d.saved) ? d.saved : []).filter(x => typeof x === "string").slice(0, 40);
   d.people.forEach(p => { p.n = snTxt(p.n, 40) || "Someone"; p.rel = snTxt(p.rel, 40); p.tel = snTxt(p.tel, 60); });
   d.bills = d.bills.filter(b => snIsD(b.due)); d.bills.forEach(b => { b.who = snTxt(b.who, 60) || "A bill"; b.amt = Math.max(0, Number(b.amt) || 0); b.log = (Array.isArray(b.log) ? b.log : []).filter(x => x && snIsD(x.on)); });
   d.act = (Array.isArray(d.act) ? d.act : []).filter(x => x && typeof x.t === "string" && Number(x.at) > 0).slice(-300);
@@ -312,6 +312,7 @@ function snBody(what) {                                                        /
   if (k === "scam") { const C = snBy("checks", id); return C ? `${hi}I got this: “${C.text}”\nThe scam check said: ${C.v === "stop" ? "Stop, it looks like a scam." : C.v === "care" ? "Be careful." : "It looks normal."}\nCan you look at it with me?` : ""; }
   if (k === "bill") { const b = snBy("bills", id); return b ? `${hi}A bill: ${b.who}, ${money(b.amt)}, ${b.off ? "paid" : `pay by ${snLong(b.due)}`}.` : ""; }
   if (k === "paper") { const p = snBy("papers", id); return p ? `${hi}A paper: ${p.t}.${p.where ? ` The real one is here: ${p.where}` : ""}` : ""; }
+  if (k === "spot") { const p = (SN.spots || []).find(x => x.id === id); return p ? `${hi}Do you want to go to ${p.n} with me? It is in ${p.t}${p.st ? `, ${p.st}` : ""}.${/^https:\/\//.test(p.site || "") ? `\n${p.site}` : ""}` : ""; }
   if (k === "day") return snShareText();
   if (k === "month") { const from = Date.now() - 31 * 864e5; return `${hi}What I did in the last month:\n` + sn().act.filter(a => a.at > from).map(a => `${snShort(ymd(new Date(a.at)))}: ${a.t}`).slice(-60).join("\n"); }
   return "";
@@ -385,7 +386,7 @@ const SN_FORM = {
 function snForm(page, arg, f, more) { SN.form = `${page}:${arg}`; SN.f = f; if (more) Object.assign(SN, more); snGo(page, arg); }   // a new form that starts with something in it
 
 // ------------------------------------------------------------ 11. drawing
-function snLook() { const r = document.documentElement, s = sn().set; r.dataset.sncolor = s.color; if (s.dark) r.dataset.sndark = ""; else delete r.dataset.sndark; document.body.classList.add("snapp"); const m = document.getElementById("themeColor"); if (m) m.content = getComputedStyle(r).getPropertyValue("--sn-bg").trim() || "#b9dfe6"; }
+function snLook() { const r = document.documentElement, s = sn().set; r.dataset.sncolor = s.color; if (s.dark) r.dataset.sndark = ""; else delete r.dataset.sndark; document.body.classList.add("snapp"); const m = document.getElementById("themeColor"); if (m) m.content = getComputedStyle(r).getPropertyValue("--sn-blue").trim() || "#1a3fae";   /* the phone's top line matches the blue bar */ }
 function snRender(force) {
   let box = snBox(); if (!box) { box = document.createElement("div"); box.id = "snApp"; document.getElementById("cards").after(box); box.addEventListener("click", snTap); box.addEventListener("input", snType); }
   if (!SN.page) { try { SN.hist = Number(history.state && history.state.sn) || 0; } catch (e) { SN.hist = 0; } SN.page = sn().set.hi ? "today" : "welcome"; const h = location.hash.slice(1).split(":"); if (sn().set.hi && SN_P[h[0]]) { SN.page = h[0]; SN.arg = h[1] || ""; } }
@@ -395,14 +396,15 @@ function snRender(force) {
   snLook(); const p = snHidden() ? "lock" : SN.page;
   if (SN_FORM[p] && SN.form !== `${p}:${SN.arg}`) { SN_FORM[p](SN.arg); SN.form = `${p}:${SN.arg}`; }
   let body; try { body = SN_P[p](SN.arg) || SN_P.today(""); } catch (e) { console.warn("Senior Hub page", p, e); body = SN_P.today(""); }
-  const nav = `<nav aria-label="Menu"${SN.pop ? " inert" : ""}><strong>Senior Hub</strong>${SN_NAV.map(([g, i, t]) => `<button type="button" data-sngo="${g}"${g === p || (SN_HOME[p] || "") === g ? ' class="sn-on" aria-current="page"' : ""}>${snIc(i, 30)}${t}</button>`).join("")}</nav>`;
-  const html = `${nav}<main${SN.pop ? " inert aria-hidden=\"true\"" : ""}><section class="sn-s sn-on sn-p-${p}${SN.zoom ? " sn-zoomed" : ""}">${body}</section></main>${SN.pop ? `<section class="sn-s sn-pop sn-on"><div class="sn-sheet" role="dialog" aria-modal="true" aria-label="${esc(snPopName(SN.pop.k))}">${snPopHtml(SN.pop)}</div></section>` : ""}`;
+  const tab = snTab(p), nav = SN.page.startsWith("welcome") ? "" : `<nav aria-label="Menu"${SN.pop ? " inert" : ""}><strong>${SN_MARK}Senior Hub</strong>${SN_TABS.map(([g, i, t]) => `<button type="button" data-sngo="${g}"${g === tab ? ' class="sn-on" aria-current="page"' : ""}>${snIc(i, 30)}<span>${t}</span></button>`).join("")}</nav>`;
+  const html = `${nav}<main${SN.pop ? " inert aria-hidden=\"true\"" : ""}><section class="sn-s sn-on sn-p-${p}${nav ? " sn-tabbed" : ""}${SN.zoom ? " sn-zoomed" : ""}">${snBar()}${body}</section></main>${SN.pop ? `<section class="sn-s sn-pop sn-on"><div class="sn-sheet" role="dialog" aria-modal="true" aria-label="${esc(snPopName(SN.pop.k))}">${snPopHtml(SN.pop)}</div></section>` : ""}`;
   snHist(); if (html === SN.html) return; const k = a && box.contains(a) ? a.dataset.sngo || a.dataset.snact || a.id : "", y = scrollY; SN.html = html; box.innerHTML = html;
   if (SN.f) box.querySelectorAll("[data-snf]").forEach(e => { const v = SN.f[e.dataset.snf]; if (v !== undefined && e.value !== v) e.value = v; });
   if (k) { const e = [...box.querySelectorAll("button, [id]")].find(x => x.dataset.sngo === k || x.dataset.snact === k || x.id === k); if (e) try { e.focus({ preventScroll: true }); } catch (x) { /* gone */ } }
   scrollTo(0, y); snPaint(box); document.body.classList.toggle("sn-lockscroll", !!SN.pop);
 }
-function snType(e) { const k = e.target.dataset && e.target.dataset.snf; if (!k) return; SN.f[k] = e.target.value; if (e.target.maxLength > 300 && e.target.value.length >= e.target.maxLength) snSay("That is as much as I can read at once. Check it in two parts."); if (k === "what") snWhenLine(); if (k === "heard") snEarsOff(); if (k === "ttime" && snIsT(e.target.value) && SN.draft) { SN.draft.time = e.target.value; const n = document.getElementById("snTime"); if (n) n.textContent = snHmP(SN.draft.time); } }
+function snFindOffer(v) { const w = String(v || "").toLowerCase().split(/\s+/).filter(Boolean); let n = 0; snBox().querySelectorAll(".sn-offer").forEach(c => { const on = w.every(x => c.dataset.q.includes(x)); c.hidden = !on; n += on; }); const z = document.getElementById("snNone"); if (z) z.hidden = n > 0; }
+function snType(e) { const k = e.target.dataset && e.target.dataset.snf; if (!k) return; SN.f[k] = e.target.value; if (e.target.maxLength > 300 && e.target.value.length >= e.target.maxLength) snSay("That is as much as I can read at once. Check it in two parts."); if (k === "what") snWhenLine(); if (k === "q") snFindOffer(e.target.value); if (k === "heard") snEarsOff(); if (k === "ttime" && snIsT(e.target.value) && SN.draft) { SN.draft.time = e.target.value; const n = document.getElementById("snTime"); if (n) n.textContent = snHmP(SN.draft.time); } }
 const snReadOut = () => [...snBox().querySelectorAll(".sn-on:not(.sn-pop) .sn-read")].map(x => x.innerText.replace(/\n+/g, ". ")).join(". ");
 function snTap(e) {
   const pop = e.target.classList && e.target.classList.contains("sn-pop") ? e.target : null; if (pop) { SN.job = ""; snPop(null); return; }
@@ -447,7 +449,7 @@ const SN_ACT = {
   saveplan: () => { const d = SN.draft; if (!d || !d.title) return snGo("add"); const now = Date.now(), st = atMs(d.day, d.time); if (!d.rep && st <= now) return snPop("past");   // never a reminder for a time that is over
     let e = d.id ? S.events.find(x => x.id === d.id) : null; const was = e ? { rep: e.rep || "none", day: e.day, time: e.time } : null; if (e) snap(); else { e = { id: uid() }; S.events.push(e); }
     // a plan that comes back keeps its first day, unless the day or the repeat was changed; one that stops coming back stays on the day she opened
-    const day = was && d.rep && d.rep === was.rep && d.day === d.day0 ? was.day : d.day; Object.assign(e, { day, time: d.time, title: d.title, where: d.where || "", rep: d.rep || "none" }); ["who", "tel", "ride"].forEach(k => { if (d[k]) e[k] = d[k]; else delete e[k]; }); if (d.lead === 0) e.lead = 0; else delete e.lead;
+    const day = was && d.rep && d.rep === was.rep && d.day === d.day0 ? was.day : d.day; Object.assign(e, { day, time: d.time, title: d.title, where: d.where || "", rep: d.rep || "none" }); ["who", "tel", "ride"].forEach(k => { if (d[k]) e[k] = d[k]; else delete e[k]; }); if (d.lead === 0 || d.lead > 0) e.lead = d.lead; else delete e.lead;
     if (Array.isArray(e.skip)) { e.skip = d.rep ? e.skip.filter(x => x !== d.day) : []; if (!e.skip.length) delete e.skip; } if (was && was.time !== d.time) delete sn().done[`${e.id}|${d.day}`];
     if (was) { const moved = was.time !== d.time || (d.day0 || was.day) !== d.day; sn().again = sn().again.filter(a => !(a.ref && a.ref.k === "plan" && a.ref.id === e.id && (moved || a.soon))).map(a => a.ref && a.ref.k === "plan" && a.ref.id === e.id ? { ...a, b: `${e.title}.` } : a); }
     const at = st - snLead(e) * 60000, hm = x => snHmP(hhmm(new Date(x))); let say;
@@ -455,7 +457,7 @@ const SN_ACT = {
     else { const n = Math.max(now + 60000, st - 300000), key = `sn:e${e.id}:${d.day}${d.time}`; sn().fired[key] = S.remind.fired[key] = now; sn().again = sn().again.concat({ id: uid(), at: n, t: "A reminder", b: `${e.title}, ${snHm(e.time)}.`, soon: 1, ref: { k: "plan", id: e.id, d: d.day } }).slice(-40); say = `Saved. It is soon, so I remind you at ${hm(n)}.`; }
     snLog(`You ${was ? "changed" : "added"} “${d.title}.”`); SN.draft = null; save(); SN.back = [["today", ""]]; snGo("my-day", daysUntil(d.day) > 13 ? "more" : "", true); snSay(say, !!was); snAskBell(); },
   tomorrow: () => { if (!SN.draft) return snPop(null); SN.draft.day = addDays(today(), 1); SN.pop = null; SN_ACT.saveplan(); },
-  change: v => { const o = snFindPlan(v); if (!o || o.k === "g") return; const e = o.e, rep = e.rep === "none" ? "" : e.rep || ""; snNewPlan({ id: e.id, title: e.title, day: o.d, day0: o.d, time: o.t || "10:00", rep, rep0: rep, where: e.where || "", who: e.who || "", tel: e.tel || "", ride: snRide(e), ...(e.lead === 0 ? { lead: 0 } : {}) }); SN.draft.src = e.title; SN.f = {}; snGo("add-time"); },
+  change: v => { const o = snFindPlan(v); if (!o || o.k === "g") return; const e = o.e, rep = e.rep === "none" ? "" : e.rep || ""; snNewPlan({ id: e.id, title: e.title, day: o.d, day0: o.d, time: o.t || "10:00", rep, rep0: rep, where: e.where || "", who: e.who || "", tel: e.tel || "", ride: snRide(e), ...(e.lead === 0 || e.lead > 0 ? { lead: e.lead } : {}) }); SN.draft.src = e.title; SN.f = {}; snGo("add-time"); },
   skipone: v => { const o = snFindPlan(v); if (o) { snap(); o.e.skip = (Array.isArray(o.e.skip) ? o.e.skip : []).concat(o.d); snLog(`“${o.title}” is off for ${snDay(o.d, false)}.`); save(); snSay("Off, just this time.", true); } SN.pop = null; snGo("my-day"); },
   dropplan: v => { const o = snFindPlan(v); if (o) { snap(); S.events = S.events.filter(e => e.id !== o.id); snLog(`You took “${o.title}” off.`); save(); snSay("It is off your list.", true); } SN.pop = null; snGo("my-day"); },
   later: v => { const r = SN.due, o = snFindPlan(v || ""); if (r && SN.pop && SN.pop.k === "due") { snAgain(10, r.title, r.body, r.ref); save(); snPop(null); snSay(`I will tell you again at ${snHmP(hhmm(new Date(Date.now() + 600000)))}.`); } else if (o) { snAgain(60, "A reminder", `${o.title}.`, { k: "plan", id: o.id, d: o.d }); save(); snSay("I will tell you again in an hour."); } },
@@ -484,6 +486,8 @@ const SN_ACT = {
   keeppic: () => { SN.pop = null; const p = SN.newpic || (SN.pic || [])[0] || ""; snForm("paper-edit", "", { pt: "", pwhere: "" }, { pp: p, pf: "house" }); },
   // ---- scams
   check: () => snCheck(SN.f.msg), scampic: () => snPick(false, f => snCheck("", { file: f })), scamcam: () => snPick(true, f => snCheck("", { file: f })), hit: v => { const c = SN_CALLS.find(x => x[0] === v); if (c) snCheck("", { hit: v, v: c[6] || "stop", why: c[3], do: c[4], t: c[5], src: "call" }); },
+  keep: v => { const k = sn().saved, i = k.indexOf(v); if (i < 0) k.push(v); else k.splice(i, 1); snSave(); snSay(i < 0 ? "Saved. It is under View saved offers." : "Taken off your saved list."); },
+  alert: () => { const d = SN.draft; if (!d) return; const L = [undefined, 0, 15, 30, 60, 120, 1440], i = L.indexOf(d.lead); d.lead = L[(i + 1) % L.length]; if (d.lead === undefined) delete d.lead; snRender(true); snSay(snAlertW(snLead(d)) + "."); },
   web: v => { const u = SN_WEB[v]; if (u) window.open(u, "_blank", "noopener"); }, way: v => window.open(snWhere(v), "_blank", "noopener"),
   // ---- bills
   newbill: () => snGo("bill-edit"), editbill: v => { if (snBy("bills", v)) snGo("bill-edit", v); }, brep: () => { SN.brep = SN.brep === "monthly" ? "" : "monthly"; snRender(true); },

@@ -1,15 +1,10 @@
 /* SAVE AS: seniortiles.css - LOCATION: C:/MarvelApps/dayhub/seniortiles.css
- * SENIOR HUB - the "Big buttons" look Scott picked 12/15/2026, taken over from the approved pages (docs/new_apps/senior_hub/designs/app.css).
- * Everything sits under #snApp, so no other Hub can be touched by it. Rules it has to keep: words 18 px or more, buttons 56 px or more, contrast
- * 7 to 1 or better, no scrolling sideways at any word size. Colors: Sky, Garden, Coastal, Heritage, each light and dark. Tests: tests/test_senior.py. */
-:root { --sn-bg:#b9dfe6; --sn-card:#fff; --sn-ink:#0c2c37; --sn-soft:#175566; --sn-edge:#6fa9b5; --sn-disp:#0c2c37; --sn-dline:#24505f; --sn-dsoft:#d5edf2; --sn-hot:#ffe27a; --sn-hotink:#33270a; --sn-red:#a8152a; --sn-rede:#6d0a19; --sn-green:#0f6238; --sn-greene:#083c21; --sn-sayb:#0c2c37; --sn-sayi:#fff; }
-html[data-sncolor=garden] { --sn-bg:#cbe2cf; --sn-ink:#12302a; --sn-soft:#17594a; --sn-edge:#82ab8e; --sn-disp:#123f36; --sn-dline:#2d6457; --sn-dsoft:#d6ecdb; --sn-hot:#f8cf7d; --sn-sayb:#123f36; }
-html[data-sncolor=coastal] { --sn-bg:#cde2f3; --sn-ink:#102f49; --sn-soft:#175080; --sn-edge:#84aacb; --sn-disp:#12395d; --sn-dline:#2f5f8b; --sn-dsoft:#d8e9f7; --sn-hot:#f8cb7e; --sn-sayb:#12395d; }
-html[data-sncolor=heritage] { --sn-bg:#efdfc9; --sn-ink:#382419; --sn-soft:#7a431c; --sn-edge:#c19f7c; --sn-disp:#4a2f25; --sn-dline:#7a5343; --sn-dsoft:#f3e4d2; --sn-hot:#f6cf8c; --sn-sayb:#4a2f25; }
-html[data-sndark] { --sn-bg:#061a21; --sn-card:#143843; --sn-ink:#fff; --sn-soft:#a9dbe6; --sn-edge:#02090c; --sn-disp:#000; --sn-dline:#2f6473; --sn-sayb:#b9dfe6; --sn-sayi:#061a21; }
-html[data-sndark][data-sncolor=garden] { --sn-bg:#08201a; --sn-card:#1a4338; --sn-soft:#b5dcc0; --sn-dline:#3a7565; --sn-sayb:#cbe2cf; }
-html[data-sndark][data-sncolor=coastal] { --sn-bg:#071b2c; --sn-card:#173f61; --sn-soft:#b5d5ee; --sn-dline:#3b6f9d; --sn-sayb:#cde2f3; }
-html[data-sndark][data-sncolor=heritage] { --sn-bg:#21140e; --sn-card:#4a3024; --sn-soft:#f0d3b0; --sn-dline:#8a6250; --sn-sayb:#efdfc9; }
+ * SENIOR HUB - the "Active Life" look Scott picked 12/21/2026 ("Yes, switch it"; it was "Big buttons", 12/15). Royal blue and emerald green, a blue
+ * bar on top, a green banner on each tab, the five tabs at the bottom, bright pictures. Everything sits under #snApp, so no other Hub can be touched by it.
+ * Rules it has to keep: words 18 px or more, buttons 56 px or more, contrast 7 to 1 or better, no scrolling sideways at any word size. Light and dark.
+ * Tests: tests/test_senior.py. Plan: docs/new_apps/senior_hub/ACTIVE_LIFE_PLAN.md */
+:root { --sn-bg:#e9f2fc; --sn-card:#fff; --sn-ink:#0b1f4d; --sn-soft:#1a3fae; --sn-edge:#b7c9e8; --sn-disp:#14318f; --sn-dline:#2a4fc0; --sn-dsoft:#dce7ff; --sn-hot:#ffd75e; --sn-hotink:#2a1d00; --sn-red:#a8152a; --sn-rede:#6d0a19; --sn-green:#0d6430; --sn-greene:#083c1d; --sn-sayb:#0d6430; --sn-sayi:#fff; --sn-blue:#1a3fae; --sn-bluee:#0f2670; --sn-light:#dff3dc; --sn-line:#e3ecf7; }
+html[data-sndark] { --sn-bg:#0b1730; --sn-card:#15274a; --sn-ink:#fff; --sn-soft:#b9d3ff; --sn-edge:#050c1c; --sn-disp:#08112a; --sn-dline:#2f4f9a; --sn-light:#12331f; --sn-line:#22385f; }
 #snApp, #snApp * { box-sizing:border-box; margin:0; padding:0; min-width:0; }
 #snApp [hidden] { display:none!important; }
 body.snapp { background:var(--sn-bg); color:var(--sn-ink); max-width:none; padding:0; margin:0; min-height:100vh; font:600 20px/1.3 Figtree,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
@@ -126,7 +121,6 @@ body.snapp { background:var(--sn-bg); color:var(--sn-ink); max-width:none; paddi
 #snApp .sn-spin.sn-mic { background:var(--sn-red); color:#fff; }
 #snApp .sn-code { display:flex; gap:8px; justify-content:center; }
 #snApp .sn-code b { background:var(--sn-card); border-radius:12px; width:48px; height:64px; display:grid; place-items:center; font-size:36px; font-weight:900; }
-#snApp nav { display:none; }
 html[data-text="max"] #snApp .sn-two .sn-k:not(.sn-w), html[data-text="max"] #snApp .sn-keys .sn-k { font-size:19px; }
 html[data-text="max"] #snApp .sn-sheetpic { width:200px; }
 html[data-text="max"] #snApp .sn-k.sn-mini { padding-inline:8px; }
@@ -161,10 +155,6 @@ html[data-text="max"] #snApp .sn-hd h1 { order:3; flex:1 0 100%; }
 }
 @media(min-width:900px) {
   #snApp { display:grid; grid-template-columns:290px 1fr; }
-  #snApp nav { display:flex; flex-direction:column; gap:5px; background:var(--sn-card); min-height:100vh; padding:24px 16px; position:sticky; top:0; height:100vh; overflow:auto; }
-  #snApp nav strong { font-size:28px; font-weight:900; line-height:1.05; padding:0 12px 16px; }
-  #snApp nav button { display:flex; align-items:center; gap:13px; min-height:58px; border-radius:14px; padding:4px 12px; font-size:20.5px; font-weight:700; line-height:1.1; }
-  #snApp nav button.sn-on { background:var(--sn-disp); color:#fff; }
   #snApp section.sn-s { max-width:960px; padding:30px 36px; }
   #snApp section.sn-s:not(.sn-pop) { width:100%; }
   #snApp .sn-p-today .sn-keys, #snApp .sn-p-update .sn-keys { grid-template-columns:repeat(4,1fr); }
@@ -226,3 +216,122 @@ body.snapp #toast button { font-size:21px; font-weight:900; min-height:56px; col
 body.snapp #sheet .sheet-body, body.snapp #sheet .panel { zoom:1.2; }
 body.snapp #sheet label:has(#setPack), body.snapp #sheet h3:has(+ #cardList) { display:none!important; }   /* its own rule: an older iPhone that does not know :has() drops the rule, and only this one */
 body.snapp #sheet :is(#setPack, #cardList, #setJump, #simpleBox, #sceneBox, #remindBox, #textBox, #tourSetBtn) { display:none!important; }   /* this Hub has its own */
+
+/* ---------------------------------------------------------- Active Life (Scott 12/21/2026). Plan: docs/new_apps/senior_hub/ACTIVE_LIFE_PLAN.md */
+/* the numbers the keys use stay in the page, out of sight: 1-9 and 0 still work on a computer */
+#snApp button > i, #snApp a > i, #snApp .sn-kt > i { display:none; }
+#snApp .sn-kt { justify-content:flex-start; }
+/* the blue bar on top */
+#snApp .sn-bar { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; background:var(--sn-blue); color:#fff; margin:-16px -16px 0; padding:6px 12px 6px 14px; min-height:68px; box-shadow:0 2px 0 var(--sn-bluee); }
+#snApp .sn-mark { width:40px; height:40px; flex:none; }
+#snApp .sn-bar b { flex:1; font-size:25px; font-weight:900; line-height:1.05; }
+#snApp .sn-help { margin-left:auto; display:flex; align-items:center; gap:6px; min-height:56px; padding:0 16px 0 12px; border-radius:28px; background:#fff; color:#1a3fae; font-size:20px; font-weight:900; flex:none; }
+/* the five tabs at the bottom */
+#snApp nav { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:4; background:var(--sn-card); box-shadow:0 -3px 14px rgba(11,31,77,.2); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); gap:4px; justify-content:space-around; }
+#snApp nav strong { display:none; }
+#snApp nav button { flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-height:66px; border-radius:18px; font-size:18px; font-weight:800; line-height:1.05; color:var(--sn-ink); text-align:center; padding:4px 1px; }
+#snApp nav button span { white-space:nowrap; }
+#snApp nav button.sn-on { background:var(--sn-green); color:#fff; }
+#snApp section.sn-s.sn-tabbed { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+html[data-text="big"] #snApp nav button { font-size:15px; }
+html[data-text="max"] #snApp nav button { font-size:14px; min-height:60px; }
+html[data-text="max"] #snApp nav svg { width:26px!important; height:26px!important; }
+/* the green banner on each tab's own page */
+#snApp .sn-ban, #snApp .sn-hd { display:flex; align-items:center; gap:10px; background-color:#0b5a28; background-image:linear-gradient(100deg,#0b5a28,#0d6430 70%); color:#fff; margin:0 -16px; padding:12px 14px 18px; border-radius:0 0 28px 28px; position:relative; overflow:hidden; box-shadow:inset 0 -6px 0 #2fbf5b; }
+#snApp .sn-bar + .sn-ban, #snApp .sn-bar + .sn-hd, #snApp .sn-bar + .sn-hello { margin-top:-12px; }
+#snApp .sn-ban h1, #snApp .sn-hd h1 { flex:1; font-size:31px; font-weight:900; color:#fff; line-height:1.05; }
+#snApp .sn-ban .sn-rd, #snApp .sn-hd .sn-rd { background:#fff; color:#0d6430; width:56px; height:56px; }
+#snApp .sn-banart svg { width:62px; height:62px; display:block; }
+/* Today: the picture with the greeting, My day, four tiles, Ask */
+#snApp .sn-hello { position:relative; margin:0 -16px; min-height:210px; background:#14318f; overflow:hidden; border-radius:0 0 28px 28px; }
+#snApp .sn-hello > svg { position:absolute; inset:0; width:100%; height:100%; }
+#snApp .sn-hellot { position:relative; padding:14px 16px 46px; display:grid; justify-items:start; gap:6px; }
+#snApp .sn-hellot p, #snApp .sn-hellot h1 { background:rgba(8,20,60,.8); color:#fff; border-radius:14px; padding:3px 12px; }
+#snApp .sn-hellot p { font-size:19px; font-weight:700; }
+#snApp .sn-hellot h1 { font-size:31px; font-weight:900; line-height:1.08; padding:6px 12px; }
+#snApp .sn-myday { background:var(--sn-card); border-radius:22px; box-shadow:0 4px 0 var(--sn-edge); overflow:hidden; margin-top:-40px; position:relative; z-index:1; padding-bottom:4px; }
+#snApp .sn-myday h2 { display:flex; align-items:center; gap:10px; background:var(--sn-light); color:var(--sn-ink); font-size:24px; font-weight:900; padding:6px 16px; }
+#snApp .sn-myday h2 svg { width:36px; height:36px; }
+#snApp .sn-dayrow { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:6px 16px; font-size:21px; font-weight:800; line-height:1.15; border-top:2px solid var(--sn-line); }
+#snApp .sn-dayrow:first-of-type { border-top:0; }
+#snApp .sn-dayrow:before { content:""; width:14px; height:14px; border-radius:50%; background:#22a74a; flex:none; }
+#snApp .sn-dayd { padding:0 16px 8px 42px; font-size:19px; font-weight:600; }
+#snApp .sn-dayn { padding:10px 16px 2px; font-size:22px; font-weight:800; }
+#snApp .sn-tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+#snApp .sn-tile { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; min-height:120px; border-radius:22px; padding:8px 6px 12px; color:#fff; font-size:23px; font-weight:900; line-height:1.05; text-align:center; background:var(--sn-blue); box-shadow:0 5px 0 var(--sn-bluee); }
+#snApp .sn-tile.sn-tg { background:var(--sn-green); box-shadow:0 5px 0 var(--sn-greene); }
+#snApp .sn-tile:active, #snApp .sn-row:active, #snApp .sn-ofb:active, #snApp .sn-place:active { transform:translateY(3px); }
+#snApp .sn-tileart svg { width:62px; height:62px; }
+#snApp .sn-ask { display:grid; grid-template-columns:1fr 128px; gap:10px; }
+#snApp .sn-ask .sn-say { background:var(--sn-green); color:#fff; box-shadow:0 5px 0 var(--sn-greene); }
+#snApp .sn-cam { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--sn-blue); color:#fff; border-radius:24px; min-height:68px; font-size:18px; font-weight:900; line-height:1.05; padding:4px 8px; box-shadow:0 5px 0 var(--sn-bluee); }
+/* rows: More, Circle, New reminder */
+#snApp .sn-row { display:flex; align-items:center; gap:12px; width:100%; min-height:74px; border-radius:20px; padding:6px 12px 6px 10px; font-size:23px; font-weight:900; line-height:1.1; background:#cfe2ff; color:#0b1f4d; box-shadow:0 4px 0 rgba(11,31,77,.22); }
+#snApp .sn-row .sn-kw { flex:1; }
+#snApp .sn-row small { display:block; font-size:19px; font-weight:600; line-height:1.2; margin-top:2px; }
+#snApp .sn-rowart { display:grid; place-items:center; width:52px; height:52px; flex:none; }
+#snApp .sn-rowart svg { width:48px; height:48px; }
+#snApp .sn-row.sn-y { background:#ffd75e; color:#2a1d00; }
+#snApp .sn-row.sn-lb { background:#cfe2ff; color:#0b1f4d; }
+#snApp .sn-row.sn-pu { background:#e6d9ff; color:#2a1052; }
+#snApp .sn-row.sn-gr { background:#c9efc4; color:#0d3b16; }
+#snApp .sn-row.sn-pk { background:#ffd3e8; color:#4a0f2d; }
+#snApp .sn-row.sn-wh { background:var(--sn-card); color:var(--sn-ink); box-shadow:0 4px 0 var(--sn-edge); }
+#snApp .sn-row.sn-wh .sn-rowart { color:var(--sn-soft); }
+#snApp .sn-k.sn-blue { background:var(--sn-blue); color:#fff; box-shadow:0 5px 0 var(--sn-bluee); }
+/* Circle */
+#snApp .sn-scene { border-radius:22px; overflow:hidden; background:#bfe3ff; }
+#snApp .sn-scene svg { width:100%; height:auto; display:block; }
+#snApp .sn-ctl { display:flex; align-items:center; gap:12px; background:var(--sn-light); color:var(--sn-ink); border-radius:20px; padding:8px 16px; }
+#snApp .sn-ctl svg { width:54px; height:54px; flex:none; }
+#snApp .sn-ctl p { font-size:24px; font-weight:900; line-height:1.15; }
+/* Savings */
+#snApp .sn-search { background:var(--sn-card); border-radius:32px; margin:0; padding:2px 12px 2px 14px; gap:8px; }
+#snApp .sn-search svg { color:var(--sn-soft); }
+#snApp .sn-search input::-webkit-search-cancel-button { width:28px; height:28px; }
+#snApp .sn-offer { position:relative; }
+#snApp .sn-ofb { display:flex; align-items:center; width:100%; min-height:128px; border-radius:22px; color:#fff; padding:12px 84px 12px 16px; position:relative; overflow:hidden; box-shadow:0 4px 0 rgba(11,31,77,.3); }
+#snApp .sn-ofb .sn-kw { position:relative; z-index:1; font-size:25px; font-weight:900; line-height:1.08; }
+#snApp .sn-ofb small { display:block; font-size:19px; font-weight:600; line-height:1.2; margin-top:4px; }
+#snApp .sn-ofb em { display:inline-block; font-style:normal; font-size:18px; font-weight:800; margin-top:6px; padding:2px 10px; border-radius:12px; background:rgba(0,0,0,.35); }
+#snApp .sn-ofart { position:absolute; right:10px; bottom:8px; width:74px; height:74px; }
+#snApp .sn-ofart svg { width:74px; height:74px; }
+#snApp .sn-keep { position:absolute; top:8px; right:8px; width:58px; height:58px; border-radius:16px; background:#fff; color:#0b1f4d; display:grid; place-items:center; z-index:2; }
+#snApp .sn-keep[aria-pressed=true] { color:#0d6430; }
+/* Explore */
+#snApp .sn-city { display:flex; align-items:center; gap:10px; min-height:58px; background:var(--sn-card); color:var(--sn-ink); border-radius:30px; padding:4px 20px 4px 14px; font-size:22px; font-weight:900; align-self:flex-start; box-shadow:0 3px 0 var(--sn-edge); max-width:100%; }
+#snApp .sn-city .sn-kw { overflow-wrap:anywhere; flex:1 1 auto; min-width:0; }
+#snApp .sn-city small { flex:none; white-space:nowrap; margin-left:auto; font-size:19px; font-weight:700; color:var(--sn-soft); text-decoration:underline; text-underline-offset:3px; }
+#snApp .sn-place { position:relative; display:block; width:100%; min-height:170px; border-radius:22px; overflow:hidden; background:#14318f; color:#fff; box-shadow:0 4px 0 rgba(11,31,77,.3); }
+#snApp .sn-place img, #snApp .sn-placeart, #snApp .sn-placeart svg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#snApp .sn-place .sn-kw { position:absolute; left:10px; right:10px; bottom:10px; background:rgba(8,20,60,.84); border-radius:16px; padding:6px 12px 8px; font-size:23px; font-weight:900; line-height:1.1; }
+#snApp .sn-place small { display:block; font-size:19px; font-weight:700; margin-top:2px; }
+/* New reminder */
+#snApp .sn-remt { display:flex; align-items:center; gap:14px; background:var(--sn-card); border-radius:20px; padding:6px 16px; min-height:74px; color:var(--sn-soft); }
+#snApp .sn-remt b { font-size:36px; font-weight:900; color:var(--sn-ink); }
+@media(max-height:800px) {
+  #snApp .sn-hello { min-height:180px; }
+  #snApp .sn-tile { min-height:104px; }
+  #snApp .sn-tileart svg { width:52px; height:52px; }
+}
+html[data-text="max"] #snApp .sn-tile { font-size:20px; }
+html[data-text="max"] #snApp .sn-ask { grid-template-columns:1fr; }
+html[data-text="max"] #snApp .sn-ofb { padding-right:16px; padding-top:72px; }
+html[data-text="max"] #snApp .sn-ofart { top:8px; left:12px; bottom:auto; width:58px; height:58px; }
+html[data-text="max"] #snApp .sn-ofart svg { width:58px; height:58px; }
+@media(max-width:340px) { #snApp .sn-bar b { display:none; } }   /* bigger words on a phone: the mark and Help are enough */
+html[data-text="max"] #snApp .sn-ban h1, html[data-text="max"] #snApp .sn-hd h1 { font-size:26px; }
+html[data-text="max"] #snApp .sn-banart { display:none; }
+@media(min-width:900px) {   /* a computer: the tabs become the list on the left (after the phone rules above, so it wins) */
+  #snApp nav { position:sticky; left:auto; right:auto; bottom:auto; display:flex; background:var(--sn-card); z-index:1; }
+  #snApp nav { flex-direction:column; justify-content:flex-start; gap:6px; min-height:100vh; padding:20px 16px; position:sticky; top:0; height:100vh; overflow:auto; box-shadow:none; }
+  #snApp nav strong { display:flex; align-items:center; gap:10px; font-size:27px; font-weight:900; line-height:1.05; padding:0 8px 16px; color:var(--sn-blue); }
+  html[data-sndark] #snApp nav strong { color:#fff; }
+  #snApp nav strong .sn-mark { width:44px; height:44px; }
+  #snApp nav button { flex:none; flex-direction:row; justify-content:flex-start; gap:13px; min-height:62px; padding:4px 14px; font-size:22px; }
+  #snApp .sn-bar { margin:-30px -36px 0; padding-inline:24px; }
+  #snApp .sn-bar .sn-mark, #snApp .sn-bar b { visibility:hidden; }
+  #snApp .sn-ban, #snApp .sn-hd, #snApp .sn-hello { margin-inline:0; border-radius:26px; }
+  #snApp .sn-tiles { grid-template-columns:repeat(4,1fr); }
+  #snApp section.sn-s.sn-tabbed { padding-bottom:30px; }
+}
