@@ -146,6 +146,13 @@ body.jhapp #jhSheet .sheet-body.jh-sheet { position: absolute; inset: 0; max-hei
 .jh-heart { position: absolute; top: 8px; right: 6px; width: 36px; height: 36px; border: 0; background: none; color: #dbe3f7; display: grid; place-items: center; cursor: pointer; }
 .jh-heart .jh-i { width: 21px; height: 21px; }
 .jh-heart.on { color: var(--jh-gold); } .jh-heart.on .jh-i { fill: currentColor; }
+/* 12/22 the trash can under the heart on every job row (Scott: "Trash can mean no and load next offer"); the row is tall enough for both */
+.jh-rw .jh-row { min-height: 86px; }
+.jh-trash { position: absolute; top: 46px; right: 6px; width: 36px; height: 36px; border: 0; background: none; color: #9fb0d4; display: grid; place-items: center; cursor: pointer; }
+.jh-trash .jh-i { width: 20px; height: 20px; }
+.jh-trash.arm { color: #ff8a8a; }
+.jh-nofor { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.jh-nofor .jh-i { width: 17px; height: 17px; flex: none; }
 .jh-cats { display: flex; gap: 8px; overflow-x: auto; padding: 4px 1px 6px; scrollbar-width: none; }
 .jh-cats::-webkit-scrollbar { display: none; }
 .jh-cat { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--jh-line); background: var(--jh-panel2); color: #fff; border-radius: 12px; padding: 9px 12px; font: 600 13px "Inter", sans-serif; cursor: pointer; }

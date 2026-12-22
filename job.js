@@ -611,11 +611,15 @@ function jhDashHtml() {
     <p class="fine jh-feed">${feedLine}</p></section>`;
 }
 function jhSources() { const c = JH_FEED ? JH_FEED.counts : {}, names = Object.keys(c).filter(k => c[k] > 0 || (k === "USAJOBS" && JH_GOV && JH_GOV.here)); return names.length ? "from " + names.join(", ") : "from employers' own job boards"; }
+// 12/22 Scott: "where you list jobs that fit you you have heart it also need trash can. Heart means send resume or go fill out one for that job.
+// Trash can mean no and load next offer". ♥ = yes (saves it and opens its Application Kit, as since 11/29). 🗑 = no: the job is hidden, the next one
+// moves up into its place, and Undo shows for 5 seconds. A job already past Saved in the pipeline asks for a second tap first.
 function jhRowHtml(j, word = "Match") {
-  const s = jhScore(j), saved = jhQ().jobs[j.id];
+  const s = jhScore(j), saved = jhQ().jobs[j.id], arm = JH_ARM === "trash:" + j.id;
   return `<div class="jh-rw"><button class="jh-row" data-jhjob="${esc(j.id)}">${jhLogoBadge(j.co)}<span class="grow"><b>${esc(j.t)}</b><small>${esc(j.co || "Employer not listed")}</small><small class="jh-loc">${jhIco("pin")}${esc(jhWhere(j))}${!j.rem && jhDist(j) != null ? " · " + esc(jhMiTxt(jhDist(j))) + (j.g.length > 1 ? " (nearest)" : "") : ""}${j.type ? " · " + esc(j.type) : ""}</small>${jhBenLine(j)}${j.gov ? `<small class="jh-govl">USAJOBS.gov${j.close ? " · apply by " + esc(prettyDate(j.close)) : ""}</small>` : ""}</span>
     <span class="jh-rt"><b class="jh-pay">${esc(jhPayTxt(j))}</b><span class="jh-pill ${s >= 85 ? "hi" : s >= 70 ? "ok" : ""}">${s}% ${word}</span></span></button>
-    <button class="jh-heart ${saved ? "on" : ""}" data-jhheart="${esc(j.id)}" aria-label="${saved ? "Saved - tap to take it off" : "Save this job"}" aria-pressed="${!!saved}">${jhIco("heart")}</button></div>`;
+    <button class="jh-heart ${saved ? "on" : ""}" data-jhheart="${esc(j.id)}" aria-label="${saved ? "Saved - tap to take it off" : "Save this job"}" aria-pressed="${!!saved}">${jhIco("heart")}</button>
+    <button class="jh-trash${arm ? " arm" : ""}" data-jhtrash="${esc(j.id)}" aria-label="${arm ? "Tap again to take it off your pipeline and hide it" : "Not for me - hide this job and show the next one"}">${jhIco("trash")}</button></div>`;
 }
 
 // ------------------------------------------------------------ JOB RADAR
@@ -660,7 +664,7 @@ function jhJobHtml() {
     ${body}
     ${saved ? `<button class="jh-inpipe" data-jhkit="${esc(j.id)}">${jhIco("send")}<span class="grow"><b>Application Kit</b><small>Your resume + a cover letter for this job, ready to send${jhKitPays(j.id)}</small></span>${jhIco("right")}</button>
       <button class="jh-inpipe" data-jhtrack="${esc(j.id)}">${jhIco("bookmark")}<span class="grow"><b>In your pipeline · ${esc(jhStageName(saved.st))}</b><small>Dates, follow-up and notes in the Saved Role Tracker</small></span>${jhIco("right")}</button>`
-      : `<button class="jh-btn gold" data-jhheart="${esc(j.id)}">${jhIco("heart")} Save Role</button><button class="jh-link" data-jhhide="${esc(j.id)}">Not for me - hide this job</button>`}
+      : `<button class="jh-btn gold" data-jhheart="${esc(j.id)}">${jhIco("heart")} Save Role</button><button class="jh-link jh-nofor" data-jhhide="${esc(j.id)}">${jhIco("trash")} Not for me - hide this job</button>`}
     ${j.pasted ? `<button class="jh-link danger" data-jhpdel="${esc(j.id)}">${JH_ARM === "pdel:" + j.id ? "Tap again to remove this job" : "Remove this job"}</button>` : ""}`;
 }
 function jhBar(label, val, max, cls, txt) { const pct = max ? Math.max(4, Math.min(100, Math.round(val / max * 100))) : 0;
@@ -1076,7 +1080,11 @@ function jhClick(ds) {
   if (ds.jhfudone) { const x = J.jobs[ds.jhfudone]; if (x) { x.fuDone = !x.fuDone; save(); toast(x.fuDone ? "✓ Follow-up done" : "Follow-up back on"); jhAgain(); } return true; }
   if (ds.jhunsave) { const x = J.jobs[ds.jhunsave]; if (!x) return true; if (JH_ARM !== "uns:" + x.id) { JH_ARM = "uns:" + x.id; showJh(); return true; }
     delete J.jobs[x.id]; JH_ARM = ""; save(); toast("Taken off your pipeline"); if (JH_TAB === "track") jhBack(); else showJh(); render(); return true; }
-  if (ds.jhhide) { if (!J.hide.includes(ds.jhhide)) J.hide.push(ds.jhhide); save(); JH_SCORES = null; toast("Hidden - it won't show on Job Radar"); jhBack(); render(); return true; }
+  if (ds.jhhide) { snap(); if (!J.hide.includes(ds.jhhide)) J.hide.push(ds.jhhide); save(); JH_SCORES = null; toast("Hidden - it won't show on Job Radar", true); jhBack(); render(); return true; }
+  if (ds.jhtrash) { const id = ds.jhtrash, x = J.jobs[id];          // 12/22 the 🗑 on a job row: no, and the next job moves up (see jhRowHtml)
+    if (x && x.st !== "saved" && JH_ARM !== "trash:" + id) { JH_ARM = "trash:" + id; toast(`It's at ${jhStageName(x.st)} in your pipeline - tap 🗑 again to take it off and hide it`); jhAgain(); return true; }
+    snap(); if (x) delete J.jobs[id]; if (!J.hide.includes(id)) J.hide.push(id); JH_ARM = ""; JH_SCORES = null; save();
+    toast(x ? "🗑 Taken off your pipeline and hidden" : "🗑 Not for you - the next job moves up", true); jhAgain(); return true; }
   if (ds.jhunhide) { if (!J.hide.length) { toast("No hidden jobs"); return true; } J.hide = []; JH_SCORES = null; save(); toast("Hidden jobs are back"); showJh(); render(); return true; }
   if (ds.jhpdel) { const id = ds.jhpdel; if (JH_ARM !== "pdel:" + id) { JH_ARM = "pdel:" + id; showJh(); return true; } J.mine = J.mine.filter(x => x.id !== id); delete J.jobs[id]; JH_ARM = ""; save(); jhBack(); render(); toast("Removed"); return true; }
   if (ds.jhtailorgo !== undefined) { if (ds.jhtailorgo) JH_TAILOR = ds.jhtailorgo; JH_PICK.clear(); jhReset(); showJh("tailor"); jhNavEnsure(); return true; }
@@ -1272,6 +1280,7 @@ function jhKitHtml() {
       ${has ? `<p class="jh-line">${jhIco("check")}${esc(V.name || "Your resume")} · ${jhPl(V.exp.length, "job")} · ${jhPl(V.skills.length, "skill")}</p>
         ${miss.length ? `<p class="fine jh-warn">Add your ${miss.join(", ")} - the employer needs a way to reach you. <button class="jh-link" data-jhtab="edit">Add ${miss.length === 1 ? "it" : "them"}</button></p>` : ""}
         <div class="jh-actions"><button class="jh-btn line" data-jhdlx="1">${jhIco("download")} Word File</button><button class="jh-btn line" data-jhdl="1">${jhIco("doc")} Text File</button></div>
+        <button class="jh-link" data-jhtab="resume">Read my resume over first</button>
         <button class="jh-link" data-jhtailorgo="${esc(x.id)}">Tailor my resume to this job first</button>`
       : `<p class="jh-empty">Add your resume first - from a Word file, or type it in.</p><div class="jh-actions"><button class="jh-btn gold" data-jhtab="cvin">${jhIco("upload")} Add From a File</button><button class="jh-btn line" data-jhtab="edit">${jhIco("pen")} Type It In</button></div>`}</section>
     <section class="jh-box jh-kit"><h3 class="jh-h3"><span class="jh-kn">2</span> Cover Letter</h3>
