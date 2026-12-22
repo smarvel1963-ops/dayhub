@@ -234,7 +234,7 @@ def main():
         tips = a.js("tipList().map(x => x.text).join(' | ')")
         check("Pet Hub's tips are Pet Hub's (pet words, no other Hub's features)", "pet" in tips.lower() and "Cook Along" not in tips and "VIN" not in tips)
         check("no price or plan words in any Hub's tips (the Play apps' rule, app.js playOk)", not a.js("Object.values(TIP_TIPS).flat().concat(TIP_COMMON).some(t => !playOk(t[1]) || /\\$\\d|whop|\\/month|\\/year|price/i.test(t[1]))"))
-        check("every Hub has 6 tips of its own, 10 in all", a.js("Object.keys(TIP_TIPS).length === 12 && Object.values(TIP_TIPS).every(l => l.length === 6) && TIP_COMMON.length === 4"))
+        check("every Hub has 6 tips of its own, 10 in all", a.js("Object.keys(TIP_TIPS).length === 14 && Object.values(TIP_TIPS).every(l => l.length === 6) && TIP_COMMON.length === 4"))
         a.close()
 
         print("\n[4. the order: the update first, then a reminder, then a tip]")

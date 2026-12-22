@@ -115,12 +115,12 @@ const TIP_TIPS = {
     ["iv", "Add an interview time and Job Hub reminds you."],
     ["fu", "Set a follow-up date on a job so you remember to check back."],
     ["cal", "Interviews and follow-ups show on the Calendar in ⚙ Settings → Tools.", "tools:cal"]],
-  seniorhub: [["tabs", "The five buttons at the bottom take you anywhere: Today, Savings, Explore, Circle and More."], ["scam", "Not sure about a message or a call? Touch Scam check on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."]],
+  seniorhub: [["tabs", "The five buttons at the bottom take you anywhere: Today, Savings, Explore, Circle and More."], ["scam", "Not sure about a message or a call? Touch Scam check on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."], ["words", "Want bigger words? Touch More at the bottom, then Text and voice."], ["circle", "Touch Circle at the bottom, then a name, to call someone with one touch."], ["papers", "My papers keeps where your important papers are, like the car title. Touch More, then My papers."]],   // 2.30: 6 like every Hub
   collectionhub: [   // 12/16: it was missing, so he would have given Day Hub's tips here
     ["snap", "Snap a photo of a piece and the AI helper suggests what it is and a rough value. You check every detail before it's saved."],
     ["sets", "Sets & Progress shows how far along each set is and what's still missing."],
     ["watch", "Put the pieces you want on your Watchlist. Adding one to your collection can take it off."],
-    ["deal", "At a shop or a sale? Should I Buy It? puts the asking price next to your own numbers."],
+    ["deal", "At a shop or a sale? Should I Buy It? puts what they're asking next to your own numbers."],
     ["report", "The Insurance Report lists your whole collection on one page."],
     ["paid", "Fill in what you paid and Collection Hub shows it beside what the piece is worth now."]],
   hubuniverse: [
