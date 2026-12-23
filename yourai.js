@@ -41,6 +41,7 @@ const YA_DO = {
   legacy: [YA_ASK("“What should I add next?” It answers from your checklist. Not legal or financial advice; your money, papers and files stay on this phone.")],
   tool: [YA_ASK("Open a tool or a kit and tap “Ask the helper”. Only that one tool or kit goes; the rest stays on this phone.")],
   savings: [YA_ASK("“Is this a good price per unit?” It answers about the one thing you chose to ask about, never store prices it made up.")],
+  repair: [YA_ASK("“What should I check first?” It helps with the one repair you choose to send. General help, not a guarantee; for safety items it says to call a licensed pro.")],
   senior: [["✉️", "Read a letter", "Who sent it, what it says and what they want.", "letter"], ["🛑", "Check a message", "A second look when the list of tricks isn't sure.", "scam"], YA_ASK("“What do I have on Friday?”")],
   grant: [YA_ASK("“What papers do I need for this grant?” It answers from the grants you saved, in the sponsor's own words. Never your chances.")],
   emergency: [YA_ASK("“What is still open on my checklist?” It answers from your own checklist, supplies and plans. Never emergency advice: in an emergency, call 911.")],

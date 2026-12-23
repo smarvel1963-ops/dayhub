@@ -777,6 +777,7 @@ function render() {
   if (MODE === "legacy" && typeof lgRender === "function") { lgRender(); mbLoad(); paintUpd(); aiPaint(); return; }     // Legacy Hub draws its own pages (legacy.js, legacypages.js)
   if (MODE === "tool" && typeof tkRender === "function") { tkRender(); mbLoad(); paintUpd(); aiPaint(); return; }       // Tool Hub draws its own pages (tool.js, toolpages.js)
   if (MODE === "emergency" && typeof emRender === "function") { emRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Emergency Hub draws its own pages (emergency.js, emergencypages.js)
+  if (MODE === "repair" && typeof rpRender === "function") { rpRender(); mbLoad(); paintUpd(); aiPaint(); return; }     // Repair Hub draws its own pages (repair.js, repairpages.js)
   paintHero();
   const LOCK = hubLockHtml();                                                 // v1.65 the lock screen, and nothing else
   document.body.classList.toggle("hub-locked", !!LOCK);
@@ -2026,6 +2027,7 @@ function mbHere() {                                                         // n
   if (MODE === "legacy") return false;                                     // Legacy Hub: its own search with hints is there instead
   if (MODE === "savings") return false;                                    // Savings Hub: its own search box with hints is there instead
   if (MODE === "emergency") return false;                                  // Emergency Hub: its own search box with hints is there instead
+  if (MODE === "repair") return false;                                     // Repair Hub: its own search with hints is on top instead
   if (!switchOn("MARVEL_BAR") || !c || document.body.classList.contains("hub-locked") || mbRead().off) return false;
   return !c.querySelector(HUB_HELLO + ', input[type="search"]');
 }
@@ -2539,8 +2541,8 @@ checkUpdate();
 setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
-if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings" && MODE !== "emergency") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings" && MODE !== "emergency") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings" && MODE !== "emergency" && MODE !== "repair") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings" && MODE !== "emergency" && MODE !== "repair") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";

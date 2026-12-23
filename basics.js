@@ -30,6 +30,7 @@ const BX_HUB = {
   legacyhub: ["#163a2a", "Review dates and checklist steps", "Questions for the lawyer, names to remember, ideas for your story."],
   savingshub: ["#c64d14", "Bills, renewals, coupon end dates and goals", "Store hours, sizes to buy, what to ask about."],
   emergencyhub: ["#a51f34", "Review dates and reminders", "What to check next time, what to buy for the kit."],
+  repairhub: ["#c95008", "Maintenance and warranty dates", "Model numbers, what the repair pro said, parts to look for."],
   collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
@@ -138,6 +139,7 @@ const BX_OWN = {
   tool(from, to, add) { if (typeof tkDates === "function") tkDates().forEach(x => add(x.d, x.t, x.k === "svc" ? "🔧" : x.k === "loan" ? "🧰" : "🛡️", x.k === "war" ? "deadline" : "task", {})); },   // Tool Hub: its service, loan and warranty dates, on this phone only
   savings(from, to, add) { if (S.sv && typeof svDates === "function") svDates(from, to).forEach(x => add(x.d, x.t, x.i, x.k, { sub: x.sub })); },   // Savings Hub: bills, renewals, coupon end dates, goal dates (savings.js)
   emergency(from, to, add) { if (S.em && typeof emDates === "function") emDates().forEach(x => add(x.d, x.t, "🗓️", "review", { sub: x.sub })); },   // Emergency Hub: its review reminders and review dates (emergency.js)
+  repair(from, to, add) { if (typeof rpDates === "function") rpDates().forEach(x => add(x.d, x.t, x.k === "d" ? "🛡️" : "🔧", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Repair Hub: its upkeep and warranty dates, on this phone only
   senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
