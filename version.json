@@ -1,5 +1,5 @@
 {
- "version": "2.35",
+ "version": "2.36",
  "notes": {
   "2.35": [
    "🌳 Legacy Hub: your first 30 days are free on your phone. After that Legacy Hub is $19.99 a year. Nothing you added is ever deleted.",
@@ -1062,6 +1062,14 @@
   "0.6": [
    "Repeating events and to-dos",
    "Pay period: every week or every 2 weeks"
+  ],
+  "2.36": [
+   "🌳 Legacy Hub is here, our newest app: your family tree, life story, memories, records and final wishes, organized for the people you love and kept on your phone.",
+   "🧰 Tool Hub is here: every tool, every location. Your tool inventory, storage spots, project kits, service and lending, kept on your phone.",
+   "💰 Savings Hub is here: compare what stores charge, keep coupons, lists, bills and goals in one place, and see what you really saved.",
+   "🚨 Emergency Hub is here: your household's emergency plan in one place, with a checklist, who to reach, meeting places and supplies. An organizer, not an emergency service.",
+   "🔧 Repair Hub is here: diagnose problems, organize repairs, and keep parts, manuals, maintenance and costs for everything you own in one place.",
+   "🛍️ New: Printables from Marvel, under ⚙ Settings. The first is the 2027 Life Planner, 118 printable pages for $6.99."
   ]
  }
 }

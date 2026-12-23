@@ -641,6 +641,11 @@ const HUBS = [
   { id: "moneyhub", name: "Money Hub", icon: "💰", what: "Bills, budget, debt payoff and what's left after payday.", url: MONEYHUB_URL },   // v1.42 COMING SOON; open since v1.49 (Scott 10/17 "go")
   { id: "seniorhub", name: "Senior Hub", icon: "🧓", what: "Big buttons and big words, one thing at a time: your plans, your people, your bills, your mail read to you, and a scam check.", url: SENIORHUB_URL },   // app #14
   { id: "granthub", name: "Grant Hub", icon: "🌿", what: "Find federal grants for your small business, see which rules you meet, and keep every deadline, task and paper in one place.", url: GRANTHUB_URL },   // app #15
+  { id: "legacyhub", name: "Legacy Hub", icon: "🌳", what: "Your family tree, life story, memories, records and final wishes, organized for the people you love and kept on your phone.", url: LEGACYHUB_URL },
+  { id: "toolhub", name: "Tool Hub", icon: "🔧", what: "Every tool, every location: your tool inventory, storage spots, project kits, service and lending, kept on your phone.", url: TOOLHUB_URL },
+  { id: "savingshub", name: "Savings Hub", icon: "🏷️", what: "Compare what stores charge, keep coupons, lists, bills and goals in one place, and see what you really saved.", url: SAVINGSHUB_URL },
+  { id: "emergencyhub", name: "Emergency Hub", icon: "🚨", what: "Your household's emergency plan in one place: a checklist, who to reach, meeting places and supplies. An organizer, not an emergency service.", url: EMERGENCYHUB_URL },
+  { id: "repairhub", name: "Repair Hub", icon: "🔧", what: "Diagnose problems, organize repairs, and keep parts, manuals, maintenance and costs for everything you own in one place.", url: REPAIRHUB_URL },
   { id: "hubuniverse", name: "Hub Universe", icon: "🌌", what: "Every Hub app on your phone in one place - what needs you across all of them.", url: UNIVERSE_URL },   // v1.52
   { id: "healthhub", name: "Health Hub", icon: "❤️", what: "Meds, appointments, blood pressure, sleep, water and steps - your wellness command center.", url: HEALTHHUB_URL },   // v1.53
   { id: "familyhub", name: "Family Hub", icon: "👨‍👩‍👧", what: "The family calendar, messages, chores, lists, photos and the family tree - on everyone's phone.", url: FAMILYHUB_URL },   // v1.59 app #9 (published with this release)

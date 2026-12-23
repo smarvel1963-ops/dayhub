@@ -28,8 +28,8 @@ def check(name, cond, extra=""):
     else: FAIL += 1; print(f"  FAIL  {name}  {extra}", flush=True)
 
 HUBS = {"dayhub": "/", "cruisehub": T.CRUISE, "triphub": T.TRIP, "homehub": T.HOMEP, "autohub": T.AUTOP, "moneyhub": T.MONEYP, "hubuniverse": T.UNIP,
-        "healthhub": T.HEALTHP, "familyhub": T.FAMILYP, "pethub": "/../pethub/", "cookinghub": "/../cookinghub/", "jobhub": "/../jobhub/", "collectionhub": "/../collectionhub/", "seniorhub": "/../seniorhub/", "granthub": "/../granthub/"}
-N = 19   # every app we have; a new app = one line in appsend.js APPS, its card on the Hubs page and +1 here
+        "healthhub": T.HEALTHP, "familyhub": T.FAMILYP, "pethub": "/../pethub/", "cookinghub": "/../cookinghub/", "jobhub": "/../jobhub/", "collectionhub": "/../collectionhub/", "seniorhub": "/../seniorhub/", "emergencyhub": "/../emergencyhub/", "savingshub": "/../savingshub/", "granthub": "/../granthub/", "legacyhub": "/../legacyhub/", "toolhub": "/../toolhub/", "repairhub": "/../repairhub/"}
+N = 24   # every app we have; a new app = one line in appsend.js APPS, its card on the Hubs page and +1 here
 WHOP = "https://whop.com/commander-marvel-por-picks/"
 SHARE = "(() => { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; })()"
 NO_SHARE = "(() => { window.__copied = []; try { delete Navigator.prototype.share; } catch (e) {} navigator.share = undefined;" \

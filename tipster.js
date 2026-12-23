@@ -26,7 +26,7 @@ const TIP_LOOK = {
   homehub: ["🏡", "#14b8a6", "#134e4a"], autohub: ["🚗", "#ef4444", "#3f1012"], moneyhub: ["💰", "#22c55e", "#064e3b"],
   healthhub: ["❤️", "#2dd4bf", "#0f3d3a"], familyhub: ["👨‍👩‍👧", "#2e86de", "#3b1d6e"], pethub: ["🐾", "#f97316", "#4a1d0f"],
   cookinghub: ["🍳", "#d9442e", "#5a1a0e"], jobhub: ["💼", "#e2b04a", "#0c1a3e"], hubuniverse: ["🌌", "#6366f1", "#1e1b4b"],
-  collectionhub: ["🪙", "#e9b949", "#101f45"], seniorhub: ["🧓", "#8fc6d1", "#0c2c37"],
+  collectionhub: ["🪙", "#e9b949", "#101f45"], seniorhub: ["🧓", "#8fc6d1", "#0c2c37"], repairhub: ["🔧", "#f57c28", "#25282e"],
 };
 // "Did you know?" - [id, words, Show me (optional), a switch it needs (optional)]. Each line is a feature that is really in that Hub.
 // Show me: tools:cal / tools:notes / tools:calc (basics.js), share (Share the Magic), tour (How it works), data (Settings -> My data),
@@ -116,6 +116,13 @@ const TIP_TIPS = {
     ["fu", "Set a follow-up date on a job so you remember to check back."],
     ["cal", "Interviews and follow-ups show on the Calendar in ⚙ Settings → Tools.", "tools:cal"]],
   seniorhub: [["tabs", "The five buttons at the bottom take you anywhere: Today, Savings, Explore, Circle and More."], ["scam", "Not sure about a message or a call? Touch Scam check on Today."], ["add", "You can say it all at once: remind me to call the plumber Friday at ten."], ["words", "Want bigger words? Touch More at the bottom, then Text and voice."], ["circle", "Touch Circle at the bottom, then a name, to call someone with one touch."], ["papers", "My papers keeps where your important papers are, like the car title. Touch More, then My papers."]],   // 2.30: 6 like every Hub
+  repairhub: [
+    ["diag", "Something broken? Diagnose checks your words for safety items first, then helps you find the maker's manual."],
+    ["safe", "Gas, wiring, water heaters, garage-door springs, brakes, airbags and refrigerant: Repair Hub always says to call a licensed pro."],
+    ["photo", "Add photos to a repair as you go. They stay on this phone."],
+    ["maint", "Add a maintenance reminder and it shows on the Calendar in ⚙ Settings → Tools.", "tools:cal"],
+    ["compare", "Repair or replace? Compare uses your own costs to show the lower one."],
+    ["copy", "Save a copy of all your repairs any time, in Settings.", "data"]],
   collectionhub: [   // 12/16: it was missing, so he would have given Day Hub's tips here
     ["snap", "Snap a photo of a piece and the AI helper suggests what it is and a rough value. You check every detail before it's saved."],
     ["sets", "Sets & Progress shows how far along each set is and what's still missing."],
@@ -251,7 +258,7 @@ function tipOnHome() {
   if (!onHomePage()) return false;
   if ([...document.querySelectorAll(".sheet:not(.hidden), dialog[open], #stmSheet:not(.hidden), #bxSheet:not(.hidden), #tourSheet:not(.hidden)")].some(e => e.getClientRects().length)) return false;
   const mid = tipTopAt(innerWidth / 2, innerHeight / 2);
-  return !!mid && !!mid.closest("#cards, #hero");
+  return !!mid && !!mid.closest("#cards, #hero, #rpApp .rp-p-home");   // Repair Hub draws its own Home
 }
 function tipCalm() {
   const a = document.activeElement;
