@@ -425,3 +425,5 @@ function tkPopHtml(pop) {
 }
 // The category cards on Overview open My Tools on that category
 Object.assign(TK_ACT, { cat: v => { TK.cat = v || "all"; TK.pg = 1; if (TK.page === "home") tkGo("tools"); else tkRender(true); } });
+// v2.35 the free month: its line sits at the top of the home page (npTrialHtml, ui.js; empty once paid, in the Play build or when prices are off)
+if (typeof TK_P !== "undefined" && TK_P.home) { const npHome = TK_P.home; TK_P.home = (...a) => (typeof npTrialHtml === "function" ? npTrialHtml() : "") + npHome(...a); }

@@ -453,3 +453,5 @@ function rpPopHtml(pop) {
     return `${x}<h2>${esc(j.t)}</h2><p class="rp-muted">${esc(rpDay(p.d))}</p><img class="rp-big-photo" data-rpsrc="${esc(p.file)}" alt="Photo for ${esc(j.t)}"><div class="rp-actions rp-c">${rpBtn("Open the repair", `repair:${j.id}`, "rp-sec", "wrench")}${rpBtn("Remove photo", `act:unphoto:${j.id}|${p.id}`, "rp-danger", "trash")}</div>`; }
   return `${x}<p>…</p>`;
 }
+// v2.35 the free month: its line sits at the top of the home page (npTrialHtml, ui.js; empty once paid, in the Play build or when prices are off)
+if (typeof RP_P !== "undefined" && RP_P.home) { const npHome = RP_P.home; RP_P.home = (...a) => (typeof npTrialHtml === "function" ? npTrialHtml() : "") + npHome(...a); }

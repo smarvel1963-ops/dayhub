@@ -1,6 +1,13 @@
 {
- "version": "2.34",
+ "version": "2.35",
  "notes": {
+  "2.35": [
+   "🌳 Legacy Hub: your first 30 days are free on your phone. After that Legacy Hub is $19.99 a year. Nothing you added is ever deleted.",
+   "🧰 Tool Hub: your first 30 days are free on your phone. After that Tool Hub is $9.99, paid one time. Nothing you added is ever deleted.",
+   "💰 Savings Hub: your first 30 days are free on your phone. After that Savings Hub is $9.99 a year. Nothing you added is ever deleted.",
+   "🚨 Emergency Hub: your first 30 days are free on your phone. After that Emergency Hub is $9.99 a year. Nothing you added is ever deleted.",
+   "🔧 Repair Hub: your first 30 days are free on your phone. After that Repair Hub is $2.99 a month or $19.99 a year. Nothing you added is ever deleted."
+  ],
   "2.34": [
    "💼 Job Hub: a trash can sits under the heart on every job. The heart means yes: it saves the job and opens its Application Kit. The trash can means no: that job goes away and the next one moves up. Undo brings it back, and More shows every job you hid."
   ],

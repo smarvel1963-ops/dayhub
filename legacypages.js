@@ -463,3 +463,5 @@ Object.assign(LG_ACT, {
   printletter: v => { const l = lgD().letters.find(x => x.id === v); if (l) lgPrint(l.t, `${l.t}\nFor ${l.to}\n\n${l.text || ""}`); },
   askabout: v => { const it = lgItemsToSend().find(x => x.k === v); if (it) LG.send = it; lgGo("assistant"); },
 });
+// v2.35 the free month: its line sits at the top of the home page (npTrialHtml, ui.js; empty once paid, in the Play build or when prices are off)
+if (typeof LG_P !== "undefined" && LG_P.home) { const npHome = LG_P.home; LG_P.home = (...a) => (typeof npTrialHtml === "function" ? npTrialHtml() : "") + npHome(...a); }

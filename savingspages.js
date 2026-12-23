@@ -440,3 +440,5 @@ function svReportHtml() {
   return `<p>Recorded savings in ${esc(y)}: <b>${svM(svSumSaved(L))}</b> (${L.length} records). Printed ${esc(svDay(today()))}.</p><table><tr><th>Date</th><th>Item</th><th>Store</th><th class="n">Would have paid</th><th class="n">Paid</th><th class="n">Saved</th></tr>`
     + L.map(x => `<tr><td>${esc(x.d)}</td><td>${esc(x.t)}</td><td>${esc(x.store || "")}</td><td class="n">${svM(x.ref)}</td><td class="n">${svM(x.paid)}</td><td class="n">${svM(svSaved(x))}</td></tr>`).join("") + "</table><p>Every line was recorded by hand in Savings Hub.</p>";
 }
+// v2.35 the free month: its line sits at the top of the home page (npTrialHtml, ui.js; empty once paid, in the Play build or when prices are off)
+if (typeof SV_P !== "undefined" && SV_P.home) { const npHome = SV_P.home; SV_P.home = (...a) => (typeof npTrialHtml === "function" ? npTrialHtml() : "") + npHome(...a); }
