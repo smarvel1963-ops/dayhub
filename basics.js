@@ -24,6 +24,7 @@ const BX_HUB = {
   homehub: ["#14b8a6", "Room tasks, upkeep and bills", "Paint colors, filter sizes, who to call."],
   autohub: ["#ef4444", "Service due, papers to renew and bills", "Tire sizes, the shop's number, what the mechanic said."],
   moneyhub: ["#22c55e", "Bills, paydays and renewals", "What to ask the bank, money ideas, account reminders."],
+  toolhub: ["#C81830", "Service, loan and warranty dates", "Tools to buy, who borrowed what, sizes and part numbers to remember."],
   seniorhub: ["#175566", "Your plans and bills", "The plumber's name, what the store said, anything to remember."],
   granthub: ["#1f4f2c", "Grant deadlines, tasks and reports", "What the sponsor said, who to call, what to gather."],
   legacyhub: ["#163a2a", "Review dates and checklist steps", "Questions for the lawyer, names to remember, ideas for your story."],
@@ -132,6 +133,7 @@ function bxFamilyDates(F, from, to, add) {
 const BX_OWN = {
   grant(from, to, add) { if (S.gh && typeof ghDates === "function") ghDates().forEach(x => add(x.d, x.t, x.k === "d" ? "🗓️" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Grant Hub: its deadlines, tasks and reports (grant.js)
   legacy(from, to, add) { if (typeof lgDates === "function" && !(typeof lgLocked === "function" && lgLocked())) lgDates().forEach(x => add(x.d, x.t, x.k === "d" ? "📄" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Legacy Hub: its review and expiry dates, on this phone only (never sent to Google Calendar)
+  tool(from, to, add) { if (typeof tkDates === "function") tkDates().forEach(x => add(x.d, x.t, x.k === "svc" ? "🔧" : x.k === "loan" ? "🧰" : "🛡️", x.k === "war" ? "deadline" : "task", {})); },   // Tool Hub: its service, loan and warranty dates, on this phone only
   senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
