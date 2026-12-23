@@ -178,7 +178,7 @@
  *   (the member paid for them); CL_DAY_CAP is the runaway guard for all of them together. Out of credits -> "no AI credits left this
  *   month" (+ cl_left 0); the phone offers more and never blocks typing a value by hand. clcredits = the balance (no Claude call).
  *   Costs: a scan ~$0.003, a 10-piece refresh ~$0.003 (~$0.0003 a piece) on Haiku 4.5. Ask and every other Hub are unchanged.
- *   v25 ALSO (Scott 11/27: "Yes, include AI", then "should be a staple of what we do better"): the AI helper is standard in EVERY paid
+ *   v25 ALSO (Scott 11/27: "Yes, include AI", then "should be a staple of what we do better"); v36 the ten new Hubs' plans too: the AI helper is standard in EVERY paid
  *   Hub plan - Auto Hub Pro, Money Hub Pro, Cooking Hub, Job Hub, Cruise Hub Pass, Trip Hub Pass, Family Hub (and Collection Hub, on
  *   its credits). AI_OWN_PLAN lists them, so an AI request from that app checks that Hub's own product (PASSES; Cruise + Trip now carry
  *   their product ids, a Script Property still overrides) as well as Day Hub Pro. Same limits as a Day Hub Pro buyer (BUYER_CAP a day,
@@ -274,6 +274,9 @@
  *   GET ?task=downloads -> { ok, web: { app: count } }, only the Hubs with at least one. Kept ready DL_CACHE_SEC. The Hubs read it at most once a day.
  *   A GET on purpose: an older relay answers it harmlessly (no "web" in it), while an unknown POST with no passphrase is counted as a wrong guess and
  *     would lock the owner out. So a Hub sends an install only after the GET has answered with "web". Nothing else changed.
+ * v36 THE NEW HUBS' PLANS (Scott 12/22 "Go in order" on the suggested prices): Grant, Senior, Knowledge, Repair, Legacy, Emergency, Faith,
+ *   Savings, Insurance and Tool Hub each accept their own Whop product (Script Property <NAME>_PRODUCT_ID, set when Scott creates it) as well as
+ *   Day Hub Pro, and each plan includes the AI helper like every paid Hub. Tool Hub is paid once (like Family Hub). No product id = Day Hub Pro only.
  */
 const MODEL = "claude-haiku-5-5";   // v33 (was claude-haiku-4-5; Script Property AI_MODEL overrides it)
 // v33: dollars per million tokens [in, out] = millionths of a dollar per token (Anthropic's price page 12/12/2026); a prompt over 100K costs more on 5.5
@@ -305,7 +308,8 @@ const OK_STATUS = ["active", "trialing", "past_due", "canceling", "completed"]; 
 const CREDIT_STATUS = ["active", "past_due", "canceling", "completed", "expired"];
 
 // v24: apps whose OWN plan includes the AI helper (their buyers ask with req.app, product ids in PASSES). Every other app checks Day Hub Pro, as before.
-const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub"];   // v25: every paid Hub plan (Scott 11/27 "Yes, include AI", "should be a staple of what we do better")
+const AI_OWN_PLAN = ["collectionhub", "autohub", "moneyhub", "cookinghub", "jobhub", "cruisehub", "triphub", "familyhub",
+                     "granthub", "seniorhub", "knowledgehub", "repairhub", "legacyhub", "emergencyhub", "faithhub", "savingshub", "insurancehub", "toolhub"];   // v25: every paid Hub plan (Scott 11/27 "Yes, include AI", "should be a staple of what we do better")
 // v25 Collection Hub AI credits (per member per month, counted here). Add-on statuses: a paid-up subscription only (not a one-time "completed").
 const CL_CREDITS = 100, CL_PACK = 100, CL_REFRESH_ITEMS = 10, CL_DAY_CAP = 600;
 const CL_COST = { cscan: 1, crefresh: 1, cresearch: 5, cantique: 6, ccomic: 6 };   // v30: credits each request uses (research = web searches + the pages read)
@@ -895,6 +899,11 @@ function proLookupOwn(P, b, isMem, app) {
                    cookinghub: ["COOKING_PRODUCT_ID", "Cooking Hub", "prod_YbfZgnB1WQdgG"],
                    jobhub: ["JOB_PRODUCT_ID", "Job Hub", "prod_FSHoDPP73YMO7"],   // v23 Job Hub $4.99/mo (created 11/18)
                    collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"],   // v24 Collection Hub - no product yet: set the Script Property when Scott creates it
+                   // v36 the ten new Hubs (Scott 12/22 "Go in order"): no products yet - set each Script Property when Scott creates the product. Day Hub Pro unlocks them too.
+                   granthub: ["GRANT_PRODUCT_ID", "Grant Hub"], seniorhub: ["SENIOR_PRODUCT_ID", "Senior Hub"], knowledgehub: ["KNOWLEDGE_PRODUCT_ID", "Knowledge Hub"],
+                   repairhub: ["REPAIR_PRODUCT_ID", "Repair Hub"], legacyhub: ["LEGACY_PRODUCT_ID", "Legacy Hub"], emergencyhub: ["EMERGENCY_PRODUCT_ID", "Emergency Hub"],
+                   faithhub: ["FAITH_PRODUCT_ID", "Faith Hub"], savingshub: ["SAVINGS_PRODUCT_ID", "Savings Hub"], insurancehub: ["INSURANCE_PRODUCT_ID", "Insurance Hub"],
+                   toolhub: ["TOOL_PRODUCT_ID", "Tool Hub", null, true],   // paid once, like Family Hub
                    marvelmagic: ["MAGIC_PRODUCT_ID", "Marvel Magic", "prod_jXXGU9TnSIgHR", false, true] };   // v22: 5th = its own product only (Day Hub Pro doesn't unlock it)   // v21: Cooking Hub $2.99/mo or $19.99/yr, Whop prod_YbfZgnB1WQdgG (created 11/15)   // 3rd = default id (public, on the checkout page); a Script Property overrides it. 4th = sold one time (v19).
   const pass = PASSES[app] || null;
   const cpid = pass ? (prop(P, pass[0]) || pass[2] || null) : null;

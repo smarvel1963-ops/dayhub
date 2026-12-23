@@ -1752,3 +1752,12 @@ body.ptapp .sheet-body:not(.pt-sheet), body.ckapp .sheet-body:not(.ck-sheet) { c
 /* 12/16 biggest letters, the classic looks: the name and every button at the top stay on the screen */
 @media (max-width: 345px) { .hero-top { gap: 6px; } .hero-top .brand { min-width: 0; font-size: 11.5px; letter-spacing: .6px; gap: 6px; } .hero-top .hero-btns { gap: 4px; flex-shrink: 0; } .hero-top .hero-btns .icon-btn { width: 36px; height: 36px; padding: 0; }
   .hh-rings { grid-template-columns: repeat(3, 1fr); } }
+
+/* v2.33 the new Hubs' lock (Scott 12/22): it shows in #cards, which a Hub with its own pages normally hides - and that Hub's own page hides instead. */
+html body.np-locked #cards { display: block !important; }
+html body.np-locked #cards ~ div[id$="App"] { display: none !important; }
+.np-lock .hl-buy, .np-lock .hl-link { min-height: 48px; box-sizing: border-box; }   /* big enough for any finger (Senior Hub's rule) */
+.np-trialbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: rgba(31,138,112,.10); border: 1px solid rgba(31,138,112,.28); color: inherit; font-size: 16px; line-height: 1.4; }
+.np-trialbar .grow { flex: 1 1 200px; min-width: 0; }
+.np-trialbar small { display: block; opacity: .85; font-size: 14px; }
+.np-trialbar .np-have { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

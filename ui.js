@@ -742,6 +742,18 @@ function hubLockHtml() {
   if (MODE === "collection" && typeof clPaused === "function" && clPaused() && typeof clLockHtml === "function") return clLockHtml();   // v1.79
   return "";
 }
+// v2.33 a new Hub's lock (the same rule): its name, its price, its buy link, then the usual foot. render() shows it in place of the Hub's own pages.
+function npLockHtml() {
+  const h = npHub();
+  return `<section class="hub-lock np-lock" aria-label="${esc(h.name)} - your free month has ended"><div class="hl-art">${h.icon || "⭐"}</div>
+    <h2>Keep ${esc(h.name)} working for you</h2><p>Your free month has ended. ${esc(h.name)} is ${esc(h.say)}${h.once ? "" : ", cancel any time"}.</p>
+    <a class="hl-buy" href="${esc(h.url)}" target="_blank" rel="noopener">Get ${esc(h.name)} - ${esc(h.price)}</a>${hubLockFoot()}</section>`;
+}
+// The line a new Hub shows on its home while the free month runs (each Hub places it: `${typeof npTrialHtml === "function" ? npTrialHtml() : ""}`).
+function npTrialHtml() {
+  if (typeof npSells !== "function" || !npSells()) return ""; const T = npTrial(); if (T.paid || !T.left) return ""; const h = npHub();
+  return `<div class="np-trialbar" role="note"><span class="grow"><b>Free for ${T.left} more day${T.left === 1 ? "" : "s"}</b> <small>Then ${esc(h.price)}${h.once ? ", paid once" : ", cancel any time"}.</small></span><button type="button" class="np-have" data-open="sheet">Already bought it?</button></div>`;
+}
 const hubLockFoot = () => `<button class="hl-link" data-open="sheet">I already bought it - enter my email</button>
   <button class="hl-link" data-data="export">Save a copy of my info</button>
   <p class="hl-fine">Everything you added is safe on this phone. It all opens again the moment you unlock.</p>`;
@@ -754,6 +766,10 @@ function render() {
   // today instead of reading "Yesterday" until the app is reopened.
   if (LAST_DAY && LAST_DAY !== t && VIEW === LAST_DAY) VIEW = t;
   LAST_DAY = t;
+  const NPL = typeof npPaused === "function" && npPaused();                    // v2.33 a new Hub whose free month is over: its lock screen, in place of its own pages
+  document.body.classList.toggle("np-locked", NPL);
+  if (!NPL) { document.body.classList.remove("hub-locked"); const c = document.getElementById("cards"); if (c && c.querySelector(".np-lock")) c.innerHTML = ""; }   // unlocked: the lock goes
+  if (NPL) { document.body.classList.add("hub-locked"); document.getElementById("cards").innerHTML = npLockHtml(); mbSlot(); paintUpd(); aiPaint(); return; }
   if (MODE === "senior" && typeof snRender === "function") { snRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Senior Hub draws its own page (senior.js); nothing else of this screen is used
   if (MODE === "grant" && typeof ghRender === "function") { ghRender(); mbLoad(); paintUpd(); aiPaint(); return; }      // Grant Hub draws its own pages (grant.js, grantpages.js)
   paintHero();
@@ -2222,7 +2238,7 @@ const PRO_FREE = { day: ["Your day, lists and bills", "Reminders", "Budget and t
   health: ["Meds, readings and appointments", "Steps, sleep and water", "Reminders"], pet: ["Every pet and its care", "The vet, shots and memories", "Reminders"] };
 const PRO_MORE = { auto: [["Cars", "1", "All of them"]], money: [["Accounts", "3", "All of them"]] };
 function proCompare(what) {
-  const free = familyPass() || collectionPass() || jobPass() || cookingPass() ? null : PRO_FREE[MODE], li = [...what.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]).filter(t => !/^\S+ Unlimited/.test(t)); if (!free || !li.length) return what;
+  const free = familyPass() || collectionPass() || jobPass() || cookingPass() || newHubPass() ? null : PRO_FREE[MODE], li = [...what.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1]).filter(t => !/^\S+ Unlimited/.test(t)); if (!free || !li.length) return what;
   const yes = `<td class="y"><span aria-label="yes">✓</span></td>`, no = `<td class="n"><span aria-label="no">–</span></td>`, row = (t, a, b) => `<tr><th scope="row">${t}</th>${a}${b}</tr>`;
   return what.replace(/<ul class="pro-list">[\s\S]*?<\/ul>/, `<table class="pro-cmp"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">${esc(proName())}</th></tr></thead><tbody>${free.map(t => row(t, yes, yes)).join("")}${(PRO_MORE[MODE] || []).map(([t, a, b]) => row(t, `<td>${a}</td>`, `<td>${b}</td>`)).join("")}${li.map(t => row(t, no, yes)).join("")}</tbody></table>`);
 }
@@ -2245,6 +2261,9 @@ function drawProBox() {
     ? `<p class="fine" style="margin-top:0"><b>Every piece you collect, tracked and valued.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Collection Hub: enter that email below.</p>
        <ul class="pro-list"><li>📷 ${PLAN.COLLECTION_AI_CREDITS} AI credits a month - Snap &amp; Value and value refreshes</li><li>📈 Your collection's value, gains and history</li><li>🛡️ Insurance report and spreadsheet export</li><li>☁️ ${PLAN.COLLECTION_CLOUD_GB} GB cloud photo backup</li><li>💾 Backup of your list to your own Google Drive</li>${sheetLi}</ul>
        <p class="fine" style="margin-top:4px">No ads, ever. Every value is labeled - yours, a real sale, or the AI helper's guess.</p>`
+    : newHubPass()
+    ? `<p class="fine" style="margin-top:0"><b>All of ${esc(npHub().name)}, on this phone.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes ${esc(npHub().name)}: enter that email below.</p>
+       <p class="fine" style="margin-top:4px">No ads, ever. Everything you add stays on this phone.</p>`
     : jobPass()
     ? `<p class="fine" style="margin-top:0"><b>Your whole job search in one place.</b> Free for your first 30 days. Already have ${PLAN.NAME}? It includes Job Hub: enter that email below.</p>
        <ul class="pro-list"><li>🔭 Today's openings matched to you, every morning</li><li>🎯 Career Fit, Resume Studio and Tailor To a Job</li><li>📊 Your pipeline with interview and follow-up reminders</li><li>🤖 The AI helper - Ask Job Hub</li><li>☁️ Backup to your own Google Drive</li>${sheetLi}</ul>
@@ -2279,11 +2298,12 @@ function drawProBox() {
     : cookingPass() ? `<p class="fine"><b>${PLAN.COOKING_MONTHLY}</b> or <b>${PLAN.COOKING_YEARLY}</b> after your 2 free weeks — cancel any time on Whop.</p>`
     : jobPass() ? `<p class="fine"><b>${PLAN.JOB_MONTHLY}</b> after your free month — cancel any time on Whop.</p>`
     : collectionPass() ? (PLAN.COLLECTION_MONTHLY ? `<p class="fine"><b>${PLAN.COLLECTION_MONTHLY}</b> after your free month — cancel any time on Whop.</p>` : `<p class="fine">Collection Hub's own plan opens soon.</p>`)
+    : newHubPass() ? (npHub().url ? `<p class="fine"><b>${esc(npHub().price)}</b> after your free month${npHub().once ? " — pay once, it's yours" : " — cancel any time on Whop"}.</p>` : `<p class="fine">${esc(npHub().name)}'s own plan opens soon.</p>`)
     : moneyPass() ? `<p class="fine"><b>${PLAN.MONEY_MONTHLY}</b> — 30 days free, cancel any time on Whop.</p>`
     : autoPass() ? `<p class="fine"><b>${PLAN.AUTO_MONTHLY}</b> — 30 days free, cancel any time on Whop.</p>`
     : cruisePass() ? `<p class="fine"><b>${PLAN.CRUISE_YEARLY}</b> — every cruise you take that year.</p>`
     : tripPass() ? `<p class="fine"><b>${PLAN.TRIP_YEARLY}</b> — every trip you take that year.</p>` : `<p class="fine"><b>${PLAN.MONTHLY}</b> or <b>${PLAN.YEARLY}</b>.</p>`;
-  const buyUrl = STORE_MODE ? "" : familyPass() ? PLAN.FAMILY_CHECKOUT_URL : cookingPass() ? PLAN.COOKING_CHECKOUT_URL : jobPass() ? PLAN.JOB_CHECKOUT_URL : collectionPass() ? PLAN.COLLECTION_CHECKOUT_URL : moneyPass() ? PLAN.MONEY_CHECKOUT_URL : autoPass() ? PLAN.AUTO_CHECKOUT_URL : cruisePass() ? PLAN.CRUISE_CHECKOUT_URL : tripPass() ? PLAN.TRIP_CHECKOUT_URL : PLAN.WHOP_CHECKOUT_URL;
+  const buyUrl = STORE_MODE ? "" : familyPass() ? PLAN.FAMILY_CHECKOUT_URL : cookingPass() ? PLAN.COOKING_CHECKOUT_URL : jobPass() ? PLAN.JOB_CHECKOUT_URL : collectionPass() ? PLAN.COLLECTION_CHECKOUT_URL : newHubPass() ? npHub().url : moneyPass() ? PLAN.MONEY_CHECKOUT_URL : autoPass() ? PLAN.AUTO_CHECKOUT_URL : cruisePass() ? PLAN.CRUISE_CHECKOUT_URL : tripPass() ? PLAN.TRIP_CHECKOUT_URL : PLAN.WHOP_CHECKOUT_URL;
   // v1.58b: where Calendar sync / backup stand - paused (this phone isn't Pro now) or ending soon (plan set not to renew)
   const ends = proEndsIn(), uses = S.gcal.connected || S.sync.on || sheetOn(), r = lapsedRec(), w = syncWhat();
   const syncLine = syncPaused() ? `<p class="fine" style="margin-top:0">⏸ <b>${w.say} ${w.many ? "are" : "is"} paused.</b> Your info is safe — on this phone${w.many ? " and in your Google Drive, and restoring a backup still works" : ", and the sheet stays in your Google Drive"}. ${!STORE_MODE && r.buyer && !r.ok ? `Renew ${esc(lapsedName(r))}, then tap Unlock below` : "Tap Unlock below"} and ${w.many ? "they pick up where they left off" : "it picks up where it left off"}.</p>`

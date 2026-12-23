@@ -31,6 +31,7 @@ const SWITCHES = Object.freeze({
   FAMILY_SYNC: true,  // Family Hub sharing between phones (Scott 10/25: "A - use Firebase free plan"; 11/07 "Phase B: all phones"). Needs the Firestore rules published.
   COOKING_PASS: true, // ON 2026-11-15 (Scott: "pricing free for 2 weeks then 2.99 month", "or 1 year for 19.99"). Cooking Hub: 14 days free from setup, then $2.99/month or $19.99/year on Whop. Nothing pauses and nothing is sold until COOKING_CHECKOUT_URL is set (the Whop product); never in the Play app.
   JOB_PASS: true,     // ON 2026-11-18 (Scott: "4.99 month"). Job Hub: 30 days free from setup, then $4.99/month on Whop (prod_FSHoDPP73YMO7); Day Hub Pro also unlocks it. Nothing locks and nothing is sold until JOB_CHECKOUT_URL is set; never in the Play app.
+  NEW_HUB_PRICES: true, // ON 2026-12-22 (Scott "Go in order" on the suggested prices): the ten new Hubs - 30 days free, then each Hub's own plan on Whop (PLAN.NEW_HUBS). A Hub sells and locks only once its Whop link is in PLAN.NEW_HUBS; never in the Play app.
   COLLECTION_PASS: true, // ON 2026-11-27 (Scott: "we will charge for it cause need storage for pics and ai for values"). Collection Hub: 30 days free from setup, then COLLECTION_MONTHLY on Whop; Day Hub Pro also unlocks it. Nothing locks and nothing is sold until the price and COLLECTION_CHECKOUT_URL are set (Scott's yes + his Whop product); never in the Play app.
   FAMILY_PASS: true,  // ON 2026-11-08 (Scott "Yes, build it"). Family Hub: $25 a year since v1.72 (was $25 once), Whop prod_uPpRIheUlmL76, relay v19. OFF = no Buy button and nothing pauses after the trial.
   HUB_PAN: true,      // ON 2026-11-08 (Scott: "all our apps"). Every Hub opens on its art, then glides down to the part you use (shell.js). OFF = opens at the top and stays.
@@ -118,6 +119,21 @@ const PLAN = Object.freeze({
   COLLECTION_STORAGE_MONTHLY: "$1.99/month",   // add-on: +50 GB of cloud photo storage (11/29 the cloud is built - relay v29 + photohub-cloud /v1/cl/)
   COLLECTION_STORAGE_GB: 50,
   COLLECTION_STORAGE_URL: "",       // its Whop link once Scott creates it - empty = no storage add-on offered (the relay's COLLECTION_STORAGE_PRODUCT_ID)
+  // THE NEW HUBS (Scott 12/22 "Go in order" on the prices he was shown at 4:33 PM, each after 30 days free). One row per Hub (its MODE).
+  // url = the Hub's Whop link once Scott creates its product. Empty = nothing sells and nothing locks (the Job / Collection rule).
+  // The relay's matching Script Property (GRANT_PRODUCT_ID ...) is set at the same time. Day Hub Pro unlocks every one of them too.
+  NEW_HUBS: {
+    grant:     { name: "Grant Hub",     icon: "🌿", price: "$4.99/month",                say: "$4.99 a month",                        trial: 30, url: "" },
+    senior:    { name: "Senior Hub",    icon: "🧓", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
+    knowledge: { name: "Knowledge Hub", icon: "📚", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
+    repair:    { name: "Repair Hub",    icon: "🔧", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
+    legacy:    { name: "Legacy Hub",    icon: "🌳", price: "$19.99/year",                say: "$19.99 a year",                        trial: 30, url: "" },
+    emergency: { name: "Emergency Hub", icon: "🚨", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
+    faith:     { name: "Faith Hub",     icon: "🕊️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
+    savings:   { name: "Savings Hub",   icon: "💰", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
+    insurance: { name: "Insurance Hub", icon: "🛡️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
+    tool:      { name: "Tool Hub",      icon: "🧰", price: "$9.99 once",                 say: "$9.99 once - pay one time, keep it",   trial: 30, url: "", once: true },
+  },
   UNIVERSE_NAME: "Hub Universe Pro",
   UNIVERSE_CHECKOUT_URL: "",         // the Whop link once Scott creates "Hub Universe Pro" (price not set yet)
   AI_PACKS: [{ n: 100, price: "$2.99", url: "https://whop.com/commander-marvel-por-picks/hub-ai-credits-100-questions" },   // prod_PZs1nowbQqbau

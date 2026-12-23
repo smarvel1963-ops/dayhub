@@ -601,5 +601,31 @@ check("a promo-code pack is owed but shown as free, never as money", r.sold === 
   r = post({ task: "sread", ...me, input: "Read this letter.", images: ["not base64!"] }); check("a broken picture is refused before it costs anything", /photo/.test(r.error || "") && claudeBodies.length === 1, r);
 }
 
+// v36 (12/22, Scott "Go in order"): the ten new Hubs' own plans. No product id yet = Day Hub Pro only; with one, the Hub's own buyer passes,
+// Tool Hub's one-time purchase passes, each plan's AI answers in its own Hub, and one Hub's plan never opens another.
+{
+  const SPn = ctx.PropertiesService.getScriptProperties(), NDEV = "phone_newhub_1234";
+  const clearB = () => Object.keys(cache).filter(k => k.startsWith("B_")).forEach(k => delete cache[k]);
+  WHOP["grant@example.com"] = { user: "user_gr", mems: [{ product_id: "prod_GR", status: "active" }] };
+  WHOP["tool@example.com"] = { user: "user_tl", mems: [{ product_id: "prod_TL", status: "completed" }] };
+  WHOP["senior@example.com"] = { user: "user_sn", mems: [{ product_id: "prod_SN", status: "trialing" }] };
+  ["grant@example.com", "tool@example.com", "senior@example.com", "pro@example.com"].forEach(e => { if (typeof ctx.markConfirmed === "function") ctx.markConfirmed(SPn, e, NDEV); });
+  const ver = (buyer, app) => post({ task: "verify", buyer, device: NDEV, app });
+  clearB(); let r = ver("grant@example.com", "granthub");
+  check("new Hub, no product id set yet: its own buyer isn't found (nothing is sold yet)", r.valid === false, r);
+  r = ver("pro@example.com", "granthub");
+  check("...but Day Hub Pro unlocks Grant Hub", r.valid === true && r.product === "dayhub", r);
+  props.GRANT_PRODUCT_ID = "prod_GR"; props.TOOL_PRODUCT_ID = "prod_TL"; props.SENIOR_PRODUCT_ID = "prod_SN"; clearB();
+  r = ver("grant@example.com", "granthub");
+  check("Grant Hub's own product set: its buyer unlocks Grant Hub", r.valid === true && r.product === "granthub", r);
+  r = ver("tool@example.com", "toolhub");
+  check("Tool Hub, paid once (Whop says completed): unlocked", r.valid === true && r.product === "toolhub", r);
+  r = ver("senior@example.com", "seniorhub");
+  check("Senior Hub's own plan (trialing on Whop): unlocked", r.valid === true && r.product === "seniorhub", r);
+  clearB(); r = ver("grant@example.com", "seniorhub");
+  check("one new Hub's plan never opens another (Grant's buyer in Senior Hub)", r.valid === false, r);
+  check("each new Hub's plan includes the AI helper in its own Hub", ai("grant@example.com", "granthub").text !== undefined && ai("senior@example.com", "seniorhub").text !== undefined, ai("grant@example.com", "granthub"));
+  delete props.GRANT_PRODUCT_ID; delete props.TOOL_PRODUCT_ID; delete props.SENIOR_PRODUCT_ID; clearB();
+}
 console.log(`\n${OK} passed, ${FAIL} failed`);
 process.exit(FAIL ? 1 : 0);

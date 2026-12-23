@@ -168,8 +168,17 @@ const familyPass = () => MODE === "family" && switchOn("FAMILY_PASS");
 const cookingPass = () => MODE === "cooking" && switchOn("COOKING_PASS");   // v1.64 Cooking Hub, 2 weeks free then $2.99/month   // v1.59.1 Family Hub, $25 once for the whole family (v1.72: $25 a year)
 const jobPass = () => MODE === "job" && switchOn("JOB_PASS");   // v1.66.2 Job Hub, 30 days free then $4.99/month (Scott 11/18 "4.99 month")
 const collectionPass = () => MODE === "collection" && switchOn("COLLECTION_PASS");   // v1.79 Collection Hub, 30 days free then the monthly plan (Scott 11/27 "we will charge for it")
-const hubPass = () => cruisePass() || tripPass() || autoPass() || moneyPass() || familyPass() || cookingPass() || jobPass() || collectionPass();
-const proName = () => cruisePass() ? PLAN.CRUISE_NAME : tripPass() ? PLAN.TRIP_NAME : autoPass() ? PLAN.AUTO_NAME : moneyPass() ? PLAN.MONEY_NAME : familyPass() ? PLAN.FAMILY_NAME : cookingPass() ? PLAN.COOKING_NAME : jobPass() ? PLAN.JOB_NAME : collectionPass() ? PLAN.COLLECTION_NAME : PLAN.NAME;
+// v2.33 the ten new Hubs (Scott 12/22 "Go in order"): 30 days free on this phone, then the Hub's own plan (PLAN.NEW_HUBS). Same lock rule as every
+// paid Hub (v1.65): after the free days only the lock screen. Nothing sells or locks before the Hub's Whop link exists; never in the Play app.
+const npHub = () => (switchOn("NEW_HUB_PRICES") && PLAN.NEW_HUBS && PLAN.NEW_HUBS[MODE]) || null;
+const newHubPass = () => !!npHub();
+const npSells = () => newHubPass() && !STORE_MODE && !!npHub().url;
+// The free month starts the first day this phone opens the Hub while it sells, so a Hub used before its price existed never locks anyone the day the price lands.
+function npStart() { const k = APP_ID + ".trial1"; try { let d = localStorage.getItem(k); if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) { d = today(); localStorage.setItem(k, d); } return d; } catch (e) { return today(); } }
+function npTrial() { const days = (npHub() || {}).trial || 30, used = Math.max(0, -daysUntil(npStart())); return { paid: isPro(), left: Math.max(0, days - used) }; }
+const npPaused = () => npSells() && (t => !t.paid && !t.left)(npTrial());
+const hubPass = () => cruisePass() || tripPass() || autoPass() || moneyPass() || familyPass() || cookingPass() || jobPass() || collectionPass() || newHubPass();
+const proName = () => cruisePass() ? PLAN.CRUISE_NAME : tripPass() ? PLAN.TRIP_NAME : autoPass() ? PLAN.AUTO_NAME : moneyPass() ? PLAN.MONEY_NAME : familyPass() ? PLAN.FAMILY_NAME : cookingPass() ? PLAN.COOKING_NAME : jobPass() ? PLAN.JOB_NAME : collectionPass() ? PLAN.COLLECTION_NAME : newHubPass() ? npHub().name : PLAN.NAME;
 // v1.57 (Play review, Scott 10/22 "yes"): in the Play app no "Pro" / price / trial wording anywhere outside the
 // ⚙ unlock box - a locked extra just says it isn't on for this phone and where to enter an email already unlocked.
 const storeLock = what => `${what}: not turned on for this phone. Already unlocked it? ⚙ → enter your email.`;
@@ -182,7 +191,7 @@ async function verifyPro(buyer) {                   // throws when the check can
   const src = prev.buyer === buyer ? prev : day.buyer === buyer ? day : {};
   // v1.59.1 Family Hub is paid once, so a passing "no" (this phone aged off the list, a code to confirm, Whop's search coming back empty) never takes
   // it away: only "not found" twice, at least a week apart, does (a refund). v1.72: a yearly plan the same way - its year ending without a renewal.
-  if (!j.valid && familyPass() && prev.ok && prev.buyer === buyer && prev.product === "familyhub") {
+  if (!j.valid && ((familyPass() && prev.product === "familyhub") || (newHubPass() && npHub().once && prev.product === APP_ID)) && prev.ok && prev.buyer === buyer) {   // v2.33 Tool Hub is paid once too
     const noAt = j.status === "not found" ? (prev.noAt || Date.now()) : (prev.noAt || 0);
     if (j.status !== "not found" || Date.now() - noAt < 7 * DAY_MS) { setProState({ ...prev, checked: Date.now(), noAt }); return true; }
   }

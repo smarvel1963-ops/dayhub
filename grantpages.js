@@ -88,7 +88,7 @@ const GH_P = {
   // ---------------------------------------------------------- 4-5. home, search
   home: () => { const p = ghProf() || {}, L = gh().last, live = ghLive(), soon = ghSoon(live), top = soon[0], A = ghMine().filter(a => !a.dec), due = A.reduce((n, a) => n + ghTasks(a).filter(t => !t.done && t.due && t.due <= addDays(today(), 7)).length, 0);
     const since = gh().act.filter(x => x.prof === gh().cur && /^(New match|Deadline changed)/.test(x.t) && Date.now() - x.at < 7 * 864e5);
-    return ghTop() + ghPic("store", "wide") + `<h1 class="left">${esc(ghGreet())}</h1><p class="gh-lead">${esc(GH_TYPES.biz[1])}${p.where ? ` • ${esc(p.where)}` : ""}</p>` + ghSearchBox()
+    return ghTop() + (typeof npTrialHtml === "function" ? npTrialHtml() : "") + ghPic("store", "wide") + `<h1 class="left">${esc(ghGreet())}</h1><p class="gh-lead">${esc(GH_TYPES.biz[1])}${p.where ? ` • ${esc(p.where)}` : ""}</p>` + ghSearchBox()
       + (GH.busy ? ghLoading("Reading the newest grants from Grants.gov…") : GH.err ? ghCard(`<p>${GH.err === "off" ? "No internet right now. Your applications, files and notes still work." : "Grants.gov didn’t answer just now."}</p>`, "flat") + ghBtn("refresh", "Try again", { act: "again", c: "ghost" }) : "")
       + ghOrn(live.length ? `${live.length}${L.more ? "+" : ""} open grants that may fit` : "Your matches")
       + (top ? ghCard(`<div class="gh-gcard">${ghPic("drill")}<div><h3>${esc(top.t)}</h3><p class="gh-fine">${esc(top.ag)}</p><p class="gh-due">${ghIc("cal", 22)} ${esc(ghDue(top.close))}</p></div></div>` + ghBtn("", "Check eligibility", { go: `check:${top.id}` }))
