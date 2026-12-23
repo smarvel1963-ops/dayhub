@@ -899,11 +899,11 @@ function proLookupOwn(P, b, isMem, app) {
                    cookinghub: ["COOKING_PRODUCT_ID", "Cooking Hub", "prod_YbfZgnB1WQdgG"],
                    jobhub: ["JOB_PRODUCT_ID", "Job Hub", "prod_FSHoDPP73YMO7"],   // v23 Job Hub $4.99/mo (created 11/18)
                    collectionhub: ["COLLECTION_PRODUCT_ID", "Collection Hub"],   // v24 Collection Hub - no product yet: set the Script Property when Scott creates it
-                   // v36 the ten new Hubs (Scott 12/22 "Go in order"): no products yet - set each Script Property when Scott creates the product. Day Hub Pro unlocks them too.
-                   granthub: ["GRANT_PRODUCT_ID", "Grant Hub"], seniorhub: ["SENIOR_PRODUCT_ID", "Senior Hub"], knowledgehub: ["KNOWLEDGE_PRODUCT_ID", "Knowledge Hub"],
-                   repairhub: ["REPAIR_PRODUCT_ID", "Repair Hub"], legacyhub: ["LEGACY_PRODUCT_ID", "Legacy Hub"], emergencyhub: ["EMERGENCY_PRODUCT_ID", "Emergency Hub"],
-                   faithhub: ["FAITH_PRODUCT_ID", "Faith Hub"], savingshub: ["SAVINGS_PRODUCT_ID", "Savings Hub"], insurancehub: ["INSURANCE_PRODUCT_ID", "Insurance Hub"],
-                   toolhub: ["TOOL_PRODUCT_ID", "Tool Hub", null, true],   // paid once, like Family Hub
+                   // v36 the ten new Hubs (Scott 12/22 "Go in order"): their Whop products, created 12/22 (a Script Property <NAME>_PRODUCT_ID overrides). Day Hub Pro unlocks them too.
+                   granthub: ["GRANT_PRODUCT_ID", "Grant Hub", "prod_Qh1ZY5EAPP2Y6"], seniorhub: ["SENIOR_PRODUCT_ID", "Senior Hub", "prod_3AXqvit8x0k7x"], knowledgehub: ["KNOWLEDGE_PRODUCT_ID", "Knowledge Hub", "prod_MmALiFRu6rbNn"],
+                   repairhub: ["REPAIR_PRODUCT_ID", "Repair Hub", "prod_Fj3XhcJJYl7Bn"], legacyhub: ["LEGACY_PRODUCT_ID", "Legacy Hub", "prod_sDRw4JoVdKjSB"], emergencyhub: ["EMERGENCY_PRODUCT_ID", "Emergency Hub", "prod_d5yM6mXLIXBLm"],
+                   faithhub: ["FAITH_PRODUCT_ID", "Faith Hub", "prod_FgtZfPFkl7Hpt"], savingshub: ["SAVINGS_PRODUCT_ID", "Savings Hub", "prod_qphaNq7mpVHuN"], insurancehub: ["INSURANCE_PRODUCT_ID", "Insurance Hub", "prod_N1aytFYNGL6MS"],
+                   toolhub: ["TOOL_PRODUCT_ID", "Tool Hub", "prod_f535TbHFb7Z3R", true],   // paid once, like Family Hub
                    marvelmagic: ["MAGIC_PRODUCT_ID", "Marvel Magic", "prod_jXXGU9TnSIgHR", false, true] };   // v22: 5th = its own product only (Day Hub Pro doesn't unlock it)   // v21: Cooking Hub $2.99/mo or $19.99/yr, Whop prod_YbfZgnB1WQdgG (created 11/15)   // 3rd = default id (public, on the checkout page); a Script Property overrides it. 4th = sold one time (v19).
   const pass = PASSES[app] || null;
   const cpid = pass ? (prop(P, pass[0]) || pass[2] || null) : null;

@@ -769,6 +769,7 @@ function render() {
   const NPL = typeof npPaused === "function" && npPaused();                    // v2.33 a new Hub whose free month is over: its lock screen, in place of its own pages
   document.body.classList.toggle("np-locked", NPL);
   if (!NPL) { document.body.classList.remove("hub-locked"); const c = document.getElementById("cards"); if (c && c.querySelector(".np-lock")) c.innerHTML = ""; }   // unlocked: the lock goes
+  if (NPL && MODE === "senior" && typeof snLook === "function") snLook();   // Senior Hub's lock in its own colors and big sizes
   if (NPL) { document.body.classList.add("hub-locked"); document.getElementById("cards").innerHTML = npLockHtml(); mbSlot(); paintUpd(); aiPaint(); return; }
   if (MODE === "senior" && typeof snRender === "function") { snRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Senior Hub draws its own page (senior.js); nothing else of this screen is used
   if (MODE === "grant" && typeof ghRender === "function") { ghRender(); mbLoad(); paintUpd(); aiPaint(); return; }      // Grant Hub draws its own pages (grant.js, grantpages.js)

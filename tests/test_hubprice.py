@@ -3,8 +3,8 @@ SAVE AS: test_hubprice.py   LOCATION: C:/MarvelApps/dayhub/tests/test_hubprice.p
 
 THE NEW HUBS' PRICES (v2.33, Scott 12/22 "Go in order" on the suggested prices): 30 days free on this phone, then each Hub's own plan on Whop,
 with the same lock as every paid Hub (v1.65): only the price, the buy link, "I already bought it" and "Save a copy". Driven in Grant Hub and
-Senior Hub (the two that draw their own pages) on a phone, against a made-up relay - nothing is bought and no real Whop link is used:
-  as shipped (no Whop link yet) nothing sells, nothing locks and the free month doesn't start; with a link, the free-month line on the Hub's
+Senior Hub (the two that draw their own pages) on a phone, against a made-up relay - nothing is bought and no Whop page is opened (12/22: the ten real links are in; the test checks them):
+  a Hub with no Whop link yet sells nothing, locks nothing and doesn't start its free month; with its link, the free-month line on the Hub's
   home and the right price on the unlock page; after 30 days the lock in place of the Hub's own pages; unlocking with an email opens it again;
   the Google Play app never shows a price or locks; Day Hub itself is untouched; the lock fits a small phone.
 
@@ -30,11 +30,12 @@ Site.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".
 def serve():
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site); threading.Thread(target=s.serve_forever, daemon=True).start(); return s, f"http://127.0.0.1:{s.server_address[1]}"
 
-FAKE = {"grant": "https://whop.com/test-only/grant-hub", "senior": "https://whop.com/test-only/senior-hub"}   # made up: never opened
 FEATURES = open(ROOT + "/features.js", encoding="utf-8").read()
-def features_selling(mode):
-    """features.js as it will be once Scott creates the Hub's Whop product: that Hub's row gets a link."""
-    out, n = re.subn(r'(\n    %s:\s+\{[^\n]*?url: )""' % mode, r'\1"%s"' % FAKE[mode], FEATURES)
+NEW = ["grant", "senior", "knowledge", "repair", "legacy", "emergency", "faith", "savings", "insurance", "tool"]
+LINK = {m: (re.search(r'\n    %s:\s+\{[^\n]*?url: "([^"]*)"' % m, FEATURES) or [None, None])[1] for m in NEW}   # the real Whop links (12/22); never opened here
+def features_no_link(mode):
+    """features.js as it was before Scott created the Hub's Whop product: that Hub's row has no link."""
+    out, n = re.subn(r'(\n    %s:\s+\{[^\n]*?url: )"[^"]*"' % mode, r'\1""', FEATURES)
     assert n == 1, mode
     return out
 AGO = """(() => { const d = new Date(Date.now() - %d * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()"""
@@ -52,8 +53,8 @@ class Hub:
     def net(self, r):
         url = r.request.url
         if url.startswith(self.base):
-            if self.sells and self.mode in FAKE and urllib.parse.urlsplit(url).path == "/dayhub/features.js":
-                return r.fulfill(status=200, body=features_selling(self.mode), headers={"Content-Type": "text/javascript"})
+            if not self.sells and self.mode in LINK and urllib.parse.urlsplit(url).path == "/dayhub/features.js":
+                return r.fulfill(status=200, body=features_no_link(self.mode), headers={"Content-Type": "text/javascript"})
             return r.continue_()
         if "script.google.com" in url and r.request.method == "POST":
             try: q = json.loads(r.request.post_data or "{}")
@@ -82,7 +83,11 @@ def run():
     with sync_playwright() as p:
         b = p.chromium.launch()
 
-        print("\n[Grant Hub as shipped: no Whop link yet]")
+        print("\n[the ten Whop links (created 12/22)]")
+        check("every new Hub has its own Whop link on Marvel Corp's store", all((LINK[m] or "").startswith("https://whop.com/commander-marvel-por-picks/") for m in NEW) and len(set(LINK.values())) == 10, LINK)
+        check("Tool Hub is the one paid once", re.search(r'\n    tool:\s+\{[^\n]*once: true', FEATURES) is not None)
+
+        print("\n[a Hub with no Whop link yet (Grant before 12/22)]")
         a = Hub(b, base, "granthub", "grant", sells=False); a.seed()
         check("nothing sells yet", a.js("npSells()") is False and a.js("newHubPass()") is True, a.js("[npSells(), newHubPass()]"))
         check("no free-month line and no lock", a.page.locator(".np-trialbar").count() == 0 and not a.js("document.body.classList.contains('np-locked')"))
@@ -102,7 +107,7 @@ def run():
         pro = a.js("document.getElementById('proBox').innerText").replace("\n", " ")
         check("'Already bought it?' opens the unlock page", a.js("!document.getElementById('sheet').classList.contains('hidden')"))
         check("...named Grant Hub, with its price after the free month", "Grant Hub" in pro and "$4.99/month after your free month" in pro, pro)
-        check("...and its own buy link", a.js(f"!![...document.querySelectorAll('#proBox a')].find(x => x.href === '{FAKE['grant']}')"))
+        check("...and its own buy link", a.js(f"!![...document.querySelectorAll('#proBox a')].find(x => x.href === '{LINK['grant']}')"))
         check("no page errors", not a.errors, a.errors); a.close()
 
         print("\n[Grant Hub selling, day 31]")
@@ -110,7 +115,7 @@ def run():
         t = a.lock_text()
         check("the lock shows in place of Grant Hub's pages", a.js("document.body.classList.contains('np-locked')") and a.shown("#cards .np-lock") and not a.shown("#ghApp"), t)
         check("...with its price and nothing else of the Hub", "Your free month has ended" in t and "$4.99 a month" in t and "Riverbend" not in t, t)
-        check("...the buy button goes to Grant Hub's own Whop link", a.js(f"document.querySelector('#cards .np-lock .hl-buy').href === '{FAKE['grant']}'"))
+        check("...the buy button goes to Grant Hub's own Whop link", a.js(f"document.querySelector('#cards .np-lock .hl-buy').href === '{LINK['grant']}'"))
         check("...'Save a copy of my info' is there (nothing is deleted)", a.page.locator("#cards .np-lock [data-data='export']").count() == 1 and a.js("gh().prof.length") == 1)
         a.page.locator("#cards .np-lock .hl-link[data-open='sheet']").first.click(); a.wait(300)
         a.page.fill("#proBox form[data-proform] input[name=key]", "buyer@example.com"); a.page.locator("#proBox form[data-proform] button").first.click(); a.wait(900)
@@ -137,8 +142,10 @@ def run():
         check("day 45: the lock shows in place of Senior Hub's pages", a.shown("#cards .np-lock") and not a.shown("#snApp"), t)
         check("...with both of its plans", "$2.99 a month or $19.99 a year" in t, t)
         check("...it fits a small phone (nothing off the side)", a.js("document.documentElement.scrollWidth <= innerWidth + 1"))
-        check("...and its buttons are big enough to touch", a.js("[...document.querySelectorAll('#cards .np-lock .hl-buy, #cards .np-lock .hl-link')].every(x => x.getBoundingClientRect().height >= 44)"),
+        check("...in Senior Hub's own sizes: every button 56 high", a.js("[...document.querySelectorAll('#cards .np-lock .hl-buy, #cards .np-lock .hl-link')].every(x => x.getBoundingClientRect().height >= 55.4)"),
               a.js("[...document.querySelectorAll('#cards .np-lock .hl-buy, #cards .np-lock .hl-link')].map(x => Math.round(x.getBoundingClientRect().height))"))
+        small = a.js("[...document.querySelectorAll('#cards .np-lock *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 18 && !e.matches('.hl-art')).map(e => e.textContent.trim().slice(0, 30))")
+        check("...every word 18 or bigger, dark words on the light card", not small and a.js("getComputedStyle(document.querySelector('#cards .np-lock')).color") == "rgb(11, 31, 77)", small)
         check("no page errors", not a.errors, a.errors); a.close()
 
         print("\n[Day Hub itself]")

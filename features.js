@@ -122,17 +122,17 @@ const PLAN = Object.freeze({
   // THE NEW HUBS (Scott 12/22 "Go in order" on the prices he was shown at 4:33 PM, each after 30 days free). One row per Hub (its MODE).
   // url = the Hub's Whop link once Scott creates its product. Empty = nothing sells and nothing locks (the Job / Collection rule).
   // The relay's matching Script Property (GRANT_PRODUCT_ID ...) is set at the same time. Day Hub Pro unlocks every one of them too.
-  NEW_HUBS: {
-    grant:     { name: "Grant Hub",     icon: "🌿", price: "$4.99/month",                say: "$4.99 a month",                        trial: 30, url: "" },
-    senior:    { name: "Senior Hub",    icon: "🧓", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
-    knowledge: { name: "Knowledge Hub", icon: "📚", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
-    repair:    { name: "Repair Hub",    icon: "🔧", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "" },
-    legacy:    { name: "Legacy Hub",    icon: "🌳", price: "$19.99/year",                say: "$19.99 a year",                        trial: 30, url: "" },
-    emergency: { name: "Emergency Hub", icon: "🚨", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
-    faith:     { name: "Faith Hub",     icon: "🕊️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
-    savings:   { name: "Savings Hub",   icon: "💰", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
-    insurance: { name: "Insurance Hub", icon: "🛡️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "" },
-    tool:      { name: "Tool Hub",      icon: "🧰", price: "$9.99 once",                 say: "$9.99 once - pay one time, keep it",   trial: 30, url: "", once: true },
+  NEW_HUBS: {   // Whop products created 12/22 (Scott clicked Create on each; Claude filled them in): no Whop trial, no strikethrough discount, no affiliate rate
+    grant:     { name: "Grant Hub",     icon: "🌿", price: "$4.99/month",                say: "$4.99 a month",                        trial: 30, url: "https://whop.com/commander-marvel-por-picks/grant-hub" },   // prod_Qh1ZY5EAPP2Y6
+    senior:    { name: "Senior Hub",    icon: "🧓", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "https://whop.com/commander-marvel-por-picks/senior-hub" },   // prod_3AXqvit8x0k7x
+    knowledge: { name: "Knowledge Hub", icon: "📚", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "https://whop.com/commander-marvel-por-picks/knowledge-hub-a8" },   // prod_MmALiFRu6rbNn
+    repair:    { name: "Repair Hub",    icon: "🔧", price: "$2.99/month or $19.99/year", say: "$2.99 a month or $19.99 a year",       trial: 30, url: "https://whop.com/commander-marvel-por-picks/repair-hub" },   // prod_Fj3XhcJJYl7Bn
+    legacy:    { name: "Legacy Hub",    icon: "🌳", price: "$19.99/year",                say: "$19.99 a year",                        trial: 30, url: "https://whop.com/commander-marvel-por-picks/legacy-hub-23" },   // prod_sDRw4JoVdKjSB
+    emergency: { name: "Emergency Hub", icon: "🚨", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "https://whop.com/commander-marvel-por-picks/emergency-hub-56" },   // prod_d5yM6mXLIXBLm
+    faith:     { name: "Faith Hub",     icon: "🕊️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "https://whop.com/commander-marvel-por-picks/faith-hub" },   // prod_FgtZfPFkl7Hpt
+    savings:   { name: "Savings Hub",   icon: "💰", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "https://whop.com/commander-marvel-por-picks/savings-hub" },   // prod_qphaNq7mpVHuN
+    insurance: { name: "Insurance Hub", icon: "🛡️", price: "$9.99/year",                 say: "$9.99 a year",                         trial: 30, url: "https://whop.com/commander-marvel-por-picks/insurance-hub-e8" },   // prod_N1aytFYNGL6MS
+    tool:      { name: "Tool Hub",      icon: "🧰", price: "$9.99 once",                 say: "$9.99 once - pay one time, keep it",   trial: 30, url: "https://whop.com/commander-marvel-por-picks/tool-hub", once: true },   // prod_f535TbHFb7Z3R
   },
   UNIVERSE_NAME: "Hub Universe Pro",
   UNIVERSE_CHECKOUT_URL: "",         // the Whop link once Scott creates "Hub Universe Pro" (price not set yet)

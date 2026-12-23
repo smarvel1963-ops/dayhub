@@ -1761,3 +1761,12 @@ html body.np-locked #cards ~ div[id$="App"] { display: none !important; }
 .np-trialbar .grow { flex: 1 1 200px; min-width: 0; }
 .np-trialbar small { display: block; opacity: .85; font-size: 14px; }
 .np-trialbar .np-have { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+/* Senior Hub (body.snapp): its own big sizes - words 18px and up, every button 56px, 7 to 1 contrast in all its colors (tests/test_senior.py) */
+body.snapp .np-trialbar { font-size: 20px; background: var(--sn-card, #fff); border: 2px solid var(--sn-edge, #b7c9e8); color: var(--sn-ink, #0b1f4d); }
+body.snapp .np-trialbar small { font-size: 18px; opacity: 1; }
+body.snapp .np-trialbar .np-have { min-height: 56px; padding: 10px 20px; font-size: 20px; }
+body.snapp .np-lock { color: #0b1f4d; font-size: 20px; }
+body.snapp .np-lock h2 { font-size: 28px; }
+body.snapp .np-lock .hl-buy { display: flex; align-items: center; justify-content: center; min-height: 56px; font-size: 20px; background: #14318f; color: #fff; }
+body.snapp .np-lock .hl-link { min-height: 56px; font-size: 20px; color: #14318f; }
+body.snapp .np-lock .hl-fine { font-size: 18px; opacity: 1; }
