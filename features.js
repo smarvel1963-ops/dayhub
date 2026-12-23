@@ -274,3 +274,194 @@ if (typeof document !== "undefined") {
   if (textSize()) textSizeApply();
   addEventListener("orientationchange", () => { if (!textSize()) { textSizeApply.full = 0; return; } document.documentElement.style.zoom = ""; document.querySelector('meta[name="viewport"]').content = TEXT_VIEW; setTimeout(() => textSizeApply(true), 250); });
 }
+// ------------------------------------------------------------ DIGITAL PRODUCTS - THE PRINTABLES (Scott 12/22: "Make this standard across all our apps")
+// "Product picture, price and purchase link. Compact, expandable product cards. A dedicated digital product store. Contextual recommendations
+// based on the page being used. Track product views, clicks, sales and revenue through Marvel Desktop. Central product catalog so we can update
+// prices, pictures and links across every app without releasing individual app updates."
+// ONE LIST: dayhub/catalog.json, read by every Hub each visit (no cache, the last good copy kept on the phone, DP_BUILTIN when there is neither),
+// so a price, picture, link or end date changes in every Hub without a new version. Each product is Marvel Desktop's catalog_entry.json as-is:
+//   id, number, title, line (one line), price, currency, buy_link, usemart_link (kept, not shown yet), status ("SELLING" shows, anything else
+//   hides it everywhere), show_until (YYYY-MM-DD, the last day it shows), web_only, hubs {main, also, why}, pictures {web, card, full, inside,
+//   alt}; plus, added for the apps: img_card (the picture the apps show: a path in dayhub/, or a full https address), price_note, contexts.
+// WHERE IT SHOWS: hubs.main = that Hub's Home gets the compact card (tap it open: picture, the line, Get the printable, Hide, See all). hubs.also =
+//   those Hubs only get one quiet line on their matching page. Every Hub's 🛍️ Printables (⚙ Settings, and See all on a card) lists every
+//   SELLING product, its own first. Hide puts a product away for good in that Hub on that phone (APP_ID.dp.<id>); the store still lists it.
+// CONTEXTS ([{hub, page}]): "hub" is the Hub's MODE (day, money, cooking, ...), "page" is the page key that Hub already uses for the page:
+//   Day Hub (its new look): today / tasks / money / more, or a full screen: weather / trips / upkeep / reset / family. Money Hub: MH_TAB
+//   (budget, bills, goals, spend, debt, ...). Cooking Hub: CK_TAB (week = This Week's Table, groc = Grocery List, list, pantry, ...).
+//   Cruise / Trip Hub and the Auto / Home Hub new looks: their tab (plan, explore, wallet, ...). Home is never a context (the card is there).
+//   A Hub in hubs.main / hubs.also with no context of its own uses DP_PAGES below. One line per page at most, and it steps aside while a
+//   field has the keyboard or the Add sheet is open. Never name a page that is mostly a form.
+// THE GOOGLE PLAY APPS NEVER: no card, store, Settings line, suggestion or catalog fetch in store mode or the Play WebView (Google's payments
+//   rule) - every product is treated as web_only.
+// COUNTS: views (once a visit) and clicks, per product per spot, on this phone (APP_ID.dp.stats). dpTrack also hands each one to
+//   window.relaySend when a later version has one; nothing else leaves the phone. Every buy link carries utm_source=<APP_ID>,
+//   utm_medium=card|store|context, utm_campaign=<product id>, so Whop's own numbers show which Hub and which spot sold it.
+// Every top-level name here is dp / DP_.
+const DP_PAGES = Object.freeze({ day: ["today"], money: ["budget"], cooking: ["week", "groc"] });
+const DP_SPOTS = Object.freeze(["card", "store", "context"]);
+const DP_KEY = "hub.dp.catalog";                                   // the last good catalog, shared by every Hub on this address
+const DP_BASE = (() => { try { return new URL(".", document.currentScript.src).href; } catch (e) { return ""; } })();   // dayhub/, where this file lives
+const DP_BUILTIN = Object.freeze({ version: 1, updated: "2026-12-22", products: [{
+  id: "dp01-2027-life-planner", number: 1, title: "2027 Life Planner - Botanical Life",
+  line: "118 printable pages to plan your whole 2027: calendars, weekly plans, habits, budgets and meals.",
+  price: 6.99, currency: "USD", price_note: "one-time · instant PDF download",
+  buy_link: "https://whop.com/commander-marvel-por-picks/2027-life-planner-botanical-life/",
+  usemart_link: "https://usemart.net/item/ff72d440-5eb3-4bc5-9971-b4d771209adf",
+  status: "SELLING", show_until: "2027-06-30", web_only: true,
+  hubs: { main: "day", also: ["money", "cooking"], why: { day: "a full-year planner", money: "12 monthly budget pages + an expense log", cooking: "a meal and grocery planner page" } },
+  contexts: [{ hub: "day", page: "today" }, { hub: "money", page: "budget" }, { hub: "cooking", page: "week" }, { hub: "cooking", page: "groc" }],
+  img_card: "img/dp/dp01-2027-life-planner.jpg",
+  pictures: { alt: "2027 Life Planner, Botanical Life: a sage-green botanical cover with planner pages" } }] });
+let DP_CAT = null, DP_LOADING = false;
+const DP_SEEN = new Set(), DP_OPEN = new Set();                    // views counted this visit; cards opened this visit
+const dpOff = () => STORE_MODE || /MarvelHubApp|; wv\)/.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+const dpOk = j => !!j && typeof j === "object" && !Array.isArray(j) && Array.isArray(j.products);
+const dpId = s => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(s);
+const dpWeb = s => typeof s === "string" && /^https:\/\/[^\s"'<>\\]+$/.test(s);
+function dpUrl(u) {                                                // a picture or the catalog: a full https address, or a plain path in dayhub/
+  if (dpWeb(u)) return u;
+  if (typeof u !== "string" || !/^\w[\w\-./]*$/.test(u) || u.includes("..")) return "";
+  return (DP_BASE || (typeof location !== "undefined" && /\.github\.io$/.test(location.hostname) ? "https://smarvel1963-ops.github.io/dayhub/" : "../dayhub/")) + u;
+}
+function dpCatalog() {
+  if (DP_CAT) return DP_CAT;
+  try { const j = JSON.parse(localStorage.getItem(DP_KEY) || "null"); if (dpOk(j)) return (DP_CAT = j); } catch (e) { /* no copy or a bad one: the built-in list */ }
+  return (DP_CAT = DP_BUILTIN);
+}
+function dpNorm(p) {                                               // one catalog entry as the apps use it, or null when it must not show
+  if (!p || typeof p !== "object" || p.status !== "SELLING" || !dpId(p.id) || !dpWeb(p.buy_link) || typeof p.title !== "string" || !p.title.trim()) return null;
+  const n = typeof p.price === "number" ? p.price : typeof p.price === "string" && /^\d+(\.\d+)?$/.test(p.price.trim()) ? Number(p.price) : NaN;
+  if (!isFinite(n) || n < 0) return null;
+  if (p.show_until != null && p.show_until !== "" && !(typeof p.show_until === "string" && /^\d{4}-\d\d-\d\d$/.test(p.show_until) && today() <= p.show_until)) return null;
+  const h = p.hubs && typeof p.hubs === "object" ? p.hubs : {}, arr = Array.isArray(h) ? h.filter(x => typeof x === "string") : null;
+  const why = !arr && h.why && typeof h.why === "object" ? h.why : {}, pic = p.pictures && typeof p.pictures === "object" ? p.pictures : {};
+  const ctx = Array.isArray(p.contexts) ? p.contexts.filter(c => c && typeof c.hub === "string" && typeof c.page === "string") : [];
+  const cur = typeof p.currency === "string" && /^[A-Za-z]{3}$/.test(p.currency.trim()) ? p.currency.trim().toUpperCase() : "USD", amt = n.toFixed(2).replace(/\.00$/, "");
+  return { id: p.id, url: p.buy_link, title: p.title.trim(), line: typeof p.line === "string" ? p.line : "", note: typeof p.price_note === "string" ? p.price_note : "",
+    price: cur === "USD" ? "$" + amt : amt + " " + cur, img: dpUrl(p.img_card), alt: typeof pic.alt === "string" && pic.alt.trim() ? pic.alt : p.title,
+    main: arr ? arr[0] || "" : typeof h.main === "string" ? h.main : "", also: arr ? arr.slice(1) : Array.isArray(h.also) ? h.also.filter(x => typeof x === "string") : [],
+    pages: hub => { const own = ctx.filter(c => c.hub === hub).map(c => c.page); return own.length ? own : DP_PAGES[hub] || []; },
+    why: hub => Object.prototype.hasOwnProperty.call(why, hub) && typeof why[hub] === "string" ? why[hub] : "" };
+}
+function dpList() {                                                // every product that may show today, catalog order, one per id
+  try { const seen = new Set(); return dpCatalog().products.map(p => { try { return dpNorm(p); } catch (e) { return null; } }).filter(p => p && !seen.has(p.id) && seen.add(p.id)); }
+  catch (e) { return []; }
+}
+function dpHidden(id) { try { return localStorage.getItem(APP_ID + ".dp." + id) === "hide"; } catch (e) { return false; } }
+function dpLink(p, spot) {                                         // the buy link + which Hub and which spot sent them
+  const i = p.url.indexOf("#"), u = i < 0 ? p.url : p.url.slice(0, i), tag = (u.includes("?") ? "&" : "?") + "utm_source=" + encodeURIComponent(APP_ID) + "&utm_medium=" + encodeURIComponent(spot) + "&utm_campaign=" + encodeURIComponent(p.id);
+  return u + tag + (i < 0 ? "" : p.url.slice(i));
+}
+function dpTrack(event, id, spot) {                                // "view" | "click", a product id, "card" | "store" | "context"
+  if (dpOff() || (event !== "view" && event !== "click") || !dpId(id) || !DP_SPOTS.includes(spot)) return false;
+  try {
+    const k = APP_ID + ".dp.stats"; let s = JSON.parse(localStorage.getItem(k) || "{}"); if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+    const o = s[id] && typeof s[id] === "object" ? s[id] : (s[id] = {}), x = o[spot] && typeof o[spot] === "object" ? o[spot] : (o[spot] = {});
+    x[event] = (Number(x[event]) || 0) + 1; x.last = today(); localStorage.setItem(k, JSON.stringify(s));
+  } catch (e) { /* private mode: not counted */ }
+  try { if (typeof window !== "undefined" && typeof window.relaySend === "function") window.relaySend({ task: "dpstat", app: APP_ID, id, spot, event, day: today() }); } catch (e) { /* the phone's own count stands */ }
+  return true;
+}
+const dpView = (id, spot) => { if (DP_SEEN.has(id + "|" + spot)) return; DP_SEEN.add(id + "|" + spot); dpTrack("view", id, spot); };
+const dpSig = () => JSON.stringify(dpList().map(p => [p.id, p.title, p.line, p.note, p.price, p.url, p.img, p.alt, p.main, p.also, p.pages(MODE), p.why(MODE)]));   // what this Hub shows
+function dpLoad() {                                                // once a visit: the newest catalog; a new one redraws once
+  if (DP_LOADING || dpOff() || typeof fetch !== "function") return;
+  DP_LOADING = true;
+  try {
+    fetch(dpUrl("catalog.json"), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+      if (!dpOk(j)) return;
+      const was = dpSig(); DP_CAT = j;
+      try { localStorage.setItem(DP_KEY, JSON.stringify(j)); } catch (e) { /* private mode: the built-in list next time */ }
+      if (dpSig() !== was) dpRedraw();                             // only when something this Hub shows changed
+    }).catch(() => { /* offline or not there: the last good copy */ });
+  } catch (e) { /* no network at all */ }
+}
+function dpRedraw() {
+  try { if (typeof render === "function") render(); } catch (e) { /* the next draw shows it */ }
+  try { const g = document.getElementById("dpShop"); if (g && !g.classList.contains("hidden")) dpShopOpen(); dpSetBox(); } catch (e) { /* the next draw shows it */ }
+}
+const dpPic = (p, cls, w, alt) => p.img ? `<img class="${cls}" src="${esc(p.img)}" alt="${alt ? esc(p.alt) : ""}" width="${w}" height="${w}" loading="lazy">` : `<span class="${cls} dp-noimg" aria-hidden="true">🖨️</span>`;
+function dpCardHtml() {                                            // Home: a compact card for each product this Hub is the main Hub of
+  try {
+    if (dpOff() || (typeof DT_SCREEN !== "undefined" && DT_SCREEN)) return "";
+    dpLoad();
+    const L = dpList().filter(p => p.main === MODE && !dpHidden(p.id)); if (!L.length) return "";
+    dpStyle();
+    return L.map(p => { dpView(p.id, "card"); const id = esc(p.id), open = DP_OPEN.has(p.id), go = esc(dpLink(p, "card"));
+      return `<section class="card dp-card${open ? " open" : ""}" id="dpCard-${id}"><div class="body"><div class="dp-row">
+      <button type="button" class="dp-tog" data-dpmore="${id}" aria-expanded="${open}" aria-controls="dpMore-${id}">${dpPic(p, "dp-pic", 44)}<span class="dp-t"><b>${esc(p.title)}</b><small>New from Marvel · ${esc(p.price)}</small></span><span class="dp-chev" aria-hidden="true">⌄</span></button>
+      <a class="btn sm dp-get" href="${go}" target="_blank" rel="noopener" data-dpbuy="${id}" data-dpspot="card">Get it</a></div>
+      <div class="dp-more" id="dpMore-${id}">${dpPic(p, "dp-big", 320, true)}${p.line ? `<div class="today-line">${esc(p.line)}</div>` : ""}
+      <p class="fine">${esc(p.price)}${p.note ? " · " + esc(p.note) : ""}</p>
+      <div class="dp-btns"><a class="btn sm" href="${go}" target="_blank" rel="noopener" data-dpbuy="${id}" data-dpspot="card">Get the printable</a>
+      <button type="button" class="btn sm ghost" data-dphide="${id}">Hide</button><button type="button" class="btn sm ghost" data-dpshop="1">See all printables</button></div></div></div></section>`; }).join("");
+  } catch (e) { return ""; }
+}
+function dpCtxHtml(page) {                                         // one quiet line on a page a product fits (contexts / DP_PAGES)
+  try {
+    if (dpOff() || typeof page !== "string" || !page || page === "home") return "";
+    if (typeof document !== "undefined") {
+      const a = document.activeElement, qa = document.getElementById("qa");
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(checkbox|radio|button|submit|range)$/i.test(a.type || "")) return "";   // someone is typing: not now
+      if (a && a.isContentEditable) return "";
+      if (qa && !qa.classList.contains("hidden")) return "";
+    }
+    dpLoad();
+    const p = dpList().find(x => (x.main === MODE || x.also.includes(MODE)) && x.pages(MODE).includes(page) && !dpHidden(x.id)); if (!p) return "";
+    dpStyle(); dpView(p.id, "context"); const why = p.why(MODE);
+    return `<a class="dp-ctx" href="${esc(dpLink(p, "context"))}" target="_blank" rel="noopener" data-dpbuy="${esc(p.id)}" data-dpspot="context">${dpPic(p, "dp-cpic", 36)}<span><b>${esc(p.title)}</b>${why ? " · " + esc(why) : ""}</span><b class="dp-go">${esc(p.price)} ›</b></a>`;
+  } catch (e) { return ""; }
+}
+const dpShellPage = () => (typeof DT_SCREEN !== "undefined" && DT_SCREEN) || (typeof TAB !== "undefined" && TAB) || "home";   // the shell's page key (render)
+function dpShopHtml() {                                            // 🛍️ Printables: every SELLING product, this Hub's own first
+  if (dpOff()) return "";
+  const rank = p => p.main === MODE ? 0 : p.also.includes(MODE) ? 1 : 2;
+  const L = dpList().map((p, i) => [rank(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  L.forEach(p => dpView(p.id, "store"));
+  return `<div class="sheet-body"><div class="grab"></div>
+    <div class="sheet-head"><h2>🛍️ Printables</h2><button type="button" class="icon-btn" data-dpshopclose="1" aria-label="Close">✕</button></div>
+    <p class="fine" style="margin-top:0">Planners and kits from Marvel Corp to print at home. Tap one to see it on Whop, where you buy and download it.</p>
+    ${L.length ? L.map(p => `<div class="dp-item">${dpPic(p, "dp-shot", 96, true)}<div class="dp-info"><b>${esc(p.title)}</b><span class="dp-price">${esc(p.price)}${p.note ? ` <small>${esc(p.note)}</small>` : ""}</span>
+      ${p.line ? `<p class="fine">${esc(p.line)}</p>` : ""}<a class="btn sm" href="${esc(dpLink(p, "store"))}" target="_blank" rel="noopener" data-dpbuy="${esc(p.id)}" data-dpspot="store">Get the printable</a></div></div>`).join("")
+      : `<p class="empty">Nothing here right now. New printables are on the way.</p>`}</div>`;
+}
+function dpShopOpen() {
+  if (dpOff() || typeof document === "undefined") return;
+  dpLoad(); dpStyle();
+  let el = document.getElementById("dpShop");
+  if (!el) { el = document.createElement("div"); el.id = "dpShop"; el.className = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Printables"); document.body.appendChild(el); }
+  el.innerHTML = dpShopHtml(); el.classList.remove("hidden");
+}
+function dpClick(ds) {                                             // ui.js's click handler: data-dpmore / dphide / dpshop / dpshopclose
+  if (ds.dpshopclose) { const g = document.getElementById("dpShop"); if (g) g.classList.add("hidden"); return; }
+  if (dpOff()) return;
+  if (ds.dpshop) { dpShopOpen(); return; }
+  if (ds.dpmore) { const id = ds.dpmore, on = !DP_OPEN.has(id); if (on) DP_OPEN.add(id); else DP_OPEN.delete(id);
+    const c = document.getElementById("dpCard-" + id); if (c) { c.classList.toggle("open", on); const b = c.querySelector("[data-dpmore]"); if (b) b.setAttribute("aria-expanded", String(on)); } return; }
+  if (ds.dphide) { try { localStorage.setItem(APP_ID + ".dp." + ds.dphide, "hide"); } catch (e) { /* private mode: for this visit only */ } DP_OPEN.delete(ds.dphide);
+    if (typeof render === "function") render(); if (typeof toast === "function") toast("Hidden. It's still in ⚙ Settings → 🛍️ Printables"); }
+}
+function dpSetBox(after) {                                         // drawSettings: the 🛍️ Printables line (the website only, and only with something to sell)
+  let el = document.getElementById("dpSetBox");
+  if (dpOff() || !dpList().length) { if (el) el.remove(); return; }
+  dpLoad();
+  if (!el) { if (!after) return; el = document.createElement("button"); el.type = "button"; el.id = "dpSetBox"; el.className = "tour-setbtn"; el.dataset.dpshop = "1"; after.after(el); }
+  el.innerHTML = `<span aria-hidden="true">🛍️</span><span><b>Printables</b><small>Planners and kits from Marvel Corp to print at home</small></span><span class="chev" aria-hidden="true">›</span>`;
+}
+function dpStyle() {                                               // the look, once (every Hub, any theme)
+  if (typeof document === "undefined" || document.getElementById("dpCss")) return;
+  const st = document.createElement("style"); st.id = "dpCss";
+  st.textContent = `.dp-row{display:flex;align-items:center;gap:10px}.dp-tog{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.dp-pic,.dp-cpic,.dp-shot,.dp-big{flex:none;object-fit:contain;background:#eff0e8;border-radius:8px}.dp-pic{width:44px;height:44px}.dp-cpic{width:36px;height:36px;border-radius:6px}.dp-shot{width:96px;height:96px;border-radius:10px}
+.dp-big{display:block;width:100%;max-width:320px;height:auto;margin:0 auto 8px;border-radius:12px}.dp-noimg{display:inline-flex;align-items:center;justify-content:center;font-size:22px}
+.dp-t{min-width:0;display:flex;flex-direction:column}.dp-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dp-t small{opacity:.75}
+.dp-chev{margin-left:auto;transition:transform .2s}.dp-card.open .dp-chev{transform:rotate(180deg)}.dp-get{flex:none}.dp-more{display:none;margin-top:10px}.dp-card.open .dp-more{display:block}
+.dp-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dp-ctx{display:flex;align-items:center;gap:10px;margin:12px 0;padding:8px 10px;border-radius:12px;background:rgba(127,127,127,.12);color:inherit;text-decoration:none;font-size:.9em}
+.dp-ctx span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dp-go{flex:none;white-space:nowrap}
+.dp-item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid rgba(127,127,127,.25)}.dp-info{flex:1;min-width:0}.dp-price{display:block;margin:2px 0 4px;font-weight:700}.dp-price small{font-weight:400;opacity:.75}`;
+  document.head.appendChild(st);
+}
+if (typeof document !== "undefined") ["click", "auxclick"].forEach(t => document.addEventListener(t, e => {   // a tap on any buy link counts as a click
+  const a = e.target && e.target.closest && e.target.closest("a[data-dpbuy]"); if (a) dpTrack("click", a.dataset.dpbuy, a.dataset.dpspot);
+}, true));

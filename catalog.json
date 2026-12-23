@@ -1,0 +1,60 @@
+{
+ "version": 1,
+ "updated": "2026-12-22",
+ "products": [
+  {
+   "id": "dp01-2027-life-planner",
+   "number": 1,
+   "title": "2027 Life Planner - Botanical Life",
+   "line": "118 printable pages to plan your whole 2027: calendars, weekly plans, habits, budgets and meals.",
+   "price": 6.99,
+   "currency": "USD",
+   "buy_link": "https://whop.com/commander-marvel-por-picks/2027-life-planner-botanical-life/",
+   "usemart_link": "https://usemart.net/item/ff72d440-5eb3-4bc5-9971-b4d771209adf",
+   "hubs": {
+    "main": "day",
+    "also": [
+     "money",
+     "cooking"
+    ],
+    "why": {
+     "day": "a full-year planner",
+     "money": "12 monthly budget pages + an expense log",
+     "cooking": "a meal and grocery planner page"
+    }
+   },
+   "pictures": {
+    "web": "promo_web_1200.jpg",
+    "card": "promo_card_800.jpg",
+    "full": "01_Botanical_Life_Product_Preview.png",
+    "inside": "02_Botanical_Life_Inside_Preview.png",
+    "alt": "2027 Life Planner, Botanical Life: a sage-green botanical cover with planner pages"
+   },
+   "web_only": true,
+   "show_until": "2027-06-30",
+   "status": "SELLING",
+   "made": "2026-12-22",
+   "standard": "Scott 12/22 (Phone apps chat): \"include the corresponding app placement and promotional graphic in every digital product package we build going forward\"",
+   "img_card": "img/dp/dp01-2027-life-planner.jpg",
+   "price_note": "one-time · instant PDF download",
+   "contexts": [
+    {
+     "hub": "day",
+     "page": "today"
+    },
+    {
+     "hub": "money",
+     "page": "budget"
+    },
+    {
+     "hub": "cooking",
+     "page": "week"
+    },
+    {
+     "hub": "cooking",
+     "page": "groc"
+    }
+   ]
+  }
+ ]
+}

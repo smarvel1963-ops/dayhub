@@ -803,7 +803,7 @@ function render() {
   futureDue();
   if (typeof paintTabs === "function") paintTabs();
   if (typeof shellOn === "function" && shellOn()) {                         // v0.58 the 5-tab shell (shell.js)
-    document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + homeNews() : "") + shellHtml(cardHtml);
+    document.getElementById("cards").innerHTML = (TAB === "home" ? futureBanner() + homeNews() + dpCardHtml() : "") + shellHtml(cardHtml) + dpCtxHtml(dpShellPage());   // 12/22 the printables (features.js): the card on Home, one line on a page one fits
     verFoot(); mbSlot(); aiPaint(); tick(); tipMaybe(); return;                                   // v2.09 the Marvel Bar; v1.74 Tiny Tipster re-checks Home (tipster.js)
   }
   document.getElementById("cards").innerHTML = futureBanner() + homeNews() + dpCardHtml() + sheetNote() + (MODE === "home" ? (typeof homeSet === "function" && homeSet() ? homeDashHtml() : welcomeHtml()) : MODE === "auto" ? (typeof autoSet === "function" && autoSet() ? autoDashHtml() : welcomeHtml()) : MODE === "money" ? (typeof mhSet === "function" && mhSet() ? mhDashHtml() : welcomeHtml()) : MODE === "universe" ? (typeof uniHomeHtml === "function" ? uniHomeHtml() : "") : MODE === "health" ? (typeof hhSet === "function" && hhSet() ? hhDashHtml() : welcomeHtml()) : MODE === "family" ? (typeof fhSet === "function" && fhSet() ? fhDashHtml() : welcomeHtml()) : MODE === "pet" ? (typeof ptSet === "function" && ptSet() ? ptDashHtml() : welcomeHtml()) : MODE === "job" ? (typeof jhSet === "function" && jhSet() ? jhDashHtml() : welcomeHtml()) : MODE === "collection" ? (typeof clSet === "function" && clSet() ? clDashHtml() : welcomeHtml()) : MODE === "cooking" ? (typeof ckSet === "function" && ckSet() ? ckDashHtml() : welcomeHtml()) : !S.city && !S.name ? welcomeHtml() : dayHubHomeHtml(order)) + cards +
@@ -1670,7 +1670,7 @@ document.addEventListener("click", e => {
   const ne = e.target.closest && e.target.closest("[data-noteedit]");
   if (ne) { NOTE_EDIT = ne.dataset.noteedit; openQA("note"); return; }
   if (e.target.classList && e.target.classList.contains("sheet")) {         // tap on the dim backdrop
-    if (e.target.id === "sheet") closeSettings(); else if (e.target.id === "pulseSheet" || e.target.id === "askSheet" || e.target.id === "forgetSheet") e.target.classList.add("hidden");
+    if (e.target.id === "sheet") closeSettings(); else if (e.target.id === "pulseSheet" || e.target.id === "askSheet" || e.target.id === "forgetSheet" || e.target.id === "dpShop") e.target.classList.add("hidden");
     else if (e.target.id === "qa" && QA_DIRTY) toast("Not saved yet - tap Save to keep it, or ✕ to throw it away");   // v1.63.2: a tap outside never loses what you typed
     else closeQA(); return;
   }
@@ -1716,7 +1716,7 @@ document.addEventListener("click", e => {
   if (ds.update) { applyUpdate(); return; }
   if (ds.ya) { yaGo(); return; }                                        // v2.10 Your AI
   if (ds.updcheck) { updCheckNow(); return; }                          // v1.58.15 ⚙ Check for updates
-  if (ds.dphide) { try { localStorage.setItem(dpCardKey(), "hide"); } catch (e) { } render(); toast("Hidden"); return; }   // 2.36 the printable card
+  if (ds.dpmore || ds.dphide || ds.dpshop || ds.dpshopclose) { dpClick(ds); return; }   // 12/22 the printables (features.js): open a card, Hide it, 🛍️ Printables
   if (ds.seen) { S.seenVersion = VERSION; saveLocal(); render(); if (typeof hubPanStart === "function" && !window.scrollY) hubPanStart(500); return; }   // v1.59.4 the note read: on to the glide
   if (ds.tact) { const f = TOAST_ACT; TOAST_ACT = null; if (f) f(); return; }
   if (ds.install && INSTALL_EVT) { INSTALL_EVT.prompt(); INSTALL_EVT.userChoice.finally(() => { INSTALL_EVT = null; drawInstallBox(); render(); }); return; }
@@ -2091,6 +2091,7 @@ function drawSettings() {
   if (typeof bxSetBox === "function") bxSetBox(tb);                        // v1.73 Tools: Calendar, Notes, Calculator (basics.js), every Hub
   tipSetBox(document.getElementById("bxSetBox") || tb);                    // v1.74 Tiny Tipster on / off, right under Tools
   mbSetBox(document.getElementById("tipSetBox") || document.getElementById("bxSetBox") || tb);   // v2.09 the Marvel Bar on / off
+  dpSetBox(document.getElementById("mbSetBox") || document.getElementById("tipSetBox") || document.getElementById("bxSetBox") || tb);   // 12/22 🛍️ Printables (features.js), the website only
   let ib = document.getElementById("installBox");
   if (!ib) { ib = document.createElement("div"); ib.id = "installBox"; document.getElementById("cardList").before(ib); }
   drawInstallBox();
@@ -2490,18 +2491,6 @@ function hlLoad() {
       try { render(); const g = document.getElementById("sheet"); if (g && !g.classList.contains("hidden")) drawFamBox(); } catch (e) { /* the next draw shows it */ } });   // a failed load tries again next time
 }
 // What's new, then (once that is put away) the question about another Hub on this phone.
-// 2.36 (Scott 12/22 "Yes, both"): our first printable, on Day Hub's home - the website only. The Play app never shows it (Google's
-// payment rules), no other Hub shows it, and Hide puts it away for good on that phone. Off after 2027-06-30.
-const DP_CARD = { key: "dp01", until: "2027-06-30", url: "https://whop.com/commander-marvel-por-picks/2027-life-planner-botanical-life/" };
-const dpCardKey = () => APP_ID + "." + DP_CARD.key;
-function dpCardHtml() {
-  if (MODE !== "day" || STORE_MODE || /MarvelHubApp|; wv\)/.test(navigator.userAgent || "") || today() > DP_CARD.until) return "";
-  try { if (localStorage.getItem(dpCardKey()) === "hide") return ""; } catch (e) { /* no storage: show it */ }
-  return `<section class="card dp-card"><h3><span class="ci">🖨️</span>New from Marvel: the 2027 Life Planner</h3><div class="body">
-    <div class="today-line">118 printable pages: monthly calendars, weekly plans, habits, budget, meal plans and more. Instant PDF download, $6.99.</div>
-    <div style="margin-top:10px"><a class="btn sm" href="${esc(DP_CARD.url)}" target="_blank" rel="noopener">Get the printable</a>
-    <button class="btn sm ghost" data-dphide="1">Hide</button></div></div></section>`;
-}
 const homeNews = () => { const n = whatsNewHtml(); return (n || (typeof hlAskHtml === "function" ? hlAskHtml() : "")) + (typeof hlHomeHtml === "function" ? hlHomeHtml() : ""); };   // v2.16 + the car before a road trip, the sitter sheet
 // v1.62 NEW ON TV - FROM MARVEL MAGIC (Scott 11/14: shows plugged in any of our apps come from Marvel Magic): magicfeed.js, fetched for
 // Day, Family and Money Hub only and never in the Google Play apps (store mode: Marvel Magic has its own membership).

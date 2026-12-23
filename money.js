@@ -300,8 +300,8 @@ function showMh(tab) {
   const viz = typeof mvNavHtml === "function";                          // v1.45: every page in the control-room look + the Home · Payments · ＋ · Goals · More bar
   el.innerHTML = `<div class="sheet-body${MH_TAB === "bills" || MH_TAB === "goals" || viz ? " mhp-sheet" : ""}${viz ? " mv-sheet" : ""}"><div class="grab"></div>
     <div class="sheet-head"><h2>${T[1]} ${T[2]}</h2><button class="icon-btn" data-mhclose="1" aria-label="Close">✕</button></div>
-    <div class="home-pane">${mhPane()}</div><p class="fine" id="mhMsg">${MH_MSG ? "⚠️ " + esc(MH_MSG) : ""}</p>
-    <nav class="auto-tabs${viz ? " mv-tabs" : ""}" aria-label="Money Hub">${viz ? mvNavHtml(MH_TAB) : MH_TABS.map(([k, i, l]) => `<button class="${MH_TAB === k ? "on" : ""}" data-mhtab="${k}" aria-current="${MH_TAB === k ? "page" : "false"}"><span>${i}</span>${l}</button>`).join("")}</nav></div>`;
+    <div class="home-pane">${mhPane()}${dpCtxHtml(MH_TAB)}</div><p class="fine" id="mhMsg">${MH_MSG ? "⚠️ " + esc(MH_MSG) : ""}</p>
+    <nav class="auto-tabs${viz ? " mv-tabs" : ""}" aria-label="Money Hub">${viz ? mvNavHtml(MH_TAB) : MH_TABS.map(([k, i, l]) => `<button class="${MH_TAB === k ? "on" : ""}" data-mhtab="${k}" aria-current="${MH_TAB === k ? "page" : "false"}"><span>${i}</span>${l}</button>`).join("")}</nav></div>`;   // 12/22 dpCtxHtml: a printable that fits this page (features.js)
   el.classList.remove("hidden");
   const on = el.querySelector(".auto-tabs .on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
 }

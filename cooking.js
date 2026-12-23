@@ -379,8 +379,8 @@ function showCk(tab, push) {
   el.setAttribute("aria-label", title);
   el.innerHTML = `<div class="sheet-body ck-sheet ck-t-${CK_TAB}">
     <div class="ck-head"><button class="ck-round" ${CK_STACK.length ? 'data-ckback="1"' : 'data-ckclose="1"'} aria-label="Back">‹</button>${ckBrand()}<button class="ck-round" data-ckclose="1" aria-label="Close">✕</button></div>
-    <div class="ck-pane">${ckPane()}</div><p class="fine ck-msg" id="ckMsg">${CK_MSG ? "⚠️ " + esc(CK_MSG) : ""}</p>
-    <nav class="ck-tabs" aria-label="Cooking Hub">${ckNavHtml(CK_TAB)}</nav></div>`;
+    <div class="ck-pane">${ckPane()}${dpCtxHtml(CK_TAB)}</div><p class="fine ck-msg" id="ckMsg">${CK_MSG ? "⚠️ " + esc(CK_MSG) : ""}</p>
+    <nav class="ck-tabs" aria-label="Cooking Hub">${ckNavHtml(CK_TAB)}</nav></div>`;   // 12/22 dpCtxHtml: a printable that fits this page (features.js)
   el.classList.remove("hidden");
   if (keep) { const b = el.querySelector(".sheet-body"); b.style.animation = "none"; b.scrollTop = keep; }
   if (CK_TAB === "rec") ckStarsFill(CK_CUR);
