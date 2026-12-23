@@ -344,7 +344,7 @@ def t_schedule(b, base):
     check("› shows tomorrow", "Tomorrow" in a.card("schedule"), a.card("schedule")[:160])
     a.page.click('[data-day="0"]')
     a.qa("event", {"title": "<img src=x onerror=window.__xss=1>", "date": "2026-10-01", "time": "10:00"})
-    check("typed HTML is shown as text, never run", a.js("!window.__xss && !document.querySelector('#cards img')"))
+    check("typed HTML is shown as text, never run", a.js("!window.__xss && !document.querySelector('#cards img:not(.dp-pic):not(.dp-big):not(.dp-cpic):not(.dp-shot)')"))   # 2.36: the printables card's own picture is allowed
     ics = a.js("icsFor('events:' + S.events.find(e=>e.title==='Gym').id).text")
     check(".ics export has the repeat rule + alarm", "RRULE:FREQ=WEEKLY" in ics and "TRIGGER:-PT15M" in ics and "BEGIN:VALARM" in ics)
     a.close()
