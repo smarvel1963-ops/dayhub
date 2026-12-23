@@ -85,6 +85,7 @@ def first_open(b, base):
     check("...with Start and Skip", a.js("[...document.querySelectorAll('#svApp .sv-welcome button')].map(b => b.innerText.trim()).join('|')").count("Start") == 1 and "Skip" in t)
     a.tap("Start", exact=True); t = a.text()
     check("Start: Overview, empty and honest - $0.00 recorded, nothing made up", a.at() == "home" and "$0.00" in t and "Record your first saving" in t and "Nothing recorded yet" in t, t[:400])
+    t = re.sub(r"Free for \d+ more days? Then \$[\d.]+/(month|year)[^,]*, cancel any time\.( Already bought it\?)?", "", t)   # v2.35: the free-month line (Scott 12/22 prices) is the one price allowed here
     check("...no sample stores, prices or savings anywhere, no price or Pro words for the app", not re.search(r"\$[1-9]", t) and not re.search(r"\b(Walmart|Kroger|Costco|Rakuten|Ibotta|Amazon|Sunrise Saver|DEMO)\b", t) and not re.search(r"\b(Pro|free trial|subscribe now|upgrade)\b", t, re.I), re.findall(r".{20}\$[1-9].{10}", t)[:3])
     check("...the tip helper shows one small tip, with Next tip and Hide tips", "Tip." in t and "Next tip" in t and "Hide tips" in t)
     first = a.js("document.querySelector('#svApp .sv-tip p').innerText"); a.tap("Next tip"); check("Next tip shows another", a.js("document.querySelector('#svApp .sv-tip p').innerText") != first)
