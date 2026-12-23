@@ -28,6 +28,7 @@ const BX_HUB = {
   seniorhub: ["#175566", "Your plans and bills", "The plumber's name, what the store said, anything to remember."],
   granthub: ["#1f4f2c", "Grant deadlines, tasks and reports", "What the sponsor said, who to call, what to gather."],
   legacyhub: ["#163a2a", "Review dates and checklist steps", "Questions for the lawyer, names to remember, ideas for your story."],
+  savingshub: ["#c64d14", "Bills, renewals, coupon end dates and goals", "Store hours, sizes to buy, what to ask about."],
   collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
@@ -134,6 +135,7 @@ const BX_OWN = {
   grant(from, to, add) { if (S.gh && typeof ghDates === "function") ghDates().forEach(x => add(x.d, x.t, x.k === "d" ? "🗓️" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Grant Hub: its deadlines, tasks and reports (grant.js)
   legacy(from, to, add) { if (typeof lgDates === "function" && !(typeof lgLocked === "function" && lgLocked())) lgDates().forEach(x => add(x.d, x.t, x.k === "d" ? "📄" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Legacy Hub: its review and expiry dates, on this phone only (never sent to Google Calendar)
   tool(from, to, add) { if (typeof tkDates === "function") tkDates().forEach(x => add(x.d, x.t, x.k === "svc" ? "🔧" : x.k === "loan" ? "🧰" : "🛡️", x.k === "war" ? "deadline" : "task", {})); },   // Tool Hub: its service, loan and warranty dates, on this phone only
+  savings(from, to, add) { if (S.sv && typeof svDates === "function") svDates(from, to).forEach(x => add(x.d, x.t, x.i, x.k, { sub: x.sub })); },   // Savings Hub: bills, renewals, coupon end dates, goal dates (savings.js)
   senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
@@ -745,6 +747,7 @@ function bxGcalList() {
     P.shots.forEach(s => { const p = pet(s.pet); if (p) one(`ps:${s.id}`, s.due, `💉 ${p.name}: ${s.name || "shot"} due`); });
     P.visits.forEach(v => { const p = pet(v.pet); if (p) one(`pv:${v.id}`, v.date, `🩺 ${p.name}: vet visit${v.reason ? " · " + v.reason : ""}`, { time: bxIsT(v.time) ? v.time : "", where: v.vet || "" }); }); }
   if (MODE === "grant" && S.gh && typeof ghDates === "function") ghDates().forEach(x => one(`g${x.id}`, x.d, `${x.k === "d" ? "🗓️" : "✅"} ${x.t}`));   // Grant Hub: each deadline, task and report
+  if (MODE === "savings" && S.sv && typeof svGcal === "function") svGcal().forEach(x => one(`sv${x.id}`, x.d, x.t));   // Savings Hub: the next bill, renewal and coupon end date
   if (MODE === "senior" && S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => one(`sb:${b.id}`, b.due, `🧾 ${b.who}${b.amt ? " " + money(b.amt) : ""}`));   // Senior Hub: the next time each bill is due
   if (MODE === "job" && S.jh && S.jh.jobs && typeof S.jh.jobs === "object") Object.values(S.jh.jobs).forEach(x => {
     if (!x || !x.id || !x.t) return;

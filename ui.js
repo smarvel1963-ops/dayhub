@@ -771,6 +771,7 @@ function render() {
   if (!NPL) { document.body.classList.remove("hub-locked"); const c = document.getElementById("cards"); if (c && c.querySelector(".np-lock")) c.innerHTML = ""; }   // unlocked: the lock goes
   if (NPL && MODE === "senior" && typeof snLook === "function") snLook();   // Senior Hub's lock in its own colors and big sizes
   if (NPL) { document.body.classList.add("hub-locked"); document.getElementById("cards").innerHTML = npLockHtml(); mbSlot(); paintUpd(); aiPaint(); return; }
+  if (MODE === "savings" && typeof svRender === "function") { svRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Savings Hub draws its own pages (savings.js, savingspages.js)
   if (MODE === "senior" && typeof snRender === "function") { snRender(); mbLoad(); paintUpd(); aiPaint(); return; }   // Senior Hub draws its own page (senior.js); nothing else of this screen is used
   if (MODE === "grant" && typeof ghRender === "function") { ghRender(); mbLoad(); paintUpd(); aiPaint(); return; }      // Grant Hub draws its own pages (grant.js, grantpages.js)
   if (MODE === "legacy" && typeof lgRender === "function") { lgRender(); mbLoad(); paintUpd(); aiPaint(); return; }     // Legacy Hub draws its own pages (legacy.js, legacypages.js)
@@ -2022,6 +2023,7 @@ function mbHere() {                                                         // n
   if (MODE === "tool") return false;                                       // Tool Hub: its own search with hints is there instead
   if (MODE === "senior" || MODE === "grant") return false;                // its own "Say what you need" button / Grant Hub's own search box with hints is there instead
   if (MODE === "legacy") return false;                                     // Legacy Hub: its own search with hints is there instead
+  if (MODE === "savings") return false;                                    // Savings Hub: its own search box with hints is there instead
   if (!switchOn("MARVEL_BAR") || !c || document.body.classList.contains("hub-locked") || mbRead().off) return false;
   return !c.querySelector(HUB_HELLO + ', input[type="search"]');
 }
@@ -2535,8 +2537,8 @@ checkUpdate();
 setInterval(checkUpdate, 30 * 60000);
 setInterval(() => { if (S.mail.on && mReady()) scanMail(); }, 20 * 60000);
 checkReminders();
-if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
+if (!RENEWING) { syncOnOpen(true); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings") { maybeBrief(); hubPanOpen(); tourMaybe(); } }     // v1.59.2 opens on the art, then glides to the useful part; v1.68 a Hub's first open: the tour
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (typeof hlPickup === "function") hlPickup(); loadTokens(); if (autoRenew()) return; recheckPro(); VIEW = today(); render(); checkReminders(); syncOnOpen(); if (MODE !== "senior" && MODE !== "grant" && MODE !== "legacy" && MODE !== "tool" && MODE !== "savings") maybeBrief(); hcLoad(); hlLoad(); mfLoad(); if (Date.now() - UPD_ASKED > 60000) checkUpdate(); } });   // v1.59.4 an app reopened from memory asks too (Scott 11/08: "dont see updates coming across all my apps")
 if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", HOME_URL)).catch(() => {});
 
 // VOICE FILL (Scott 11/24: "all aps must have microphone to right on any box for use to voice fill any input box all apps old and new";
