@@ -1,0 +1,245 @@
+/* SAVE AS: emergencytiles.css - LOCATION: C:/MarvelApps/dayhub/emergencytiles.css
+ * EMERGENCY HUB - "Rescue Red", the look in Scott's 12/21 design package (handoff README: burgundy #6B1928, red #A51F34, graphite #202127,
+ * ivory #F5F4F2, card #FFFEFD, soft red #FAE9E9, text #28272D, positive #177B50, amber #9E5D13; Inter 400/700). Phones: a bottom bar
+ * (Home / Checklist / Supplies / Plans / More). Computers: the grouped side menu (232 px). Every status is a color AND words.
+ * Everything sits under #emApp or body.emapp, so no other Hub can be touched by it. Word size: the engine's own. Dark: html[data-emdark].
+ * Tests: tests/test_emergency.py. */
+body.emapp { --bg: #f5f4f2; --card: #fffefd; --tile: #fdf6f5; --line: #e4dcda; --soft: #f8e7e8; --softl: #eccacf; --ink: #28272d; --mute: #625c60; --red: #a51f34; --red2: #8c1a2c;
+  --burg: #6b1928; --head: #6b1928; --nav: #24242a; --navi: #efebeb; --navm: #c9c3c6; --green: #136a45; --greenbg: #e2f1e9; --amber: #8f5410; --amberbg: #fdf3e1; --dim: #eeebea; --dimi: #57525a;
+  --focus: #a51f34; --sans: Inter, "Segoe UI", Roboto, Arial, sans-serif; color-scheme: light; }
+html[data-emdark] body.emapp { --bg: #17171b; --card: #222228; --tile: #26242a; --line: #3b3a42; --soft: #3a1f26; --softl: #5e2c37; --ink: #f2efef; --mute: #c3bcbf; --red: #c42a43; --red2: #d63a53;
+  --burg: #ffb8c3; --head: #ffc7cf; --nav: #101013; --navi: #efebeb; --navm: #b9b2b5; --green: #79d8a8; --greenbg: #173428; --amber: #f2bc72; --amberbg: #3a2b15; --dim: #303036; --dimi: #d4cfd1;
+  --focus: #ffb8c3; color-scheme: dark; }
+html:has(body.emapp) { background: var(--bg, #f5f4f2); }
+body.emapp { background: var(--bg); color: var(--ink); max-width: none; padding: 0; margin: 0; min-height: 100vh; font: 400 16px/1.45 var(--sans); -webkit-text-size-adjust: 100%; overflow-wrap: break-word; }
+/* the engine's own screen stays hidden: this Hub draws its own */
+body.emapp #hero, body.emapp #cards, body.emapp #fab, body.emapp > nav:not(#emApp nav), body.emapp #mbBtn, body.emapp .mb-fab { display: none !important; }
+body.emapp.em-lockscroll { overflow: hidden; }
+body.emapp #sheet label:has(#setPack), body.emapp #sheet h3:has(+ #cardList) { display: none !important; }   /* its own rule: an older phone that does not know :has() drops only this one */
+body.emapp #sheet :is(#setPack, #cardList, #setJump, #simpleBox, #sceneBox, #tourSetBtn) { display: none !important; }   /* this Hub has its own */
+body.emapp #sheet label[hidden] { display: none !important; }   /* the weather town: this Hub has no weather feed, only official links */
+body.emapp #updBar { position: sticky; top: 0; z-index: 40; }
+body.emapp #toast { left: 50%; bottom: 6.2rem; max-width: min(92vw, 27rem); background: #2a2930; color: #fff; font: 500 1rem/1.35 var(--sans); border-radius: .6rem; z-index: 60; }
+body.emapp #toast button { color: #fff; text-decoration: underline; background: none; min-height: 2.75rem; }
+
+#emApp, #emApp * { box-sizing: border-box; }
+#emApp [hidden] { display: none !important; }
+#emApp button, #emApp input, #emApp textarea, #emApp select { font: inherit; color: inherit; }
+#emApp button { cursor: pointer; }
+#emApp :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#emApp h1:focus, #emApp h2:focus { outline: 0; }
+#emApp .em-i { flex: none; display: block; }
+#emApp p { margin: .3rem 0; }
+#emApp a { color: var(--red); font-weight: 600; }
+html[data-emdark] #emApp a { color: var(--burg); }
+#emApp .em-wrap { min-height: 100vh; }
+#emApp main.em-main { max-width: 36rem; margin: 0 auto; padding-bottom: 6.5rem; min-width: 0; }
+#emApp .em-wrap.solo main.em-main { padding-bottom: 2rem; }
+#emApp section.em-s { padding: 0 1rem 1.2rem; }
+#emApp .em-side { display: none; }
+
+/* the top: back, the name, search */
+#emApp .em-top { display: grid; grid-template-columns: 2.9rem 1fr 2.9rem; align-items: center; gap: .3rem; padding: .55rem .6rem .35rem; }
+#emApp .em-sp { width: 2.9rem; }
+#emApp .em-rd { width: 2.9rem; height: 2.9rem; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); padding: 0; }
+#emApp .em-rd:hover { background: var(--soft); }
+#emApp .em-logo { text-align: center; line-height: 1.1; min-width: 0; }
+#emApp .em-logo b { display: block; font: 700 1.05rem/1.1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--head); }
+#emApp .em-logo small { display: block; font: 600 .82rem/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+#emApp .em-pt, #emApp .em-topsearch { display: none; }
+
+/* headings */
+#emApp h1 { font: 700 1.85rem/1.12 var(--sans); color: var(--head); margin: .2rem 0 .35rem; letter-spacing: -.015em; text-wrap: balance; }
+#emApp h2 { font: 700 1.2rem/1.2 var(--sans); color: var(--head); margin: 0 0 .5rem; }
+#emApp h3 { font: 700 1.08rem/1.2 var(--sans); color: var(--head); margin: 0 0 .2rem; }
+#emApp .em-h2 { margin: 1.1rem 0 .4rem; }
+#emApp .em-eye { font: 700 .85rem/1.2 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--red); margin: .6rem 0 0; }
+html[data-emdark] #emApp .em-eye { color: var(--burg); }
+#emApp .em-sub { color: var(--mute); font-size: 1rem; margin: 0 0 .6rem; }
+#emApp .em-hd { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .3rem 1rem; margin-bottom: .4rem; }
+#emApp .em-hd > div { flex: 1 1 16rem; min-width: 0; }
+#emApp .em-fine { color: var(--mute); font-size: .9rem; }
+#emApp .em-ctr { text-align: center; }
+#emApp .em-pre { white-space: pre-line; }
+
+/* the 911 line: information, never a button that dials */
+#emApp .em-911 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1rem; background: var(--soft); border: 1px solid var(--softl); border-radius: .6rem; padding: .7rem 1rem; margin: .5rem 0 .8rem; }
+#emApp .em-911 > div { flex: 1 1 15rem; min-width: 0; }
+#emApp .em-911 b { display: block; color: var(--burg); font-size: 1.05rem; line-height: 1.3; }
+#emApp .em-911 p { color: var(--ink); font-size: .9rem; margin: .15rem 0 0; }
+#emApp .em-911 a { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; color: var(--red); text-decoration: none; }
+html[data-emdark] #emApp .em-911 a { color: var(--burg); }
+
+/* buttons */
+#emApp .em-btn { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3rem; padding: .55rem 1rem; margin: .5rem 0; border: 0; border-radius: .5rem; background: var(--red); color: #fff; font: 700 1rem/1.2 var(--sans); text-align: center; }
+#emApp .em-btn:hover { background: var(--red2); }
+#emApp .em-btn.ghost { background: var(--card); color: var(--burg); border: 1px solid var(--line); }
+#emApp .em-btn.ghost:hover { background: var(--soft); }
+#emApp .em-btn.red { background: var(--red); }
+#emApp .em-btn.add { width: auto; flex: none; margin: .2rem 0 .4rem; }
+#emApp .em-mini { flex: none; align-self: center; min-height: 2.75rem; padding: .3rem .8rem; margin: .3rem .6rem .3rem 0; border: 1px solid var(--softl); border-radius: .45rem; background: var(--soft); color: var(--burg); font: 600 .9rem/1.2 var(--sans); }
+#emApp .em-mini.on { background: var(--greenbg); color: var(--green); border-color: transparent; }
+#emApp .em-a { display: inline-flex; align-items: center; gap: .2rem; min-height: 2.75rem; border: 0; background: none; color: var(--red); font: 600 .9rem/1.2 var(--sans); padding: 0 .2rem; }
+html[data-emdark] #emApp .em-a { color: var(--burg); }
+#emApp .em-alink { display: block; width: 100%; min-height: 2.75rem; margin: .6rem 0; border: 0; background: none; color: var(--mute); font: 500 .92rem/1.3 var(--sans); text-decoration: underline; }
+
+/* badges: always words */
+#emApp .em-b { display: inline-flex; align-items: center; flex: none; padding: .2rem .55rem; border-radius: .4rem; background: var(--soft); color: var(--burg); font: 600 .85rem/1.25 var(--sans); white-space: nowrap; }
+#emApp .em-b.green { background: var(--greenbg); color: var(--green); }
+#emApp .em-b.amber { background: var(--amberbg); color: var(--amber); }
+#emApp .em-b.dim { background: var(--dim); color: var(--dimi); }
+
+/* the number tiles */
+#emApp .em-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: .5rem 0 .8rem; }
+#emApp .em-stat { background: var(--tile); border: 1px solid var(--line); border-radius: .65rem; padding: .75rem .8rem; min-width: 0; color: var(--red); }
+html[data-emdark] #emApp .em-stat { color: var(--burg); }
+#emApp .em-stat .em-i { background: var(--soft); border-radius: .4rem; padding: .25rem; box-sizing: content-box; }
+#emApp .em-stat b { display: block; font: 700 1.45rem/1.15 var(--sans); color: var(--head); margin-top: .4rem; overflow-wrap: anywhere; }
+#emApp .em-stat span { display: block; color: var(--mute); font-size: .875rem; line-height: 1.3; }
+#emApp .em-stat.amber { background: var(--amberbg); }
+#emApp .em-stat.amber span { color: var(--ink); }
+
+/* cards and notes */
+#emApp .em-card { background: var(--card); border: 1px solid var(--line); border-radius: .7rem; padding: 1rem; margin: .6rem 0; min-width: 0; }
+#emApp .em-card.empty { border-style: dashed; }
+#emApp .em-card.empty p { color: var(--mute); }
+#emApp .em-note { background: var(--soft); border: 1px solid var(--softl); border-radius: .6rem; padding: .75rem 1rem; margin: .8rem 0; }
+#emApp .em-note b { display: block; color: var(--burg); }
+#emApp .em-note p { color: var(--ink); font-size: .92rem; }
+#emApp .em-note a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+#emApp .em-note.plain { background: var(--card); border-color: var(--line); }
+#emApp .em-ch { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+#emApp .em-ch h2 { margin: 0; }
+#emApp .em-split { display: flex; justify-content: space-between; gap: .5rem; color: var(--mute); font-size: .92rem; }
+#emApp .em-split b { color: var(--head); }
+#emApp .em-prog { height: .6rem; border-radius: 1rem; background: var(--soft); overflow: hidden; margin: .6rem 0 .4rem; }
+#emApp .em-prog i { display: block; height: 100%; background: var(--red); border-radius: 1rem; }
+
+/* lists of records */
+#emApp .em-list { background: var(--card); border: 1px solid var(--line); border-radius: .65rem; overflow: hidden; margin: .6rem 0; }
+#emApp .em-card .em-list { margin: .5rem 0; }
+#emApp .em-rw { display: flex; align-items: stretch; border-top: 1px solid var(--line); min-width: 0; }
+#emApp .em-list > .em-rw:first-child, #emApp .em-list > a.em-row:first-child, #emApp .em-list > details:first-child { border-top: 0; }
+#emApp .em-row { display: flex; align-items: center; gap: .7rem; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; row-gap: .45rem; min-height: 3.3rem; padding: .65rem .85rem; border: 0; background: none; text-align: left; color: var(--ink); text-decoration: none; font-weight: 400; }
+#emApp a.em-row { border-top: 1px solid var(--line); }
+#emApp button.em-row:hover, #emApp a.em-row:hover { background: var(--tile); }
+#emApp .em-row > .em-i { color: var(--red); }
+html[data-emdark] #emApp .em-row > .em-i { color: var(--burg); }
+#emApp .em-row .t { flex: 1 1 8rem; min-width: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+#emApp .em-row .t small { display: block; font-weight: 400; color: var(--mute); font-size: .88rem; margin-top: .1rem; }
+#emApp .em-row .chev { color: var(--mute); }
+#emApp .em-row .em-b { margin-left: auto; }
+#emApp .em-task .box { flex: none; width: 1.5rem; height: 1.5rem; border: 2px solid var(--mute); border-radius: .35rem; display: grid; place-items: center; color: #fff; }
+#emApp .em-task.y .box { background: var(--green); border-color: var(--green); }
+html[data-emdark] #emApp .em-task.y .box { color: #10261c; }
+#emApp .em-row.app .em-ap { width: 2.6rem; height: 2.6rem; border-radius: .6rem; flex: none; }
+#emApp .em-row.app .send { font-style: normal; font-weight: 700; color: var(--red); }
+html[data-emdark] #emApp .em-row.app .send { color: var(--burg); }
+#emApp details.em-q { border-top: 1px solid var(--line); padding: 0 .9rem; }
+#emApp details.em-q summary { min-height: 2.9rem; padding: .7rem 0; font-weight: 600; cursor: pointer; }
+#emApp details.em-q p { color: var(--ink); padding-bottom: .7rem; }
+#emApp .em-facts { margin: .2rem 0; }
+#emApp .em-facts div { display: grid; grid-template-columns: minmax(6rem, 38%) 1fr; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+#emApp .em-facts div:first-child { border-top: 0; }
+#emApp .em-facts dt { color: var(--mute); }
+#emApp .em-facts dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+/* chips (filters) and switches */
+#emApp .em-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .6rem 0; }
+#emApp .em-chips button { min-height: 2.75rem; padding: .3rem .95rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--burg); font: 600 .9rem/1.2 var(--sans); }
+#emApp .em-chips button.on { background: var(--soft); border-color: var(--red); }
+#emApp .em-sw { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 3.3rem; padding: .6rem .85rem; border: 0; background: none; text-align: left; color: var(--ink); }
+#emApp .em-sw .t { flex: 1; font-weight: 600; } #emApp .em-sw .t small { display: block; font-weight: 400; color: var(--mute); font-size: .88rem; }
+#emApp .em-sw u { text-decoration: none; color: var(--mute); font-size: .9rem; }
+#emApp .em-sw em { flex: none; width: 3rem; height: 1.75rem; border-radius: 1rem; background: var(--dim); border: 1px solid var(--line); position: relative; }
+#emApp .em-sw em::after { content: ""; position: absolute; top: .15rem; left: .15rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: left .15s; }
+#emApp .em-sw[aria-checked="true"] em { background: var(--red); border-color: var(--red); }
+#emApp .em-sw[aria-checked="true"] em::after { left: 1.45rem; }
+#emApp .em-list > .em-sw + .em-rw, #emApp .em-list > .em-rw + .em-sw { border-top: 1px solid var(--line); }
+#emApp .em-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: .45rem; }
+#emApp .em-ans { min-height: 3rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); color: var(--ink); font-weight: 600; }
+#emApp .em-ans:nth-child(2) { font-size: 1.12rem; } #emApp .em-ans:nth-child(3) { font-size: 1.25rem; }
+#emApp .em-ans.on { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* typing boxes (the shared voice fill puts a mic at the right end of each) */
+#emApp label { display: block; font: 600 .95rem/1.3 var(--sans); color: var(--ink); margin: .6rem 0 0; }
+#emApp .em-field { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); margin: .3rem 0 .5rem; position: relative; }
+#emApp .em-field:focus-within { border-color: var(--red); box-shadow: 0 0 0 2px var(--soft); }
+#emApp .em-field input, #emApp .em-field textarea, #emApp .em-field select { flex: 1; min-width: 0; width: 100%; border: 0; background: none; padding: .7rem .8rem; font-size: 1.05rem; outline: none; line-height: 1.35; min-height: 3rem; }
+#emApp .em-field textarea { min-height: 6.5rem; resize: vertical; }
+#emApp .em-field select { appearance: auto; }
+#emApp .em-field select option { background: var(--card); color: var(--ink); }
+#emApp .em-field .lead { display: grid; place-items: center; padding-left: .7rem; color: var(--mute); }
+#emApp .em-search { position: relative; margin: .4rem 0 .6rem; }
+#emApp .em-search .em-field { margin: 0; }
+#emApp .em-hints { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 100%; z-index: 25; background: var(--card); border: 1px solid var(--line); border-radius: 0 0 .6rem .6rem; box-shadow: 0 8px 20px rgba(30, 20, 20, .15); }
+#emApp .em-hints:empty { display: none; }
+#emApp .em-hints button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.9rem; padding: .5rem .85rem; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; color: var(--ink); }
+#emApp .em-hints .t { flex: 1; min-width: 0; } #emApp .em-hints em { font-style: normal; color: var(--mute); font-size: .85rem; }
+#emApp .em-hints mark { background: var(--soft); color: var(--burg); }
+
+/* the overview */
+#emApp .em-hero { position: relative; background: #202127; border-radius: .7rem; overflow: hidden; margin: .6rem 0; min-height: 15rem; display: flex; }
+#emApp .em-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 68% 50%; }
+#emApp .em-hero-in { position: relative; flex: 1; padding: 1.2rem 1.1rem; background: linear-gradient(90deg, rgba(34, 35, 41, .95) 0%, rgba(34, 35, 41, .82) 60%, rgba(34, 35, 41, .35) 100%); color: #fff; }
+#emApp .em-hero .em-eye { color: #f6c4cc; margin: 0; }
+#emApp .em-hero h1 { color: #fff; margin: .35rem 0; }
+#emApp .em-hero p { color: #ece8e8; }
+#emApp .em-hero .em-btn { width: auto; display: inline-flex; margin-top: .8rem; }
+#emApp .em-two { display: grid; gap: 0 1rem; }
+#emApp .em-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: .8rem 0; }
+#emApp .em-tool { display: flex; align-items: flex-start; gap: .6rem; min-height: 4.2rem; padding: .75rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--card); text-align: left; color: var(--red); min-width: 0; }
+html[data-emdark] #emApp .em-tool { color: var(--burg); }
+#emApp .em-tool:hover { background: var(--tile); }
+#emApp .em-tool .em-i { background: var(--soft); border-radius: .4rem; padding: .3rem; box-sizing: content-box; }
+#emApp .em-tool span { min-width: 0; } #emApp .em-tool b { display: block; color: var(--head); font-size: .98rem; overflow-wrap: anywhere; }
+#emApp .em-tool small { display: block; color: var(--mute); font-size: .85rem; }
+#emApp .em-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0 .8rem; }
+#emApp .em-pcard .em-btn { margin-bottom: 0; }
+#emApp .em-welcome { max-width: 40rem; margin: 0 auto; }
+#emApp .em-heroimg { display: block; width: 100%; height: auto; border-radius: .7rem; margin: .4rem 0; aspect-ratio: 1000 / 618; object-fit: cover; background: #202127; }
+
+/* the bottom bar (phones) */
+#emApp nav.em-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(40, 20, 20, .08); }
+#emApp nav.em-tabs .em-in { max-width: 36rem; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: .2rem; padding: .35rem .4rem calc(.4rem + env(safe-area-inset-bottom)); }
+#emApp nav.em-tabs button { border: 0; background: none; border-radius: .6rem; min-height: 3.5rem; display: grid; justify-items: center; align-content: center; gap: .15rem; padding: .25rem .1rem; font: 600 .82rem/1.1 var(--sans); color: var(--ink); min-width: 0; }
+#emApp nav.em-tabs button.on { background: var(--soft); color: var(--red); }
+html[data-emdark] #emApp nav.em-tabs button.on { color: var(--burg); }
+
+/* popups */
+#emApp .em-pop { position: fixed; inset: 0; z-index: 50; background: rgba(20, 16, 20, .55); display: flex; align-items: flex-end; justify-content: center; }
+#emApp .em-sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 34rem; max-height: 90vh; overflow: auto; border-radius: 1rem 1rem 0 0; padding: 1.2rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); }
+#emApp .em-pv { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 .9rem/1.45 var(--sans); background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .8rem; max-height: 45vh; overflow: auto; color: var(--ink); }
+
+/* computers: the side menu, wider pages */
+@media (min-width: 900px) {
+  #emApp .em-wrap:not(.solo) { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+  #emApp .em-side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: auto; background: var(--nav); color: var(--navi); padding: 1.3rem .8rem 1rem; }
+  #emApp .em-brand { padding: 0 .55rem 1rem; } #emApp .em-brand b { display: block; font: 700 1.2rem/1.15 var(--sans); letter-spacing: .02em; text-transform: uppercase; color: #fff; }
+  #emApp .em-brand small { display: block; font: 600 .82rem/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--navm); }
+  #emApp .em-grp { margin-top: .7rem; } #emApp .em-grp:first-child { margin-top: 0; }
+  #emApp .em-side button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .45rem .75rem; border: 0; border-radius: .5rem; background: none; color: var(--navi); text-align: left; font: 500 .95rem/1.2 var(--sans); }
+  #emApp .em-side button:hover { background: rgba(255, 255, 255, .08); }
+  #emApp .em-side button.on { background: #a51f34; color: #fff; font-weight: 700; }
+  #emApp .em-own { margin-top: auto; padding: 1rem .55rem 0; font: 700 .85rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--navm); }
+  #emApp main.em-main { max-width: none; margin: 0; padding-bottom: 2rem; }
+  #emApp .em-top { grid-template-columns: auto 1fr minmax(16rem, 22rem); gap: 1rem; padding: .7rem 2rem; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 15; }
+  #emApp .em-wrap.solo .em-top { grid-template-columns: 2.9rem 1fr 2.9rem; }
+  #emApp .em-wrap:not(.solo) .em-logo, #emApp .em-sbtn, #emApp nav.em-tabs { display: none; }
+  #emApp .em-wrap:not(.solo) .em-pt { display: block; margin: 0; font: 700 1.15rem/1.2 var(--sans); color: var(--head); }
+  #emApp .em-topsearch { display: block; } #emApp .em-topsearch .em-search { margin: 0; }
+  #emApp .em-top .em-sp { display: none; }
+  #emApp section.em-s { padding: 1rem 2rem 2rem; max-width: 76rem; }
+  #emApp h1 { font-size: 2.2rem; }
+  #emApp .em-btn { width: auto; display: inline-flex; margin-right: .5rem; min-width: 12rem; }
+  #emApp .em-stats { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+  #emApp .em-two { grid-template-columns: 1fr 1fr; align-items: start; }
+  #emApp .em-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #emApp .em-hero { min-height: 17rem; } #emApp .em-hero img { object-position: right center; }
+  #emApp .em-hero-in { background: linear-gradient(90deg, rgba(34, 35, 41, .96) 0%, rgba(34, 35, 41, .85) 42%, rgba(34, 35, 41, .1) 72%, rgba(34, 35, 41, 0) 100%); padding: 1.6rem 1.4rem; }
+  #emApp .em-hero-in > * { max-width: 34rem; }
+  #emApp .em-pop { align-items: center; } #emApp .em-sheet { border-radius: 1rem; }
+  body.emapp #toast { bottom: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { #emApp .em-sw em::after { transition: none; } }
+@media print { body.emapp #emApp .em-side, body.emapp #emApp nav.em-tabs, body.emapp #emApp .em-top { display: none !important; } }
