@@ -26,6 +26,7 @@ const BX_HUB = {
   moneyhub: ["#22c55e", "Bills, paydays and renewals", "What to ask the bank, money ideas, account reminders."],
   seniorhub: ["#175566", "Your plans and bills", "The plumber's name, what the store said, anything to remember."],
   granthub: ["#1f4f2c", "Grant deadlines, tasks and reports", "What the sponsor said, who to call, what to gather."],
+  legacyhub: ["#163a2a", "Review dates and checklist steps", "Questions for the lawyer, names to remember, ideas for your story."],
   collectionhub: ["#c08a2b", "Reminders", "Pieces to look for, dealers, what someone told you about one."],   // 12/16: it was missing, so it used Day Hub's words
   hubuniverse: ["#6366f1", "The dates from your other Hub apps on this phone", "Anything at all."],
   healthhub: ["#2dd4bf", "Appointments, refills and reminders", "Questions for the doctor, how you felt, what changed."],
@@ -130,6 +131,7 @@ function bxFamilyDates(F, from, to, add) {
 // Each Hub's own data. Read only - nothing here writes.
 const BX_OWN = {
   grant(from, to, add) { if (S.gh && typeof ghDates === "function") ghDates().forEach(x => add(x.d, x.t, x.k === "d" ? "🗓️" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Grant Hub: its deadlines, tasks and reports (grant.js)
+  legacy(from, to, add) { if (typeof lgDates === "function" && !(typeof lgLocked === "function" && lgLocked())) lgDates().forEach(x => add(x.d, x.t, x.k === "d" ? "📄" : "✅", x.k === "d" ? "deadline" : "task", { sub: x.sub })); },   // Legacy Hub: its review and expiry dates, on this phone only (never sent to Google Calendar)
   senior(from, to, add) { if (S.sn && typeof sn === "function") sn().bills.filter(b => !b.off).forEach(b => add(b.due, `${b.who}${b.amt ? ", " + money(b.amt) : ""}`, "🧾", "bill", { sub: "Pay by this day" })); },
   health(from, to, add) {
     if (!S.hh || typeof hh !== "function") return;
