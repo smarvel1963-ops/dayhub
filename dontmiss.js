@@ -210,6 +210,13 @@ async function dmFindWay() {
   try { localStorage.setItem(DM_WAYKEY, JSON.stringify({ from: F.from.trim(), to: F.to.trim(), far: F.far })); } catch (e) { /* private mode */ }
   DM_WAYFORM = null; DM_WAYBUSY = false; DM_KIND = ""; dmPaint(); const b = document.getElementById("dmList"); if (b) b.scrollTop = 0; dmDraw(true);
 }
+// 2.37 SCOTT'S SAVED VIDEOS (12/25: "in my fb messenber i want place uniquily incorporated into my travel app and recipes and also same use vids as
+// well for that"). p.v = the posts and reels he saved for this place (../triphub/tools/places_library.py): "Watch the video" with the page's
+// name, opened on Facebook. The video itself is never copied into the app; each place is on the list once, so its videos sit on its own card.
+const dmVids = p => {
+  const L = (Array.isArray(p.v) ? p.v : []).filter(x => x && /^https:\/\/(www\.)?facebook\.com\//.test(String(x.u || "")));
+  return L.length ? `<div class="dm-vids">${L.map(x => `<a class="dm-b dm-vid" href="${esc(x.u)}" target="_blank" rel="noopener"><span>▶ Watch the video</span>${x.by ? `<small>${esc(x.by)}</small>` : ""}</a>`).join("")}</div>` : "";
+};
 function dmPlaceHtml(p) {
   const M = dmMarks(), tr = dmTrip(), w = dmWish(tr, p.id), st = dmName(p.st), far = dmFar(p), name = tr ? String(tr.name || "my trip") : "", way = DM_ST === DM_WAY && DM_ROUTE ? DM_ROUTE.hits.find(h => h.id === p.id) : null;
   const q = encodeURIComponent(`${p.n}, ${p.a || p.t + ", " + st}`);
@@ -220,6 +227,7 @@ function dmPlaceHtml(p) {
     ${DM_ADD && tr && !w ? `<div class="dm-long" role="group" aria-label="How long would you like there?"><b>How long would you like there?</b><div class="dm-btns">${DM_LONG.map(([m, l]) => `<button class="dm-b" data-dmlong="${p.id}|${m}">${l}</button>`).join("")}</div><small>It goes on the "We'd like to do" list of ${esc(name)}.</small></div>`
     : `<div class="dm-btns">${add}<a class="dm-b" href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener">🚗 Directions</a>
       <button class="dm-b${M.want[p.id] ? " on" : ""}" data-dmwant="${p.id}" aria-pressed="${!!M.want[p.id]}">❤️ Want to go</button><button class="dm-b${M.been[p.id] ? " on" : ""}" data-dmbeen="${p.id}" aria-pressed="${!!M.been[p.id]}">✅ Been there</button></div>`}
+    ${dmVids(p)}
     <p class="dm-links">${p.site ? `<a href="${esc(p.site)}" target="_blank" rel="noopener">Its website</a>` : ""}<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Google reviews and hours</a>${p.wiki ? `<a href="${esc(p.wiki)}" target="_blank" rel="noopener">More about it</a>` : ""}</p>
     ${p.ph && S.photo !== false ? `<p class="fine dm-fine">Photo: ${esc(p.ph.by)}, <a href="${esc(p.ph.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>, ${p.ph.licu ? `<a href="${esc(p.ph.licu)}" target="_blank" rel="noopener">${esc(p.ph.lic)}</a>` : esc(p.ph.lic)}, made smaller.</p>` : ""}${p.eat ? `<p class="fine dm-fine">We picked it, nobody paid to be here. Stars and reviews are on Google.</p>` : ""}</div>`;
 }

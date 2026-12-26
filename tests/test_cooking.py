@@ -12,7 +12,7 @@ Grandma's Recipe Box (gingham, side tabs, Grandma's tip), reminders, what Ask re
 
 RUN:   python tests/test_cooking.py      (from C:/MarvelApps/dayhub)   Exit 0 = all passed.
 """
-import base64, os, sys, tempfile
+import base64, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tests as T
 from playwright.sync_api import sync_playwright
@@ -85,7 +85,8 @@ def main():
         # (later 11/27: classics batch 3, +30; + 53 NHLBI heart-healthy recipes - public domain, US government work, with NHLBI's exact credit line)
         # (11/28: + 279 VA Healthy Teaching Kitchen recipes - public domain, US government work, with VA's exact credit line; Desktop's batch)
         # (12/09: + 7 of our own versions of dishes from the reels in Scott's 11/26 email "food for recipe apps", ids fb-, AI Projects 1094293b)
-        check("511 built-in recipes, 68 of them with their creator's post link (11/29: +25, 12/09: +7 from Scott's reels)", n == 511 and vids == 68, (n, vids))
+        # 12/25: + Desktop's 29 filed 12/12 (never built before) + 12 of our own versions of the dishes in Scott's Facebook Messenger (ids fb-)
+        check("552 built-in recipes, 109 of them with their creator's post link (11/29: +25, 12/09: +7 from Scott's reels, 12/25: +29 Desktop, +12 Messenger)", n == 552 and vids == 109, (n, vids))
         # 11/29 Desktop's 25 (Scott: "so get all those into cooking app"): each keeps its reel + creator; the honey garlic chicken from a soup page is a dinner
         check("11/29 batch: Crockpot Honey Garlic Chicken is on Dinner (not Soups), the lamb shanks and the ravioli are in, each with its reel and creator",
               a.js("(() => { const f = id => CK_BOOK.find(r => r.id === id); const h = f('d-65aa0d0917'), l = f('d-187e434023'), v = f('d-7d1d6b7ae3');"
@@ -94,11 +95,11 @@ def main():
         # steps written fresh, each with its reel link + the page's name; pages Facebook marks "AI content" stay out of the video window
         FBI = ["1139691945689160", "1741763567288165", "1376981877705486", "2305483860404247", "3395173357335065", "1200412888980856", "2480417449382062"]
         check("12/09 batch: 7 recipes from Scott's reels, each with its reel link + creator, not kitchen-tested, on Dinner, steps and amounts",
-              a.js(f"(() => {{ const ids = {FBI!r}; const L = CK_BOOK.filter(r => r.id.startsWith('fb-')); return L.length === 7 && ids.every(i => L.some(r => r.id === 'fb-' + i))"
+              a.js(f"(() => {{ const ids = {FBI!r}; const L = CK_BOOK.filter(r => ids.includes(r.id.slice(3))); return L.length === 7 && ids.every(i => L.some(r => r.id === 'fb-' + i))"
                    " && L.every(r => r.src.url === 'https://www.facebook.com/reel/' + r.id.slice(3) && r.src.by && r.tested === false && r.cat.includes('dinner')"
                    " && r.steps.length >= 5 && r.ing.length >= 6 && r.ing.every(x => x.length === 3 && x[1]) && r.serves > 0 && r.min > 0 && r.blurb && r.tip) })()"))
         check("  the creators: Olive Pot Supper, Slow Cooker Kitchen, Sunday Best Recipes, Easy Crockpot Recipes, Weeknight Kitchen, Tasty Home Kitchen, Country Meat Kitchen",
-              a.js("CK_BOOK.filter(r => r.id.startsWith('fb-')).map(r => r.src.by).join('|')") == "Olive Pot Supper|Slow Cooker Kitchen|Sunday Best Recipes|Easy Crockpot Recipes|Weeknight Kitchen|Tasty Home Kitchen|Country Meat Kitchen")
+              a.js(f"CK_BOOK.filter(r => {FBI!r}.includes(r.id.slice(3))).map(r => r.src.by).join('|')") == "Olive Pot Supper|Slow Cooker Kitchen|Sunday Best Recipes|Easy Crockpot Recipes|Weeknight Kitchen|Tasty Home Kitchen|Country Meat Kitchen")
         check("  the 5 pages Facebook marks AI content are flagged (out of the video window); the pork chops and the stuffed shrimp can show there",
               a.js("(() => { const f = i => CK_BOOK.find(r => r.id === 'fb-' + i); const ai = ['1139691945689160', '1376981877705486', '3395173357335065', '1200412888980856', '2480417449382062'];"
                    " return ai.every(i => f(i).ai === true) && !f('1741763567288165').ai && !f('2305483860404247').ai"
@@ -178,7 +179,7 @@ def main():
         check("733 Vintage Classics load after the page: ids ff-, the credit line exactly, not kitchen-tested, servings + minutes, steps, on their own shelf",
               a.js(f"CK_VINT.length === 733 && CK_VINT.every(r => /^ff-\\d+$/.test(r.id) && r.src.by === {FF!r} && r.tested === false && r.vintage && r.serves > 0 && r.min > 0 && r.ing.length && r.steps.length && r.cat.join() === 'vintage')"))
         check("Vintage Classics stay apart: never in the main list, the Dinner Finder or the day's ideas; the built-in book is still 511",
-              a.js("!ckAll().some(r => /^ff-/.test(r.id)) && !ckDaily(50).some(r => /^ff-/.test(r.id)) && CK_BOOK.length === 511"))
+              a.js("!ckAll().some(r => /^ff-/.test(r.id)) && !ckDaily(50).some(r => /^ff-/.test(r.id)) && CK_BOOK.length === 552"))
         check("no vintage title repeats, and none shows a '(2)' (the second of a shared name reads '... II')",
               a.js("new Set(CK_VINT.map(r => r.t.toLowerCase())).size === 733 && !CK_VINT.some(r => /\\(2\\)/.test(r.t)) && CK_VINT.some(r => r.t === 'Creamy Corn Soup II')"))
         check("Desktop's rule 3: no vintage recipe, card or page names where the old text was found",
@@ -243,10 +244,20 @@ def main():
         check("a 'serves 4-6' recipe shows '4-6 servings', and '5 servings' after +", "4-6 servings" in r1 and "5 servings" in r2, (r1, r2))
         a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("no recipe in the book says who pasted it (Desktop's own note)", not a.js("CK_BOOK.some(r => /pasted by/i.test(JSON.stringify(r)))"))
+        # 12/25 Scott's Facebook Messenger (Desktop's library, added 2026-12-25; "in my fb messenber i want place uniquily incorporated into my travel app and
+        # recipes and also same use vids as well for that"): 12 of our own versions, each with its reel + the page's name; "AI-made post" pages stay out of the video window
+        MSG = {"998783373310308": 1, "1642078420210814": 1, "4732510776977525": 1, "1115299054637596": 0, "1861492414991678": 1, "1712729530275609": 1,
+               "1520538726650761": 0, "1512903594066676": 0, "2565335613970025": 0, "10156329930743761": 0, "1806486409604000": 0, "10154742403592437": 0}
+        check("12/25 Messenger batch: 12 dishes, each once, with its reel link + the page's name, not kitchen-tested, steps and amounts",
+              a.js(f"(() => {{ const M = {json.dumps(MSG)}; const L = CK_BOOK.filter(r => r.id.slice(3) in M && r.id.startsWith('fb-')); return L.length === 12"
+                   " && L.every(r => r.src.url === 'https://www.facebook.com/reel/' + r.id.slice(3) && r.src.by && r.tested === false && r.steps.length >= 4 && r.ing.length >= 3 && r.ing.every(x => x.length === 3 && x[1]) && r.min > 0 && r.blurb)"
+                   " && new Set(CK_BOOK.map(r => r.t.toLowerCase())).size === CK_BOOK.length })()"))
+        check("  the 5 'AI-made' pages keep their link but stay out of the video window; the other 7 are in it",
+              a.js(f"(() => {{ const M = {json.dumps(MSG)}; const V = new Set(ckVideos().map(r => r.id)); return Object.entries(M).every(([i, ai]) => !!CK_BOOK.find(r => r.id === 'fb-' + i).ai === !!ai && V.has('fb-' + i) === !ai) }})()"))
         check("the half-pasted 'One-Pan Garlic Shrimp' (no steps yet) is not in the book", not a.js("CK_BOOK.some(r => /One-Pan Garlic Shrimp/.test(r.t))"))
         a.js("hideCk()"); a.page.wait_for_timeout(100)
-        check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (66 of 68), never a likes count",
-              a.js("CK_BOOK.filter(r => r.src && r.src.kind !== 'pd').every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.kind !== 'pd' && r.src.by).length === 66"))
+        check("every Desktop recipe keeps its Facebook link (reel / post / photo); the creator is named when known (78 of 109), never a likes count",
+              a.js("CK_BOOK.filter(r => r.src && r.src.kind !== 'pd').every(r => /^https:\\/\\/www\\.facebook\\.com\\/(reel\\/|story\\.php|photo\\/)/.test(r.src.url) && !/likes/i.test(r.src.by || '')) && CK_BOOK.filter(r => r.src && r.src.kind !== 'pd' && r.src.by).length === 78"))
         # 11/27: a recipe whose post does not say how many it serves is serves 0 - no stepper, amounts exactly as written (never a made-up 4)
         a.js("ckClick({ ckrec: 'd-c1ec9d2f0e' })"); a.page.wait_for_timeout(250)
         check("a recipe that doesn't say how many it serves (Crockpot Classic Chili): no servings stepper, amounts as written",

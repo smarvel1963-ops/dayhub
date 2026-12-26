@@ -95,3 +95,7 @@ body.tt.ttn .dm-entry small, body.tt.ttn .dm-entry .chev, body:not(.tt) .dm-entr
 @media (min-width: 560px) { #dmSheet .dm-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 700px) and (min-height: 600px) { .dm-btns { grid-template-columns: repeat(4, 1fr); } }
 @media (max-height: 520px) { .dm-map { height: 40vh; min-height: 130px; } .dm-head h2 { font-size: 19px; } .dm-back { height: 40px; } .dm-picks { padding: 0 10px 6px; } }
+/* 2.37 Scott's saved videos on a place's card (dontmiss.js dmVids): a link out with the page's name, never the video itself */
+.dm-vids { display: grid; gap: 8px; margin: 10px 0 0; }
+#dmSheet .dm-b.dm-vid { flex-direction: column; gap: 2px; }
+#dmSheet .dm-b.dm-vid small { font-size: 13px; font-weight: 500; opacity: .8; }

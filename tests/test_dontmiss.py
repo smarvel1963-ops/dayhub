@@ -73,6 +73,9 @@ def t_list(b, base):
     check("each photo names its photographer, its licence and its page", all(p["ph"]["by"].strip() and p["ph"]["lic"] and p["ph"]["page"].startswith("https://commons.wikimedia.org/") for p in ph), [p["id"] for p in ph if not p["ph"]["by"].strip()][:5])
     check("nothing but free licences", all(re.match(r"^(CC BY(-SA)? \d|CC0|Public domain|PD)", p["ph"]["lic"], re.I) for p in ph), sorted({p["ph"]["lic"] for p in ph}))
     check("no photo file without a place", {f[:-5] for f in os.listdir(os.path.join(TH, "places", "p"))} == {p["id"] for p in ph})
+    V = [p for p in PL if "v" in p]   # 2.37 Scott's saved videos (Desktop's library, ../triphub/tools/places_library.py)
+    check("saved videos: a Facebook link and the page's name, nothing else, never twice on a place", V and all(isinstance(p["v"], list) and p["v"] and all(set(x) == {"u", "by"} and re.match(r"^https://(www\.)?facebook\.com/", x["u"]) and x["by"].strip() and len(x["by"]) <= 60 for x in p["v"]) and len({x["u"] for x in p["v"]}) == len(p["v"]) for p in V), [p["id"] for p in V][:12])
+    check("each saved video is on one place only", len([x["u"] for p in V for x in p["v"]]) == len({x["u"] for p in V for x in p["v"]}))
     check("links are https only", all(str(p.get(k, "https://")).startswith("https://") for p in PL for k in ("site", "wiki")), [p["id"] for p in PL if not str(p.get("site", "https://")).startswith("https://")][:5])
     check("a place to eat has its street address", all(p.get("a") and p["st"] in p["a"] for p in eat), [p["id"] for p in eat if not p.get("a") or p["st"] not in p["a"]][:5])
     mi = lambda x, y: ((x[0] - y[0]) ** 2 * 4761 + ((x[1] - y[1]) * 69 * .78) ** 2) ** .5
@@ -144,6 +147,22 @@ def t_place(b, base):
     a.close()
 
 
+def t_videos(b, base):
+    print("\n[Scott's saved videos on a place's card (2.37)]")
+    a = app(b, base); open_(a, "NY")
+    tap(a, '[data-dmsel="ny-bannerman-castle"]'); s = txt(a)
+    check("Bannerman Castle is a place now, in its own words", a.js("DM_SEL") == "ny-bannerman-castle" and "Hudson River" in s)
+    v = a.js("[...document.querySelectorAll('#dmList .dm-vid')].map(x => [x.textContent.trim(), x.href, x.target, x.rel])")
+    check("Watch the video, with the page's name, opens Facebook on its own", len(v) == 1 and v[0][0].startswith("▶ Watch the video") and "New York Travel Gems" in v[0][0] and v[0][1].startswith("https://www.facebook.com/") and v[0][2] == "_blank" and "noopener" in v[0][3], v)
+    check("no video is played or copied inside the app", a.js("document.querySelectorAll('#dmSheet video, #dmSheet iframe').length") == 0)
+    tap(a, ".dm-all"); tap(a, '[data-dmsel="ny-fort-ticonderoga"]'); check("a place we already had keeps its photo and gets the video", a.js("!!document.querySelector('#dmList .dm-photo')") and a.js("document.querySelectorAll('#dmList .dm-vid').length") == 1)
+    open_(a, "AR"); tap(a, "#dmList .dm-row"); check("a place with no video has no video button", a.js("document.querySelectorAll('#dmList .dm-vid').length") == 0)
+    a.js("DM_DATA.find(p => p.id === 'ny-niagara').v = [{ u: 'javascript:alert(1)', by: 'x' }, { u: 'https://evil.example/r', by: 'y' }, { u: 'https://www.facebook.com/reel/1', by: '<img src=x onerror=alert(1)>' }]")
+    open_(a, "NY"); tap(a, '[data-dmsel="ny-niagara"]'); v = a.js("[...document.querySelectorAll('#dmList .dm-vid')].map(x => [x.textContent, x.href])")
+    check("only Facebook links show, and a name never runs as code", len(v) == 1 and v[0][1] == "https://www.facebook.com/reel/1" and "<img" in v[0][0] and a.js("document.querySelectorAll('#dmList .dm-vid img').length") == 0, v)
+    a.close()
+
+
 def t_way(b, base):
     print("\n[On my way]")
     a = app(b, base, trip=("Beach Week", "Destin, FL")); open_(a); tap(a, '[data-dmst="WAY"]')
@@ -195,7 +214,7 @@ if __name__ == "__main__":
     srv, base = T.serve(); only = sys.argv[1:]
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for t in (t_list, t_ways_in, t_browse, t_place, t_way, t_back_and_looks):
+        for t in (t_list, t_ways_in, t_browse, t_place, t_videos, t_way, t_back_and_looks):
             if only and t.__name__ not in only: continue
             try: t(b, base)
             except Exception as e: check(f"{t.__name__} ran to the end", False, repr(e)[:600])
