@@ -150,6 +150,23 @@ def main():
         check("Dark picked: Cooking Hub dark on a light phone", t == ["dark", "light"], t)
         ctx.close()
 
+        # ---- Cruise Hub (2.40): its Day look IS its light look and its Night look its dark - nothing color-flipped
+        ctx = b.new_context(viewport={"width": 390, "height": 844}); T.route(ctx); ctx._at = AT
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: T.ERRORS.append(f"pageerror: {e}"))
+        pg.add_init_script("try { localStorage.setItem('cruisehub.look', 'tiles'); } catch (e) {}")
+        pg.emulate_media(color_scheme="light"); pg.goto(base + T.CRUISE); pg.wait_for_function("typeof render === 'function'"); pg.wait_for_timeout(300)
+        pg.evaluate("S.name = 'Sam'; S.city = 'Miami'; saveLocal()"); pg.reload(); pg.wait_for_function("typeof render === 'function'"); pg.wait_for_timeout(400)   # the new look needs a set-up phone (shellOn)
+        cl = "[document.body.classList.contains('ctn') ? 'night' : 'day', document.documentElement.dataset.theme, document.documentElement.dataset.native]"
+        check("Cruise Hub, new phone that is light: the Day look, html says light and light", pg.evaluate(cl) == ["day", "light", "light"], pg.evaluate(cl))
+        pg.emulate_media(color_scheme="dark"); pg.wait_for_timeout(400)
+        check("the phone turns dark: Cruise Hub's own Night look, no reload", pg.evaluate(cl) == ["night", "dark", "dark"], pg.evaluate(cl))
+        pg.evaluate("localStorage.setItem('hub.theme', 'own'); localStorage.setItem('cruisehub.look', 'night'); themeApply(); render()"); pg.emulate_media(color_scheme="light"); pg.wait_for_timeout(300)
+        check("Own look: Cruise Hub's own pick (Night) on a light phone", pg.evaluate(cl) == ["night", "dark", "dark"], pg.evaluate(cl))
+        pg.evaluate("localStorage.setItem('cruisehub.look', 'classic'); localStorage.setItem('hub.theme', 'light'); themeApply(); render()"); pg.wait_for_timeout(300)
+        check("Cruise Hub's Classic look on Light: the made light look (its own is dark)", pg.evaluate("[document.documentElement.dataset.theme, document.documentElement.dataset.native]") == ["light", "dark"],
+              pg.evaluate("[document.documentElement.dataset.theme, document.documentElement.dataset.native]"))
+        ctx.close()
+
         # ---- the pick reaches another Hub (one phone, one storage)
         ctx = b.new_context(viewport={"width": 390, "height": 844}); T.route(ctx); ctx._at = AT
         pg = ctx.new_page(); pg.goto(base + "/"); pg.wait_for_timeout(500)

@@ -242,6 +242,9 @@ def route(ctx):
 def _scan_hook(app):
     import theme_check as TC
     pg, out = app.page, os.environ["TC_SCAN"]
+    # 12/26: the keep zones (photo headers, the dawn brief) keep their own colors by design - skipped here as in theme_check's own walk
+    keep = ", ".join(sorted({s for h in TC.HUBS for s in (TC.skip_sel(h) or "").split(", ") if s}))
+    if keep: app.ctx.add_init_script("window.__tcSkip = " + json.dumps(keep) + ";")
     def after(fn):
         def w(*a, **k):
             r = fn(*a, **k)

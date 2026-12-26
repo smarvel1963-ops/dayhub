@@ -355,7 +355,12 @@ html[data-theme="light"][data-native="dark"] body.mt .mh-refer-x { color: #241b0
 /* === END THEME === */
 
 /* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] div.mv-bal > div.mv-bal-in > div.mv-bal-top > span.mv-brand { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] div.mv-bal > div.mv-hello-in > div.mv-promise > span { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] div.sheet-body.mhp-sheet > div.home-pane > div.hpv-ai > p.sub { color: #ffffff !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] main#cards.cards > div.mt-bar > div.mt-top > b.mt-brand { color: #14161c !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] main#cards.cards > section.card.mv-home > div.mv-acts > button { color: #f4f8ff !important; }
 html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] main#cards.cards > section.card.welcome > p { color: #97a0bd !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] section.card.mv-home > button.hos-next > span.grow > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] section.card.mv-home > div.mv-bal > div.mv-bal-in > b.mv-big { color: #14161c !important; }
 /* === END THEME FIXES === */

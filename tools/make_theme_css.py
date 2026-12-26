@@ -25,11 +25,11 @@ LIGHT_NATIVE += ["caretiles.css", "contractortiles.css", "faithtiles.css", "insu
                  "paychecktiles.css", "realestatetiles.css", "refundtiles.css", "womenstiles.css"]
 # parts that sit on a photo or a picture: they keep the Hub's own colors in both looks (the checker found these)
 # 12/26: the morning brief (a fixed dawn screen) and Health Hub's photo header line read the same in both looks
-KEEP = {"styles.css": [".hero", "#hero", ".brief"], "daytiles.css": [".dt-art", "#hero"], "healthtiles.css": [".hw-top"],
+KEEP = {"styles.css": [".hero", "#hero", ".brief", ".stm-setbtn"], "daytiles.css": [".dt-art", "#hero", '#qa:has(textarea[name="dump"])', ".dt-moment"], "healthtiles.css": [".hw-top"],
         # 12/26: Cruise / Trip Hub's photo header sits on the day photo OR the navy Night look - one fixed word color can't fit both
         "cruisetiles.css": [".ct-hero"], "triptiles.css": [".tt-hero"],
         # 12/26: words on a photo header keep their own look in both (Job Hub's photo + top bar, Collection Hub's home header, Auto Hub's art)
-        "jobtiles.css": [".jh-bleed", ".jh-top"], "collectiontiles.css": [".cl-home"], "autotiles.css": [".at-firstart"]}
+        "jobtiles.css": [".jh-bleed", ".jh-top"], "collectiontiles.css": [".cl-home"], "autotiles.css": [".at-firstart", ".at-hero"]}
 # DEEP keep zones: every rule of the Hub's file also gets a copy with its OWN colors scoped inside the zone, so everything in the header
 # reads as designed, not only the rules that name the zone (kept to these Hubs' own files: styles.css is loaded by every Hub)
 DEEP_KEEP = {"jobtiles.css", "collectiontiles.css", "autotiles.css"}
@@ -37,6 +37,9 @@ DEEP_KEEP = {"jobtiles.css", "collectiontiles.css", "autotiles.css"}
 KEEP_BG = {"collectiontiles.css": {"body.clapp .card.cl-home": "background: radial-gradient(120% 60% at 50% 0%, #0f2a66 0%, #040b1f 55%, #02071a 100%); border-radius: 0 0 22px 22px;"}}
 # Hubs that came with their OWN designed dark look (and a "Dark screen" switch): no made colors; the switch turns theirs on (themeIsDark)
 OWN_DARK = {"seniortiles.css": "sndark", "granttiles.css": "ghdark", "emergencytiles.css": "emdark",
+            # 12/26 (2.40): Trip Hub's Day look is light and its Night look (body.ttn) is its dark - the switch picks between them (triptiles.js)
+            "triptiles.css": "ttn",
+            "cruisetiles.css": "ctn",   # 12/26 (2.40) the same for Cruise Hub: Day look light, Night look (body.ctn) dark
             # waiting Hubs with their own designed dark: their xxLook() must ask themeIsDark(set.dark) when merged (as senior.js does)
             "faithtiles.css": "fhdark", "insurancetiles.css": "ihdark", "lifeadmintiles.css": "ladark", "paychecktiles.css": "pydark",
             "realestatetiles.css": "rehdark", "womenstiles.css": "whdark"}

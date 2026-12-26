@@ -42,7 +42,8 @@ const CT_KEY = "cruisehub.look";
 const ctPick = () => { try { return localStorage.getItem(CT_KEY); } catch (e) { return null; } };
 // 12/03 NIGHT LOOK (Scott's 11/25 design: dark navy, glowing blue borders, gold). The same new look in night colours, picked per phone like the
 // others: More -> Night Look / Day Look, Settings -> Display, or ?look=night. Kept in cruisehub.look = "night"; the bright day look stays the default.
-const ctNight = () => ctPick() === "night";
+// 12/26 (2.40) Light or dark: the Day look IS Cruise Hub's light look and the Night look its dark (features.js themeNightLook) - nothing color-flipped.
+const ctNight = () => (typeof themeNightLook === "function" ? themeNightLook(ctPick() === "night") : ctPick() === "night");
 // 11/04 (Scott: "can get it applied"): a link or a tile from outside the app can miss the copy he actually opens. The owner's phone holds Scott Hub or the
 // owner's OK, so it turns the new look on by itself, once. After that Classic Look and Simple Mode still stick. Customers have neither, so nothing changes for them.
 let CT_OWNER_CHECKED = false;
@@ -515,6 +516,7 @@ function ctLookBoxHtml() {
 // Called by shell.js shellHtml() while the new look is on: the lifesaver header on every tab + the tab's content.
 function ctShellHtml(cardHtml) {
   ctPreloadArt();
+  if (typeof themeSyncOwn === "function") themeSyncOwn();                 // 12/26 html[data-theme] = the look that shows (Day light, Night dark)
   const tr = curTrip(), packing = TAB === "plan" && PLAN_VIEW === "packing" && !!tr && !CT_SCREEN;
   const list = packing && (tripListKeys(tr).includes(S.tripList) ? S.tripList : "packing");
   const sc = CT_SCREEN === "pass" ? (ctPassOffered() ? "pass" : null) : tr && (CT_SCREEN !== "countdown" || tr.start) ? CT_SCREEN : null;   // a cruise pasted from an email can have no dates yet
@@ -581,11 +583,12 @@ document.addEventListener("click", e => {
   if (go === "passsettings") { ctSettingsAt("proBox"); return; }
   if (go.startsWith("itin:")) { const d = go.slice(5); CT_SCREEN = null; CT_FROM = null; CT_TAB_FROM = null; shellGo("explore"); if (ctYmd(d)) showDay(d); return; }   // Itinerary at a Glance: that port's day, on Port Days
   if (go.startsWith("look:")) { const v = go.slice(5) === "night" ? "night" : "tiles"; try { localStorage.setItem(CT_KEY, v); } catch (e2) { /* private mode */ }
+    if (typeof themeLookTap === "function") themeLookTap(v === "night");   // 12/26 one control
     CT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 });
     toast(S.simple ? "Saved - it shows when Simple mode is off" : v === "night" ? "Night look on this phone" : "Day look on this phone"); return; }
   if (go.startsWith("day:")) { const [, d, what] = go.split(":"); ctDayAt(d, what); return; }
   if (go === "settings") { if (typeof openSettings === "function") openSettings(); return; }
-  if (go === "classic") { try { localStorage.setItem(CT_KEY, "classic"); } catch (e2) { /* private mode */ } CT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
+  if (go === "classic") { try { localStorage.setItem(CT_KEY, "classic"); } catch (e2) { /* private mode */ } CT_SCREEN = null; if (typeof themeApply === "function") themeApply(); render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
   if (go === "ship" || go.startsWith("ship:")) { const [, cat, first] = go.split(":");   // 12/05 a picture tile: "ship:fun:casino" = My Ship at Shows & fun, the casino first
     if (typeof SHIP_CAT !== "undefined" && cat && SHIP_CATS.some(c => c[0] === cat)) { SHIP_CAT = cat; SHIP_FIRST = first || ""; }
     else if (typeof SHIP_FIRST !== "undefined") SHIP_FIRST = "";                        // the plain Ship Guide tile: the guide's own order
@@ -630,6 +633,13 @@ function ctSyncHistory() {
 }
 function ctSyncSoon() { if (!CT_SYNC_T) CT_SYNC_T = setTimeout(ctSyncHistory, 0); }   // after every handler and redraw of this tap has run
 document.addEventListener("click", ctSyncSoon);
+// 12/26 (2.40) Light or dark (features.js): on the new look Cruise Hub names its own look (Day = light, Night = dark), so no made colors are used.
+if (typeof MODE !== "undefined" && MODE === "cruise") {
+  window.hubOwnTheme = () => (ctOn() ? (ctNight() ? "dark" : "light") : "");
+  window.hubThemeHook = () => { if (typeof render === "function" && ctOn() && document.body.classList.contains("ctn") !== ctNight()) render(); };
+  // no themeApply() here: ttOn() / ctOn() turn the owner's phone on once and need the saved settings, which load later; the first redraw
+  // sets the look (themeSyncOwn in the shell)
+}
 window.addEventListener("popstate", () => {
   if (CT_SKIP) { CT_SKIP--; ctSyncSoon(); return; }
   if (typeof MODE === "undefined" || MODE !== "cruise" || !ctOn()) return;

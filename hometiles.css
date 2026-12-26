@@ -500,8 +500,6 @@ html[data-theme="light"][data-native="dark"] body.ht.htn .hos-ring b, html[data-
 /* === END THEME === */
 
 /* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
-html[data-theme="light"][data-native="dark"][data-hub="homehub"] div.sheet-body > button#stmSetBtn.stm-setbtn > span > b { color: #ffe08a !important; }
-html[data-theme="light"][data-native="dark"][data-hub="homehub"] div.sheet-body > button#stmSetBtn.stm-setbtn > span > small { color: #e8e2ff !important; }
 html[data-theme="light"][data-native="dark"][data-hub="homehub"] div.sheet-body > div#proBox > form.inline-add > button.btn.sm { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="homehub"] main#cards.cards > h4#ht-indoor.ht-group { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="homehub"] main#cards.cards > h4#ht-indoor.ht-group > small { color: #14161c !important; }

@@ -2619,8 +2619,8 @@ html[data-theme="light"][data-native="dark"] .ck-lock .hl-link { color: var(--ck
 html[data-theme="light"][data-native="dark"] .fh-lock .hl-buy { background: linear-gradient(135deg, #8f55ff, #6a2fe0); }
 html[data-theme="light"][data-native="dark"] .fh-lock .hl-link { color: #4e1faa; }
 html[data-theme="light"][data-native="dark"] .stm-setbtn { border: 1.5px solid #f2c14e; background: linear-gradient(120deg, #4c2aa8, #241263 60%, #120a3a); color: #fff; }
-html[data-theme="light"][data-native="dark"] .stm-setbtn b { color: #231900; }
-html[data-theme="light"][data-native="dark"] .stm-setbtn small { color: #1b142b; }
+html[data-theme="light"][data-native="dark"] .stm-setbtn b { color: #ffe08a; }
+html[data-theme="light"][data-native="dark"] .stm-setbtn small { color: #e8e2ff; }
 html[data-theme="light"][data-native="dark"] .uni-share { border: 1.5px solid #f2c14e; background: linear-gradient(120deg, #4c2aa8, #241263); color: #ffe08a; }
 html[data-theme="light"][data-native="dark"] .ck-row.ck-stm { border: 1.5px solid #e2b65c; }
 html[data-theme="light"][data-native="dark"] .tour-setbtn { border: 1.5px solid rgba(127, 127, 127, .35); background: rgba(127, 127, 127, .1); color: inherit; }
@@ -2665,7 +2665,7 @@ html[data-theme="light"][data-native="dark"] body.snapp .np-trialbar { backgroun
 html[data-theme="light"][data-native="dark"] body.snapp .np-lock { color: #0b1f4d; }
 html[data-theme="light"][data-native="dark"] body.snapp .np-lock .hl-buy { background: #14318f; color: #fff; }
 html[data-theme="light"][data-native="dark"] body.snapp .np-lock .hl-link { color: #14318f; }
-html[data-theme="light"][data-native="dark"] .hero, html[data-theme="light"][data-native="dark"] #hero, html[data-theme="light"][data-native="dark"] .brief { --bg: #0a0e1c; --card: rgba(255,255,255,.055); --card-solid: #141a30; --line: rgba(255,255,255,.08); --text: #f2f4fb; --dim: #97a0bd; --accent: #5eead4; --accent2: #818cf8; --gold: #fcd34d; --red: #fb7185; --green: #4ade80; --orange: #fb923c; --hero: linear-gradient(160deg, #1e3c72, #2a1b5e 60%, #0a0e1c); color: var(--text); }
+html[data-theme="light"][data-native="dark"] .hero, html[data-theme="light"][data-native="dark"] #hero, html[data-theme="light"][data-native="dark"] .brief, html[data-theme="light"][data-native="dark"] .stm-setbtn { --bg: #0a0e1c; --card: rgba(255,255,255,.055); --card-solid: #141a30; --line: rgba(255,255,255,.08); --text: #f2f4fb; --dim: #97a0bd; --accent: #5eead4; --accent2: #818cf8; --gold: #fcd34d; --red: #fb7185; --green: #4ade80; --orange: #fb923c; --hero: linear-gradient(160deg, #1e3c72, #2a1b5e 60%, #0a0e1c); color: var(--text); }
 /* === END THEME === */
 
 /* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */

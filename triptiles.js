@@ -42,7 +42,9 @@ const TT_KEY = "triphub.look";
 })();
 const ttPick = () => { try { return localStorage.getItem(TT_KEY); } catch (e) { return null; } };
 // 12/11 NIGHT LOOK (his 11/25 design: dark navy, glowing blue, gold) - the same new look in night colours, picked per phone (triphub.look = "night").
-const ttNight = () => ttPick() === "night";
+// 12/26 (2.40) Light or dark: the Day look IS Trip Hub's light look and the Night look its dark. Match my phone, Light and Dark pick between
+// them; Own look keeps the pick made here (Day Look / Night Look). A phone that picked Night before and never picked in Light or dark keeps it.
+const ttNight = () => (typeof themeNightLook === "function" ? themeNightLook(ttPick() === "night") : ttPick() === "night");
 // A phone that may flip the look by five taps (as Auto Hub's atOwnerish; Home Hub's review 11/06): it already picked a look, or it holds Scott Hub
 // or the owner's OK. A customer's phone has none of these, so five taps there do nothing.
 const ttOwnerish = () => { try { return !!ttPick() || !!localStorage.getItem("scotthub.k") || localStorage.getItem("dayhub.ownerok") === "1"; } catch (e) { return false; } };
@@ -264,7 +266,8 @@ function ttMoreHtml() {
       on && ["hourglass", "Free Time", `data-ttgo="day:${esc(fun)}:free"`, ""],
       on && ["ballot", "Group Vote", wishes >= 2 ? `data-voteopen="${esc(tr.id)}"` : `data-ttgo="day:${esc(fun)}:free"`, wishes >= 2 ? "" : "add 2 ideas first"],
       tr && when && ["suv", "Road Trip", `data-ttgo="day:${esc(fun)}:drive"`, ""], tr && ["map", "Map", 'data-shellgo="explore"', ""],
-      tr && ["journal", "Trip Diary", 'data-shellgo="plan" data-planview="diary"', ""]]],
+      tr && ["journal", "Trip Diary", 'data-shellgo="plan" data-planview="diary"', ""],
+      tr && ["clipboard", "Done & Seen", 'data-ttgo="seen"', "what you did and saw"]]],   // 12/26 Scott "a check list of things you have done sites you have seen"
     ["Money", [tr && ["coins", "Trip Money", 'data-shellgo="wallet"', ""], tr && ["wallet", "Spending", 'data-shellgo="wallet" data-triptabgo="onboard"', ""],
       tr && ["coins", "Split the Cost", `data-splitopen="${esc(tr.id)}"`, "who owes what"],
       tr && typeof exportMoney === "function" && ["clipboard", "Export the Money", `data-moneyexport="${esc(tr.id)}"`, "for a spreadsheet"]]],
@@ -395,6 +398,65 @@ function ttFavsHtml() {
     <div class="tt-artgap" aria-hidden="true"></div></div>`;
 }
 
+// DONE & SEEN (Scott 12/26: "also on trip hub a check list of things you have done sites you have seen page"). One checklist per trip of
+// what there is to do and see: the trip's own Fun Finder picks, its ideas ("We'd like to do"), its tickets, tours and dinners, and the places
+// the traveler adds here (tr.sights = [{ id, title, where }]). A tick stamps the day on the thing itself (seenOn: "YYYY-MM-DD", as a heart's
+// fav: it travels with the trip, backup and sync). Below: what's done on this trip, newest first, then every other trip's ticks - the places
+// you've seen. Nothing is looked up. Lists keep their own done: true; seenOn is only this page's.
+const TT_SEEN_KINDS = ["ticket", "dinner", "excursion"];
+const ttSights = tr => (tr && Array.isArray(tr.sights) ? tr.sights : []);
+const ttSeenDay = o => (o && ttYmd(o.seenOn) ? o.seenOn : "");
+function ttSeenRows(tr) {
+  const rows = [], when = d => (ttYmd(d) ? prettyDate(d) : "");
+  tripFun(tr).forEach(f => { if (f && f.id && f.title) rows.push({ key: `f|${tr.id}|${f.id}`, o: f, label: String(f.title), ic: "❤️", s: [f.where, when(f.day)] }); });
+  tripBookings(tr).forEach(b => { if (b && b.id && TT_SEEN_KINDS.includes(b.kind)) rows.push({ key: `b|${tr.id}|${b.id}`, o: b, label: bookTitle(b), ic: bookKind(b).icon, s: [when(b.day)] }); });
+  tripWish(tr).forEach(w => { if (w && w.id && w.title) rows.push({ key: `w|${tr.id}|${w.id}`, o: w, label: String(w.title), ic: "💡", s: [w.where] }); });
+  ttSights(tr).forEach(x => { if (x && x.id && x.title) rows.push({ key: `s|${tr.id}|${x.id}`, o: x, label: String(x.title), ic: "📍", s: [x.where], own: true }); });
+  return rows.map(r => ({ ...r, day: ttSeenDay(r.o), s: r.s.map(v => String(v || "").trim()).filter(Boolean).join(" · ") }));
+}
+function ttSeenFind(key) {
+  const [k, tid, xid] = String(key || "").split("|"), tr = myTrips().find(t => t.id === tid); if (!tr) return null;
+  const L = k === "f" ? tripFun(tr) : k === "b" ? tripBookings(tr) : k === "w" ? tripWish(tr) : k === "s" ? ttSights(tr) : [];
+  return L.find(x => x && x.id === xid) || null;
+}
+const ttSeenDate = d => parseDay(d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+function ttSeenHtml() {
+  const tr = curTrip(), name = String((tr && tr.name) || "This trip"), R = tr ? ttSeenRows(tr) : [];
+  const todo = R.filter(r => !r.day), done = R.filter(r => r.day).sort((a, b) => b.day.localeCompare(a.day));
+  const started = !!tr && ttYmd(tr.start) && daysUntil(tr.start) <= 0;
+  const tick = r => `<button class="tt-tick${r.day ? " on" : ""}" data-ttseen="${esc(r.key)}" aria-pressed="${!!r.day}" aria-label="${esc(r.day ? `${r.label}: done ${ttSeenDate(r.day)} - tap to take the tick off` : `Mark ${r.label} done`)}">${TT_SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</button>`;
+  const del = r => r.own ? `<button class="tt-seendel" data-ttseendel="${esc(r.key)}" aria-label="${esc(`Take ${r.label} off the list`)}">✕</button>` : "";
+  const row = r => `<div class="tt-favrow tt-seenrow${r.day ? " on" : ""}">${tick(r)}<div class="tt-favopen"><b>${esc(`${r.ic} ${r.label}`)}</b>${r.day || r.s ? `<small>${esc([r.day ? `✓ ${ttSeenDate(r.day)}` : "", r.s].filter(Boolean).join(" · "))}</small>` : ""}</div>${del(r)}</div>`;
+  const others = myTrips().filter(t => t !== tr).map(t => ({ t, D: ttSeenRows(t).filter(r => r.day).sort((a, b) => b.day.localeCompare(a.day)) })).filter(x => x.D.length)
+    .sort((a, b) => String(b.t.start || "").localeCompare(String(a.t.start || "")));
+  const all = done.length + others.reduce((n, x) => n + x.D.length, 0);
+  return `<div class="tt-screen">${ttBackHtml("Done & Seen", "clipboard")}
+    <p class="tt-favempty tt-seensum">${R.length ? `<b>${done.length} of ${R.length}</b> done on ${esc(name)}.` : `Your checklist for ${esc(name)}: the places to see and the things to do. Tick each one when it's done.`}</p>
+    <section class="tt-glance tt-favs tt-seen"><h4>To do and see<small>${todo.length}</small></h4>
+      ${todo.length ? todo.map(row).join("") : `<p class="tt-favempty">${R.length ? "All done. 🎉 Add another below." : "Nothing on the list yet. Add a place or a thing below. Your trip's ideas, tickets and Fun Finder picks show here too."}</p>`}
+      <form class="qa-form tt-seenadd" data-ttseenadd="${tr ? esc(tr.id) : ""}">
+        <input name="title" maxlength="80" placeholder="A place or a thing: the Arch, a ball game, the beach…" required autocomplete="off" aria-label="A place or a thing to do or see">
+        <input name="where" maxlength="80" placeholder="Where (optional)" autocomplete="off" aria-label="Where (optional)">
+        <label class="tt-seenchk"><input type="checkbox" class="tick" name="done"${started ? " checked" : ""}> Done it already</label>
+        <button class="btn sm">＋ Add to the list</button></form></section>
+    <section class="tt-glance tt-favs tt-seen"><h4>Done and seen<small>${done.length}</small></h4>
+      ${done.length ? done.map(row).join("") : `<p class="tt-favempty">Nothing ticked yet on this trip.</p>`}</section>
+    ${others.length ? `<section class="tt-glance tt-favs tt-seen"><h4>Every trip<small>${all}</small></h4>
+      ${others.map(x => `<h5>${esc(String(x.t.name || "A trip"))}${ttYmd(x.t.start) ? ` · ${esc(prettyDate(x.t.start))}` : ""} · ${x.D.length}</h5>${x.D.map(row).join("")}`).join("")}</section>` : ""}
+    <div class="tt-artgap" aria-hidden="true"></div></div>`;
+}
+// Add to the list (before ui.js's own form handler - this file loads first).
+document.addEventListener("submit", e => {
+  const f = e.target && e.target.closest && e.target.closest("form[data-ttseenadd]"); if (!f) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const tr = myTrips().find(t => t.id === f.dataset.ttseenadd), d = new FormData(f), title = String(d.get("title") || "").trim().slice(0, 80);
+  if (!tr || !title) return;
+  const done = !!d.get("done");
+  snap(); tr.sights = ttSights(tr).concat({ id: uid(), title, where: String(d.get("where") || "").trim().slice(0, 80), ...(done ? { seenOn: today() } : {}) });
+  save(); render(); toast(done ? `✓ ${title} - done` : `Added: ${title}`, true);
+  setTimeout(() => { const i = document.querySelector('form[data-ttseenadd] input[name="title"]'); if (i) i.focus(); }, 60);
+});
+
 // SEARCH (his design's "Where Do You Want to Go?" bar, kept to what the user saved): trips, bookings, drives, ideas, list items and Notes on this
 // phone. Nothing is looked up anywhere. Results update as you type; a result opens where it lives (a list result switches to its trip first).
 let TT_Q = "";
@@ -524,10 +586,12 @@ function ttShellHtml(cardHtml) {
   TT_LEVELS = ttLevels(sc, moneyScreen); ttSyncSoon();
   document.body.classList.toggle("tt-noart", S.photo === false);           // ⚙ Real photo off: no pictures behind the screens
   document.body.classList.toggle("ttn", ttNight());                         // 12/11 the Night look (shell.js paintTabs sets it too)
+  ttThemeSync();                                                            // 12/26 html[data-theme] = the look that shows
   if (sc === "timeline") return ttTimelineHtml(tr, cardHtml);
   if (sc === "bookings") return ttBookingsHtml(tr);
   if (sc === "things") return ttThingsHtml(tr, cardHtml);
   if (sc === "favs") return ttFavsHtml();
+  if (sc === "seen") return ttSeenHtml();
   if (sc === "search") return ttSearchHtml();
   if (TAB === "home") return homeHtml();                                   // homeHtml() hands over to ttHomeHtml()
   const top = `<section class="tt-band">${ttTopHtml(false)}</section>`;
@@ -537,6 +601,15 @@ function ttShellHtml(cardHtml) {
   if (TAB === "explore") return top + ttMapHtml(tr);
   if (TAB === "plan") return top + planHtml(cardHtml);
   return top + cards();
+}
+
+// 12/26 (2.40) Light or dark (features.js): on the new look Trip Hub names its own look (Day = light, Night = dark), so no made colors are used.
+const ttThemeSync = () => { if (typeof themeSyncOwn === "function") themeSyncOwn(); };
+if (typeof MODE !== "undefined" && MODE === "trip") {
+  window.hubOwnTheme = () => (ttOn() ? (ttNight() ? "dark" : "light") : "");
+  window.hubThemeHook = () => { if (typeof render === "function" && ttOn() && document.body.classList.contains("ttn") !== ttNight()) render(); };
+  // no themeApply() here: ttOn() / ctOn() turn the owner's phone on once and need the saved settings, which load later; the first redraw
+  // sets the look (themeSyncOwn in the shell)
 }
 
 // ---- taps that belong to the new look only
@@ -556,6 +629,13 @@ document.addEventListener("click", e => {
   if (fv) { const o = ttFavFind(fv.dataset.ttfav); if (!o) return;
     if (o.fav === true) delete o.fav; else o.fav = true;
     save(); render(); toast(o.fav ? "♥ Saved to Favorites" : "Taken out of Favorites"); return; }
+  const sn = e.target.closest("button[data-ttseen]");                        // 12/26 Done & Seen: a tick on, or off
+  if (sn) { const o = ttSeenFind(sn.dataset.ttseen); if (!o) return;
+    snap(); if (ttSeenDay(o)) delete o.seenOn; else o.seenOn = today();
+    save(); render(); toast(o.seenOn ? `✓ ${String(o.title || o.a || "Done")}` : "Tick taken off", true); return; }
+  const sx = e.target.closest("button[data-ttseendel]");
+  if (sx) { const [, tid, xid] = String(sx.dataset.ttseendel).split("|"), tr = myTrips().find(t => t.id === tid); if (!tr) return;
+    snap(); tr.sights = ttSights(tr).filter(x => x && x.id !== xid); save(); render(); toast("Taken off the list", true); return; }
   const dst = e.target.closest("button[data-ttdest]");
   if (dst) { ttDestGo(dst.dataset.ttdest); return; }
   const sg = e.target.closest("button[data-shellgo], button[data-readygo]");
@@ -569,7 +649,7 @@ document.addEventListener("click", e => {
   const go = b.dataset.ttgo;
   if (go === "back") { TT_SCREEN = TT_FROM; TT_FROM = null; render(); window.scrollTo({ top: 0 }); return; }
   if (go === "tabback") { const f = TT_TAB_FROM; TT_TAB_FROM = null; if (!f) { shellGo("home"); return; } TT_SCREEN = f.screen; shellGo(f.tab); return; }
-  if (go === "timeline" || go === "bookings" || go === "things" || go === "favs" || go === "search") { ttTo(go, TT_SCREEN && TT_SCREEN !== go ? TT_SCREEN : null);
+  if (go === "timeline" || go === "bookings" || go === "things" || go === "favs" || go === "seen" || go === "search") { ttTo(go, TT_SCREEN && TT_SCREEN !== go ? TT_SCREEN : null);
     if (go === "search") setTimeout(() => { const i = document.querySelector("input[data-ttsearch]"); if (i) i.focus(); }, 60);
     return; }
   if (go.startsWith("trip:")) { const id = go.slice(5); if (!myTrips().some(t => t.id === id)) return;   // 12/11 a trip from Favorites / Search: it becomes the trip, its timeline opens
@@ -577,6 +657,7 @@ document.addEventListener("click", e => {
   if (go.startsWith("idea:")) { const tr = myTrips().find(t => t.id === go.slice(5)); if (!tr) return;      // an idea lives on a day's Free Time
     S.tripSel = tr.id; save(); if (ttYmd(tr.start)) { render(); ttDayAt(ttFunDay(tr), "free"); } else ttTo("timeline", TT_SCREEN); return; }
   if (go.startsWith("look:")) { const v = go.slice(5) === "night" ? "night" : "tiles"; try { localStorage.setItem(TT_KEY, v); } catch (e2) { /* private mode */ }
+    if (typeof themeLookTap === "function") themeLookTap(v === "night");   // 12/26 one control
     TT_SCREEN = null; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); if (!document.querySelector(".sheet:not(.hidden)")) window.scrollTo({ top: 0 });
     toast(S.simple ? "Saved - it shows when Simple mode is off" : v === "night" ? "Night look on this phone" : "Day look on this phone"); return; }
   if (go === "things:weather") { ttTo("things", TT_SCREEN); setTimeout(() => { const c = document.querySelector('#cards [data-card="weather"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }
@@ -586,7 +667,7 @@ document.addEventListener("click", e => {
   if (go === "simple") { ttSettingsAt("simpleBox"); return; }
   if (go === "settings") { if (typeof openSettings === "function") openSettings(); return; }
   if (go.startsWith("day:")) { const [, d, what] = go.split(":"); if (ttYmd(d)) ttDayAt(d, what); return; }
-  if (go === "classic") { try { localStorage.setItem(TT_KEY, "classic"); } catch (e2) { /* private mode */ } TT_SCREEN = null; TAB = "home"; render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
+  if (go === "classic") { try { localStorage.setItem(TT_KEY, "classic"); } catch (e2) { /* private mode */ } TT_SCREEN = null; TAB = "home"; if (typeof themeApply === "function") themeApply(); render(); if (typeof drawSimpleBox === "function") drawSimpleBox(); window.scrollTo({ top: 0 }); toast("Classic look on this phone"); return; }
 });
 // Any other copy on his phone: five quick taps on the app's name at the bottom of Settings flip the look, whatever browser it lives in.
 let TT_NAME_TAPS = [];

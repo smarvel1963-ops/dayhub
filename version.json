@@ -1,6 +1,7 @@
 {
- "version": "2.39",
+ "version": "2.40",
  "notes": {
+  "2.40": ["✅ Trip Hub: Done & Seen (More -> On the trip) - a checklist of the places to see and the things to do on your trip. Tick each one when it's done, add your own, and see every trip's list of what you did and saw.", "🌓 Trip Hub: on a light phone the Home blocks, Favorites and lists are light cards with dark words again. Light or dark now picks Trip Hub's own Day look or Night look.", "🌓 Cruise Hub: Light or dark now picks Cruise Hub's own Day look or Night look.", "🌓 Day Hub: Home's morning, afternoon and evening card, Nightly Reset, Brain Dump and Upkeep are easier to read in Light.", "🌓 Auto Hub: the service list, car pages and badges are easier to read in Light.", "🌓 Money Hub: easier to read in Light.", "🌓 Health Hub: easier to read in Light."],
   "2.39": ["🌓 Light or dark: every Hub now goes dark when your phone does, and light when it is light. To keep one look, Settings -> Light or dark: Light, Dark or the Hub's Own look."],
   "2.38": ["🍳 Cooking Hub: Watch the video on a recipe now plays right there in Cooking Hub, and a creator's photo post shows there too.", "🍳 Cooking Hub: the video window skips videos their creators took off Facebook. Tap a video to start it, and it plays to the end before the next one comes up."],
   "2.37": ["🧭 Trip Hub: in Don't Miss It, some places now have Watch the video. It opens a video about that place on Facebook.", "🧭 Trip Hub: Bannerman Castle, the ruined island castle on the Hudson River, is in New York's places.", "🍳 Cooking Hub: 41 new recipes, from chicken marsala and tornado potatoes to slow cooker brisket. Tap Watch the video on a recipe to see the creator's own."],

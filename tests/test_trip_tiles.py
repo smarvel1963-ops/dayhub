@@ -239,7 +239,7 @@ def test_more_and_back(b, base):
     a.js("shellGo('ai')"); a.page.wait_for_timeout(200)
     m = cards(a)
     want = ["Packing", "Documents", "Before You Go", "What Am I Forgetting?", "Bookings", "Fix My Trip", "My Day", "Trip Timeline", "Things to Do", "Weather",
-            "Road Trip", "Map", "Trip Diary", "Trip Money", "Spending", "Split the Cost", "Export the Money", "Ask Trip Hub", "Reminders", "Settings", "Simple Mode", "Classic Look"]
+            "Road Trip", "Map", "Trip Diary", "Done & Seen", "Trip Money", "Spending", "Split the Cost", "Export the Money", "Ask Trip Hub", "Reminders", "Settings", "Simple Mode", "Classic Look"]
     miss = [w for w in want if w not in m]
     check("More: every feature has a place", not miss, miss)
     check("...the AI's questions at the bottom", "Ask anything" in m)

@@ -287,9 +287,23 @@ const THEME_LIGHT_HUBS = Object.freeze(["seniorhub", "granthub", "legacyhub", "t
 const themeStored = () => { try { const k = localStorage.getItem(THEME_KEY) || ""; return THEMES.some(x => x[0] === k) ? k : ""; } catch (e) { return ""; } };
 const themeChoice = () => themeStored() || THEME_DEFAULT;                     // what Settings shows as picked
 const themePick = () => { const k = themeChoice(); return k === "own" ? "" : k; };   // "" = the Hub's own look decides
-const themeNative = () => THEME_LIGHT_HUBS.includes(String(typeof location !== "undefined" ? location.pathname : "").split("/").filter(Boolean)[0] || "") ? "light" : "dark";
+// 12/26 (2.40): a Hub whose OWN looks are its light and its dark (Trip Hub's Day and Night looks) names the one showing through
+// window.hubOwnTheme(); html[data-native] and [data-theme] are both that, so nothing made is used on it. 2.39 made a "light" copy of Trip Hub's
+// Day look, which is light already: dark brown cards with dark words on Home's blocks and Favorites on any phone set to light.
+const themeHubOwn = () => { try { const v = typeof window !== "undefined" && typeof window.hubOwnTheme === "function" ? window.hubOwnTheme() : ""; return v === "light" || v === "dark" ? v : ""; } catch (e) { return ""; } };
+const themeNative = () => themeHubOwn() || (THEME_LIGHT_HUBS.includes(String(typeof location !== "undefined" ? location.pathname : "").split("/").filter(Boolean)[0] || "") ? "light" : "dark");
 const themePhoneDark = () => { try { return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } };
-const themeNow = () => { const k = themePick(), n = themeNative(); return k === "light" || k === "dark" ? k : k === "auto" ? (themePhoneDark() ? "dark" : "light") : n; };
+const themeNow = () => { const o = themeHubOwn(); if (o) return o; const k = themePick(), n = themeNative(); return k === "light" || k === "dark" ? k : k === "auto" ? (themePhoneDark() ? "dark" : "light") : n; };
+// 12/26 (2.40) a Hub whose new look comes as a Day look and a Night look (Trip, Cruise): which one shows. Match my phone, Light and Dark pick;
+// Own look keeps the Hub's own pick (its More -> Day Look / Night Look); a phone that picked Night before 2.40 and never picked in Light or dark keeps it.
+const themeNightLook = pickedNight => { const k = themePick(); if (!themeStored() && pickedNight) return true; return k === "dark" ? true : k === "light" ? false : k === "auto" ? themePhoneDark() : !!pickedNight; };
+// ...and html[data-theme] / [data-native] say the look that shows, so no made colors are laid over it (called on every redraw of its new look)
+function themeSyncOwn() {
+  const h = document.documentElement, t = themeHubOwn();
+  if (t && (h.dataset.theme !== t || h.dataset.native !== t)) { h.dataset.theme = t; h.dataset.native = t; h.style.colorScheme = t; }
+}
+// ...its Day Look / Night Look button: with Match my phone, Light or Dark on, it sets that one pick (one control, as Senior Hub's Dark screen)
+const themeLookTap = night => { if (themePick()) themeSet(night ? "dark" : "light"); };
 function themeApply() {
   if (typeof document === "undefined") return;
   const h = document.documentElement, t = themeNow();

@@ -252,6 +252,30 @@ def main(hubs):
     json.dump(report, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme_check.json"), "w"), indent=1)
     return report
 
+def scan_report(own_file, other_file, skip=None):
+    """12/26: the test suite's scan (TC_SCAN, run once with TC_THEME=own and once with flip) as a report write_fixes takes - the pages only a
+    Hub with data shows (a trip's Home blocks, Nightly Reset, Upkeep...), which this file's own walk of a fresh phone never reaches. Made-look
+    spots only (fails). skip = {hub: body class}: a page of that Hub with that class is skipped (Trip's "tt", Cruise's "ct": their new look's
+    own Day and Night looks ARE their light and dark, nothing is made there); their Classic look is made and gets fixes like any other."""
+    skip = skip or {}
+    def load(fn):
+        rows = {}
+        for line in open(fn, encoding="utf-8"):
+            d = json.loads(line)
+            if d["hub"] in skip and skip[d["hub"]] in d["sig"].split(" ~ ")[2].split(): continue
+            for x in d["m"]:
+                k = (d["hub"], x["t"], x["path"])
+                if k not in rows or x["r"] < rows[k]["r"]: rows[k] = dict(x, page=d["sig"][-60:], theme=d["theme"])
+        return rows
+    own, made = load(own_file), load(other_file)
+    rep = {}
+    for k, x in made.items():
+        hub = k[0]
+        if hub not in HUBS: continue
+        o = own.get(k); v = rep.setdefault(hub, {"native": "light" if hub in LIGHT else "dark", "fails": [], "own_low_list": []})
+        if x["r"] < 3.0 and (o is None or o["r"] >= 3.0): v["fails"].append(dict(x, own=o and o["r"], own_c=o and o["c"]))
+    return rep
+
 # ------------------------------------------------------------ --fix: the most readable word color for each spot the check found
 FIX_START = "/* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */"
 FIX_END = "/* === END THEME FIXES === */"
@@ -324,5 +348,7 @@ def write_fixes(report):
     print(f"--fix: {added} new rules, {len(old)} in all, each in its Hub's own style file; {len(skipped)} spots need a hand fix: {skipped[:6]}")
 
 if __name__ == "__main__":
+    if "--fix-from-scan" in sys.argv:          # 12/26: python tests/theme_check.py --fix-from-scan own.jsonl flip.jsonl
+        i = sys.argv.index("--fix-from-scan"); write_fixes(scan_report(sys.argv[i + 1], sys.argv[i + 2], skip={"triphub": "tt", "cruisehub": "ct"})); sys.exit(0)
     rep_ = main([h for h in sys.argv[1:] if h in HUBS] or HUBS)
     if "--fix" in sys.argv: write_fixes(rep_)

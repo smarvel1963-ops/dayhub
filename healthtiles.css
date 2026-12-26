@@ -266,7 +266,12 @@ html[data-theme="light"][data-native="dark"] .hw-top { --hw-gold: #e2b54e; --hw-
 /* === END THEME === */
 
 /* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] div.home-pane > section.hh-hero > div > h3 { color: #ffffff !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] div.home-pane > section.hh-hero > div > p { color: #d6cfae !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] div.home-pane > section.hh-hero > div.hos-ring > span { color: #b9d8e6 !important; }
 html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > nav.hw-grid > button.hw-tile.t-med > b { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > nav.hw-grid > button.hw-tile.t-wt > b { color: #14161c !important; }
 html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > section.hw-hero > div.hw-notices > button.chip { color: #ffffff !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] section.hh-hero > div > p > b { color: #d6cfae !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] section.hh-hero > div.hos-ring > div.hos-ring-c > b { color: #f4f1e2 !important; }
 /* === END THEME FIXES === */
