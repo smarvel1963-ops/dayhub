@@ -100,10 +100,10 @@ def main():
                    " && r.steps.length >= 5 && r.ing.length >= 6 && r.ing.every(x => x.length === 3 && x[1]) && r.serves > 0 && r.min > 0 && r.blurb && r.tip) })()"))
         check("  the creators: Olive Pot Supper, Slow Cooker Kitchen, Sunday Best Recipes, Easy Crockpot Recipes, Weeknight Kitchen, Tasty Home Kitchen, Country Meat Kitchen",
               a.js(f"CK_BOOK.filter(r => {FBI!r}.includes(r.id.slice(3))).map(r => r.src.by).join('|')") == "Olive Pot Supper|Slow Cooker Kitchen|Sunday Best Recipes|Easy Crockpot Recipes|Weeknight Kitchen|Tasty Home Kitchen|Country Meat Kitchen")
-        check("  the 5 pages Facebook marks AI content are flagged (out of the video window); the pork chops and the stuffed shrimp can show there",
+        check("  the 5 pages Facebook marks AI content are flagged (out of the video window); the stuffed shrimp can show there, the pork chops reel is gone (12/25)",
               a.js("(() => { const f = i => CK_BOOK.find(r => r.id === 'fb-' + i); const ai = ['1139691945689160', '1376981877705486', '3395173357335065', '1200412888980856', '2480417449382062'];"
                    " return ai.every(i => f(i).ai === true) && !f('1741763567288165').ai && !f('2305483860404247').ai"
-                   " && ckVideos().some(r => r.id === 'fb-1741763567288165') && !ckVideos().some(r => r.id === 'fb-1139691945689160') })()"))
+                   " && ckVideos().some(r => r.id === 'fb-2305483860404247') && !ckVideos().some(r => r.id === 'fb-1741763567288165') && !ckVideos().some(r => r.id === 'fb-1139691945689160') })()"))
         check("  the reels that showed no recipe or would not open are not in the book (colander ad, 'page isn't available'), nor the plain pot roast the book already has",
               not a.js("CK_BOOK.some(r => r.src && /1460075392206938|1674029131022776|2105412813438319/.test(r.src.url))"))
         check("  safe inside temperatures (USDA): wings + turkey 165°F, Salisbury steak 160°F, pork chops + shrimp 145°F",
@@ -112,9 +112,9 @@ def main():
               a.js("CK_BOOK.filter(r => r.id.startsWith('fb-')).every(r => r.ing.filter(x => /to serve/.test(x[1])).every(x => x[2] === ''))"))
         a.js("ckClick({ ckrec: 'fb-1741763567288165' })"); a.page.wait_for_timeout(250)
         card = a.js("(document.querySelector('#ckSheet') || {}).innerText || ''")
-        check("  its card: 'Watch the video - Slow Cooker Kitchen', our own version, not kitchen-tested yet, the video's words belong to its creator",
-              "Watch the video - Slow Cooker Kitchen" in card and "Our own version" in card and "not kitchen-tested yet" in card and "belong to its creator" in card
-              and a.js("(document.querySelector('#ckSheet a.ck-ghost') || {}).href") == "https://www.facebook.com/reel/1741763567288165", card[-300:])
+        check("  its card (12/25: Slow Cooker Kitchen took the reel off Facebook): our own version from Slow Cooker Kitchen's video, no longer on Facebook, not kitchen-tested yet, no link",
+              "Our own version, built from the dish in Slow Cooker Kitchen's video. That video is no longer on Facebook · not kitchen-tested yet" in card
+              and a.js("!document.querySelector('#ckSheet .ck-video a')"), card[-300:])
         a.js("hideCk()"); a.page.wait_for_timeout(100)
         check("89 of Desktop's have no link (5 Scott pasted + 84 classics), none kitchen-tested yet", a.js("CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).length === 89 && CK_BOOK.filter(r => r.id.startsWith('d-') && !r.src).every(r => r.tested === false)"))
         NH = "Source: National Heart, Lung, and Blood Institute; National Institutes of Health; U.S. Department of Health and Human Services."
@@ -287,11 +287,43 @@ def main():
         tap(a, '#ckSheet [data-ckrtab="steps"]'); check("Steps tab shows the directions", "salted water" in sheet_text(a))
         tap(a, '#ckSheet [data-ckrtab="tips"]'); check("Chef's Tips tab shows the tip", "pasta water" in sheet_text(a).lower())
         tap(a, '#ckSheet [data-ckfav="sunday-pasta"]'); check("the heart saves it to Favorites", a.js("ckFav('sunday-pasta') && ckCatList('fav').some(r => r.id === 'sunday-pasta')"))
-        vid = a.js("CK_BOOK.find(r => r.src).id")
+        vid = a.js("CK_BOOK.find(r => r.src && /^https:\\/\\/www\\.facebook\\.com\\/reel\\//.test(r.src.url || '') && !ckVidGone(r)).id")
         a.js(f"ckClick({{ ckrec: '{vid}' }})"); a.page.wait_for_timeout(120)
-        link = a.js("(document.querySelector('#ckSheet .ck-video a') || {}).href || ''")
-        check("a video recipe has Watch the video with the creator's name, opening a new tab",
-              link.startswith("https://www.facebook.com/reel/") and a.js("document.querySelector('#ckSheet .ck-video a').target === '_blank'") and "not kitchen-tested yet" in sheet_text(a), link)
+        # 12/25 (Scott: "it should play in the app that should never leave the app"): the video plays on the recipe page, never a link out
+        by = a.js(f"ckRec('{vid}').src.by")
+        check("a video recipe has '▶ Watch the video - <creator>' as a button on the page, no link to Facebook, nothing loaded yet",
+              f"Watch the video - {by}" in sheet_text(a) and a.js("!!document.querySelector('#ckSheet .ck-video [data-ckwatch]') && !document.querySelector('#ckSheet a[href*=\"facebook.com\"]') && !document.querySelector('#ckSheet iframe')")
+              and "not kitchen-tested yet" in sheet_text(a), sheet_text(a)[:300])
+        url0 = a.page.url
+        tap(a, "#ckSheet .ck-video [data-ckwatch]"); a.page.wait_for_timeout(150)
+        src = a.js("(document.querySelector('#ckSheet .ck-watch iframe') || {}).src || ''")
+        check("  tapping it plays Facebook's own player right there (that reel), says to tap the video, the page never leaves Cooking Hub",
+              "facebook.com/plugins/video.php" in src and a.js(f"ckReelId(ckRec('{vid}').src.url)") in src and "Tap the video to start it" in sheet_text(a)
+              and a.page.url == url0 and a.js("CK_TAB === 'rec'"), src[:160])
+        tap(a, "#ckSheet [data-ckwatch='-']"); a.page.wait_for_timeout(120)
+        check("  ✕ Close the video takes the player away", a.js("!document.querySelector('#ckSheet iframe') && !!document.querySelector('#ckSheet [data-ckwatch]')"))
+        tap(a, "#ckSheet .ck-video [data-ckwatch]"); a.page.wait_for_timeout(120)
+        a.js("hideCk()"); a.page.wait_for_timeout(100); a.js(f"ckClick({{ ckrec: '{vid}' }})"); a.page.wait_for_timeout(120)
+        check("  opening the recipe again starts closed (no player left running)", a.js("!document.querySelector('#ckSheet iframe') && CK_WATCH === ''"))
+        post = a.js("(CK_BOOK.find(r => r.src && ckPostId(r.src.url) && !ckVidGone(r)) || {}).id || ''")
+        a.js(f"ckClick({{ ckrec: '{post}' }})"); a.page.wait_for_timeout(120)
+        tap(a, "#ckSheet .ck-video [data-ckwatch]"); a.page.wait_for_timeout(150)
+        psrc = a.js("(document.querySelector('#ckSheet .ck-watch iframe') || {}).src || ''")
+        check("  a creator's photo post: 'See the creator's post' shows Facebook's own post viewer on the page",
+              bool(post) and "facebook.com/plugins/post.php" in psrc and "%23" not in psrc and a.js("!document.querySelector('#ckSheet a[href*=\"facebook.com\"]')"), (post, psrc[:160]))
+        check("  no recipe page anywhere links out to Facebook",
+              a.js("ckAll().filter(r => r.src && /facebook\\.com/.test(r.src.url || '')).every(r => !/<a [^>]*facebook\\.com/.test(ckWatchHtml(r)))"))
+        # 12/25 (Scott: "Videos not running and cooking hub"): a reel Facebook says is gone gets no dead link, and its share text drops it
+        gone = a.js("(CK_BOOK.find(r => ckVidGone(r)) || {}).id || ''")
+        a.js(f"ckClick({{ ckrec: '{gone}' }})"); a.page.wait_for_timeout(120)
+        check("12/25 a recipe whose video was taken off Facebook says so, with no Watch the video link",
+              bool(gone) and a.js("!document.querySelector('#ckSheet .ck-video a')") and "no longer on Facebook" in sheet_text(a), (gone, sheet_text(a)[:200]))
+        check("  every reel on the gone / can't-embed lists is one of our recipes (the lists are not stale)",
+              a.js("[...CK_VID_GONE, ...CK_VID_NOEMBED].every(id => ckAll().some(r => r.src && ckReelId(r.src.url) === id)) && CK_VID_GONE.size === 7 && CK_VID_NOEMBED.size === 1"))
+        check("  the can't-embed reel: no player, no link out, it says the video plays only on Facebook",
+              a.js("(() => { const r = ckAll().find(x => x.src && CK_VID_NOEMBED.has(ckReelId(x.src.url))); const h = r ? ckWatchHtml(r) : ''; return !!r && !ckVidGone(r) && /plays only on Facebook/.test(h) && !/data-ckwatch|<a /.test(h); })()"))
+        check("  the 2 posts Facebook says are gone say so ('That post is no longer on Facebook'), no viewer",
+              a.js("(() => { const L = ckAll().filter(r => r.src && CK_POST_GONE.has(ckPostId(r.src.url))); return L.length >= 2 && L.every(r => /That post is no longer on Facebook/.test(ckWatchHtml(r)) && !/data-ckwatch/.test(ckWatchHtml(r))); })()"))
 
         print("\n[5. Cook Along]")
         a.js("ckClick({ ckcook: 'lemon-herb-chicken' })"); a.page.wait_for_timeout(150)
@@ -462,6 +494,8 @@ def main():
         nv = a.js("ckVideos().length")
         check(f"the video window: our recipes' creator videos ({nv}), 1 of {nv}, nothing from Facebook loaded yet",
               nv >= 5 and f"1 of {nv}" in vid and a.js("!document.querySelector('.ck-vid iframe')") and not fb, (vid[:120], fb[:2]))
+        check("  12/25 the gone and can't-embed reels never show in the window (the old first video, the Cajun shrimp boil, is out)",
+              a.js("ckVideos().every(r => !CK_VID_GONE.has(ckReelId(r.src.url)) && !CK_VID_NOEMBED.has(ckReelId(r.src.url))) && !ckVideos().some(r => ckReelId(r.src.url) === '2982064142148693')"))
         check("  a recipe marked AI content never shows in the video window", a.js("(() => { const r = ckVideos()[0]; r.ai = true; const out = !ckVideos().includes(r); delete r.ai; return out; })()"))
         tap(a, ".ck-vid [data-ckvid='play']"); a.page.wait_for_timeout(200)
         src = a.js("(document.querySelector('.ck-vid iframe') || {}).src || ''")
@@ -470,6 +504,16 @@ def main():
         check("  Next -> 2 of", f"2 of {nv}" in a.js("document.querySelector('.ck-vid').innerText"))
         a.page.clock.run_for(61000); a.page.wait_for_timeout(200)
         check("  a minute later it turns to the next video by itself (3 of)", f"3 of {nv}" in a.js("document.querySelector('.ck-vid').innerText") and a.js("!!document.querySelector('.ck-vid iframe')"))
+        check("  12/25 it says to tap the video to start it", "Tap the video to start it" in a.js("document.querySelector('.ck-vid .ck-vidnote').innerText"))
+        a.js("document.querySelector('.ck-vid iframe').focus(); window.dispatchEvent(new Event('blur'))"); a.page.clock.run_for(50); a.page.wait_for_timeout(100)
+        check("  12/25 tapping into the video holds it (no turning, says it waits for ›)",
+              a.js("CK_VIDHOLD && CK_VIDT === null") and "waits until you tap" in a.js("document.querySelector('.ck-vid .ck-vidnote').innerText"))
+        a.page.clock.run_for(125000); a.page.wait_for_timeout(200)
+        check("  two minutes later it is still the same video, never cut off (3 of)", f"3 of {nv}" in a.js("document.querySelector('.ck-vid').innerText") and a.js("!!document.querySelector('.ck-vid iframe')"))
+        tap(a, ".ck-vid [data-ckvid='next']")
+        check("  › goes on (4 of) and the minute turning starts again", f"4 of {nv}" in a.js("document.querySelector('.ck-vid').innerText") and a.js("!CK_VIDHOLD && CK_VIDT !== null"))
+        a.js("window.dispatchEvent(new Event('blur'))"); a.page.clock.run_for(50); a.page.wait_for_timeout(50)
+        check("  leaving the app (not into the video) does not hold it", a.js("!CK_VIDHOLD"))
         tap(a, ".ck-vid [data-ckvid='stop']")
         check("  Stop: the player closes", a.js("!document.querySelector('.ck-vid iframe')"))
         check("  Open the recipe opens ours", (tap(a, ".ck-vid [data-ckrec]") or True) and a.js("CK_TAB === 'rec' && !!ckRec(CK_CUR).src"))

@@ -1,6 +1,7 @@
 {
- "version": "2.37",
+ "version": "2.38",
  "notes": {
+  "2.38": ["🍳 Cooking Hub: Watch the video on a recipe now plays right there in Cooking Hub, and a creator's photo post shows there too.", "🍳 Cooking Hub: the video window skips videos their creators took off Facebook. Tap a video to start it, and it plays to the end before the next one comes up."],
   "2.37": ["🧭 Trip Hub: in Don't Miss It, some places now have Watch the video. It opens a video about that place on Facebook.", "🧭 Trip Hub: Bannerman Castle, the ruined island castle on the Hudson River, is in New York's places.", "🍳 Cooking Hub: 41 new recipes, from chicken marsala and tornado potatoes to slow cooker brisket. Tap Watch the video on a recipe to see the creator's own."],
   "2.35": [
    "🌳 Legacy Hub: your first 30 days are free on your phone. After that Legacy Hub is $19.99 a year. Nothing you added is ever deleted.",

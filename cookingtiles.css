@@ -180,7 +180,12 @@ body.ckapp .ck-tip h3 { margin: 0 0 4px; font: 900 15px "Nunito", sans-serif; co
 body.ckapp .ck-tip.hand h3 { font: italic 700 21px "Playfair Display", serif; color: var(--ck-title); text-align: center; }
 .ck-tip.hand p { font: 600 25px/1.2 "Caveat", cursive; color: #1d3f8c; text-align: center; margin: 4px 0; }
 .ck-story small { display: block; text-align: center; font: italic 700 14px "Playfair Display", serif; color: var(--ck-soft); }
-.ck-video { display: grid; gap: 4px; justify-items: center; text-align: center; margin: 10px 0; } .ck-video small { color: var(--ck-soft); font-weight: 700; font-size: 12px; }
+.ck-video { display: grid; gap: 4px; justify-items: center; text-align: center; margin: 10px 0; }
+/* 12/25 the recipe page's own player (Facebook's, on the page - never a link out) */
+.ck-watch { width: 100%; display: grid; justify-items: center; }
+.ck-watch iframe { border: 0; border-radius: 14px; max-width: 100%; display: block; }
+.ck-wreel iframe { width: 267px; height: 476px; background: #1d1410; }
+.ck-wpost iframe { width: 350px; height: 560px; background: #fff; } .ck-video small { color: var(--ck-soft); font-weight: 700; font-size: 12px; }
 .ck-cardpic { margin: 10px 0; text-align: center; } .ck-cardpic small { display: block; font: italic 700 14px "Playfair Display", serif; color: var(--ck-soft); }
 .ck-cardpic img { max-width: 100%; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); transform: rotate(-1.2deg); margin-top: 6px; }
 .ck-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

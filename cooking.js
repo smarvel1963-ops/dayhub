@@ -525,9 +525,22 @@ function ckHolToggle(hid, rid) {
 // It plays from Facebook's own player (nothing is copied; the creator is named, "Open the recipe" is ours). Facebook loads only after Play is
 // tapped, never just by opening Home. Only reel links (videos) - posts and photos are not videos.
 const CK_VID_MS = 60000;
-let CK_VID = 0, CK_VIDON = false, CK_VIDT = null;
+let CK_VID = 0, CK_VIDON = false, CK_VIDT = null, CK_VIDHOLD = false;
+// 12/25 (Scott: "Videos not running and cooking hub"): Facebook's own player says these reels are gone. Checked one by one on 12/25 with
+// the docs tool check_cook_videos.py (run it before each cookbook build). GONE = "Video Unavailable" (taken down): out of the window and no
+// Watch the video link. EMBED = Facebook won't play it inside another site (music rights): out of the window, the link to Facebook stays.
+const CK_VID_GONE = new Set(["2982064142148693", "2155904592468457", "29749158291374710", "1727126572103208", "2351510995663789", "3111827055818497", "1741763567288165"]);
+const CK_VID_NOEMBED = new Set(["2220157661874184"]);
+const ckReelId = u => ((String(u || "").match(/^https:\/\/www\.facebook\.com\/reel\/(\d+)/) || [])[1] || "");
+// 12/25 (Scott: "it should play in the app that should never leave the app"): Watch the video plays right on the recipe page in Facebook's
+// own player (nothing is copied), and a creator's photo post shows in Facebook's own post viewer there. CK_POST_GONE = posts Facebook says are gone.
+const CK_POST_GONE = new Set(["122134752014846952", "122149127631174258"]);
+const ckPostId = u => ((String(u || "").match(/^https:\/\/www\.facebook\.com\/(?:story\.php\?story_fbid=|photo\/\?fbid=)(\d+)/) || [])[1] || "");
+const ckPostSrc = u => `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(String(u).split("#")[0])}&show_text=true&width=350`;
+const ckVidGone = r => !!(r && r.src && (CK_VID_GONE.has(ckReelId(r.src.url)) || CK_POST_GONE.has(ckPostId(r.src.url))));
+let CK_WATCH = "";                                       // the recipe whose player is open on its page
 // 11/27 (Desktop's library rule): never a page Facebook marks "AI content" (cookbook.js r.ai) in this showcase
-const ckVideos = () => ckAll().filter(r => r.src && !r.ai && /^https:\/\/www\.facebook\.com\/reel\/\d+/.test(r.src.url || ""));
+const ckVideos = () => ckAll().filter(r => r.src && !r.ai && ckReelId(r.src.url) && !CK_VID_GONE.has(ckReelId(r.src.url)) && !CK_VID_NOEMBED.has(ckReelId(r.src.url)));
 const ckVidSrc = u => `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false&autoplay=true&mute=true&width=267&height=476`;
 function ckVideoBox() {
   const L = ckVideos(); if (!L.length) return "";
@@ -540,11 +553,34 @@ function ckVideoBox() {
       <div class="ck-vidside"><b>${esc(r.t)}</b><small>${r.src.by ? "Video by " + esc(r.src.by) : "From a creator's video"}</small>
         <button class="ck-ghost" data-ckrec="${esc(r.id)}">Open the recipe</button>
         <div class="ck-vidbtns"><button data-ckvid="prev" aria-label="Previous video">‹</button>${CK_VIDON ? `<button data-ckvid="stop">⏸ Stop</button>` : `<button data-ckvid="play">▶ Play</button>`}<button data-ckvid="next" aria-label="Next video">›</button></div></div></div>
-    <p class="fine">${CK_VIDON ? "A new video every minute. " : ""}Plays from Facebook - the video belongs to its creator.</p></div>`;
+    <p class="fine ck-vidnote">${CK_VIDON ? ckVidNote() : ""}Plays from Facebook - the video belongs to its creator.</p></div>`;
+}
+// 12/25: Facebook's player waits for a tap inside the video, so say so; once it is tapped the window stops turning, so a video is never cut off
+const ckVidNote = () => CK_VIDHOLD ? "Playing - the next video waits until you tap ›. " : "Tap the video to start it. A new video every minute until you do. ";
+function ckWatchHtml(r) {                               // 12/25 the recipe page's own player: never a link out of the app
+  const post = !!ckPostId(r.src.url), what = post ? "post" : "video", tail = r.tested ? "" : " · not kitchen-tested yet";
+  const by = r.src.by ? esc(r.src.by) + "'s" : "a creator's", reel = ckReelId(r.src.url);
+  if (ckVidGone(r)) return `<div class="ck-video"><small>Our own version, built from the dish in ${by} ${what}. That ${what} is no longer on Facebook${tail}.</small></div>`;
+  if (!post && (!reel || CK_VID_NOEMBED.has(reel)))
+    return `<div class="ck-video"><small>Our own version, built from the dish in ${by} video${tail}. That video plays only on Facebook, so it isn't shown here.</small></div>`;
+  const open = CK_WATCH === r.id;
+  return `<div class="ck-video">${open
+    ? `<div class="ck-watch ${post ? "ck-wpost" : "ck-wreel"}"><iframe src="${esc(post ? ckPostSrc(r.src.url) : ckVidSrc(r.src.url))}" title="${esc(r.t)} - the creator's ${what}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <small>${post ? "" : "Tap the video to start it. "}It plays from Facebook, right here in Cooking Hub.</small>
+      <button class="ck-ghost" data-ckwatch="-">✕ Close the ${what}</button>`
+    : `<button class="ck-ghost" data-ckwatch="${esc(r.id)}">${post ? "📄 See the creator's post" : "▶ Watch the video"}${r.src.by ? ` - ${esc(r.src.by)}` : ""}</button>`}
+    <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} ${what}${tail}. The ${what} and its words belong to its creator.</small></div>`;
 }
 function ckVidPaint() { const el = document.querySelector(".ck-vid"); if (el) el.outerHTML = ckVideoBox(); }
+function ckVidHold() {                                   // the window lost focus to the Facebook player inside it = they tapped the video
+  const f = document.activeElement;
+  if (!CK_VIDON || CK_VIDHOLD || !f || f.tagName !== "IFRAME" || !f.closest(".ck-vid")) return;
+  CK_VIDHOLD = true; clearInterval(CK_VIDT); CK_VIDT = null;
+  const n = document.querySelector(".ck-vid .ck-vidnote"); if (n) n.textContent = ckVidNote() + "Plays from Facebook - the video belongs to its creator.";
+}
+window.addEventListener("blur", () => setTimeout(ckVidHold, 0));
 function ckVidTimer() {
-  clearInterval(CK_VIDT); CK_VIDT = null; if (!CK_VIDON) return;
+  clearInterval(CK_VIDT); CK_VIDT = null; if (!CK_VIDON || CK_VIDHOLD) return;
   CK_VIDT = setInterval(() => {
     if (!document.querySelector(".ck-vid")) { CK_VIDON = false; clearInterval(CK_VIDT); CK_VIDT = null; return; }   // left Home: stop
     if (document.hidden) return;
@@ -724,8 +760,7 @@ function ckRecHtml() {
       <button class="ck-ghost" data-ckwbcopy="${esc(r.id)}">📋 Copy recipe</button></div>`   // 11/27 CC BY-SA 4.0 duties; nothing says Wikibooks backs the app
     : r.src && r.src.kind === "pd" && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">📄 See the original recipe</a>
       <small>${esc(r.src.by)}</small>${r.src.cc ? `<small>${esc(r.src.cc)}</small>` : ""}</div>`   // 11/27 NHLBI, 11/28 VA (public domain): its exact credit line, no logo, nothing that says it backs the app
-    : r.src && r.src.url ? `<div class="ck-video"><a class="ck-ghost" href="${esc(r.src.url)}" target="_blank" rel="noopener">▶ Watch the video${r.src.by ? ` - ${esc(r.src.by)}` : ""}</a>
-      <small>Our own version, built from the dish in ${r.src.by ? esc(r.src.by) + "'s" : "the"} video${r.tested ? "" : " · not kitchen-tested yet"}. The video and its words belong to its creator.</small></div>`
+    : r.src && r.src.url ? ckWatchHtml(r)                // 12/25 plays on the page (was a link out to Facebook); gone ones say so
     : r.vintage ? `<div class="ck-video ck-vint">${r.ot ? `<b>📜 In the 1910 book: “${esc(r.ot)}”</b>` : ""}<small>${esc(CK_VINT_CREDIT)}</small><small>Not kitchen-tested yet.</small></div>`   // 11/28 Desktop's card rules: no old pictures, nothing about where the old text was found
     : r.tested === false ? `<div class="ck-video"><small>Our own write-up · not kitchen-tested yet.</small></div>` : "";   // 11/27: a library recipe with no video link
   return `<div class="ck-rhero">${ckPlate(r, "lg")}${wb ? "" : `<button class="ck-heart ${ckFav(r.id) ? "on" : ""}" data-ckfav="${esc(r.id)}" aria-label="${ckFav(r.id) ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${ckFav(r.id)}">${ckFav(r.id) ? "♥" : "♡"}</button>`}</div>
@@ -1052,7 +1087,7 @@ let CK_RVTALLY = null;
 function ckShareText(kind) {
   const C = ck();
   if (kind === "list") return "Grocery list\n" + C.groc.filter(g => !g.done).map(g => "☐ " + g.t).join("\n");
-  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.vintage ? `\n\n${CK_VINT_CREDIT}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}${r.src.cc ? `\n${r.src.cc}` : ""}\n${r.src.url}` : r.src && r.src.url ? `\n\nVideo: ${r.src.url}` : ""}`;
+  const one = r => `${r.t}\n${r.serves ? `Serves ${r.serves}` : ""}${ckMin(r) ? ` · ${ckTime(ckMin(r))}` : ""}\n\nIngredients\n${r.ing.map(x => ckIsHead(x) ? `\n${x[1]}` : `- ${x[0] ? x[0] + " " : ""}${x[1]}`).join("\n")}\n\nDirections\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}${r.story ? `\n\n${r.story}` : ""}${r.src && r.src.kind === "wb" ? `\n\n${ckWbCredit(r)}` : r.vintage ? `\n\n${CK_VINT_CREDIT}` : r.src && r.src.kind === "pd" ? `\n\n${r.src.by}${r.src.cc ? `\n${r.src.cc}` : ""}\n${r.src.url}` : r.src && r.src.url && !ckVidGone(r) ? `\n\nVideo: ${r.src.url}` : ""}`;
   if (kind === "book") return ckMine().filter(r => !r.draft && !r.private).map(one).join("\n\n----------\n\n") || "";
   const r = ckRec(kind.slice(4)); return r && !r.private ? one(r) + (r.src && r.src.kind === "wb" ? "" : "\n\n- from Cooking Hub") : "";   // a Wikibooks recipe is credited to Wikibooks, never "from Cooking Hub"
 }
@@ -1077,7 +1112,7 @@ function ckClick(ds) {
   if (ds.cktab) { if (ds.ckroot) CK_STACK = []; ckReset(); if (ds.cktab === "finder") CK_RESULTS = null; showCk(ds.cktab, !ds.ckroot); ckNavEnsure(); return true; }
   if (ds.ckcat) { CK_CAT = ds.ckcat; CK_Q = ""; CK_PICK = ""; if (ds.cklist && CK_OPEN && CK_TAB === "list") showCk(); else showCk("list"); ckNavEnsure(); return true; }
   if (ds.ckvtab) { CK_VTAB = ds.ckvtab; render(); return true; }
-  if (ds.ckvid) { if (ds.ckvid === "play") CK_VIDON = true; else if (ds.ckvid === "stop") CK_VIDON = false; else CK_VID += ds.ckvid === "next" ? 1 : -1;
+  if (ds.ckvid) { CK_VIDHOLD = false; if (ds.ckvid === "play") CK_VIDON = true; else if (ds.ckvid === "stop") CK_VIDON = false; else CK_VID += ds.ckvid === "next" ? 1 : -1;
     ckVidPaint(); ckVidTimer(); return true; }                                                                       // 11/27 video window
   if (ds.ckholtog) { const [hid, rid] = ds.ckholtog.split("|"); ckHolToggle(hid, rid); showCk(); return true; }    // 11/27 holiday window
   if (ds.ckreel) { const ids = ckReelIds(ds.ckreel); if (!ids.length) { toast("No recipes here yet"); return true; }   // 11/29 Recipe Reel
@@ -1097,7 +1132,8 @@ function ckClick(ds) {
   if (ds.ckvc) { CK_V.vc = ds.ckvc; CK_V.n = 60; showCk(); return true; }
   if (ds.ckwbretry) { CK_WB.fail = false; showCk(); return true; }
   if (ds.ckwbcopy) { const r = ckRec(ds.ckwbcopy); if (r) ckCopy(ckShareText("rec:" + r.id)); return true; }
-  if (ds.ckrec) { ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
+  if (ds.ckwatch) { CK_WATCH = ds.ckwatch === "-" ? "" : ds.ckwatch; showCk(); return true; }                     // 12/25 the recipe's own player
+  if (ds.ckrec) { CK_WATCH = ""; ckUse(ds.ckrec); CK_RTAB = "ing"; ckReset(); showCk("rec"); ckNavEnsure(); return true; }
   if (ds.ckrtab) { CK_RTAB = ds.ckrtab; showCk(); return true; }
   if (ds.ckserv) { const r = ckRec(CK_CUR); if (r && r.serves) { CK_SERV = Math.max(1, Math.min(99, (CK_SERV || r.serves) + Number(ds.ckserv))); showCk(); } return true; }
   if (ds.cktick) { const on = !CK_TICK.has(ds.cktick); if (on) CK_TICK.add(ds.cktick); else CK_TICK.delete(ds.cktick);
