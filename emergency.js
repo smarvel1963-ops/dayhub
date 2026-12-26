@@ -253,7 +253,8 @@ function emHints(inp) {
 }
 
 // ------------------------------------------------------------ 9. drawing
-function emLook() { const r = document.documentElement; if (em().set.dark) r.dataset.emdark = ""; else delete r.dataset.emdark; document.body.classList.add("emapp"); const m = document.getElementById("themeColor"); if (m) m.content = em().set.dark ? "#17171b" : "#f5f4f2"; }
+function emLook() { const r = document.documentElement; if (themeOwnLook(themeIsDark(em().set.dark))) r.dataset.emdark = ""; else delete r.dataset.emdark; document.body.classList.add("emapp"); const m = document.getElementById("themeColor"); if (m) m.content = themeIsDark(em().set.dark) ? "#17171b" : "#f5f4f2"; }
+window.hubThemeHook = () => emRender(true);   // 12/25 Light or dark (features.js): one switch with "Dark screen"
 function emRender(force) {
   if (typeof EM_P === "undefined") return; let box = emBox();
   if (!box) { box = document.createElement("div"); box.id = "emApp"; (document.getElementById("cards") || document.body.lastElementChild).after(box); box.addEventListener("click", emTap); box.addEventListener("input", emType); box.addEventListener("change", emType); box.addEventListener("keydown", emKey); }
@@ -303,7 +304,7 @@ const EM_ACT = {
   sumtext: () => { emFile("emergency-hub-summary.txt", emSummary(), "text/plain"); emSay("Saved as a text file on this phone."); }, sumpdf: () => emPdf(),
   ics: () => emIcs(),
   // ---- settings and the engine's own pieces
-  dark: () => { em().set.dark = !em().set.dark; save(); emRender(true); }, size: v => { textSizeSet(v === "2" ? "big" : v === "3" ? "max" : ""); emRender(true); },
+  dark: () => { themeOwnToggle(em().set); save(); emRender(true); }, size: v => { textSizeSet(v === "2" ? "big" : v === "3" ? "max" : ""); emRender(true); },
   backup: () => { openSettings(); const g = document.getElementById("syncBox"); if (g) setTimeout(() => g.scrollIntoView({ block: "start" }), 60); }, engine: () => openSettings(),
   erase: () => { EM.pop = null; emRender(true); openSettings(); const g = document.getElementById("dataBox"); if (g) setTimeout(() => g.scrollIntoView({ block: "start" }), 60); },
   export: () => { if (typeof exportData === "function") exportData(); }, tell: v => { if (typeof tellUs === "function") tellUs(v === "idea" ? "idea" : "bug"); },

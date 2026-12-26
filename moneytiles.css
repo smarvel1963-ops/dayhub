@@ -228,3 +228,134 @@ body.mt .mh-refer-x { color: var(--mt-gold-hi); }
 @media (max-width: 345px) { body.mt .mt-top { gap: 6px; } body.mt .mt-top .mt-logo { width: 32px; height: 36px; } body.mt .mt-top .mt-brand { font-size: 22px; }
   body.mt .mt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.mt .mt-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (min-width: 346px) and (max-width: 400px) { body.mt .mt-top .mt-brand { font-size: 28px; } }   /* 12/16: "Money H…" on a 360-wide phone */
+
+/* === THEME: made by tools/make_theme_css.py - do not edit by hand === */
+/* moneytiles.css: the Hub's own look is dark; this is its light look (html[data-theme="light"][data-native="dark"]). */
+html[data-theme="light"][data-native="dark"] body.mt { --mt-gold: #e2b54e; --mt-gold2: #b8862b; --mt-gold-hi: #f6dc8a; --mt-green: #0f3b26; --mt-deep: #ccecd9; --mt-ink: #1b1606; --mt-dim: #302400; --mt-glass: rgba(205, 236, 219, 0.82); --mt-edge: rgba(226, 181, 78, .45); --card: rgba(204, 236, 217, 0.86); --card-solid: #c6ead5; --line: rgba(0, 0, 0, 0.308); --text: #1b1606; --dim: #302400; --muted: #302400; --accent: #e9c467; --accent2: #c08f2f; --gold: #e2b54e; --green: #6ee7a8; --red: #ff9a8a; --orange: #f2b35e; color: #1b1606; background: none; }
+html[data-theme="light"][data-native="dark"]:has(body.mt) { background: #ccecd9; }
+html[data-theme="light"][data-native="dark"] body.mt::before { background: linear-gradient(180deg, rgba(218, 239, 228, 0.2), rgba(218, 239, 228, 0.55)), url("../moneyhub/art/soft.webp") center top / cover no-repeat #ccecd9; }
+html[data-theme="light"][data-native="dark"] body.mt[data-mttab="home"]::before { background: linear-gradient(180deg, rgba(218, 239, 228, 0.7) 0, rgba(218, 239, 228, 0.15) 9%, rgba(5, 20, 13, 0) 40%, rgba(218, 239, 228, 0.35) 100%),
+  url("../moneyhub/art/home.webp") center top / cover no-repeat #ccecd9; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-brand { color: var(--mt-gold-hi); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-round { border: 1px solid var(--mt-edge); background: rgba(205, 236, 219, 0.55); color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-bar { background: linear-gradient(180deg, rgba(210, 238, 223, 0.96), rgba(197, 235, 212, 0.9)); border-bottom: 2px solid var(--mt-gold2); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash { border: 2px solid var(--mt-gold2); background: linear-gradient(160deg, rgba(186, 231, 204, 0.9), rgba(208, 237, 221, 0.9)); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash button { color: inherit; background: none; border: 0; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-coin { color: #3d2706; background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a843 60%, #9c6d1c); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-coinstack { background: none; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-main small { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-big { color: #16120b; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-main em { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-row button { background: rgba(215, 239, 226, 0.6); border: 1px solid rgba(0, 0, 0, 0.392); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-row small { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-row b { color: #16120b; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-row b.pos { color: #002613; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-cash-row b.neg { color: #4d0000; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-payday { background: linear-gradient(180deg, #f6d77e, #d7a33c) !important; color: #2a1c05 !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-fresh { border: 1px solid var(--mt-edge); background: rgba(205, 236, 219, 0.8); color: #1b1606; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-fresh .mt-ic, html[data-theme="light"][data-native="dark"] body.mt .mt-fresh svg { color: #002613; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-tile { color: #fff; border: 1.5px solid rgba(246, 220, 138, .55); background: var(--tc, #1f6a42); background-image: linear-gradient(180deg, rgba(255, 255, 255, .26) 0, rgba(0, 0, 0, 0.06) 46%, rgba(250, 250, 250, 0.18) 100%); }
+html[data-theme="light"][data-native="dark"] body.mt .t-acc { --tc: #7b2d26; }
+html[data-theme="light"][data-native="dark"] body.mt .t-tx { --tc: #23704a; }
+html[data-theme="light"][data-native="dark"] body.mt .t-bills { --tc: #a8771f; }
+html[data-theme="light"][data-native="dark"] body.mt .t-bud { --tc: #1d6440; }
+html[data-theme="light"][data-native="dark"] body.mt .t-subs { --tc: #6f2c2a; }
+html[data-theme="light"][data-native="dark"] body.mt .t-debt { --tc: #23704a; }
+html[data-theme="light"][data-native="dark"] body.mt .t-pay { --tc: #1f6a42; }
+html[data-theme="light"][data-native="dark"] body.mt .t-goals { --tc: #9c6d1c; }
+html[data-theme="light"][data-native="dark"] body.mt .t-fc { --tc: #1d6440; }
+html[data-theme="light"][data-native="dark"] body.mt .t-aff { --tc: #23704a; }
+html[data-theme="light"][data-native="dark"] body.mt .t-vault { --tc: #a8771f; }
+html[data-theme="light"][data-native="dark"] body.mt .t-rep { --tc: #1f6a42; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-card { border: 2px solid var(--mt-edge); background: var(--mt-glass); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-h { color: #332400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-next, html[data-theme="light"][data-native="dark"] body.mt .mt-row, html[data-theme="light"][data-native="dark"] body.mt .mt-mrow { border: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.224); background: none; color: #1b1606; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-next { border: 1px solid rgba(0, 0, 0, 0.42); background: rgba(186, 231, 204, 0.7); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-next small, html[data-theme="light"][data-native="dark"] body.mt .mt-mrow small, html[data-theme="light"][data-native="dark"] body.mt .mt-row small { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-next em { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-row em { color: #002613; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-row em.warn { color: #261c00; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-row em.late { color: #4d0000; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-mrow .mt-ic { color: #fff; background: linear-gradient(160deg, #2b7a50, #0f3b26); border: 1px solid rgba(246, 220, 138, .45); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-hint, html[data-theme="light"][data-native="dark"] body.mt .mt-lead, html[data-theme="light"][data-native="dark"] body.mt .mt-fine { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-quick input, html[data-theme="light"][data-native="dark"] body.mt .mt-quick select { background: rgba(215, 239, 226, 0.85); border: 1px solid var(--mt-edge); color: #121212; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-qbtn { border: 0; background: linear-gradient(180deg, #f6d77e, #d7a33c); color: #2a1c05; }
+html[data-theme="light"][data-native="dark"] body.mt #mvNav.mv-nav { background: linear-gradient(180deg, rgba(197, 235, 212, 0.97), rgba(214, 238, 225, 0.99)); border-top: 2px solid var(--mt-gold2); }
+html[data-theme="light"][data-native="dark"] body.mt #mvNav.mv-nav > button:not(.mt-plus) { border: 0; background: none; color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt #mvNav > button.on { color: #241b00; background: rgba(0, 0, 0, 0.168); }
+html[data-theme="light"][data-native="dark"] body.mt #mvNav .mt-plus { border: 3px solid #aacfb9; background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a843 58%, #9c6d1c); color: #2a1c05; }
+html[data-theme="light"][data-native="dark"] body.mt #mhSheet.mt-full { background: #ccecd9; }
+html[data-theme="light"][data-native="dark"] body.mt #mhSheet.mt-full .sheet-body, html[data-theme="light"][data-native="dark"] body.mt #mhSheet.mt-full .sheet-body.mv-sheet { border: 0; background: linear-gradient(180deg, rgba(218, 239, 228, 0.25), rgba(218, 239, 228, 0.55)), url("../moneyhub/art/soft.webp") center top / cover no-repeat #c7ebd7 !important; color: var(--mt-ink); }
+html[data-theme="light"][data-native="dark"] body.mt #mhSheet .mt-head { background: linear-gradient(180deg, rgba(210, 238, 223, 0.97), rgba(197, 235, 212, 0.93)); border-bottom: 2px solid var(--mt-gold2); }
+html[data-theme="light"][data-native="dark"] body.mt #mhSheet .mt-head h2 { color: #16120b; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-back { border: 1px solid var(--mt-edge); background: rgba(0, 0, 0, 0.168); color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band { border: 2px solid rgba(226, 181, 78, .6); background: center / cover no-repeat #bae8cd; }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-spend { background-image: url("../moneyhub/art/spend.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-accounts { background-image: url("../moneyhub/art/accounts.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-bills { background-image: url("../moneyhub/art/bills.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-budget { background-image: url("../moneyhub/art/budget.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-debt { background-image: url("../moneyhub/art/debt.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-subs { background-image: url("../moneyhub/art/subs.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-payday { background-image: url("../moneyhub/art/payday.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-goals { background-image: url("../moneyhub/art/goals.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-reports { background-image: url("../moneyhub/art/reports.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-forecast { background-image: url("../moneyhub/art/forecast.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-vault { background-image: url("../moneyhub/art/vault.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mt-band-afford { background-image: url("../moneyhub/art/afford.webp"); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .biz-cat i { background: linear-gradient(90deg, #b98326, #f1d27a); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.home-stat, .biz-row, .mv-tstats div, .mv-tiles3 div, .mv-ins, .mv-bring, .mv-sub, .mv-doc, .mhp-bill, .mv-upd, .mv-acct) { background: rgba(202, 236, 217, 0.84) !important; border-color: rgba(0, 0, 0, 0.49) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mhp-hero, .mhp-panel, .mv-banner, .mv-budget-top, .mv-bars, .mv-road, .mv-finder, .mv-chart, .mv-tiles .tile, .mv-upd-hero) { background: linear-gradient(150deg, rgba(183, 227, 199, 0.94), rgba(209, 237, 222, 0.94)) !important; border-color: rgba(226, 181, 78, .45) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(input, select, textarea, .mv-search) { background: rgba(215, 239, 226, 0.9) !important; border-color: rgba(226, 181, 78, .4) !important; color: #121212; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.hos-chips button, .mhp-filters button, .mv-count, .mv-days button, .mv-kinds button, .mv-ins-acts button, .mv-when, .mv-seg, .mhp-pill, .mhp-insight) { background: rgba(202, 236, 217, 0.9) !important; border-color: rgba(0, 0, 0, 0.49) !important; color: #1e1703 !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.hos-chips button.on, .mhp-filters button.on, .mv-days button.on, .mv-seg button.on, .mv-kinds button.on, .mv-go), html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-seg label input:checked + span { background: linear-gradient(135deg, #f6d77e, #c8952e) !important; color: #2a1c05 !important; border-color: #f6d77e !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-days button.today { border-color: var(--mt-gold-hi) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-gbar, .mv-ctrack) { background: rgba(215, 239, 226, 0.9) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-grid { stroke: rgba(51, 36, 0, 0.22); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .row { border-color: rgba(0, 0, 0, 0.28); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .fine, html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .hos-hint { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mhp-sym { background: linear-gradient(145deg, #2f7a4f, #0f3b26) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-tip { background: rgba(215, 239, 226, 0.96); border-color: rgba(226, 181, 78, .45); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :where(small, p, em, label, summary, .mhp-label, .mhp-mini, .mv-split-k, .mv-cal-h):not(.late, .warn, .paid, .in, .neg, .up, .down, .pos, .ok, .bad, .over, .near) { color: #2d2200; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-acard, .mv-part) { background: linear-gradient(140deg, rgba(185, 231, 203, 0.92), rgba(210, 238, 223, 0.92)) !important; border-color: rgba(226, 181, 78, .38) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-adv-hero, .mv-conn-hero, .mv-fall-chart) { background: linear-gradient(150deg, rgba(182, 226, 198, 0.95), rgba(210, 238, 223, 0.95)) !important; border-color: rgba(226, 181, 78, .45) !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mhp-bar { background: rgba(215, 239, 226, 0.9); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mhp-bar div { background: linear-gradient(90deg, #d7a33c, #f6d77e); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mhp-action, html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-rn { background: linear-gradient(135deg, #f6d77e, #c8952e) !important; color: #2a1c05 !important; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mhp-st:not(.paid):not(.late) { color: #261c00; background: rgba(0, 0, 0, 0.192); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-x { color: #3b2c00; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-linkb { color: #261c00; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-seg button:not(.on), html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-seg label input:not(:checked) + span { color: #2d2200; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-goalscene { background: linear-gradient(90deg, rgba(210, 238, 223, 0.9) 0, rgba(210, 238, 223, 0.55) 45%, rgba(210, 238, 223, 0.1) 100%), url("../moneyhub/art/goals.webp") right center / cover no-repeat #bae8cd; border: 1px solid rgba(226, 181, 78, .45); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-goalscene b { color: #16120b; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-line { stroke: #261c00; }
+html[data-theme="light"][data-native="dark"] .mv-wi-k { color: #121e39; }
+html[data-theme="light"][data-native="dark"] .mv-tiles3 .pos b { color: #013014; }
+html[data-theme="light"][data-native="dark"] .mv-dcard { background: rgba(210, 224, 254, 0.7); border: 1px solid #22387a; }
+html[data-theme="light"][data-native="dark"] .mv-dcard.best { border-color: #2fa35a; }
+html[data-theme="light"][data-native="dark"] .mv-dcard > small { color: #19294a; }
+html[data-theme="light"][data-native="dark"] .mv-dcard.best > small:first-of-type { color: #013014; }
+html[data-theme="light"][data-native="dark"] .mv-dk { color: #19294a; }
+html[data-theme="light"][data-native="dark"] .mv-dyou { color: #013014; }
+html[data-theme="light"][data-native="dark"] .mv-retlink { color: inherit; background: linear-gradient(140deg, rgba(0, 0, 0, 0.192), rgba(210, 224, 254, 0.7)); border: 1px solid rgba(245, 158, 11, .45); }
+html[data-theme="light"][data-native="dark"] .mv-retlink small { color: #121e39; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-dcard { background: rgba(202, 236, 217, 0.84); border-color: rgba(0, 0, 0, 0.49); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-dcard.best { border-color: #6ee7a8; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-dyou, html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-dcard.best > small:first-of-type { color: #002a16; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-retlink { background: linear-gradient(140deg, rgba(183, 227, 199, 0.94), rgba(209, 237, 222, 0.94)); border-color: rgba(226, 181, 78, .45); }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet .mv-wi-k { color: #261c00; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-dsay, .mv-wi-out .mv-tipline) { background: rgba(202, 236, 217, 0.84); border-color: rgba(226, 181, 78, .45); color: #1e1703; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-line2 { stroke: #002a16; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-legend i.l1 { background: #f6d77e; }
+html[data-theme="light"][data-native="dark"] body.mt .mv-sheet :is(.mv-wichart, .mv-retchart) .mv-legend i.l2 { background: repeating-linear-gradient(90deg, #6ee7a8 0 5px, transparent 5px 8px); }
+html[data-theme="light"][data-native="dark"] body.mt .mh-refer.mt-card { border: 2px solid var(--mt-edge); background: var(--mt-glass); color: #1b1606; }
+html[data-theme="light"][data-native="dark"] body.mt .mh-refer-h { color: #332400; }
+html[data-theme="light"][data-native="dark"] body.mt .mh-refer-row small, html[data-theme="light"][data-native="dark"] body.mt .mh-refer-fine { color: #302400; }
+html[data-theme="light"][data-native="dark"] body.mt .mh-refer-go { background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a843 58%, #9c6d1c); color: #2a1c05; border: 1px solid var(--mt-gold-hi); }
+html[data-theme="light"][data-native="dark"] body.mt .mh-refer-x { color: #241b00; }
+/* === END THEME === */
+
+/* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] div.mv-bal > div.mv-hello-in > div.mv-promise > span { color: #14161c !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] div.sheet-body.mhp-sheet > div.home-pane > div.hpv-ai > p.sub { color: #ffffff !important; }
+html[data-theme="light"][data-native="dark"][data-hub="moneyhub"] main#cards.cards > section.card.welcome > p { color: #97a0bd !important; }
+/* === END THEME FIXES === */

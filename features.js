@@ -274,6 +274,45 @@ if (typeof document !== "undefined") {
   if (textSize()) textSizeApply();
   addEventListener("orientationchange", () => { if (!textSize()) { textSizeApply.full = 0; return; } document.documentElement.style.zoom = ""; document.querySelector('meta[name="viewport"]').content = TEXT_VIEW; setTimeout(() => textSizeApply(true), 250); });
 }
+// ------------------------------------------------------------ LIGHT AND DARK (Scott 12/25: "All apps must have light and dark mode ability")
+// One switch for every Hub (they share the phone's storage, like Text size). Scott 12/26 ("Yes, both" to "follow the phone's light or dark
+// setting, with a switch to change it?"): a phone starts on Match my phone; the switch offers Light, Dark, or the Hub's Own look.
+// html[data-theme] = what shows, html[data-native] = the Hub's own look; the other look's colors are made from the Hub's own by
+// tools/make_theme_css.py (a block at the end of each style file, used only when the two differ).
+const THEME_KEY = "hub.theme", THEME_DEFAULT = "auto";
+const THEMES = Object.freeze([["auto", "Match my phone", "📱"], ["light", "Light", "☀️"], ["dark", "Dark", "🌙"], ["own", "Own look", "✨"]]);
+const THEME_LIGHT_HUBS = Object.freeze(["seniorhub", "granthub", "legacyhub", "toolhub", "savingshub", "emergencyhub", "repairhub", "familyhub", "pethub", "cookinghub",
+  // the Hubs built and waiting on their prices (12/26): their own look, ready for when they are merged
+  "carehub", "contractorhub", "faithhub", "insurancehub", "lifeadminhub", "movinghub", "paycheckhub", "realestatehub", "refundhub", "womenshub"]);
+const themeStored = () => { try { const k = localStorage.getItem(THEME_KEY) || ""; return THEMES.some(x => x[0] === k) ? k : ""; } catch (e) { return ""; } };
+const themeChoice = () => themeStored() || THEME_DEFAULT;                     // what Settings shows as picked
+const themePick = () => { const k = themeChoice(); return k === "own" ? "" : k; };   // "" = the Hub's own look decides
+const themeNative = () => THEME_LIGHT_HUBS.includes(String(typeof location !== "undefined" ? location.pathname : "").split("/").filter(Boolean)[0] || "") ? "light" : "dark";
+const themePhoneDark = () => { try { return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } };
+const themeNow = () => { const k = themePick(), n = themeNative(); return k === "light" || k === "dark" ? k : k === "auto" ? (themePhoneDark() ? "dark" : "light") : n; };
+function themeApply() {
+  if (typeof document === "undefined") return;
+  const h = document.documentElement, t = themeNow();
+  h.dataset.native = themeNative(); h.dataset.theme = t; h.style.colorScheme = t;
+  h.dataset.hub = String(typeof location !== "undefined" ? location.pathname : "").split("/").filter(Boolean)[0] || "";   // fix rules per Hub (theme_check --fix)
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) { if (!m.dataset.own) m.dataset.own = m.content; m.content = t === themeNative() ? m.dataset.own : t === "dark" ? "#12141c" : "#f6f7fb"; }
+  if (typeof window !== "undefined" && typeof window.hubThemeHook === "function") try { window.hubThemeHook(); } catch (e) { /* the Hub redraws on its next tap */ }
+}
+function themeSet(k) { try { if (k) localStorage.setItem(THEME_KEY, k); else localStorage.removeItem(THEME_KEY); } catch (e) { /* private mode: for this visit only */ } themeApply(); }
+// Senior, Grant and Emergency Hub came with their own designed dark look and their own "Dark screen" switch: ONE control, not two. On Own look
+// their own switch decides, as before; Light / Dark / Match my phone decide for them too, and their switch then sets the shared pick. Someone
+// who turned their Dark screen on before 2.39 and never picked in Light or dark keeps it dark. Those Hubs set window.hubThemeHook to redraw
+// when the pick or the phone changes.
+const themeIsDark = own => (!themeStored() && own) || (themePick() ? themeNow() === "dark" : !!own);
+// their Look says what shows, so html[data-theme] (and the fix rules keyed on it) follow their own Dark screen switch too
+function themeOwnLook(dark) { const h = document.documentElement; h.dataset.theme = dark ? "dark" : "light"; h.style.colorScheme = h.dataset.theme; return dark; }
+function themeOwnToggle(set) { const d = themeIsDark(set.dark); if (themePick()) { themeSet(d ? "light" : "dark"); set.dark = false; } else set.dark = !set.dark; }
+if (typeof document !== "undefined") {
+  themeApply();
+  try { const mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", () => { if (themePick() === "auto") themeApply(); }); } catch (e) { /* old browser: the Hub's own look still works */ }
+  addEventListener("storage", e => { if (e.key === THEME_KEY) themeApply(); });   // changed in another Hub's tab
+}
 // ------------------------------------------------------------ DIGITAL PRODUCTS - THE PRINTABLES (Scott 12/22: "Make this standard across all our apps")
 // "Product picture, price and purchase link. Compact, expandable product cards. A dedicated digital product store. Contextual recommendations
 // based on the page being used. Track product views, clicks, sales and revenue through Marvel Desktop. Central product catalog so we can update

@@ -422,19 +422,22 @@ def main():
         a.close()
 
         print("\n[11. light and dark; 360 and 390 px]")
-        for hid, width, height, look, scheme in [("pethub", 360, 740, None, None), ("cookinghub", 390, 844, None, None), ("familyhub", 360, 740, None, None),
-                                                 ("moneyhub", 360, 740, None, None), ("healthhub", 390, 844, None, None), ("dayhub", 390, 844, "classic", None),
-                                                 ("jobhub", 360, 740, None, "dark"), ("pethub", 390, 844, None, "dark")]:
-            a = ready(b, base, hid, width=width, height=height, look=look, scheme=scheme)
+        own = lambda p: p.ctx.add_init_script("try { localStorage.setItem('hub.theme', 'own'); } catch (e) {}")   # 2.39 Light or dark: Own look
+        for hid, width, height, look, scheme, ext in [("pethub", 360, 740, None, None, None), ("cookinghub", 390, 844, None, None, None), ("familyhub", 360, 740, None, None, None),
+                                                 ("moneyhub", 360, 740, None, None, None), ("healthhub", 390, 844, None, None, None), ("dayhub", 390, 844, "classic", None, None),
+                                                 ("jobhub", 360, 740, None, "dark", None), ("pethub", 390, 844, None, "dark", None),
+                                                 ("moneyhub", 360, 740, None, None, own), ("dayhub", 390, 844, "classic", None, own), ("pethub", 390, 844, None, "dark", own)]:
+            a = ready(b, base, hid, width=width, height=height, look=look, scheme=scheme, extra=ext)
             if not a.wait_tip(): check(f"{NAME[hid]} {width} px: he came out", False); a.close(); continue
             dark = a.js("document.getElementById('tipRoot').classList.contains('tip-dark')")
-            tag = f"{hid}_{width}{'_' + look if look else ''}{'_os-' + scheme if scheme else ''}"
+            tag = f"{hid}_{width}{'_' + look if look else ''}{'_os-' + scheme if scheme else ''}{'_own' if ext else ''}"
             a.shot(tag + "_peek")
             a.open_card()
             fits = a.js("(() => { const c = document.querySelector('#tipRoot .tip-card').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth && c.top >= 0 && document.documentElement.scrollWidth <= innerWidth + 1; })()")
             colors = a.js("(() => { const c = getComputedStyle(document.querySelector('#tipRoot .tip-card')), t = getComputedStyle(document.querySelector('#tipRoot .tip-text')); return [c.backgroundColor + ' ' + c.backgroundImage.slice(0, 30), t.color]; })()")
-            want_dark = hid in ("moneyhub", "healthhub", "jobhub") or look == "classic"     # Pet, Cooking and Family Hub are light looks
-            check(f"{NAME[hid]} {width} px{' classic' if look else ''}{' (phone set to dark)' if scheme else ''}: his card is {'dark' if want_dark else 'light'} like the Hub, it fits, nothing sideways",
+            # 2.39: with nothing picked a Hub follows the phone (Match my phone), and his card with it; Own look keeps the Hub's own look
+            want_dark = (hid in ("moneyhub", "healthhub", "jobhub") or look == "classic") if ext else scheme == "dark"     # Pet, Cooking and Family Hub's own looks are light
+            check(f"{NAME[hid]} {width} px{' classic' if look else ''}{' (phone set to dark)' if scheme else ''}{' (Own look)' if ext else ''}: his card is {'dark' if want_dark else 'light'} like the Hub, it fits, nothing sideways",
                   fits and dark == want_dark and (("255, 255, 255" in colors[1]) == want_dark), (dark, colors))
             a.shot(tag + "_card")
             a.close()

@@ -209,3 +209,66 @@ html[data-ghdark] #ghApp .gh-pv { background: #f2ecdc; }
 /* a computer: the phone column in the middle, his paper around it */
 @media (min-width: 900px) { body.ghapp { background: var(--paper2) radial-gradient(circle at 20% 20%, rgba(255, 255, 255, .3), transparent 60%); } #ghApp main.gh-main { box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(60, 50, 20, .12); } }
 @media (max-width: 350px) { #ghApp h1 { font-size: 1.8rem; } #ghApp .gh-hd.s h1, #ghApp .gh-hd.s .gh-sub { padding: 0 40px; } #ghApp .gh-spr { width: 38px; } }
+
+/* === THEME: made by tools/make_theme_css.py - do not edit by hand === */
+/* granttiles.css: this Hub has its own designed dark look, html[data-ghdark]. The Light or dark switch turns it on (features.js themeIsDark); nothing is made here. */
+/* === END THEME === */
+
+/* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#dpSetBox.tour-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#dpSetBox.tour-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#mbSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#mbSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#tipSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > button#tipSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(3) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > p.bx-setlabel { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(1) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(2) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(3) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(4) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(5) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(6) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#famBox > ul.card-list > li > span { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#textBox > div.txt-pick > button.on:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#textBox > div.txt-pick > button:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#textBox > div.txt-pick > button:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button.on:nth-of-type(4) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="granthub"] div#sheet.sheet > div.sheet-body > div.sheet-head:nth-of-type(2) > h2 { color: #ffffff !important; }
+/* === END THEME FIXES === */

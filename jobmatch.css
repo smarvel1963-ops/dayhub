@@ -35,3 +35,35 @@
 .jd-job span { display: block; margin-top: 2px; color: var(--jh-soft); font: 500 13px "Inter", sans-serif; }
 .jd-text { white-space: pre-line; margin: 8px 0 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--jh-line); color: #e6ecfa; font: 500 14.5px/1.55 "Inter", sans-serif; overflow-wrap: anywhere; }
 .jd-sw, .jd-swbox { margin-top: 14px; }
+
+/* === THEME: made by tools/make_theme_css.py - do not edit by hand === */
+/* jobmatch.css: the Hub's own look is dark; this is its light look (html[data-theme="light"][data-native="dark"]). */
+html[data-theme="light"][data-native="dark"] .jh-benl i { color: #172035; border: 1px solid var(--jh-line); }
+html[data-theme="light"][data-native="dark"] .jh-benl i.yes { color: #00221d; border-color: var(--jh-teal2); background: rgba(0, 0, 0, 0.12); }
+html[data-theme="light"][data-native="dark"] .jh-benl i.no { color: #281800; border-color: rgba(242, 193, 78, .5); }
+html[data-theme="light"][data-native="dark"] .jh-row .jh-govl { color: #231900; }
+html[data-theme="light"][data-native="dark"] .jh-benr > div { background: rgba(223, 233, 254, 0.6); border: 1px solid var(--jh-line); }
+html[data-theme="light"][data-native="dark"] .jh-benr .jh-i { color: #002c24; }
+html[data-theme="light"][data-native="dark"] .jh-benr span { color: #131722; }
+html[data-theme="light"][data-native="dark"] .jh-benr b { color: #121212; }
+html[data-theme="light"][data-native="dark"] .jh-benr .unk b { color: #1c294b; }
+html[data-theme="light"][data-native="dark"] .jh-benr .unk .jh-i { color: #1c294b; }
+html[data-theme="light"][data-native="dark"] .jh-benr .yes { border-color: var(--jh-teal2); }
+html[data-theme="light"][data-native="dark"] .jh-benr .yes b { color: #00221d; }
+html[data-theme="light"][data-native="dark"] .jh-benr .no b { color: #281800; }
+html[data-theme="light"][data-native="dark"] .jh-benq { border-left: 3px solid var(--jh-gold); color: #141929; }
+html[data-theme="light"][data-native="dark"] .jh-gov { border-color: rgba(242, 193, 78, .45); }
+html[data-theme="light"][data-native="dark"] .jh-ans label small { color: #121212; }
+html[data-theme="light"][data-native="dark"] .jh-ans input, html[data-theme="light"][data-native="dark"] .jh-ans textarea, html[data-theme="light"][data-native="dark"] .jh-ans select { background: rgba(223, 233, 254, 0.85); color: #12151d; border: 1px solid var(--jh-line); }
+html[data-theme="light"][data-native="dark"] .jh-shared { border: 1px solid var(--jh-line2); background: rgba(23, 165, 140, .12); color: #e6ecfa; }
+html[data-theme="light"][data-native="dark"] .jh-shared b { color: #121212; }
+html[data-theme="light"][data-native="dark"] .jd-card { border-color: var(--jh-teal2); }
+html[data-theme="light"][data-native="dark"] .jd-card.jd-ready { border-color: rgba(242, 193, 78, .6); }
+html[data-theme="light"][data-native="dark"] .jd-top { color: #231900; }
+html[data-theme="light"][data-native="dark"] .jd-say { color: #141929; }
+html[data-theme="light"][data-native="dark"] .jd-say b { color: #121212; }
+html[data-theme="light"][data-native="dark"] .jd-job { background: rgba(223, 233, 254, 0.6); border: 1px solid var(--jh-line); }
+html[data-theme="light"][data-native="dark"] .jd-job b { color: #121212; }
+html[data-theme="light"][data-native="dark"] .jd-job span { color: #1c294b; }
+html[data-theme="light"][data-native="dark"] .jd-text { background: rgba(0, 0, 0, 0.06); border: 1px solid var(--jh-line); color: #131722; }
+/* === END THEME === */

@@ -335,3 +335,68 @@ html[data-text="max"] #snApp .sn-banart { display:none; }
   #snApp .sn-tiles { grid-template-columns:repeat(4,1fr); }
   #snApp section.sn-s.sn-tabbed { padding-bottom:30px; }
 }
+
+/* === THEME: made by tools/make_theme_css.py - do not edit by hand === */
+/* seniortiles.css: this Hub has its own designed dark look, html[data-sndark]. The Light or dark switch turns it on (features.js themeIsDark); nothing is made here. */
+/* === END THEME === */
+
+/* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#dpSetBox.tour-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#dpSetBox.tour-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#mbSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#mbSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#tipSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > button#tipSetBox.tour-setbtn.tip-setbtn > span:nth-of-type(2) > small { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#aiBox > ol.steps > li:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(2) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > div.bx-setrow > button:nth-of-type(3) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#bxSetBox.bx-setbox > p.bx-setlabel { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(1) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(2) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(3) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(4) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(5) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(6) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(7) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > div.row:nth-of-type(8) > div.grow > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(1) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#famBox > ul.card-list > li > span { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(1) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(1) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > details.steps > ol:nth-of-type(1) > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#gcalBox > ol.steps > li:nth-of-type(3) > b:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#proBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(1) > b { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(2) > b:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#syncBox > ol.steps > li:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button.on:nth-of-type(4) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(1) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(2) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div#themeBox > div.txt-pick.th-pick > button:nth-of-type(3) { color: #ffffff !important; }
+html[data-theme="light"][data-native="light"][data-hub="seniorhub"] div#sheet.sheet > div.sheet-body > div.sheet-head:nth-of-type(2) > h2 { color: #ffffff !important; }
+/* === END THEME FIXES === */

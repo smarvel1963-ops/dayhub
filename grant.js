@@ -305,7 +305,8 @@ const GH_FORM = {
   submit: a => { const x = ghApp(a); GH.f = { conf: x ? x.conf : "", sent: x && x.sent ? x.sent : today() }; }, budget: () => { GH.f = {}; }, notes: () => { GH.f = {}; }, real: () => { GH.f = { msg: "" }; }, lock: () => { GH.f = {}; } };
 
 // ------------------------------------------------------------ 11. drawing
-function ghLook() { const r = document.documentElement; if (gh().set.dark) r.dataset.ghdark = ""; else delete r.dataset.ghdark; document.body.classList.add("ghapp"); const m = document.getElementById("themeColor"); if (m) m.content = gh().set.dark ? "#121a14" : "#f6f0e1"; }
+function ghLook() { const r = document.documentElement; if (themeOwnLook(themeIsDark(gh().set.dark))) r.dataset.ghdark = ""; else delete r.dataset.ghdark; document.body.classList.add("ghapp"); const m = document.getElementById("themeColor"); if (m) m.content = themeIsDark(gh().set.dark) ? "#121a14" : "#f6f0e1"; }
+window.hubThemeHook = () => ghRender(true);   // 12/25 Light or dark (features.js): one switch with "Dark screen"
 let GH_ART = null;                                                              // Scott's drawings, traced from his boards: one file, read once (the offline worker keeps it)
 function ghArt() { if (GH_ART || typeof fetch !== "function") return; GH_ART = fetch(new URL("art.svg", location.href)).then(r => r.ok ? r.text() : "").then(t => { if (!/^<svg[\s>]/.test(t.trim()) || document.getElementById("ghArt")) return; const d = document.createElement("div"); d.id = "ghArt"; d.innerHTML = t; document.body.appendChild(d); }).catch(() => { GH_ART = null; }); }
 function ghRender(force) {
@@ -408,7 +409,7 @@ const GH_ACT = {
   profdel: v => { const D = gh(); if (D.prof.length < 2) return ghSay("This is your only profile. To start over, use Erase everything."); D.prof = D.prof.filter(p => p.id !== v); D.apps = D.apps.filter(a => a.prof !== v); D.notes = D.notes.filter(n => n.prof !== v); D.searches = D.searches.filter(s => s.prof !== v);
     D.files.filter(f => f.prof === v).forEach(f => { f.del = f.del || Date.now(); }); Object.keys(D.ans).filter(k => k.startsWith(v + ":")).forEach(k => delete D.ans[k]); D.cur = D.prof[0].id; save(); GH.pop = null; ghSay("Profile deleted. Its files wait 30 days in the trash."); ghGo("profiles", "", true); },
   alert: v => { const A = gh().alerts; if (v in A) { A[v] = !A[v]; save(); ghRender(true); } },
-  dark: () => { gh().set.dark = !gh().set.dark; save(); ghRender(true); }, size: v => { textSizeSet(v === "2" ? "big" : v === "3" ? "max" : ""); ghRender(true); },
+  dark: () => { themeOwnToggle(gh().set); save(); ghRender(true); }, size: v => { textSizeSet(v === "2" ? "big" : v === "3" ? "max" : ""); ghRender(true); },
   lock: () => { if (gh().set.code) { gh().set.code = ""; GH.open = false; save(); ghSay("The lock is off."); ghRender(true); } else { GH.f.code = ""; ghPop("code"); } },
   setcode: () => { const c = GH_CODEBOX(); if (c.length !== 4) return ghSay("Type 4 numbers."); gh().set.code = ghHash(c); GH.open = true; GH.f.code = ""; save(); ghPop(null); ghSay("Locked. Your 4 numbers open it after 2 minutes away."); },
   unlock: () => { if (ghHash(GH_CODEBOX()) !== gh().set.code) { GH.f.code = ""; ghRender(true); return ghSay("Those aren’t the numbers. Try again."); } GH.open = true; GH.f.code = ""; ghRender(true); },

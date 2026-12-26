@@ -239,6 +239,20 @@ def route(ctx):
 
 
 # ------------------------------------------------------------------ helpers
+def _scan_hook(app):
+    import theme_check as TC
+    pg, out = app.page, os.environ["TC_SCAN"]
+    def after(fn):
+        def w(*a, **k):
+            r = fn(*a, **k)
+            try: TC.scan_into(pg, out)
+            except Exception: pass
+            return r
+        return w
+    pg.click = after(pg.click); pg.tap = after(pg.tap); pg.mouse.click = after(pg.mouse.click)
+    app._js_scan = True
+
+
 class App:
     def __init__(self, browser, base, path="/", width=390, height=844, at="2026-10-01T08:00:00", look="classic"):
         # Safari's engine sends a page's requests through its offline worker, past the fake network in route(); block the
@@ -254,7 +268,15 @@ class App:
         # customer phone) or another look. Only sets a Hub that has no pick yet, so ?look=tiles and a test's own pick still win.
         if look: self.ctx.add_init_script("try { for (const h of ['dayhub', 'cruisehub', 'triphub', 'homehub', 'autohub', 'moneyhub', 'healthhub']) "
                                           "if (!localStorage.getItem(h + '.look')) localStorage.setItem(h + '.look', '" + look + "'); } catch (e) {}")
+        # 12/25 light and dark: TC_THEME=flip runs every Hub in its OTHER look (light / dark / auto set it for all); TC_SCAN=<file> measures
+        # every page the tests tap through (theme_check.scan_into), so the whole suite checks readability in both looks
+        th = os.environ.get("TC_THEME", "own")      # 12/26: a phone starts on Match my phone, so the suite pins each Hub's OWN look
+        if th == "none": pass                         # test_theme: the real first-visit default
+        elif th == "own": self.ctx.add_init_script("try { if (localStorage.getItem('hub.theme') === null) localStorage.setItem('hub.theme', 'own'); } catch (e) {}")
+        elif th == "flip": self.ctx.add_init_script("try { localStorage.setItem('hub.theme', ['seniorhub','granthub','legacyhub','toolhub','savingshub','emergencyhub','repairhub','familyhub','pethub','cookinghub'].includes(location.pathname.split('/').filter(Boolean)[0]) ? 'dark' : 'light'); } catch (e) {}")
+        elif th: self.ctx.add_init_script("try { localStorage.setItem('hub.theme', '" + th + "'); } catch (e) {}")
         self.page = self.ctx.new_page()
+        if os.environ.get("TC_SCAN"): _scan_hook(self)
         self.page.on("pageerror", lambda e: ERRORS.append(f"pageerror: {e}"))
         self.page.on("console", lambda m: ERRORS.append(f"console: {m.text}") if m.type == "error" and "favicon" not in m.text else None)
         self.page.clock.install(time=at + "-05:00")
@@ -262,7 +284,12 @@ class App:
         self.page.wait_for_function("typeof render === 'function' && document.querySelector('#hero .greet')")
 
     def js(self, expr, arg=None):
-        return self.page.evaluate(expr, arg) if arg is not None else self.page.evaluate(expr)
+        r = self.page.evaluate(expr, arg) if arg is not None else self.page.evaluate(expr)
+        if getattr(self, "_js_scan", False) and ("(" in expr and "Click" in expr or "show" in expr.lower() or "open" in expr.lower()):
+            try:
+                import theme_check as TC; TC.scan_into(self.page, os.environ["TC_SCAN"])
+            except Exception: pass
+        return r
 
     def qa(self, type_, vals):
         """Open the + sheet on `type_`, fill the fields, submit - like a person would."""

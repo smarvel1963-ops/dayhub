@@ -163,3 +163,110 @@ body.hw .hw-tile b { font-size: 16px; }
 /* 12/16 biggest letters (a phone laid out 300 to 345 wide): the name is whole and never runs under a button */
 @media (max-width: 345px) { body.hw .hw-top { gap: 6px; } body.hw .hw-top .hw-logo { width: 36px; height: 32px; } body.hw .hw-top .hw-brand { font-size: 20px; }
   body.hw .hw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.hw .hw-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* === THEME: made by tools/make_theme_css.py - do not edit by hand === */
+/* healthtiles.css: the Hub's own look is dark; this is its light look (html[data-theme="light"][data-native="dark"]). */
+html[data-theme="light"][data-native="dark"] body.hw { --hw-gold: #e2b54e; --hw-gold2: #b8862b; --hw-gold-hi: #f6dc8a; --hw-ink: #19160a; --hw-dim: #2a2300; --hw-glass: rgba(205, 236, 214, 0.84); --hw-edge: rgba(226, 181, 78, .45); --card: rgba(203, 236, 212, 0.86); --card-solid: #c7eacf; --line: rgba(0, 0, 0, 0.308); --text: #19160a; --dim: #2a2300; --muted: #2a2300; --accent: #e9c467; --accent2: #c08f2f; --gold: #e2b54e; --green: #8ee6a0; --red: #ff9a8a; --orange: #f2b35e; color: #19160a; background: none; }
+html[data-theme="light"][data-native="dark"]:has(body.hw) { background: #ceecd5; }
+html[data-theme="light"][data-native="dark"] body.hw::before { background: linear-gradient(180deg, rgba(219, 239, 225, 0.15), rgba(219, 239, 225, 0.5)), url("../healthhub/art/soft.webp") center top / cover no-repeat #ceecd5; }
+html[data-theme="light"][data-native="dark"] body.hw[data-hwtab="home"]::before { background: linear-gradient(180deg, rgba(219, 239, 225, 0.55) 0, rgba(219, 239, 225, 0.05) 10%, rgba(6, 20, 11, 0) 34%, rgba(219, 239, 225, 0.45) 100%),
+  url("../healthhub/art/home.webp") center top / cover no-repeat #ceecd5; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-brand { color: #fffbea; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-round { border: 1px solid var(--hw-edge); background: rgba(205, 236, 214, 0.55); color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-bar-top { background: linear-gradient(180deg, rgba(210, 237, 217, 0.96), rgba(195, 234, 205, 0.9)); border-bottom: 2px solid var(--hw-gold2); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-today { border: 2px solid var(--hw-gold2); background: linear-gradient(160deg, rgba(188, 227, 195, 0.9), rgba(208, 237, 216, 0.92)); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-today h3 { color: #161306; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-today button { color: inherit; border: 0; background: none; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-score { background: rgba(217, 240, 224, 0.55) !important; border: 1px solid rgba(0, 0, 0, 0.42) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-heart { color: #550500; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-score small { color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-score b { color: #161306; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-score b em { color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-bar { background: rgba(250, 250, 250, 0.35); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-bar > i { background: linear-gradient(90deg, #f6d77e, #8ee6a0); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-trow { background: rgba(217, 240, 224, 0.5) !important; border: 1px solid rgba(0, 0, 0, 0.28) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-trow .hw-ic { color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-trow b { color: #161306; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-trow small { color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-tile { color: #fff; border: 1.5px solid rgba(246, 220, 138, .5); background: var(--tc, #2f6b33); background-image: linear-gradient(180deg, rgba(255, 255, 255, .26) 0, rgba(0, 0, 0, 0.06) 46%, rgba(250, 250, 250, 0.18) 100%); }
+html[data-theme="light"][data-native="dark"] body.hw .t-my { --tc: #8a2f24; }
+html[data-theme="light"][data-native="dark"] body.hw .t-vis { --tc: #2f6b33; }
+html[data-theme="light"][data-native="dark"] body.hw .t-med { --tc: #9c7224; }
+html[data-theme="light"][data-native="dark"] body.hw .t-ref { --tc: #2f6b33; }
+html[data-theme="light"][data-native="dark"] body.hw .t-vit { --tc: #7a3a24; }
+html[data-theme="light"][data-native="dark"] body.hw .t-wat { --tc: #2f6b33; }
+html[data-theme="light"][data-native="dark"] body.hw .t-act { --tc: #3c7a2e; }
+html[data-theme="light"][data-native="dark"] body.hw .t-slp { --tc: #2a5f5a; }
+html[data-theme="light"][data-native="dark"] body.hw .t-wt { --tc: #9c7224; }
+html[data-theme="light"][data-native="dark"] body.hw .t-goal { --tc: #3c6b2a; }
+html[data-theme="light"][data-native="dark"] body.hw .t-sos { --tc: #8a2f24; }
+html[data-theme="light"][data-native="dark"] body.hw .t-well { --tc: #2f6b33; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-card { border: 2px solid var(--hw-edge); background: var(--hw-glass); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-h { color: #332400; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-row, html[data-theme="light"][data-native="dark"] body.hw .hw-mrow { border: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.224); background: none; color: #19160a; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-row.late b { color: #470300; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-row small, html[data-theme="light"][data-native="dark"] body.hw .hw-mrow small { color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-mrow .hw-ic { color: #fff; background: linear-gradient(160deg, #3d8a43, #164a22); border: 1px solid rgba(246, 220, 138, .45); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-acts button { border: 1px solid var(--hw-edge); background: rgba(188, 227, 195, 0.75); color: #19160a; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-acts .hw-ic { color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-sos { border: 2px solid #ff8f7a; background: rgba(0, 0, 0, 0.168); color: #22120d; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-hint, html[data-theme="light"][data-native="dark"] body.hw .hw-fine { color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw #hhNav.mv-nav { background: linear-gradient(180deg, rgba(195, 234, 205, 0.97), rgba(215, 238, 222, 0.99)); border-top: 2px solid var(--hw-gold2); }
+html[data-theme="light"][data-native="dark"] body.hw #hhNav.mv-nav > button { border: 0; background: none; color: #2a2300; }
+html[data-theme="light"][data-native="dark"] body.hw #hhNav > button.on { color: #241b00; background: rgba(0, 0, 0, 0.168); }
+html[data-theme="light"][data-native="dark"] body.hw #hhSheet.hw-full { background: #ceecd5; }
+html[data-theme="light"][data-native="dark"] body.hw #hhSheet.hw-full .sheet-body, html[data-theme="light"][data-native="dark"] body.hw #hhSheet.hw-full .sheet-body.hh-sheet { border: 0; background: linear-gradient(180deg, rgba(219, 239, 225, 0.2), rgba(219, 239, 225, 0.5)), url("../healthhub/art/soft.webp") center top / cover no-repeat #c9ebd1 !important; color: var(--hw-ink); }
+html[data-theme="light"][data-native="dark"] body.hw #hhSheet .hw-head { background: linear-gradient(180deg, rgba(210, 237, 217, 0.97), rgba(195, 234, 205, 0.93)); border-bottom: 2px solid var(--hw-gold2); }
+html[data-theme="light"][data-native="dark"] body.hw #hhSheet .hw-head h2 { color: #161306; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-back { border: 1px solid var(--hw-edge); background: rgba(0, 0, 0, 0.168); color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band { border: 2px solid rgba(226, 181, 78, .6); background: center / cover no-repeat #164a22; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-meds { background-image: url("../healthhub/art/meds.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-vitals { background-image: url("../healthhub/art/vitals.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-visits { background-image: url("../healthhub/art/visits.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-move { background-image: url("../healthhub/art/move.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-sleep { background-image: url("../healthhub/art/sleep.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-water { background-image: url("../healthhub/art/water.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-wellness { background-image: url("../healthhub/art/wellness.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-records { background-image: url("../healthhub/art/records.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-summary { background-image: url("../healthhub/art/summary.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hw-band-goals { background-image: url("../healthhub/art/goals.webp"); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(input, select, textarea) { background: rgba(217, 240, 224, 0.9) !important; border-color: rgba(226, 181, 78, .4) !important; color: #121212; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(.mv-tiles3 div, .hh-tiles3 div, .mv-doc, .mv-count, .mv-switch, .hh-ap, .hh-part, .hh-dose, .hh-left, .hh-goalin label, .hh-scanbox) { background: rgba(201, 236, 210, 0.86) !important; border-color: rgba(0, 0, 0, 0.448) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(.mv-chart, .mv-banner, .hh-hero, .hh-tiles .tile) { background: linear-gradient(150deg, rgba(26, 82, 42, .94), rgba(8, 32, 17, .94)) !important; border-color: rgba(226, 181, 78, .45) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .btn.ghost { background: rgba(0, 0, 0, 0.12) !important; color: #1e1700 !important; border-color: rgba(226, 181, 78, .4) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-go, html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-take { background: linear-gradient(135deg, #f6d77e, #c8952e) !important; color: #2a1c05 !important; border-color: #f6d77e !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-skip { color: #2d2200; border-color: rgba(0, 0, 0, 0.49); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-track { background: rgba(217, 240, 224, 0.9); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-track span { background: linear-gradient(90deg, #d7a33c, #8ee6a0); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-dose.due { border-color: var(--hw-gold-hi) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :where(small, p, em, label, summary, .fine, .field):not(.late, .warn, .seek, .check, .caution, .good, .low, .taken, .missed, .skipped, .soon, .in, .neg, .up, .down) { color: #272101; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-qtick { border-color: var(--hw-gold-hi); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-dose.missed { background: rgba(90, 24, 30, .72) !important; border-color: #ff8f7a !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-dose.missed small { color: #470300; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-dose.taken small { color: #00290d; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-dose.skipped small { color: #372000; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-track.low span { background: linear-gradient(90deg, #ff8f7a, #f2b35e); }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(.hh-moon, .hh-vhero, .hh-water) { background: linear-gradient(150deg, rgba(26, 82, 42, .95), rgba(8, 32, 17, .95)) !important; border-color: rgba(226, 181, 78, .45) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-moon-in b, html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-water-in b { color: #161306; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-water-in em { color: #241b00; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(.hh-bars, .hh-vtile, .hh-face, .hh-sym, .hh-moons span, .hh-medmeta, .hh-advline, .hh-wminus) { background: rgba(201, 236, 210, 0.86) !important; border-color: rgba(0, 0, 0, 0.448) !important; color: #1e1700; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet :is(.hh-vtile.on, .hh-face.on), html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-moons input:checked + span { background: rgba(0, 0, 0, 0.24) !important; border-color: var(--hw-gold-hi) !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-sym.on { background: rgba(0, 0, 0, 0.24) !important; border-color: #ff8f7a !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-wplus { background: linear-gradient(135deg, #f6d77e, #c8952e) !important; color: #2a1c05 !important; }
+html[data-theme="light"][data-native="dark"] body.hw .hh-sheet .hh-link { color: #241b00 !important; }
+html[data-theme="light"][data-native="dark"] body.hw .t-my, html[data-theme="light"][data-native="dark"] body.hw .t-sos { --tc: #a82716; }
+html[data-theme="light"][data-native="dark"] body.hw .t-vis, html[data-theme="light"][data-native="dark"] body.hw .t-ref, html[data-theme="light"][data-native="dark"] body.hw .t-well { --tc: #12713a; }
+html[data-theme="light"][data-native="dark"] body.hw .t-med, html[data-theme="light"][data-native="dark"] body.hw .t-wt { --tc: #b57a0c; }
+html[data-theme="light"][data-native="dark"] body.hw .t-vit { --tc: #7c3414; }
+html[data-theme="light"][data-native="dark"] body.hw .t-wat { --tc: #0e6b7c; }
+html[data-theme="light"][data-native="dark"] body.hw .t-act, html[data-theme="light"][data-native="dark"] body.hw .t-goal { --tc: #5b7a12; }
+html[data-theme="light"][data-native="dark"] body.hw .t-slp { --tc: #0a6a66; }
+html[data-theme="light"][data-native="dark"] body.hw .hw-tile { border: 2px solid rgba(250, 214, 130, .88); background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0, rgba(0, 0, 0, 0.036) 38%, rgba(250, 250, 250, 0.38) 100%); }
+html[data-theme="light"][data-native="dark"] .hw-top { --hw-gold: #e2b54e; --hw-gold2: #b8862b; --hw-gold-hi: #f6dc8a; --hw-ink: #f4f1e2; --hw-dim: #cfc8a4; --hw-glass: rgba(10, 36, 20, .84); --hw-edge: rgba(226, 181, 78, .45); --card: rgba(10, 38, 21, .86); --card-solid: #0e2c18; --line: rgba(226, 181, 78, .22); --text: #f4f1e2; --dim: #cfc8a4; --muted: #cfc8a4; --accent: #e9c467; --accent2: #c08f2f; --gold: #e2b54e; --green: #8ee6a0; --red: #ff9a8a; --orange: #f2b35e; color: var(--text); }
+/* === END THEME === */
+
+/* === THEME FIXES: made by tests/theme_check.py --fix (one rule per spot it found; re-made by every --fix run, old ones kept) === */
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > nav.hw-grid > button.hw-tile.t-med > b { color: #14161c !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > nav.hw-grid > button.hw-tile.t-wt > b { color: #14161c !important; }
+html[data-theme="light"][data-native="dark"][data-hub="healthhub"] main#cards.cards > section.hw-hero > div.hw-notices > button.chip { color: #ffffff !important; }
+/* === END THEME FIXES === */

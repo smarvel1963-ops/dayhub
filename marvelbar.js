@@ -293,7 +293,7 @@ const mbCalDay = d => () => { bxOpen("cal"); if (!document.body.classList.contai
 const mbNoteOpen = id => () => { bxOpen("notes"); BX.edit = id; bxDraw(); };
 const MB_COMMON = [
   ["settings", "⚙️", "Settings", "options, preferences, setup", { open: "sheet" }, mbGrown],
-  ["textsize", "🔠", "Text size", "bigger text, bigger letters, larger words, font size, can't read it, small print", mbSet("textBox"), mbGrown], ["tell", "🛠️", "Report a problem", "bug, broken, not working, contact, feedback, send an idea, suggestion", mbSet("tellBox"), mbGrown],
+  ["textsize", "🔠", "Text size", "bigger text, bigger letters, larger words, font size, can't read it, small print", mbSet("textBox"), mbGrown], ["theme", "🌓", "Light or dark", "dark mode, light mode, night mode, too bright, too dark, white background, black background, theme", mbSet("themeBox")], ["tell", "🛠️", "Report a problem", "bug, broken, not working, contact, feedback, send an idea, suggestion", mbSet("tellBox"), mbGrown],
   ["cal", "📅", "Calendar", "month, dates, schedule, when is", { bx: "cal" }],
   ["notes", "📝", "Notes", "memo, jot, write it down, my notes", { bx: "notes" }, mbGrown],
   ["calc", "🧮", "Calculator", "math, add up, percent, tip", { bx: "calc" }],
@@ -669,7 +669,7 @@ MB_TABLES.senior = {                                                       // Se
 // ------------------------------------------------------------ 7. PICK UP WHERE YOU LEFT OFF (Scott's master list 12/16, 1.14 and 4.10)
 // A page opened with a finger goes on "Last used" too. An app that was closed in the middle of a page offers that page again the next time it opens, once,
 // for 10 seconds, right under the bar. Pages only (never a person's own things), kept on this phone with "Last used", gone with its Clear.
-const MB_NOBACK = /^go:(settings|textsize|tell|ask|dump|calc)$/;
+const MB_NOBACK = /^go:(settings|textsize|theme|tell|ask|dump|calc)$/;
 const mbOn = id => { MB.page = /^go:/.test(id || "") && !MB_NOBACK.test(id) ? id : ""; };
 function mbSaw(e) {
   if (!e.isTrusted || mbIsOpen() || !mbHere() || !mbGrown()) return; const b = e.target.closest && e.target.closest("button, a, [role=button], [tabindex]"); if (!b || b.id === "mbBack") return;

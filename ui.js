@@ -1686,6 +1686,7 @@ document.addEventListener("click", e => {
   if (ds.cloudask) { openSettings(); setTimeout(() => { const el = document.getElementById(ds.cloudask === "sheet" ? "sheetBox" : ds.cloudask === "cal" ? "gcalBox" : "syncBox"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); return; }   // the question, in view
   if (ds.gsheet) { if (typeof sheetAct === "function") sheetAct(ds.gsheet); return; }   // v2.07 the Google Sheet box
   if (ds.stm) { openShareMagic(); return; }                                  // v1.67 Share the Magic (every Hub)
+  if (ds.themeset) { const k = ds.themeset; themeSet(k); drawSettings(); const tb = document.getElementById("themeBox"); if (tb) tb.scrollIntoView({ block: "center" }); toast(k === "auto" ? `Match my phone: ${themeNow()} now` : k === "own" ? `${APP_NAME}'s own look` : `${THEMES.find(x => x[0] === k)[1]} look`); return; }   // 12/25, 12/26
   if (ds.textsize !== undefined) { textSizeSet(ds.textsize); drawSettings(); const tx = document.getElementById("textBox"); if (tx) tx.scrollIntoView({ block: "center" }); toast(`Text size: ${TEXT_SIZES.find(x => x[0] === ds.textsize)[1]}`); return; }
   if (ds.tell) { tellUs(ds.tell); return; }                                  // 12/16 Report a problem / Send an idea (every Hub)
   if (ds.tour) { openTour(); return; }                                       // v1.68 How it works (every Hub)
@@ -2106,6 +2107,10 @@ function drawSettings() {
   let txb = document.getElementById("textBox");                             // 12/16 text size (features.js), every Hub
   if (!txb) { txb = document.createElement("div"); txb.id = "textBox"; document.getElementById("cardList").before(txb); }
   txb.innerHTML = `<h3>Text size</h3><div class="txt-pick" role="group" aria-label="Text size">${TEXT_SIZES.map(([k, l], i) => `<button type="button" class="${k === textSize() ? "on" : ""}" data-textsize="${k}" aria-pressed="${k === textSize()}"><span aria-hidden="true" style="font-size:${[17, 22, 28][i]}px">A</span>${l}</button>`).join("")}</div>`;
+  let thb = document.getElementById("themeBox");                            // 12/25 light and dark (features.js), every Hub
+  if (!thb) { thb = document.createElement("div"); thb.id = "themeBox"; txb.after(thb); }
+  thb.innerHTML = `<h3>Light or dark</h3><div class="txt-pick th-pick" role="group" aria-label="Light or dark">${THEMES.map(([k, l, ic]) => `<button type="button" class="${k === themeChoice() ? "on" : ""}" data-themeset="${k}" aria-pressed="${k === themeChoice()}"><span aria-hidden="true">${ic}</span>${l}</button>`).join("")}</div>
+    <p class="fine">Match my phone goes dark when your phone does. Own look is ${APP_NAME}'s own ${themeNative() === "dark" ? "dark" : "light"} look, always. It changes every Hub on this phone.</p>`;
   let smb = document.getElementById("simpleBox");                           // v0.62 simple mode (shell.js)
   if (!smb) { smb = document.createElement("div"); smb.id = "simpleBox"; document.getElementById("cardList").before(smb); }
   if (typeof drawSimpleBox === "function") drawSimpleBox();
