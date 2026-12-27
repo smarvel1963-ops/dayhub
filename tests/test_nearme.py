@@ -245,11 +245,70 @@ def t_back_and_looks(b, base):
         a.close()
 
 
+def t_places(b, base):
+    print("\n[Places I've Been: went, saw, ate, stayed - and his own stars]")
+    a = app(b, base, trip=("Ozark Week", "Branson, MO")); a.js("shellGo('ai')"); a.page.wait_for_timeout(300)
+    check("More -> On the trip has Places I've Been", a.js("[...document.querySelectorAll('#cards [data-pbopen]')].some(x => x.textContent.includes(\"Places I've Been\"))"))
+    a.page.evaluate("document.querySelector('#cards [data-pbopen]').click()"); a.page.wait_for_timeout(300)
+    check("it opens, empty, saying how to fill it", a.js("nmOpenNow() && NM_MODE === 'mine'") and "Places I've Been" in txt(a, "#nmSheet .dm-head") and "Add a place" in txt(a) and "I've been here" in txt(a))
+    tap(a, "#nmSheet .dm-back"); check("‹ closes it", not a.js("nmOpenNow()"))
+    a.js("nmOpen()"); a.page.wait_for_timeout(200); gps(a); cat(a, "eat"); tap(a, '#nmList [data-nmsel="n2000"]')
+    tap(a, "[data-pbbeen]")
+    check("✅ I've been here: what you did is guessed from the kind of place (Ate), today", a.js("NM_DRAFT && NM_DRAFT.k") == "ate" and a.page.input_value('#pbForm [name="d"]') == a.js("today()"))
+    tap(a, '#pbForm [data-pbstar="4"]'); a.page.fill('#pbForm [name="note"]', 'Get the brisket <b>early</b>')
+    check("4 stars light up without losing the note", a.js("document.querySelectorAll('#pbForm .pb-star.on').length") == 4 and "brisket" in a.page.input_value('#pbForm [name="note"]'))
+    a.page.click("#pbForm button[type=submit]"); a.page.wait_for_timeout(250)
+    v = a.js("S.visits")
+    check("saved: name, Ate, 4 stars, the note, the spot, where it came from", len(v) == 1 and v[0]["n"] == "Smokehouse BBQ" and v[0]["k"] == "ate" and v[0]["r"] == 4 and v[0]["src"] == "nm:n2000"
+          and "brisket" in v[0]["note"] and abs(v[0]["ll"][0] - a.js("NM_LIST.find(p => p.id === 'n2000').ll[0]")) < 1e-4, v)
+    check("the place says so", "Been here · ★★★★☆" in txt(a) and "Get the brisket <b>early</b>" in txt(a))
+    tap(a, '[data-nmsel=""]')
+    R = rows(a); check("Near Me now puts it first, with his stars", R[:1] == ["Smokehouse BBQ"] and "You: ★★★★☆" in txt(a), [R[:3], a.js("[NM_MODE, NM_CAT, NM_SEL, !!NM_DRAFT]")])
+    tap(a, '#nmList [data-nmsel="n2001"]'); tap(a, "[data-pbbeen]"); tap(a, '#pbForm [data-pbstar="1"]'); a.page.click("#pbForm button[type=submit]"); a.page.wait_for_timeout(250); tap(a, '[data-nmsel=""]')
+    R = rows(a); check("...and a place he gave 1 star goes last", R[-1:] == ["Diner 1"] and "You: ★☆☆☆☆" in txt(a), [R[-3:], a.js("[NM_MODE, NM_CAT, NM_SEL, !!NM_DRAFT, (S.visits || []).length]")])
+    check("the ✅ on top counts his places", a.js("document.querySelector('#nmSheet .nm-mine s').textContent") == "2")
+    tap(a, '#nmSheet .nm-mine')
+    check("✅ opens Places I've Been", a.js("NM_MODE") == "mine" and "2 places" in txt(a, "#nmWhere"))
+    tap(a, '[data-pbsort="top"]'); L = a.js("[...document.querySelectorAll('#nmList .pb-row b')].map(x => x.textContent)")
+    check("Top rated: his 4 stars before his 1", len(L) > 1 and L[0].endswith("Smokehouse BBQ") and L[1].endswith("Diner 1"), L)
+    check("both on the map, numbered as the list", len(a.js("__pins.m.filter(m => m.o.icon.className.includes('pb-pin'))")) == 2)
+    a.page.evaluate("history.back()"); a.page.wait_for_timeout(500)
+    check("the phone's back: to Near Me's list", a.js("nmOpenNow() && NM_MODE === '' && NM_CAT === 'eat'"), a.js("[NM_MODE, NM_CAT]"))
+    tap(a, "#nmSheet .nm-mine"); tap(a, "[data-pbadd]")
+    a.page.fill('#pbForm [name="n"]', "Grandma's Kitchen"); a.page.fill('#pbForm [name="w"]', "Tulsa, OK"); tap(a, '#pbForm [data-pbkind="stayed"]'); tap(a, '#pbForm [data-pbstar="5"]')
+    a.page.fill('#pbForm [name="d"]', "2026-08-14"); a.page.click("#pbForm button[type=submit]"); a.page.wait_for_timeout(250)
+    v = [x for x in a.js("S.visits") if x["n"] == "Grandma's Kitchen"]
+    check("by hand: name, where, Stayed, 5 stars, its day, no spot", len(v) == 1 and v[0]["w"] == "Tulsa, OK" and v[0]["k"] == "stayed" and v[0]["r"] == 5 and v[0]["d"] == "2026-08-14" and "ll" not in v[0], v)
+    check("...and its own page shows it", "★★★★★" in txt(a) and "Stayed" in txt(a) and "Find it on the map" in txt(a))
+    tap(a, '[data-pbsel=""]'); tap(a, '[data-pbsort="new"]')
+    L = a.js("[...document.querySelectorAll('#nmList .pb-row b')].map(x => x.textContent)")
+    check("Newest: today's first, August's last", L[-1:] and L[-1].endswith("Grandma's Kitchen"), L)
+    tap(a, '[data-pbkindf="ate"]'); L = a.js("[...document.querySelectorAll('#nmList .pb-row b')].map(x => x.textContent)")
+    check("only what he ate", len(L) == 2 and all("🍽️" in x for x in L), L)
+    tap(a, '[data-pbkindf=""]')
+    # Done & Seen: a tick shows up, ready to rate; rating it keeps it once
+    a.js("(() => { const tr = curTrip(); tr.sights = [{ id: 'x1', title: 'Dolly Parton Stampede', where: 'Branson', seenOn: today() }]; save(); })()"); a.js("nmPaint()"); a.page.wait_for_timeout(150)
+    check("a Done & Seen tick is here, ready to rate", "Dolly Parton Stampede" in txt(a) and "From Done & Seen" in txt(a))
+    a.page.click("#nmList .pb-row:has-text('Dolly Parton Stampede')"); a.page.wait_for_timeout(200); tap(a, "[data-pbrate]"); tap(a, '#pbForm [data-pbstar="5"]'); a.page.click("#pbForm button[type=submit]"); a.page.wait_for_timeout(250)
+    tap(a, '[data-pbsel=""]')
+    check("rated: kept with his stars, and listed once", a.js("S.visits.filter(v => v.n === 'Dolly Parton Stampede' && v.r === 5 && v.src.startsWith('seen:')).length") == 1 and txt(a).count("Dolly Parton Stampede") == 1)
+    a.page.click("#nmList .pb-row:has-text('Grandma')"); a.page.wait_for_timeout(200); tap(a, "[data-pbdel]")
+    check("take one off", not a.js("S.visits.some(v => v.n === \"Grandma's Kitchen\")"))
+    a.page.reload(); a.page.wait_for_function("typeof pbOpen === 'function'"); a.js("pbOpen()"); a.page.wait_for_timeout(300)
+    check("still there after closing the app", "Smokehouse BBQ" in txt(a) and "4 places" not in txt(a, "#nmWhere") and a.js("S.visits.length") == 3)
+    check("crafted note text is only text", a.js("document.querySelector('#nmList b b')") is None)
+    a.js("S.visits = [5, null, { id: 7 }, { id: 'ok', n: 'Fine Place', r: 99, d: 'yesterday', ll: ['x', 2] }]; save(); nmPaint()"); a.page.wait_for_timeout(150)
+    check("a damaged list never stops the page", "Fine Place" in txt(a) and "★" not in txt(a).split("Fine Place")[1][:40])
+    a.js("shellGo('home')"); a.page.wait_for_timeout(200); a.js("ttTo('seen')") if a.js("typeof ttTo") == "function" else None; a.page.wait_for_timeout(300)
+    check("Done & Seen has a way in", a.js("document.querySelectorAll('.tt-seenrate[data-pbopen]').length") >= 1)
+    a.close()
+
+
 if __name__ == "__main__":
     srv, base = T.serve(); only = sys.argv[1:]
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for t in (t_ways_in, t_where, t_lists, t_dm_and_cache, t_back_and_looks):
+        for t in (t_ways_in, t_where, t_lists, t_dm_and_cache, t_places, t_back_and_looks):
             if only and t.__name__ not in only: continue
             try: t(b, base)
             except Exception as e: check(f"{t.__name__} ran to the end", False, repr(e)[:600])

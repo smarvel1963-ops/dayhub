@@ -88,3 +88,26 @@ html[data-theme="light"][data-native="dark"] #nmSheet .dm-form input::placeholde
 .nm-pin b { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; background: #c2501a; border: 2.5px solid #fff; color: #fff; font: 800 13px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
 .nm-pin.nm-me i { display: block; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #1d6fd8; border: 3.5px solid #fff; box-shadow: 0 0 0 5px rgba(29, 111, 216, .25), 0 1px 4px rgba(0, 0, 0, .5); }
 @media (max-width: 350px) { #nmSheet .nm-homes { grid-template-columns: 1fr; } #nmSheet .nm-chip { min-width: 52px; padding: 0 8px; } }
+
+/* ---- Places I've Been (2.42) */
+#nmSheet .nm-mine { flex: none; position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 23px !important; line-height: 1; }
+#nmSheet .nm-mine s { position: absolute; right: 0; top: 3px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 10px; background: #f8efd8; color: #16332e; text-decoration: none; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
+#nmSheet .nm-mine[hidden] { display: block; visibility: hidden; }
+#nmSheet .nm-tag.mine { background: var(--dm-on); color: #fff; }
+#nmSheet .pb-add { width: 100%; min-height: 54px; margin: 2px 0 10px; font-size: 17.5px; }
+#nmSheet .pb-filter { flex-wrap: wrap; margin: 0 0 10px; }
+#nmSheet .pb-filter small { font-weight: 500; opacity: .8; }
+#nmSheet .pb-st, #nmSheet .pb-big { color: #b8860b; letter-spacing: 1px; }
+body.tt.ttn #nmSheet .pb-st, body:not(.tt) #nmSheet .pb-st, body.tt.ttn #nmSheet .pb-big, body:not(.tt) #nmSheet .pb-big { color: #f7c948; }
+#nmSheet .pb-big { margin: 8px 0 6px; font-size: 30px; line-height: 1; }
+#nmSheet .pb-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#nmSheet .pb-star { width: 50px; height: 50px; padding: 0; border: 1.5px solid var(--dm-line); border-radius: 12px; background: var(--dm-card); color: var(--dm-line); font-size: 30px !important; line-height: 1; }
+#nmSheet .pb-star.on { color: #f7c948; border-color: #b8893b; background: #3a2c0a; }
+#nmSheet .pb-clear { min-height: 44px; margin-left: 4px; padding: 0 12px; border: 0; background: none; color: var(--dm-link); font-size: 15px; font-weight: 600; text-decoration: underline; }
+#nmSheet .pb-kinds { margin: 0; flex-wrap: wrap; }
+#nmSheet .pb-form textarea { display: block; width: 100%; margin: 5px 0 0; padding: 10px 12px; box-sizing: border-box; border: 1.5px solid var(--dm-line); border-radius: 12px; background: var(--dm-card); color: var(--dm-ink); font: inherit; font-size: 16.5px; resize: vertical; }
+#nmSheet .pb-form { margin: 8px 0 4px; }
+#nmSheet .pb-mine { font-size: 16px; color: var(--dm-ink2); }
+html[data-theme="light"][data-native="dark"] #nmSheet .pb-form textarea { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+#nmSheet .pb-form .pb-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#nmSheet .pb-filter button { flex: 0 0 auto; padding: 0 14px; }

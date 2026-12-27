@@ -268,7 +268,8 @@ function ttMoreHtml() {
       on && ["ballot", "Group Vote", wishes >= 2 ? `data-voteopen="${esc(tr.id)}"` : `data-ttgo="day:${esc(fun)}:free"`, wishes >= 2 ? "" : "add 2 ideas first"],
       tr && when && ["suv", "Road Trip", `data-ttgo="day:${esc(fun)}:drive"`, ""], tr && ["map", "Map", 'data-shellgo="explore"', ""],
       tr && ["journal", "Trip Diary", 'data-shellgo="plan" data-planview="diary"', ""],
-      tr && ["clipboard", "Done & Seen", 'data-ttgo="seen"', "what you did and saw"]]],   // 12/26 Scott "a check list of things you have done sites you have seen"
+      tr && ["clipboard", "Done & Seen", 'data-ttgo="seen"', "what you did and saw"],   // 12/26 Scott "a check list of things you have done sites you have seen"
+      typeof pbOpen === "function" && ["sparkle", "Places I've Been", 'data-pbopen="1"', "where you went, ate, stayed - your stars"]]],   // 2.42 nearme.js (Scott 12/27 "track sites and places you went saw ate stayed whatever" + "and rate them")
     ["Money", [tr && ["coins", "Trip Money", 'data-shellgo="wallet"', ""], tr && ["wallet", "Spending", 'data-shellgo="wallet" data-triptabgo="onboard"', ""],
       tr && ["coins", "Split the Cost", `data-splitopen="${esc(tr.id)}"`, "who owes what"],
       tr && typeof exportMoney === "function" && ["clipboard", "Export the Money", `data-moneyexport="${esc(tr.id)}"`, "for a spreadsheet"]]],
@@ -432,6 +433,7 @@ function ttSeenHtml() {
     .sort((a, b) => String(b.t.start || "").localeCompare(String(a.t.start || "")));
   const all = done.length + others.reduce((n, x) => n + x.D.length, 0);
   return `<div class="tt-screen">${ttBackHtml("Done & Seen", "clipboard")}
+    ${typeof pbOpen === "function" ? `<button class="btn sm ghost tt-seenrate" data-pbopen="1">⭐ Rate the places you've been <span aria-hidden="true">›</span></button>` : ""}
     <p class="tt-favempty tt-seensum">${R.length ? `<b>${done.length} of ${R.length}</b> done on ${esc(name)}.` : `Your checklist for ${esc(name)}: the places to see and the things to do. Tick each one when it's done.`}</p>
     <section class="tt-glance tt-favs tt-seen"><h4>To do and see<small>${todo.length}</small></h4>
       ${todo.length ? todo.map(row).join("") : `<p class="tt-favempty">${R.length ? "All done. 🎉 Add another below." : "Nothing on the list yet. Add a place or a thing below. Your trip's ideas, tickets and Fun Finder picks show here too."}</p>`}
@@ -685,7 +687,7 @@ document.addEventListener("click", e => {
 // The phone's own back button walks the same path as the arrow on screen (as Cruise Hub's new look): an open sheet closes first, a full
 // screen goes back, a plain tab goes to Home, and only Home leaves the app. One step of history per press it takes to reach Home, added
 // at the tap that opened the screen (Chrome skips a step a page adds with no tap). Never on the old look, so customers are untouched.
-let TT_LEVELS = 0, TT_DEPTH = 0, TT_SKIP = 0, TT_SYNC_T = 0;
+let TT_LEVELS = 0, TT_DEPTH = 0, TT_SKIP = 0, TT_SYNC_T = 0, TT_SKIP_T = 0;
 // The sheets' own close buttons (each runs its sheet's tidy-up). Not Ask's: closing it can reopen Settings.
 const TT_CLOSERS = ["close", "dayclose", "bkclose", "hotelclose", "wrapclose", "splitclose", "voteclose", "driveclose", "fixclose", "helpclose", "readyclose", "forgetclose", "pulseclose", "rgclose", "dmclose", "nmclose"].map(k => `[data-${k}]`).join(", ");
 function ttLevels(sc, money) {
@@ -701,7 +703,9 @@ function ttSyncHistory() {
   try {
     if (want && "scrollRestoration" in history) history.scrollRestoration = "manual";
     while (TT_DEPTH < want) history.pushState({ tt: ++TT_DEPTH }, "");
-    if (TT_DEPTH > want) { TT_SKIP++; setTimeout(() => { TT_SKIP = 0; }, 1500); history.go(want - TT_DEPTH); TT_DEPTH = want; }
+    if (TT_DEPTH > want) { TT_SKIP++; clearTimeout(TT_SKIP_T); TT_SKIP_T = setTimeout(() => { TT_SKIP = 0; }, 1500); history.go(want - TT_DEPTH); TT_DEPTH = want; }
+    // 2.42: the safety timer is restarted, never stacked - an older step's timer firing between a new step and its popstate made that
+    // popstate look like the phone's back button, one screen too far (quick taps: a place, back, another place, back)
   } catch (e) { TT_DEPTH = want; /* some browsers limit this; the arrow still works */ }
 }
 function ttSyncSoon() { if (!TT_SYNC_T) TT_SYNC_T = setTimeout(ttSyncHistory, 0); }   // after every handler and redraw of this tap has run
