@@ -1,0 +1,90 @@
+/* SAVE AS: nearme.css · LOCATION: C:/MarvelApps/dayhub/nearme.css
+ * Trip Hub's Near Me screen (nearme.js, Day Hub 2.42). Its look is Don't Miss It's: every #dmSheet rule of dontmiss.css copied here as #nmSheet
+ * (made by a one-time copy 12/27 - a change to a #dmSheet rule there needs the same change here), then Near Me's own few rules below.
+ * Loaded only by ../triphub/index.html, after dontmiss.css (the unscoped .dm-* rules come from there). Day and night both, like Don't Miss It. */
+#nmSheet { --dm-bg: #f6ecd2; --dm-card: #fffaf0; --dm-ink: #23312a; --dm-ink2: #5a5136; --dm-line: #dcc89a; --dm-pine: #16332e; --dm-brass: #b8893b; --dm-go: #c2501a; --dm-on: #1f6b4a; --dm-link: #1d5a8a; --dm-serif: Georgia, "Times New Roman", serif; }
+body.tt.ttn #nmSheet, body:not(.tt) #nmSheet { --dm-bg: #0a1638; --dm-card: #12224f; --dm-ink: #f1f5ff; --dm-ink2: #bccbea; --dm-line: rgba(130, 185, 255, .3); --dm-pine: #0c1d4a; --dm-brass: #f7c948; --dm-go: #c2501a; --dm-on: #1f7a55; --dm-link: #9fd0ff; }
+#nmSheet { align-items: stretch; }
+#nmSheet .dm-body { display: flex; flex-direction: column; width: 100%; max-width: 720px; height: 100vh; height: 100dvh; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: var(--dm-bg); color: var(--dm-ink); animation: none; }
+#nmSheet button, #nmSheet a { font: inherit; -webkit-tap-highlight-color: transparent; }
+#nmSheet button { cursor: pointer; }
+#nmSheet :focus-visible { outline: 3px solid var(--dm-brass); outline-offset: 2px; }
+#nmSheet .dm-list:focus { outline: none; }
+#nmSheet .dm-picks option { background: #fffaf0; color: #23312a; }
+#nmSheet .dm-tabs button { flex: 1 1 auto; min-height: 48px; padding: 0 6px; border-radius: 12px; border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); font-size: 16px; font-weight: 700; }
+#nmSheet .dm-tabs button.on { background: var(--dm-on); border-color: var(--dm-on); color: #fff; }
+#nmSheet .dm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 68px; margin: 0 0 8px; padding: 7px 10px 7px 8px; text-align: left; border: 1.5px solid var(--dm-line); border-radius: 14px; background: var(--dm-card); color: var(--dm-ink); }
+#nmSheet .dm-all { min-height: 44px; margin: -2px 0 6px; padding: 0 14px 0 8px; border: 0; background: none; color: var(--dm-link); font-size: 16.5px; font-weight: 700; }
+#nmSheet .dm-b { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 8px; box-sizing: border-box; text-align: center; text-decoration: none; border-radius: 13px; border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); font-size: 16px; font-weight: 700; line-height: 1.2; }
+#nmSheet .dm-b.go { background: var(--dm-go); border-color: var(--dm-go); color: #fff; }
+#nmSheet .dm-b.on { background: var(--dm-on); border-color: var(--dm-on); color: #fff; }
+#nmSheet .dm-fine { margin: 6px 2px 0; font-size: 13.5px; line-height: 1.45; color: var(--dm-ink2); }
+#nmSheet .dm-fine a { color: var(--dm-link); }
+#nmSheet .dm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#nmSheet .dm-grid button { min-height: 58px; padding: 7px 10px; text-align: left; border: 1.5px solid var(--dm-line); border-radius: 13px; background: var(--dm-card); color: var(--dm-ink); }
+#nmSheet .dm-form { display: grid; gap: 10px; }
+#nmSheet .dm-form h3 { margin: 4px 2px 0; font-size: 21px; }
+#nmSheet .dm-form label, .dm-lbl { font-size: 16px; font-weight: 700; color: var(--dm-ink); }
+#nmSheet .dm-form input { display: block; width: 100%; height: 50px; margin: 5px 0 0; padding: 0 12px; box-sizing: border-box; border: 1.5px solid var(--dm-line); border-radius: 13px; background: var(--dm-card); color: var(--dm-ink); font: 500 17px Inter, system-ui, sans-serif; }
+#nmSheet .dm-form input::placeholder { color: var(--dm-ink2); opacity: .75; }
+#nmSheet .dm-form .dm-tabs { margin: 0; }
+#nmSheet .dm-way .dm-b { flex: none; min-height: 46px; padding: 6px 14px; }
+@media (max-width: 350px) { #nmSheet .dm-b { font-size: 15px; padding: 6px 4px; } .dm-trio i:nth-child(3) { display: none; } .dm-row .chev { display: none; } }
+@media (min-width: 560px) { #nmSheet .dm-grid { grid-template-columns: repeat(3, 1fr); } }
+#nmSheet .dm-b.dm-vid { flex-direction: column; gap: 2px; }
+#nmSheet .dm-b.dm-vid small { font-size: 13px; font-weight: 500; opacity: .8; }
+html[data-theme="light"][data-native="dark"] #nmSheet { --dm-bg: #f6ecd2; --dm-card: #fffaf0; --dm-ink: #23312a; --dm-ink2: #5a5136; --dm-line: #dcc89a; --dm-pine: #c4e5de; --dm-brass: #b8893b; --dm-go: #c2501a; --dm-on: #1f6b4a; --dm-link: #1d5a8a; --dm-serif: Georgia, "Times New Roman", serif; }
+html[data-theme="light"][data-native="dark"] body.tt.ttn #nmSheet, html[data-theme="light"][data-native="dark"] body:not(.tt) #nmSheet { --dm-bg: #dae5fd; --dm-card: #d2e0fe; --dm-ink: #12141c; --dm-ink2: #16213b; --dm-line: rgba(0, 0, 0, 0.42); --dm-pine: #0c1d4a; --dm-brass: #f7c948; --dm-go: #c2501a; --dm-on: #1f7a55; --dm-link: #002440; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-body { border: 0; background: var(--dm-bg); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet :focus-visible { outline: 3px solid var(--dm-brass); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-list:focus { outline: none; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-picks select { border: 1.5px solid #f8efd8; color: #16332e; background: #f8efd8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2316332e' stroke-width='2.4'/%3E%3C/svg%3E") no-repeat right 11px center; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-picks option { background: #fffaf0; color: #23312a; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-tabs button { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-tabs button.on { background: var(--dm-on); border-color: var(--dm-on); color: #121212; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-row { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-all { border: 0; background: none; color: var(--dm-link); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-b { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-b.go { background: var(--dm-go); border-color: var(--dm-go); color: #121212; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-b.on { background: var(--dm-on); border-color: var(--dm-on); color: #121212; }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-fine { color: var(--dm-ink2); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-fine a { color: var(--dm-link); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-grid button { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-form label, html[data-theme="light"][data-native="dark"] .dm-lbl { color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-form input { border: 1.5px solid var(--dm-line); background: var(--dm-card); color: var(--dm-ink); }
+html[data-theme="light"][data-native="dark"] #nmSheet .dm-form input::placeholder { color: var(--dm-ink2); }
+
+/* ---- Near Me's own */
+#nmSheet .nm-gap { flex: none; width: 48px; }
+#nmSheet .nm-where { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 10px; background: var(--dm-pine); color: #f8efd8; }
+#nmSheet .nm-at { flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+#nmSheet .nm-at small { display: block; font-size: 14px; opacity: .85; }
+#nmSheet .nm-change { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid #f8efd8; border-radius: 12px; background: transparent; color: #f8efd8; font-weight: 700; }
+#nmSheet .nm-mi { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#nmSheet .nm-mi span { font-size: 15px; margin-right: 2px; }
+#nmSheet .nm-chip { min-height: 44px; min-width: 60px; padding: 0 12px; border: 1.5px solid #f8efd8; border-radius: 22px; background: transparent; color: #f8efd8; font-size: 16px; font-weight: 700; }
+#nmSheet .nm-chip.on { background: #f8efd8; color: #16332e; }
+#nmSheet .nm-map { height: 30vh; height: 30dvh; min-height: 180px; }
+#nmSheet .nm-map.hidden { display: none; }
+#nmSheet .nm-gps { width: 100%; min-height: 58px; margin: 4px 0 14px; font-size: 18px; }
+#nmSheet .nm-gps:disabled, #nmSheet .nm-form button:disabled { opacity: .55; }
+#nmSheet .nm-form { margin: 0 0 14px; }
+#nmSheet .nm-spot { width: 100%; justify-content: flex-start; gap: 8px; margin: 0 0 8px; text-align: left; }
+#nmSheet .nm-spot small { font-weight: 500; opacity: .8; }
+#nmSheet .nm-msg { padding: 8px 4px 14px; font-size: 16.5px; }
+#nmSheet .nm-grid button { display: flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 700; }
+#nmSheet .nm-ic { flex: none; font-size: 26px; line-height: 1; }
+#nmSheet .nm-dmall { margin-top: 12px; }
+#nmSheet .dm-list h3 small { font-family: inherit; font-size: 15px; font-weight: 500; color: var(--dm-ink2); }
+#nmSheet .nm-rate { margin: 4px 0 12px; }
+#nmSheet .nm-rate > b { display: block; margin: 0 2px 6px; font-size: 16px; color: var(--dm-ink); }
+#nmSheet .nm-homes { grid-template-columns: 1fr 1fr 1fr; margin: 4px 0 4px; }
+#nmSheet a.dm-b { text-decoration: none; }
+#nmSheet .nm-num { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dm-go); color: #fff; font-size: 15px; font-weight: 800; }
+#nmSheet .nm-tag { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 10px; background: var(--dm-brass); color: #1b1405; font-size: 13px; font-weight: 700; }
+#nmSheet .nm-tag.soft { background: transparent; border: 1.5px solid var(--dm-line); color: var(--dm-ink2); }
+#nmSheet .nm-addr { margin: 6px 0 12px; font-size: 16.5px; }
+.nm-pin { border: 0; background: none; }
+.nm-pin b { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; background: #c2501a; border: 2.5px solid #fff; color: #fff; font: 800 13px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.nm-pin.nm-me i { display: block; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #1d6fd8; border: 3.5px solid #fff; box-shadow: 0 0 0 5px rgba(29, 111, 216, .25), 0 1px 4px rgba(0, 0, 0, .5); }
+@media (max-width: 350px) { #nmSheet .nm-homes { grid-template-columns: 1fr; } #nmSheet .nm-chip { min-width: 52px; padding: 0 8px; } }

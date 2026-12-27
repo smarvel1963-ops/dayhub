@@ -262,6 +262,7 @@ function ttMoreHtml() {
       tr && ["ticket", "Bookings", 'data-ttgo="bookings"', ""], timed && ["tools", "Fix My Trip", 'data-fixopen="pick"', ""]]],
     ["On the trip", [tr && ["calendar", "My Day", 'data-shellgo="plan" data-planview="today"', ""], tr && ["backpack", "Trip Timeline", 'data-ttgo="timeline"', ""],
       typeof dmOpen === "function" && ["glasses", "Don't Miss It", 'data-dmopen="1"', "a map of places worth a stop"],   // v2.19 dontmiss.js (Scott 12/13 "Yes, build it")
+      typeof nmOpen === "function" && ["map", "Near Me", 'data-nmopen="1"', "food, sights, rest areas, places to stay"],   // v2.42 nearme.js (Scott 12/27 "page buttons for homes resturants water falls ...")
       ["peak", "Things to Do", 'data-ttgo="things"', ""], ["weather", "Weather", 'data-ttgo="things:weather"', ""],
       on && ["hourglass", "Free Time", `data-ttgo="day:${esc(fun)}:free"`, ""],
       on && ["ballot", "Group Vote", wishes >= 2 ? `data-voteopen="${esc(tr.id)}"` : `data-ttgo="day:${esc(fun)}:free"`, wishes >= 2 ? "" : "add 2 ideas first"],
@@ -686,7 +687,7 @@ document.addEventListener("click", e => {
 // at the tap that opened the screen (Chrome skips a step a page adds with no tap). Never on the old look, so customers are untouched.
 let TT_LEVELS = 0, TT_DEPTH = 0, TT_SKIP = 0, TT_SYNC_T = 0;
 // The sheets' own close buttons (each runs its sheet's tidy-up). Not Ask's: closing it can reopen Settings.
-const TT_CLOSERS = ["close", "dayclose", "bkclose", "hotelclose", "wrapclose", "splitclose", "voteclose", "driveclose", "fixclose", "helpclose", "readyclose", "forgetclose", "pulseclose", "rgclose", "dmclose"].map(k => `[data-${k}]`).join(", ");
+const TT_CLOSERS = ["close", "dayclose", "bkclose", "hotelclose", "wrapclose", "splitclose", "voteclose", "driveclose", "fixclose", "helpclose", "readyclose", "forgetclose", "pulseclose", "rgclose", "dmclose", "nmclose"].map(k => `[data-${k}]`).join(", ");
 function ttLevels(sc, money) {
   const up = t => t && t !== "home" ? 1 : 0;
   if (sc) return 1 + (TT_FROM ? 1 : 0) + up(TAB);
@@ -696,7 +697,7 @@ function ttLevels(sc, money) {
 function ttSyncHistory() {
   TT_SYNC_T = 0;
   if (TT_SKIP || typeof MODE === "undefined" || MODE !== "trip") return;   // steps being taken away: their popstate runs this again
-  const want = ttOn() ? TT_LEVELS + (document.querySelector(".sheet:not(.hidden)") ? 1 : 0) + (typeof dmDepth === "function" ? dmDepth() : 0) : 0;
+  const want = ttOn() ? TT_LEVELS + (document.querySelector(".sheet:not(.hidden)") ? 1 : 0) + (typeof dmDepth === "function" ? dmDepth() : 0) + (typeof nmDepth === "function" ? nmDepth() : 0) : 0;
   try {
     if (want && "scrollRestoration" in history) history.scrollRestoration = "manual";
     while (TT_DEPTH < want) history.pushState({ tt: ++TT_DEPTH }, "");
