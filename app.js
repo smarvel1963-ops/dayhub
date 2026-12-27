@@ -16,7 +16,7 @@
  * START. A new card's renderer goes in ui.js; its logic goes here.
  */
 "use strict";
-const VERSION = "2.40";
+const VERSION = "2.41";
 // CRUISE HUB (Scott 10/1: "we want a go to app for cruises ... and it works with
 // day hub as well"). The SAME code runs from its own address /cruisehub/ (its
 // own repo since v0.47; /dayhub/cruise/ forwards there) with
@@ -2262,6 +2262,10 @@ async function applyUpdate() {
 // sits under it; it stays there while the page scrolls. Where the full pages start: styles.css "the Update bar". It replaced the small
 // chip only the front screen had. While it works it says "Updating…"; after the reload a toast says it worked (only when the new number
 // really arrived); ⚙ Settings shows the version with Update now or Check for updates. Nothing about HOW it updates changed (applyUpdate).
+// v2.41 (Scott 12/26: "this is for any app when we update app"): the Marvel Corp update shield - his animated badge (silver rim, blue
+// download arrow, a ring that lights up) - stands where the sparkle was, on Update ready and on Updating. A phone set to less motion gets
+// the still picture. Pictures: img/marvel_update.webp + marvel_update_still.webp (originals: docs/app_standard/assets).
+const UPD_BADGE = () => `<picture class="upd-ic upd-badge" aria-hidden="true"><source srcset="${BASE_URL}img/marvel_update_still.webp" media="(prefers-reduced-motion: reduce)"><img src="${BASE_URL}img/marvel_update.webp" alt="" width="40" height="40" decoding="async"></picture>`;
 let UPD_HTML = "";
 function paintUpd() {
   let el = document.getElementById("updBar");
@@ -2269,8 +2273,8 @@ function paintUpd() {
   if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "updBar"; el.className = "upd-bar"; el.dataset.update = "1"; UPD_HTML = "";
     document.body.style.overflowAnchor = "none"; setTimeout(() => { document.body.style.overflowAnchor = ""; }, 400); }   // scrolled down when it arrives: what's on the screen moves down with the page, not under the bar
   if (document.body.firstElementChild !== el) document.body.prepend(el);
-  const h = UPDATING ? `<span class="upd-ic" aria-hidden="true">⏳</span><span class="upd-t"><b>Updating…</b><small>One moment. Your info stays.</small></span>`
-    : `<span class="upd-ic" aria-hidden="true">✨</span><span class="upd-t"><b>Update ready</b><small>Takes a few seconds. Your info stays.</small></span><span class="upd-go">Update now</span>`;
+  const h = UPDATING ? `${UPD_BADGE()}<span class="upd-t"><b>Updating…</b><small>One moment. Your info stays.</small></span>`
+    : `${UPD_BADGE()}<span class="upd-t"><b>Update ready</b><small>Takes a few seconds. Your info stays.</small></span><span class="upd-go">Update now</span>`;
   if (h !== UPD_HTML) { el.innerHTML = h; UPD_HTML = h; el.setAttribute("aria-label", UPDATING ? "Updating" : `Update ready: update ${APP_NAME} now`); }
   el.classList.toggle("busy", UPDATING);
   const notch = -parseFloat(getComputedStyle(el).marginBottom) || 0;          // the status bar's height: the pages below keep clear of that by themselves
